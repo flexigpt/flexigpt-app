@@ -51,6 +51,19 @@ func (r *Runtime) SynchronizeBaseSession(
 	state := State{}
 	if current := r.sessions[base.ID]; current != nil {
 		state = StateFromSession(*current)
+		if messageID := basesession.ConversationReplacementMessageID(
+			current.Session,
+			base,
+		); messageID != "" {
+			if r.discardConversationBranchLocked(
+				current,
+				messageID,
+			) {
+				current.WorkflowRevision++
+				current.WorkflowUpdatedAt = base.UpdatedAt
+			}
+			state = StateFromSession(*current)
+		}
 	}
 
 	if !state.WorkflowInitialized &&

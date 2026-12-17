@@ -224,6 +224,15 @@ func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.
 		return ErrSessionNotFound
 	}
 
+	if view.Session.Conversation.Epoch != current.Base.Conversation.Epoch {
+		return fmt.Errorf(
+			"%w: Workflow checkpoint belongs to conversation epoch %d, current epoch is %d",
+			ErrInvalidDocument,
+			view.Session.Conversation.Epoch,
+			current.Base.Conversation.Epoch,
+		)
+	}
+
 	var base *basesession.Session
 	if current.Base != nil {
 		value := cloneBaseSession(*current.Base)

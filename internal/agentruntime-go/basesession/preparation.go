@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -237,12 +238,27 @@ func (r *Runtime) prepareModelOperationForDispatch(
 	activeSkills := filterReferences(jsonutil.CloneJSONInValue(prepared.ActiveSkills), effectiveSkills)
 
 	allowListChanged := !artifactReferencesEqual(turn.SkillState.Enabled, effectiveSkills)
-	if !allowListChanged {
+	activeSelectionChanged := false
+	if count := len(turn.ModelOperations); count > 1 {
+		previous := turn.ModelOperations[count-2].Defaults
+		activeSelectionChanged =
+			!reflect.DeepEqual(
+				previous.ActiveSkills,
+				operation.Defaults.ActiveSkills,
+			) ||
+				!reflect.DeepEqual(
+					previous.CollectionPolicies.ActiveSkills,
+					operation.Defaults.CollectionPolicies.ActiveSkills,
+				)
+	}
+	if !allowListChanged && !activeSelectionChanged {
 		activeSkills = filterReferences(jsonutil.CloneJSONInValue(turn.SkillState.Active), effectiveSkills)
 	}
-	if allowListChanged {
+	if allowListChanged || activeSelectionChanged {
 		turn.SkillState.Generation++
 		turn.SkillState.EstablishedGeneration = 0
+	}
+	if allowListChanged {
 		turn.SkillState.Enabled = jsonutil.CloneJSONInValue(effectiveSkills)
 	}
 	turn.SkillState.Active = jsonutil.CloneJSONInValue(activeSkills)

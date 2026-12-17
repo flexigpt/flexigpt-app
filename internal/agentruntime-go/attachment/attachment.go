@@ -72,6 +72,12 @@ func (att *Attachment) BuildContentBlock(ctx context.Context, opts ...ContentBlo
 	}
 
 	buildContentOptions := getBuildContentBlockOptions(opts...)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !buildContentOptions.ForceFetch && att.ContentBlock != nil {
+		return nil, ErrExistingContentBlock
+	}
 
 	// Ensure refs are populated; caller may have done this earlier,
 	// but calling again on a populated ref is cheap to do in actual read data path.
@@ -88,10 +94,6 @@ func (att *Attachment) BuildContentBlock(ctx context.Context, opts ...ContentBlo
 			return nil, errors.Join(ErrAttachmentModifiedSinceSnapshot, err)
 		}
 		return nil, err
-	}
-
-	if !buildContentOptions.ForceFetch && att.ContentBlock != nil {
-		return nil, ErrExistingContentBlock
 	}
 
 	if !buildContentOptions.OverrideOriginal && att.isModifiedSinceSnapshot() {

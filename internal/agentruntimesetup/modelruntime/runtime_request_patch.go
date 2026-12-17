@@ -170,6 +170,8 @@ func applyRuntimeDefaults(
 					storeSpec.ErrInvalid,
 				)
 			}
+			// An empty slice does not override an inherited value. Explicit
+			// removal uses RuntimeDefaultFieldStopSequences in Clear.
 			if len(values) != 0 {
 				defaults[key] = value
 			}

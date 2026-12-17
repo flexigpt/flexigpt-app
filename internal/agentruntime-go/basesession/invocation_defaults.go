@@ -228,7 +228,9 @@ func preserveInvocationCollectionPolicy(
 	}
 	if !policiesSupplied ||
 		(policy.Mode == "" && len(policy.Removed) == 0) {
-		policy.Mode = CollectionOverrideReplace
+		*policy = CollectionPolicy{
+			Mode: CollectionOverrideReplace,
+		}
 	}
 }
 
@@ -239,12 +241,14 @@ func InvocationDefaultsFromConfiguration(
 	value SessionConfiguration,
 ) InvocationDefaults {
 	output := InvocationDefaults{
-		Model:              jsonutil.CloneJSONInValue(value.Model),
-		ModelOverrides:     jsonutil.CloneJSONInValue(value.ModelOverrides),
-		Agent:              jsonutil.CloneJSONInValue(value.Agent),
-		Metadata:           value.Metadata.Clone(),
-		History:            value.History,
-		CollectionPolicies: SessionCollectionPolicies{},
+		Model:          jsonutil.CloneJSONInValue(value.Model),
+		ModelOverrides: jsonutil.CloneJSONInValue(value.ModelOverrides),
+		Agent:          jsonutil.CloneJSONInValue(value.Agent),
+		Metadata:       value.Metadata.Clone(),
+		History:        value.History,
+		CollectionPolicies: jsonutil.CloneJSONInValue(
+			value.CollectionPolicies,
+		),
 	}
 	if value.Workspace != nil {
 		output.Workspace = jsonutil.CloneJSONInValue(
@@ -285,6 +289,9 @@ func SessionConfigurationFromInvocationDefaults(
 		Agent:          value.Agent,
 		History:        value.History,
 		Metadata:       value.Metadata,
+		CollectionPolicies: jsonutil.CloneJSONInValue(
+			value.CollectionPolicies,
+		),
 	}
 	if value.Workspace != nil {
 		output.Workspace = &WorkspaceSelectionIntent{

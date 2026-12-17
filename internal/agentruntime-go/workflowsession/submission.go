@@ -140,9 +140,6 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 		); err != nil {
 			return err
 		}
-		if _, err := validatePreparedWorkflowStartProgram(s.Program); err != nil {
-			return err
-		}
 
 	case SessionSubmissionStateStarting:
 		if s.Origin.Foreground && s.PreparedInput != nil {
@@ -159,9 +156,6 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 					"starting submission boundary differs from prepared input",
 				)
 			}
-		}
-		if _, err := validatePreparedWorkflowStartProgram(s.Program); err != nil {
-			return err
 		}
 
 	case SessionSubmissionStateStarted:
@@ -849,6 +843,10 @@ func (r *Runtime) markSubmissionStarting(
 	submission.SessionDefaultsCommandID = ""
 	submission.SessionDefaultsExpectedBaseRevision = nil
 	submission.PreparedInput = nil
+	// SubmitSessionWork already removed the old Workflow branch. Base has
+	// now admitted its replacement input. StartWorkflow must not execute
+	// that destructive instruction a second time.
+	submission.Origin.ReplacesMessageID = ""
 	submission.UpdatedAt = r.now()
 	r.touchSessionLocked(session)
 	if err := r.persistLocked(

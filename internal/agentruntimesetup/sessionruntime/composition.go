@@ -834,6 +834,8 @@ func (c *coordinator) applySessionOverrides(
 	configuration basesession.SessionConfiguration,
 	plan *operationPlan,
 ) error {
+	applyInheritedCollectionPolicies(plan, configuration.CollectionPolicies)
+
 	if configuration.Model != nil {
 		plan.model = configuration.Model
 		plan.modelOwner = basesession.ConfigurationOwnerSession

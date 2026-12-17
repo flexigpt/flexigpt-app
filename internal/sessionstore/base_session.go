@@ -245,11 +245,20 @@ func (p *BasePersistence) HandleCheckpoint(
 	}
 
 	incoming := cloneBaseSession(view.Session)
-	if view.Turn != nil {
-		incoming.Turns = mergeBaseTurns(incoming.Turns, []basesession.Turn{basesession.CloneTurn(*view.Turn)})
-	}
 	if previous != nil {
 		incoming = mergeBaseSessions(*previous, incoming)
+		if workflow != nil &&
+			incoming.Conversation.Epoch > previous.Conversation.Epoch {
+			pruned, pruneErr := workflowsessionRuntime.StateAfterConversationReplacement(
+				*previous,
+				incoming,
+				*workflow,
+			)
+			if pruneErr != nil {
+				return pruneErr
+			}
+			workflow = &pruned
+		}
 	}
 
 	if err := store.writeBaseDocument(incoming, workflow); err != nil {
@@ -477,62 +486,20 @@ func mergeBaseSessions(
 	incoming basesession.Session,
 ) basesession.Session {
 	if baseSessionCheckpointNewer(current, incoming) {
-		incoming = cloneBaseSession(current)
+		return cloneBaseSession(current)
 	}
-	incoming.Turns = mergeBaseTurns(current.Turns, incoming.Turns)
-	return incoming
+	return cloneBaseSession(incoming)
 }
 
 func baseSessionCheckpointNewer(
 	current basesession.Session,
 	incoming basesession.Session,
 ) bool {
+	if current.Conversation.Epoch != incoming.Conversation.Epoch {
+		return current.Conversation.Epoch > incoming.Conversation.Epoch
+	}
 	if current.Revision != incoming.Revision {
 		return current.Revision > incoming.Revision
 	}
 	return current.UpdatedAt.After(incoming.UpdatedAt)
-}
-
-func baseTurnCheckpointNewer(current, incoming basesession.Turn) bool {
-	if current.Revision != incoming.Revision {
-		return current.Revision > incoming.Revision
-	}
-	return current.UpdatedAt.After(incoming.UpdatedAt)
-}
-
-func mergeBaseTurns(
-	existing []basesession.Turn,
-	incoming []basesession.Turn,
-) []basesession.Turn {
-	byID := make(map[basesession.TurnID]basesession.Turn, len(existing)+len(incoming))
-	for _, turn := range existing {
-		byID[turn.ID] = turn
-	}
-	for _, turn := range incoming {
-		current, found := byID[turn.ID]
-		if !found || !baseTurnCheckpointNewer(current, turn) {
-			byID[turn.ID] = turn
-		}
-	}
-
-	output := make([]basesession.Turn, 0, len(byID))
-	used := make(map[basesession.TurnID]struct{}, len(byID))
-	appendTurn := func(id basesession.TurnID) {
-		if _, found := used[id]; found {
-			return
-		}
-		turn, found := byID[id]
-		if !found {
-			return
-		}
-		used[id] = struct{}{}
-		output = append(output, turn)
-	}
-	for _, turn := range existing {
-		appendTurn(turn.ID)
-	}
-	for _, turn := range incoming {
-		appendTurn(turn.ID)
-	}
-	return output
 }

@@ -33,10 +33,39 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 	if len(references) == 0 {
 		return nil, nil
 	}
+	if m == nil || m.runtime == nil {
+		return nil, errors.New("attachment snapshot runtime is unavailable")
+	}
 
 	for index := range references {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+
+		if references[index].Handle != nil {
+			handle, err := m.runtime.Override(
+				ctx,
+				owner,
+				*references[index].Handle,
+				attachmentRuntime.AttachmentOverrideRequest{
+					Mode: attachmentRuntime.AttachmentContentBlockMode(
+						references[index].Mode,
+					),
+					Policy: attachmentRuntime.AttachmentUseCapturedRepresentation,
+				},
+			)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"select captured attachment %d: %w",
+					index,
+					err,
+				)
+			}
+			if references[index].Label != "" {
+				handle.Label = references[index].Label
+			}
+			references[index].Handle = &handle
+			continue
 		}
 
 		inspection, err := m.runtime.Inspect(ctx, references[index])

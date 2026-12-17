@@ -745,15 +745,20 @@ func (s *SessionService) ApplySessionPreferencesAndSubmit(
 		// the authoritative Workflow selection.
 		submission.Workflow = nil
 	}
+	options := sessionSubmitOptions{
+		identity:                     command,
+		destinationPreferenceChanges: command.DestinationPreferences,
+		sessionDefaults:              command.SessionDefaults,
+		persistSessionDefaults:       command.SessionDefaults != nil && !created,
+	}
+	if created {
+		// CreateSession already prepared and persisted these defaults.
+		options.sessionDefaults = nil
+	}
 	return s.submit(
 		ctx,
 		submission,
-		sessionSubmitOptions{
-			identity:                     command,
-			destinationPreferenceChanges: command.DestinationPreferences,
-			sessionDefaults:              command.SessionDefaults,
-			persistSessionDefaults:       command.SessionDefaults != nil && !created,
-		},
+		options,
 	)
 }
 
@@ -772,9 +777,6 @@ func (s *SessionService) EditAndResend(
 ) (*SessionCommandReceipt, error) {
 	if command.ReplaceMessageID == "" {
 		return nil, errors.New("replacement message id is required")
-	}
-	if command.Input.Message == nil {
-		return nil, errors.New("replacement submission requires message input")
 	}
 	return s.Submit(ctx, command)
 }
@@ -1585,24 +1587,6 @@ func (s *SessionService) submit(
 		invocationConfiguration = options.sessionDefaults
 	}
 
-	var preparedSessionDefaults *basesession.SessionConfiguration
-	if options.persistSessionDefaults && options.sessionDefaults != nil {
-		preparedDefaults, prepareErr := s.base.PrepareInvocationConfiguration(
-			ctx,
-			command.SessionID,
-			*options.sessionDefaults,
-		)
-		if prepareErr != nil {
-			return preparationRejectedReceipt(
-				command.Meta,
-				command.SessionID,
-				SessionCommandRejectionOwnerBase,
-				prepareErr,
-			), nil
-		}
-		preparedSessionDefaults = &preparedDefaults
-	}
-
 	messageInput, workflowAttachmentSubmissions, attachmentInputErr := splitWorkflowAttachmentSubmissionInputs(
 		command.Input.Message,
 		command.Input.Attachments,
@@ -1623,6 +1607,32 @@ func (s *SessionService) submit(
 			SessionCommandRejectionOwnerConversation,
 			errors.New("editing a conversation message requires shared message input"),
 		), nil
+	}
+
+	reuseConversationPreparationForSessionDefaults :=
+		options.persistSessionDefaults &&
+			options.sessionDefaults != nil &&
+			command.Configuration == nil &&
+			messageInput != nil
+
+	var preparedSessionDefaults *basesession.SessionConfiguration
+	if options.persistSessionDefaults &&
+		options.sessionDefaults != nil &&
+		!reuseConversationPreparationForSessionDefaults {
+		preparedDefaults, prepareErr := s.base.PrepareInvocationConfiguration(
+			ctx,
+			command.SessionID,
+			*options.sessionDefaults,
+		)
+		if prepareErr != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerBase,
+				prepareErr,
+			), nil
+		}
+		preparedSessionDefaults = &preparedDefaults
 	}
 
 	if command.ResultSource != nil {
@@ -1666,9 +1676,10 @@ func (s *SessionService) submit(
 		messageID := basesession.MessageID(
 			"workflow-message:" + string(command.Meta.ID),
 		)
-		if command.ReplaceMessageID != "" {
-			messageID = command.ReplaceMessageID
-		}
+		// An edit gets a new input identity. The old identity remains only
+		// as the truncation target until Base admits this replacement.
+		// This also distinguishes an old message from an admitted retry of
+		// this submission.
 		prepared, prepareErr := s.base.PrepareConversationInput(
 			ctx,
 			basesession.PrepareConversationInputRequest{
@@ -1703,11 +1714,18 @@ func (s *SessionService) submit(
 		}
 		preparedInput = &prepared
 		effectiveConfiguration = prepared.Defaults
+		if reuseConversationPreparationForSessionDefaults {
+			value := jsonutil.CloneJSONInValue(prepared.Defaults)
+			preparedSessionDefaults = &value
+		}
 		interaction = &workflowsessionRuntime.WorkflowInteraction{
 			Message:      &prepared.Current,
 			Conversation: &prepared.ResultBoundary,
 			History:      history,
 		}
+	} else if preparedSessionDefaults != nil &&
+		command.Configuration == nil {
+		effectiveConfiguration = jsonutil.CloneJSONInValue(*preparedSessionDefaults)
 	} else if invocationConfiguration != nil {
 		preparedConfiguration, prepareErr := s.base.PrepareInvocationConfiguration(
 			ctx,

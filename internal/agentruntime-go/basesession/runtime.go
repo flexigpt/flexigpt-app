@@ -919,6 +919,14 @@ func (r *Runtime) flushEffects(ctx context.Context, effects runtimeEffects) erro
 
 func (r *Runtime) publishEvent(ctx context.Context, event RuntimeEvent) {
 	r.mu.RLock()
+	if event.TurnID != "" {
+		session := r.sessions[event.SessionID]
+		if session == nil || findTurn(session, event.TurnID) == nil {
+			r.mu.RUnlock()
+			return
+		}
+	}
+
 	publisher := r.deps.Events
 	droppedSubscribers := 0
 	for _, subscriber := range r.subscribers {
@@ -1803,6 +1811,12 @@ func normalizeRecoveredTurn(turn *Turn, now time.Time) bool {
 		}
 		if wait.Kind == WaitKindRecovery {
 			requiresRecoveryReview = true
+			if wait.Status == WaitStatusResolving {
+				wait.Status = WaitStatusPending
+				wait.Error = ""
+				wait.UpdatedAt = now
+				changed = true
+			}
 			continue
 		}
 		requiresRecoveryReview = true

@@ -18,10 +18,66 @@ import (
 func (r *Runtime) discardConversationBranchLocked(
 	session *Session,
 	replaceMessageID basesession.MessageID,
-) {
+) bool {
 	if r == nil || session == nil || replaceMessageID == "" {
-		return
+		return false
 	}
+	discarded, changed := discardWorkflowConversationBranch(
+		session,
+		replaceMessageID,
+	)
+	for _, execution := range discarded {
+		r.discardWorkflowExecutionRuntimeStateLocked(
+			session.ID,
+			execution,
+		)
+	}
+	return changed
+}
+
+// StateAfterConversationReplacement applies canonical Base branch deletion
+// to the Workflow extension without starting work or retaining cancellation
+// history. Store and live synchronization use this same pure mutation.
+func StateAfterConversationReplacement(
+	before basesession.Session,
+	after basesession.Session,
+	state State,
+) (State, error) {
+	messageID := basesession.ConversationReplacementMessageID(before, after)
+	if messageID == "" {
+		return state, nil
+	}
+	session, err := SessionFromBase(before, state)
+	if err != nil {
+		return State{}, err
+	}
+	_, changed := discardWorkflowConversationBranch(
+		&session,
+		messageID,
+	)
+	if !changed {
+		return state, nil
+	}
+	session.WorkflowRevision++
+	session.WorkflowUpdatedAt = after.UpdatedAt
+	return StateFromSession(session), nil
+}
+
+func discardWorkflowConversationBranch(
+	session *Session,
+	replaceMessageID basesession.MessageID,
+) ([]Execution, bool) {
+	if session == nil || replaceMessageID == "" {
+		return nil, false
+	}
+
+	beforeSubmissions := len(session.Submissions)
+	beforePublications := len(session.Publications)
+	beforeTimeline := len(session.Timeline)
+	beforeOwnership := len(session.ConversationOwnership)
+	beforeCommands := len(session.WorkflowCommands)
+	beforeForegroundExecutionID := session.ForegroundExecutionID
+	beforeForegroundSubmissionID := session.ForegroundSubmissionID
 
 	discardedMessages, cutoff := workflowConversationBranchCut(
 		session,
@@ -32,33 +88,12 @@ func (r *Runtime) discardConversationBranchLocked(
 		discardedMessages,
 		cutoff,
 	)
-	if len(discardedExecutions) == 0 {
-		r.discardWorkflowBranchSubmissionsLocked(
-			session,
-			discardedExecutions,
-			discardedMessages,
-		)
-		r.discardWorkflowBranchCommandsLocked(
-			session,
-			discardedExecutions,
-			discardedMessages,
-		)
-		return
-	}
 
-	for _, execution := range session.Executions {
-		if _, discard := discardedExecutions[execution.ID]; !discard {
-			continue
-		}
-		r.discardWorkflowExecutionRuntimeStateLocked(
-			session.ID,
-			execution,
-		)
-	}
-
+	discarded := make([]Execution, 0, len(discardedExecutions))
 	nextExecutions := make([]Execution, 0, len(session.Executions))
 	for _, execution := range session.Executions {
 		if _, discard := discardedExecutions[execution.ID]; discard {
+			discarded = append(discarded, execution)
 			continue
 		}
 		nextExecutions = append(nextExecutions, execution)
@@ -93,28 +128,28 @@ func (r *Runtime) discardConversationBranchLocked(
 		}
 	}
 
-	r.discardWorkflowBranchSubmissionsLocked(
+	discardWorkflowBranchSubmissionsLocked(
 		session,
 		discardedExecutions,
 		discardedMessages,
 	)
-	r.discardWorkflowBranchPublicationsLocked(
+	discardWorkflowBranchPublicationsLocked(
 		session,
 		discardedExecutions,
 	)
-	r.discardWorkflowBranchTimelineLocked(
+	discardWorkflowBranchTimelineLocked(
 		session,
 		discardedExecutions,
 	)
-	r.discardWorkflowBranchOwnershipLocked(
+	discardWorkflowBranchOwnershipLocked(
 		session,
 		discardedExecutions,
 	)
-	r.discardWorkflowBranchTriggerOccurrencesLocked(
+	discardWorkflowBranchTriggerOccurrencesLocked(
 		session,
 		discardedExecutions,
 	)
-	r.discardWorkflowBranchCommandsLocked(
+	discardWorkflowBranchCommandsLocked(
 		session,
 		discardedExecutions,
 		discardedMessages,
@@ -134,6 +169,16 @@ func (r *Runtime) discardConversationBranchLocked(
 		) == nil {
 		session.ForegroundSubmissionID = ""
 	}
+
+	changed := len(discarded) != 0 ||
+		len(session.Submissions) != beforeSubmissions ||
+		len(session.Publications) != beforePublications ||
+		len(session.Timeline) != beforeTimeline ||
+		len(session.ConversationOwnership) != beforeOwnership ||
+		len(session.WorkflowCommands) != beforeCommands ||
+		session.ForegroundExecutionID != beforeForegroundExecutionID ||
+		session.ForegroundSubmissionID != beforeForegroundSubmissionID
+	return discarded, changed
 }
 
 func workflowConversationBranchCut(
@@ -177,18 +222,17 @@ func workflowBranchExecutionIDs(
 	}
 
 	for _, execution := range session.Executions {
-		_, inputDiscarded := func() (struct{}, bool) {
-			if execution.Origin == nil {
-				return struct{}{}, false
-			}
-			return struct{}{}, containsDiscardedMessage(
+		if execution.Origin != nil &&
+			execution.Origin.InputMessageID != "" {
+			if containsDiscardedMessage(
 				discardedMessages,
 				execution.Origin.InputMessageID,
-			)
-		}()
-		if inputDiscarded ||
-			(!cutoff.IsZero() &&
-				!execution.CreatedAt.Before(cutoff)) {
+			) {
+				output[execution.ID] = struct{}{}
+			}
+			continue
+		}
+		if !cutoff.IsZero() && !execution.CreatedAt.Before(cutoff) {
 			output[execution.ID] = struct{}{}
 		}
 	}
@@ -196,13 +240,6 @@ func workflowBranchExecutionIDs(
 	for changed := true; changed; {
 		changed = false
 		for _, execution := range session.Executions {
-			if _, selected := output[execution.ID]; selected &&
-				execution.ParentExecutionID != "" {
-				if _, parentSelected := output[execution.ParentExecutionID]; !parentSelected {
-					output[execution.ParentExecutionID] = struct{}{}
-					changed = true
-				}
-			}
 			if execution.ParentExecutionID == "" {
 				continue
 			}
@@ -287,7 +324,7 @@ func (r *Runtime) forgetExecutionBaseTurnDispatchesLocked(
 	}
 }
 
-func (r *Runtime) discardWorkflowBranchSubmissionsLocked(
+func discardWorkflowBranchSubmissionsLocked(
 	session *Session,
 	executions map[ExecutionID]struct{},
 	messages map[basesession.MessageID]struct{},
@@ -331,7 +368,7 @@ func workflowSubmissionBelongsToDiscardedBranch(
 	return false
 }
 
-func (r *Runtime) discardWorkflowBranchPublicationsLocked(
+func discardWorkflowBranchPublicationsLocked(
 	session *Session,
 	executions map[ExecutionID]struct{},
 ) {
@@ -347,7 +384,7 @@ func (r *Runtime) discardWorkflowBranchPublicationsLocked(
 	)
 }
 
-func (r *Runtime) discardWorkflowBranchTimelineLocked(
+func discardWorkflowBranchTimelineLocked(
 	session *Session,
 	executions map[ExecutionID]struct{},
 ) {
@@ -363,7 +400,7 @@ func (r *Runtime) discardWorkflowBranchTimelineLocked(
 	)
 }
 
-func (r *Runtime) discardWorkflowBranchOwnershipLocked(
+func discardWorkflowBranchOwnershipLocked(
 	session *Session,
 	executions map[ExecutionID]struct{},
 ) {
@@ -386,7 +423,7 @@ func (r *Runtime) discardWorkflowBranchOwnershipLocked(
 	)
 }
 
-func (r *Runtime) discardWorkflowBranchTriggerOccurrencesLocked(
+func discardWorkflowBranchTriggerOccurrencesLocked(
 	session *Session,
 	executions map[ExecutionID]struct{},
 ) {
@@ -420,7 +457,7 @@ func (r *Runtime) discardWorkflowBranchTriggerOccurrencesLocked(
 	}
 }
 
-func (r *Runtime) discardWorkflowBranchCommandsLocked(
+func discardWorkflowBranchCommandsLocked(
 	session *Session,
 	executions map[ExecutionID]struct{},
 	messages map[basesession.MessageID]struct{},

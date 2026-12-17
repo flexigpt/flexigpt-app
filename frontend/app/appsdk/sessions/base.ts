@@ -279,6 +279,7 @@ export interface SessionConfiguration {
 	skills?: ArtifactOverride[];
 	activeSkills?: ActiveSkillOverride[];
 	mcp?: MCPServerOverride[];
+	collectionPolicies?: SessionCollectionPolicies;
 	history?: SessionHistorySelection;
 	metadata?: SessionOpaqueJSON;
 }

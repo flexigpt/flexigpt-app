@@ -364,16 +364,6 @@ func (s *Store) writeAttachmentRecord(
 	if record.SchemaVersion != basesession.SchemaVersion {
 		return fmt.Errorf("%w: attachment record schema is invalid", ErrInvalidDocument)
 	}
-	if err := record.Owner.Validate(); err != nil {
-		return err
-	}
-	if err := record.Handle.Validate(); err != nil {
-		return err
-	}
-	if err := record.Snapshot.Validate(); err != nil {
-		return err
-	}
-
 	locator, err := attachmentLocatorFromAttachmentID(record.Handle.AttachmentID)
 	if err != nil {
 		return err

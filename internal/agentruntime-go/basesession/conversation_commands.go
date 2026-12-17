@@ -11,7 +11,8 @@ import (
 )
 
 // ConversationBoundary identifies an exact foreground conversation state.
-// Epoch changes when history is replaced. Revision also changes on append.
+// Epoch changes when history is replaced. Revision is local to that epoch
+// and changes when messages or their provider projection change.
 type ConversationBoundary struct {
 	Revision  Revision  `json:"revision"`
 	Epoch     Revision  `json:"epoch"`
@@ -110,18 +111,16 @@ func HistoryForPreparedConversationInput(
 			"prepared conversation input belongs to another session",
 		)
 	}
-	if err := requireConversationBoundary(&session, input.Boundary); err != nil {
+	if err := requireConversationInputBoundary(
+		&session,
+		input.Boundary,
+		input.ReplaceMessageID,
+	); err != nil {
 		return nil, err
 	}
 
 	beforeCurrent := session.Conversation.Messages
 	if input.ReplaceMessageID != "" {
-		if input.Current.ID != input.ReplaceMessageID {
-			return nil, errors.New(
-				"replacement conversation input must retain the replaced message identity",
-			)
-		}
-
 		index := conversationMessageIndex(
 			beforeCurrent,
 			input.ReplaceMessageID,
@@ -163,6 +162,29 @@ func requireConversationBoundary(
 	return nil
 }
 
+// Replacement discards suffix appends and streaming changes. Only another
+// replacement invalidates the branch that this input was prepared against.
+func requireConversationInputBoundary(
+	session *Session,
+	expected ConversationBoundary,
+	replaceMessageID MessageID,
+) error {
+	if replaceMessageID == "" {
+		return requireConversationBoundary(session, expected)
+	}
+	if session == nil {
+		return ErrSessionNotFound
+	}
+	if session.Conversation.Epoch != expected.Epoch {
+		return fmt.Errorf(
+			"conversation branch changed: expected epoch %d, current %d",
+			expected.Epoch,
+			session.Conversation.Epoch,
+		)
+	}
+	return nil
+}
+
 // preparedConversationInputResultBoundary is the exact shared-conversation
 // boundary after BaseSession admits a prepared user message. WorkflowSession
 // uses this transferred fact for later foreground Base Turn admission.
@@ -172,8 +194,8 @@ func preparedConversationInputResultBoundary(
 	result := input.Boundary
 	result.Revision++
 	if input.ReplaceMessageID != "" {
-		result.Revision++
 		result.Epoch++
+		result.Revision = 1
 	}
 	result.MessageID = input.Current.ID
 	return result
@@ -219,18 +241,14 @@ func (r *Runtime) PrepareConversationInput(
 		)
 	}
 	if request.Boundary != nil {
-		if err := requireConversationBoundary(session, *request.Boundary); err != nil {
+		if err := requireConversationInputBoundary(
+			session,
+			*request.Boundary,
+			request.ReplaceMessageID,
+		); err != nil {
 			r.mu.RUnlock()
 			return PreparedConversationInput{}, err
 		}
-	}
-
-	if request.ReplaceMessageID != "" &&
-		request.MessageID != request.ReplaceMessageID {
-		r.mu.RUnlock()
-		return PreparedConversationInput{}, errors.New(
-			"replacement conversation input must retain the replaced message identity",
-		)
 	}
 
 	boundary := ConversationBoundaryForSession(*session)
@@ -242,6 +260,7 @@ func (r *Runtime) PrepareConversationInput(
 		defaults = *request.InvocationConfiguration
 	}
 	createdAt := r.now()
+	var retainedToolResults []ToolResult
 	if request.ReplaceMessageID != "" {
 		index := conversationMessageIndex(
 			session.Conversation.Messages,
@@ -254,11 +273,9 @@ func (r *Runtime) PrepareConversationInput(
 				"replacement must identify a user conversation message",
 			)
 		}
-
-		replaced := session.Conversation.Messages[index]
-		if !replaced.CreatedAt.IsZero() {
-			createdAt = replaced.CreatedAt
-		}
+		retainedToolResults = jsonutil.CloneJSONInValue(
+			session.Conversation.Messages[index].ToolResults,
+		)
 	}
 	r.mu.RUnlock()
 
@@ -282,7 +299,10 @@ func (r *Runtime) PrepareConversationInput(
 	if err != nil {
 		return PreparedConversationInput{}, err
 	}
-	current := conversationMessageForUserInput(prepared.Input, nil)
+	current := conversationMessageForUserInput(
+		prepared.Input,
+		retainedToolResults,
+	)
 	current.InputOwner = &owner
 	if err := ValidateConversationMessage(current); err != nil {
 		return PreparedConversationInput{}, err
@@ -325,7 +345,11 @@ func (r *Runtime) AdmitConversationInput(
 					"prepared conversation result boundary is invalid",
 				)
 			}
-			if err := requireConversationBoundary(session, prepared.Boundary); err != nil {
+			if err := requireConversationInputBoundary(
+				session,
+				prepared.Boundary,
+				prepared.ReplaceMessageID,
+			); err != nil {
 				return CommandReceipt{}, err
 			}
 			owner := normalizedTurnOwner(prepared.Owner)
@@ -362,11 +386,6 @@ func (r *Runtime) AdmitConversationInput(
 
 			replaceIndex := -1
 			if prepared.ReplaceMessageID != "" {
-				if current.ID != prepared.ReplaceMessageID {
-					return CommandReceipt{}, errors.New(
-						"replacement conversation input must retain the replaced message identity",
-					)
-				}
 				replaceIndex = conversationMessageIndex(
 					session.Conversation.Messages,
 					prepared.ReplaceMessageID,
@@ -385,7 +404,8 @@ func (r *Runtime) AdmitConversationInput(
 					"conversation message identity already exists",
 				)
 			}
-			if len(current.ToolResults) != 0 {
+			if prepared.ReplaceMessageID == "" &&
+				len(current.ToolResults) != 0 {
 				return CommandReceipt{}, errors.New(
 					"replacement conversation input cannot retain Tool results",
 				)
@@ -645,7 +665,7 @@ func replaceConversationSuffixLocked(
 		session.Conversation.Messages[:index]...,
 	)
 	session.Conversation.Epoch++
-	session.Conversation.Revision++
+	session.Conversation.Revision = 0
 }
 
 func conversationMessageHasInput(message ConversationMessage) bool {

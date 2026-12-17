@@ -576,7 +576,6 @@ func (r *Runtime) StartTurn(
 		sessionValue,
 		command.Meta.ID,
 		initial,
-		prepared.Input,
 		turnDefaults,
 		command.Limits,
 		&effects,
@@ -674,8 +673,6 @@ func (r *Runtime) UpdateContinuationInput(
 	if command.Input.Defaults != nil {
 		effectiveDefaults = jsonutil.CloneJSONInValue(*command.Input.Defaults)
 	}
-	sessionRevisionBeforePreparation := sessionValue.Revision
-	turnRevisionBeforePreparation := turn.Revision
 	continuationRevisionBeforePreparation := turn.Continuation.Revision
 	plannedMessageID := turn.Continuation.MessageID
 	plannedMessageCreatedAt := turn.Continuation.MessageCreatedAt
@@ -721,8 +718,8 @@ func (r *Runtime) UpdateContinuationInput(
 		r.mu.Unlock()
 		return commandReceiptResult(receipt)
 	}
-	if sessionValue.Revision != sessionRevisionBeforePreparation ||
-		turn.Revision != turnRevisionBeforePreparation ||
+	if turn.State.Terminal() ||
+		turn.Controls.CancellationRequested ||
 		turn.Continuation.Revision != continuationRevisionBeforePreparation {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
@@ -1793,6 +1790,7 @@ func (r *Runtime) EditAndResend(
 ) (*CommandReceipt, error) {
 	type preparationSnapshot struct {
 		ready             bool
+		replaceIndex      int
 		conversationEpoch Revision
 		defaults          SessionConfiguration
 		persistConf       bool
@@ -1802,19 +1800,43 @@ func (r *Runtime) EditAndResend(
 		messageID         MessageID
 		messageCreatedAt  time.Time
 		input             UserInput
+		toolResults       []ToolResult
 	}
 
 	snapshot := preparationSnapshot{}
 
-	r.mu.RLock()
+	r.mu.Lock()
 	if r.closed {
-		r.mu.RUnlock()
+		r.mu.Unlock()
 		return nil, ErrRuntimeClosed
 	}
 
+	previous, duplicate, fingerprint, err := r.beginCommandLocked(
+		command.Meta,
+		command,
+	)
+	if err != nil {
+		r.mu.Unlock()
+		return nil, err
+	}
+	if duplicate {
+		r.mu.Unlock()
+		return r.duplicateCommandResult(ctx, previous)
+	}
+
 	sessionValue := r.sessions[command.SessionID]
+	if sessionValue != nil && !hasUserInput(command.Input) {
+		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
+			CommandID:       command.Meta.ID,
+			SessionID:       command.SessionID,
+			SessionRevision: sessionValue.Revision,
+			Message:         "turn input must contain text, attachments, or MCP App context",
+		})
+		r.mu.Unlock()
+		return &receipt, nil
+	}
+
 	if sessionValue != nil &&
-		hasUserInput(command.Input) &&
 		expectedEditSessionRevisionMessage(
 			sessionValue,
 			command.Meta.ExpectedSessionRevision,
@@ -1829,8 +1851,8 @@ func (r *Runtime) EditAndResend(
 		}
 		if index >= 0 &&
 			sessionValue.Conversation.Messages[index].Role == MessageRoleUser {
-			replaced := sessionValue.Conversation.Messages[index]
 			snapshot.ready = true
+			snapshot.replaceIndex = index
 			snapshot.conversationEpoch = sessionValue.Conversation.Epoch
 			snapshot.defaults = jsonutil.CloneJSONInValue(sessionValue.Defaults)
 			snapshot.messages = cloneConversationMessages(sessionValue.Conversation.Messages[:index])
@@ -1839,11 +1861,11 @@ func (r *Runtime) EditAndResend(
 				snapshot.turnID = TurnID(r.newID())
 			}
 			snapshot.operationID = ModelOperationID(r.newID())
-			snapshot.messageID = replaced.ID
-			snapshot.messageCreatedAt = replaced.CreatedAt
-			if snapshot.messageCreatedAt.IsZero() {
-				snapshot.messageCreatedAt = r.now()
-			}
+			snapshot.messageID = MessageID(r.newID())
+			snapshot.messageCreatedAt = r.now()
+			snapshot.toolResults = jsonutil.CloneJSONInValue(
+				sessionValue.Conversation.Messages[index].ToolResults,
+			)
 			snapshot.input = command.Input
 			snapshot.input.MessageID = snapshot.messageID
 			snapshot.input.MessageCreatedAt = snapshot.messageCreatedAt
@@ -1853,7 +1875,7 @@ func (r *Runtime) EditAndResend(
 			}
 		}
 	}
-	r.mu.RUnlock()
+	r.mu.Unlock()
 
 	var (
 		prepared       PreparedSubmission
@@ -1879,25 +1901,16 @@ func (r *Runtime) EditAndResend(
 				prepared.Defaults,
 				snapshot.messages,
 				prepared.Input,
-				nil,
+				snapshot.toolResults,
 			)
 		}
 	}
 
 	r.mu.Lock()
 	if r.closed {
+		delete(r.commandReservations, command.Meta.ID)
 		r.mu.Unlock()
 		return nil, ErrRuntimeClosed
-	}
-
-	previous, duplicate, fingerprint, err := r.beginCommandLocked(command.Meta, command)
-	if err != nil {
-		r.mu.Unlock()
-		return nil, err
-	}
-	if duplicate {
-		r.mu.Unlock()
-		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue = r.sessions[command.SessionID]
@@ -1924,44 +1937,6 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if !hasUserInput(command.Input) {
-		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
-			CommandID:       command.Meta.ID,
-			SessionID:       command.SessionID,
-			SessionRevision: sessionValue.Revision,
-			Message:         "turn input must contain text, attachments, or MCP App context",
-		})
-		r.mu.Unlock()
-		return &receipt, nil
-	}
-
-	index := -1
-	for i, message := range sessionValue.Conversation.Messages {
-		if message.ID == command.ReplaceMessageID {
-			index = i
-			break
-		}
-	}
-	if index < 0 {
-		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
-			CommandID:       command.Meta.ID,
-			SessionID:       command.SessionID,
-			SessionRevision: sessionValue.Revision,
-			Message:         "replacement message was not found",
-		})
-		r.mu.Unlock()
-		return &receipt, nil
-	}
-	if sessionValue.Conversation.Messages[index].Role != MessageRoleUser {
-		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
-			CommandID:       command.Meta.ID,
-			SessionID:       command.SessionID,
-			SessionRevision: sessionValue.Revision,
-			Message:         "only a user conversation message can be replaced",
-		})
-		r.mu.Unlock()
-		return &receipt, nil
-	}
 	if !snapshot.ready ||
 		sessionValue.Conversation.Epoch != snapshot.conversationEpoch {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
@@ -1973,6 +1948,8 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
+	index := snapshot.replaceIndex
+
 	if preparationErr != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:          command.Meta.ID,
@@ -2007,7 +1984,6 @@ func (r *Runtime) EditAndResend(
 		sessionValue,
 		command.Meta.ID,
 		initial,
-		prepared.Input,
 		turnDefaults,
 		command.Limits,
 		&effects,
@@ -2176,16 +2152,10 @@ func (r *Runtime) startTurnLocked(
 	sessionValue *Session,
 	commandID CommandID,
 	initial initialModelOperation,
-	input UserInput,
 	defaults *SessionConfiguration,
 	limits *TurnLimits,
 	effects *runtimeEffects,
 ) (CommandReceipt, error) {
-	if !hasUserInput(input) && len(initial.Current.ToolResults) == 0 {
-		return CommandReceipt{}, errors.New(
-			"turn input must contain text, attachments, tool results, or MCP App context",
-		)
-	}
 	normalizedLimits, err := normalizeTurnLimits(limits)
 	if err != nil {
 		return CommandReceipt{}, err
@@ -2199,7 +2169,7 @@ func (r *Runtime) startTurnLocked(
 	previousSession := CloneSession(*sessionValue)
 	previousEffects := *effects
 
-	turnDefaults := jsonutil.CloneJSONInValue(sessionValue.Defaults)
+	turnDefaults := jsonutil.CloneJSONInValue(initial.Defaults)
 	if defaults != nil {
 		turnDefaults = jsonutil.CloneJSONInValue(*defaults)
 		sessionValue.Defaults = jsonutil.CloneJSONInValue(*defaults)
@@ -2525,6 +2495,15 @@ func (r *Runtime) beginContinuationModelLocked(
 		*effects = previousEffects
 		_ = findTurn(sessionValue, turnID)
 		return runtimeWork{}, err
+	}
+
+	if operationDefaults != nil {
+		turn.Defaults = jsonutil.CloneJSONInValue(*operationDefaults)
+	}
+	turn.Continuation = Continuation{
+		Revision:         turn.Continuation.Revision,
+		ConsumedRevision: turn.Continuation.ConsumedRevision,
+		UpdatedAt:        turn.Continuation.UpdatedAt,
 	}
 
 	for callIndex := range turn.ToolCalls {

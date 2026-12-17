@@ -314,17 +314,25 @@ func inspectLocalToolBatch(
 		return progress
 	}
 
-	if callID, automatic := firstPendingToolCall(batch); callID != "" {
-		if automatic &&
-			!automationHoldApplies(
-				view.Controls.AutomaticTools,
-				operationID,
-			) {
+	hasPending := false
+	automaticHeld := automationHoldApplies(
+		view.Controls.AutomaticTools,
+		operationID,
+	)
+	for _, call := range batch {
+		if call.State != ToolCallStatePending &&
+			call.State != ToolCallStateReady {
+			continue
+		}
+		hasPending = true
+		if call.Automatic && !automaticHeld {
 			progress.Action = localToolBatchActionExecute
-			progress.ToolCall = callID
+			progress.ToolCall = call.ID
 			progress.Automatic = true
 			return progress
 		}
+	}
+	if hasPending {
 		progress.Action = localToolBatchActionWaiting
 		return progress
 	}
@@ -421,19 +429,6 @@ func firstRequestedOutstandingID(
 		}
 	}
 	return ""
-}
-
-func firstPendingToolCall(
-	calls []DriverToolCallView,
-) (ToolCallID, bool) {
-	for _, call := range calls {
-		if call.State != ToolCallStatePending &&
-			call.State != ToolCallStateReady {
-			continue
-		}
-		return call.ID, call.Automatic
-	}
-	return "", false
 }
 
 func hasUnresolved(calls []DriverToolCallView) bool {

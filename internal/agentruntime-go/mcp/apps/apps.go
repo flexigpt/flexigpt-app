@@ -41,11 +41,10 @@ func ToolVisibleToModel(info *mcpServer.MCPToolAppInfo) bool {
 	return false
 }
 
-// ToolRequiresAppScope reports whether the server declared MCP Apps metadata
-// for this Tool. Such Tools require an App instance and view authorization.
-// They are not direct user or automation Tool targets.
+// ToolRequiresAppScope identifies App-only Tools. A model-visible Tool can
+// create an App and does not require an existing App instance.
 func ToolRequiresAppScope(info *mcpServer.MCPToolAppInfo) bool {
-	return info != nil
+	return info != nil && !ToolVisibleToModel(info)
 }
 
 // ValidateAppToolInvocation is the Artifact-backed MCP App

@@ -223,6 +223,8 @@ type SessionConfiguration struct {
 	ActiveSkills []ActiveSkillOverride `json:"activeSkills,omitempty"`
 	MCP          []MCPServerOverride   `json:"mcp,omitempty"`
 
+	CollectionPolicies SessionCollectionPolicies `json:"collectionPolicies,omitzero"`
+
 	History  HistorySelection        `json:"history,omitzero"`
 	Metadata jsonutil.CanonicalValue `json:"metadata,omitempty"`
 }

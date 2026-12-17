@@ -3218,9 +3218,8 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 		}
 	}()
 
-	// Build and validate a durable candidate first. A failed checkpoint must
-	// not mutate the workflow event sequence, otherwise a retry publishes a
-	// gap in the workflow event stream.
+	// Store owns durable aggregate validation. Runtime keeps only the
+	// interpreter-specific state check below.
 	snapshot := jsonutil.CloneJSONInValue(*session)
 	commandIDs := workflowPendingCommandIDs(snapshot.WorkflowCommands)
 	markWorkflowCommandReceipts(
@@ -3230,9 +3229,6 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	)
 	snapshot.WorkflowEventSequence++
 
-	if err := snapshot.Validate(); err != nil {
-		return err
-	}
 	for _, execution := range snapshot.Executions {
 		for _, frame := range execution.ProgramFrames {
 			interpreter := r.interpreterLocked(frame.Program)

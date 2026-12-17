@@ -450,7 +450,6 @@ func ApplyPreparedContributionPlan(
 					Owner:   value.Owner,
 				},
 			)
-			return
 		}
 		if value.Enabled {
 			defaults.Skills = append(defaults.Skills, selection)

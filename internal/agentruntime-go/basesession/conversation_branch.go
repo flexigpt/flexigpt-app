@@ -2,6 +2,26 @@ package basesession
 
 import "time"
 
+// ConversationReplacementMessageID identifies the old truncation target.
+// Message identities before that target are unchanged by replacement.
+func ConversationReplacementMessageID(before, after Session) MessageID {
+	if after.Conversation.Epoch <= before.Conversation.Epoch {
+		return ""
+	}
+	for index, message := range before.Conversation.Messages {
+		if index >= len(after.Conversation.Messages) ||
+			after.Conversation.Messages[index].ID != message.ID {
+			return message.ID
+		}
+		if after.Conversation.Messages[index].ModelOperationID !=
+			message.ModelOperationID ||
+			after.Conversation.Messages[index].Text != message.Text {
+			return message.ID
+		}
+	}
+	return ""
+}
+
 // discardConversationBranchTurnsLocked removes durable Turn state that belongs
 // to the branch starting at the edited message. It cancels private execution
 // contexts first. Late model, tool, and wait callbacks then find no Turn and
@@ -21,6 +41,20 @@ func (r *Runtime) discardConversationBranchTurnsLocked(
 	kept := make([]Turn, 0, len(sessionValue.Turns))
 	for index := range sessionValue.Turns {
 		turn := sessionValue.Turns[index]
+		if turn.ID != preserve {
+			for operationIndex, operation := range turn.ModelOperations {
+				if _, discard := discardedMessages[operation.Current.ID]; !discard {
+					continue
+				}
+				if operationIndex > 0 {
+					r.discardTurnRuntimeStateLocked(&turn, effects)
+					turn = conversationTurnPrefix(turn, operationIndex)
+					kept = append(kept, turn)
+					goto nextTurn
+				}
+				break
+			}
+		}
 		if turn.ID == preserve ||
 			!turnBelongsToDiscardedConversationBranch(
 				turn,
@@ -34,6 +68,7 @@ func (r *Runtime) discardConversationBranchTurnsLocked(
 		discardedTurns[turn.ID] = struct{}{}
 		r.discardTurnRuntimeStateLocked(&turn, effects)
 		delete(r.turnToSession, turn.ID)
+	nextTurn:
 	}
 	sessionValue.Turns = kept
 
@@ -42,6 +77,68 @@ func (r *Runtime) discardConversationBranchTurnsLocked(
 		discardedTurns,
 		discardedMessages,
 	)
+}
+
+func conversationTurnPrefix(turn Turn, operationCount int) Turn {
+	turn.ModelOperations = turn.ModelOperations[:operationCount]
+	operations := make(map[ModelOperationID]struct{}, operationCount)
+	for _, operation := range turn.ModelOperations {
+		operations[operation.ID] = struct{}{}
+	}
+
+	calls := make([]ToolCall, 0, len(turn.ToolCalls))
+	attempts := 0
+	for _, call := range turn.ToolCalls {
+		if _, keep := operations[call.OriginOperationID]; !keep {
+			continue
+		}
+		if _, keep := operations[call.ConsumedByOperationID]; !keep {
+			call.ConsumedByOperationID = ""
+		}
+		call.Authorization = nil
+		call.WaitID = ""
+		attempts += len(call.Attempts)
+		calls = append(calls, call)
+	}
+	turn.ToolCalls = calls
+
+	waits := make([]Wait, 0, len(turn.Waits))
+	for _, wait := range turn.Waits {
+		if _, keep := operations[wait.OperationID]; keep &&
+			wait.Status != WaitStatusPending &&
+			wait.Status != WaitStatusResolving {
+			waits = append(waits, wait)
+		}
+	}
+	turn.Waits = waits
+
+	apps := make([]AppInstance, 0, len(turn.Apps))
+	for _, app := range turn.Apps {
+		if _, keep := operations[app.OriginOperationID]; keep {
+			apps = append(apps, app)
+		}
+	}
+	turn.Apps = apps
+
+	latest := turn.ModelOperations[operationCount-1]
+	turn.Defaults = latest.Defaults
+	turn.SkillState = SkillSessionState{
+		Generation: 1,
+		Enabled:    latest.Preparation.EffectiveSkills,
+		Active:     latest.Preparation.ActiveSkills,
+	}
+	turn.Controls = AutomationControls{}
+	turn.Continuation = Continuation{}
+	turn.RequestedToolCallIDs = nil
+	turn.ContinuationRequested = false
+	turn.ActiveModelOperationID = ""
+	turn.Usage = TurnUsage{
+		ModelOperations: operationCount,
+		ToolAttempts:    attempts,
+	}
+	turn.State = TurnStateCompleted
+	turn.Outcome = &TurnOutcome{Kind: TurnOutcomeCompleted}
+	return turn
 }
 
 func conversationMessageIDSet(
@@ -66,6 +163,15 @@ func turnBelongsToDiscardedConversationBranch(
 			return true
 		}
 	}
+	if turnUsesIsolatedTranscript(&turn) {
+		for _, operation := range turn.ModelOperations {
+			for _, message := range operation.History {
+				if _, found := discardedMessages[message.ID]; found {
+					return true
+				}
+			}
+		}
+	}
 	if _, found := discardedMessages[turn.Continuation.MessageID]; found {
 		return true
 	}
@@ -73,6 +179,11 @@ func turnBelongsToDiscardedConversationBranch(
 		if _, found := discardedMessages[message.ID]; found {
 			return true
 		}
+	}
+
+	// Exact current-message identities take precedence over timestamps.
+	if len(turn.ModelOperations) != 0 {
+		return false
 	}
 
 	if !discardedAfter.IsZero() &&
@@ -128,12 +239,24 @@ func (r *Runtime) discardBaseBranchCommandRecordsLocked(
 		return
 	}
 
+	operations := make(map[ModelOperationID]struct{})
+	for _, turn := range sessionValue.Turns {
+		for _, operation := range turn.ModelOperations {
+			operations[operation.ID] = struct{}{}
+		}
+	}
+
 	keepRecord := func(record CommandRecord) bool {
 		if _, found := discardedTurns[record.Receipt.TurnID]; found {
 			return false
 		}
 		for _, messageID := range record.Receipt.MessageIDs {
 			if _, found := discardedMessages[messageID]; found {
+				return false
+			}
+		}
+		for _, operationID := range record.Receipt.OperationIDs {
+			if _, retained := operations[operationID]; !retained {
 				return false
 			}
 		}

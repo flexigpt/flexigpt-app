@@ -247,7 +247,8 @@ export interface Conversation {
 
 /**
  * ConversationBoundary identifies an exact foreground conversation state.
- * Epoch changes when history is replaced. Revision also changes on append.
+ * Epoch changes when history is replaced. Revision is local to that epoch
+ * and changes when messages or their provider projection change.
  */
 export interface ConversationBoundary {
     "revision": Revision;
@@ -1101,6 +1102,7 @@ export interface SessionConfiguration {
     "skills"?: ArtifactOverride[] | null;
     "activeSkills"?: ActiveSkillOverride[] | null;
     "mcp"?: MCPServerOverride[] | null;
+    "collectionPolicies"?: SessionCollectionPolicies;
     "history"?: HistorySelection;
     "metadata"?: jsonutil$0.CanonicalValue;
 }
