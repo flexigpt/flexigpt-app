@@ -1,8 +1,10 @@
-import { mapWithConcurrency } from '@/lib/async_utils';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import * as workflowSessionRuntime from '@/apis/sessions/workflowsession_runtime';
 
+import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
+import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
+import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -90,10 +92,7 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { IAgentManagementAPI } from '@/managementsdk/agents/agent_management_interface';
-import type { IMCPManagementAPI } from '@/managementsdk/mcps/mcp_management_interface';
-import type { IModelManagementAPI } from '@/managementsdk/models/model_management_interface';
-import type { IToolManagementAPI } from '@/managementsdk/tools/tool_management_interface';
+import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
 import {
 	UIWorkflowExecutionObservationKind,
@@ -205,18 +204,13 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
 	private readonly observedTurnReads = new Map<string, Promise<UnifiedTurnSnapshot>>();
 	private readonly sessionReads = new Map<SessionID, Promise<UnifiedSessionReadResult>>();
-	private readonly agents: IAgentManagementAPI;
-	private readonly mcps: IMCPManagementAPI;
-	private readonly models: IModelManagementAPI;
-	private readonly tools: IToolManagementAPI;
+	private readonly agents: IAgentAppAPI;
+	private readonly mcps: IMCPAppAPI;
+	private readonly models: IModelAppAPI;
+	private readonly tools: IToolAppAPI;
 	private runtimeEventUnsubscribe: (() => void) | undefined;
 
-	constructor(
-		agents: IAgentManagementAPI,
-		mcps: IMCPManagementAPI,
-		models: IModelManagementAPI,
-		tools: IToolManagementAPI
-	) {
+	constructor(agents: IAgentAppAPI, mcps: IMCPAppAPI, models: IModelAppAPI, tools: IToolAppAPI) {
 		this.agents = agents;
 		this.mcps = mcps;
 		this.models = models;
@@ -235,20 +229,22 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		}
 
 		const read = (async (): Promise<SessionArtifactSelection[]> => {
-			const [agents, models, mcpServers, toolPlugins, workflows] = await Promise.all([
-				this.agents.listAgentsForManagement(),
-				this.models.listModels(),
-				this.mcps.listMCPServersForManagement(),
-				this.tools.listToolPlugins(),
+			const [agents, models, mcpDeclarations, tools, workflows] = await Promise.all([
+				this.agents.listAgentCatalogOptions(),
+				this.models.getCatalog().catch(() => ({ options: [] })),
+				this.mcps.listComposerMCPDeclarations(),
+				this.tools.listComposerSelectableTools(),
 				this.listWorkflowOptions(),
 			]);
 
-			const tools = await mapWithConcurrency(toolPlugins, 4, plugin => this.tools.listPluginTools(plugin.ref));
-			const candidates = [
-				...agents.map(agent => agent.ref),
-				...models.map(model => model.ref),
-				...mcpServers.map(server => server.ref),
-				...tools.flat().map(tool => tool.ref),
+			const candidates: SessionArtifactSelection[] = [
+				...agents.map(option => option.ref),
+				...models.options.flatMap(option => (option.model ? [option.model] : [])),
+				...mcpDeclarations.flatMap(declaration => declaration.servers.map(server => server.ref)),
+				...tools.map(entry => ({
+					rootID: entry.toolDefinition.artifact.rootID,
+					artifactID: entry.toolDefinition.artifact.id,
+				})),
 				...workflows.map(workflow => workflow.workflow),
 			];
 			const unique = new Map<string, SessionArtifactSelection>();

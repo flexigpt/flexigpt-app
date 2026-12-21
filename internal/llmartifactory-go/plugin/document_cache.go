@@ -9,7 +9,7 @@ import (
 
 const (
 	documentCacheEntries    = 256
-	documentCacheInputBytes = 8 << 20
+	documentCacheInputBytes = 16 << 20
 	documentCacheEntryCost  = 256
 )
 

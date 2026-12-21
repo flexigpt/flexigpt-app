@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-const MaxCanonicalValueBytes = 2 << 20
+const MaxCanonicalValueBytes = 16 << 20
 
 // CanonicalValue is a bounded canonical JSON value for actual arbitrary-JSON
 // boundaries. Typed domain models must not use it as their primary model.

@@ -18,8 +18,8 @@ const (
 
 	MaxLabels              = 64
 	MaxLabelValueBytes     = 256
-	MaxConfigBytes         = 1 << 20
-	MaxLocalDataBytes      = 1 << 20
+	MaxConfigBytes         = 4 << 20
+	MaxLocalDataBytes      = 4 << 20
 	MaxDefinitionBodyBytes = 4 << 20
 	MaxDefinitionBytes     = 16 << 20
 

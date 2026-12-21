@@ -27,7 +27,7 @@ const (
 	workflowChildCallWorkPrefix  = "workflow-child-call"
 	workflowChildCallIDSeparator = ":"
 
-	maxWorkflowProgramJSONBytes = 2 << 20
+	maxWorkflowProgramJSONBytes = 32 << 20
 
 	workflowCELMessagesVariable = "messages"
 )

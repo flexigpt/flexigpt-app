@@ -70,14 +70,47 @@ function jsonPointerSegments(pointer: string): string[] {
 				.map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
 }
 
+export function escapeJSONPointerSegment(segment: string): string {
+	return segment.replaceAll('~', '~0').replaceAll('/', '~1');
+}
+
+export function jsonPointerTokens(pointer: string): string[] | undefined {
+	if (pointer === '') {
+		return [];
+	}
+	if (!pointer.startsWith('/')) {
+		return undefined;
+	}
+	return pointer
+		.slice(1)
+		.split('/')
+		.map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+}
+
 export function jsonPointerValue(value: unknown, pointer: string): unknown {
+	const tokens = jsonPointerTokens(pointer);
+	if (!tokens) {
+		return undefined;
+	}
+
 	let current = value;
 
-	for (const segment of jsonPointerSegments(pointer)) {
-		if (!isJSONObject(current) || !Object.hasOwn(current, segment)) {
+	for (const token of tokens) {
+		if (Array.isArray(current)) {
+			if (!/^\d+$/.test(token)) {
+				return undefined;
+			}
+			const index = Number(token);
+			if (index < 0 || index >= current.length) {
+				return undefined;
+			}
+			current = current[index];
+			continue;
+		}
+		if (!isJSONObject(current) || !Object.hasOwn(current, token)) {
 			return undefined;
 		}
-		current = current[segment];
+		current = current[token];
 	}
 
 	return current;

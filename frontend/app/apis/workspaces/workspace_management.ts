@@ -22,6 +22,8 @@ import type {
 	WorkspaceSourceExport,
 } from '@/appsdk/workspaces/workspace';
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/workspace_app_interface';
+import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/workspaces/workspace_refresh';
+import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/workspace_refresh_app_interface';
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
 import type { IWorkspaceManagementAPI } from '@/managementsdk/workspaces/workspace_management_interface';
 import type {
@@ -29,6 +31,7 @@ import type {
 	WorkspaceDirectoryManagementPageData,
 	WorkspaceManagementPageData,
 } from '@/managementsdk/workspaces/workspace_management_page_interface';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 
 const COMPOSER_WORKSPACE_PAGE_SIZE = 100;
 const COMPOSER_WORKSPACE_READ_CONCURRENCY = 4;
@@ -36,12 +39,16 @@ const MAX_COMPOSER_WORKSPACE_PAGE_HOPS = 10_000;
 
 export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManagementAPI, IWorkspaceManagementPageAPI {
 	private readonly tools: IToolAppAPI;
-	private readonly models: IModelManagementAPI;
+	private readonly models: IModelManagementAPI | undefined;
 
-	constructor(tools: IToolAppAPI, models: IModelManagementAPI) {
+	constructor(tools: IToolAppAPI, models: IModelManagementAPI | undefined) {
 		this.tools = tools;
 		this.models = models;
 	}
+
+	readonly contentRefresh: IWorkspaceContentRefreshAppAPI = {
+		refresh: request => this.refreshWorkspaceContent(request),
+	};
 
 	private readonly composerWorkspaceDirectoriesCatalog = createSharedAsyncCatalog<WorkspaceDirectoryView[]>(() =>
 		this.listComposerWorkspaceDirectoriesUncached()
@@ -170,6 +177,29 @@ export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManag
 		return workspaceRuntime.resolveWorkspaceRuntimePlan(workspace, selection);
 	}
 
+	private async refreshWorkspaceContent(request: AppWorkspaceRefreshRequest): Promise<AppWorkspaceRefreshResult> {
+		const directories = await this.listComposerWorkspaceDirectories(true);
+		const key = artifactRefKey(request.workspace);
+		const directoryView = directories.find(directory =>
+			directory.workspaces.some(
+				workspaceEntry =>
+					artifactRefKey({
+						rootID: workspaceEntry.workspace.artifact.rootID,
+						artifactID: workspaceEntry.workspace.artifact.id,
+					}) === key
+			)
+		);
+		if (!directoryView) {
+			throw new Error('Workspace is not registered in an application-visible Workspace directory.');
+		}
+
+		const directory = await workspaceStore.refreshWorkspaceDirectory(directoryView.ref);
+		this.invalidateComposerWorkspaceCatalog();
+		const plan = await this.resolveWorkspaceRuntimePlan(request.workspace, request.selection);
+
+		return { directory, plan };
+	}
+
 	async loadManagementPage(): Promise<WorkspaceManagementPageData> {
 		const [defaultPolicy, directories] = await Promise.all([
 			this.getWorkspaceDefaultPolicy(),
@@ -193,6 +223,9 @@ export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManag
 	}
 
 	resolveMappedModelTarget(target: CapabilityTarget): Promise<ModelManagementItem> {
+		if (!this.models) {
+			return Promise.reject(new Error('Model management is not available in this app-only Workspace schema.'));
+		}
 		return this.models.resolveMappedModelTarget(target);
 	}
 

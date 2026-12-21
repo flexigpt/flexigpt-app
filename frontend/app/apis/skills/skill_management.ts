@@ -91,10 +91,10 @@ const errorText = (error: unknown, fallback: string) =>
 
 export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, ISkillManagementPageAPI {
 	private readonly tools: IToolAppAPI;
-	private readonly models: IModelManagementAPI;
+	private readonly models: IModelManagementAPI | undefined;
 	private readonly sessions: IWorkflowSessionAppAPI;
 
-	constructor(tools: IToolAppAPI, models: IModelManagementAPI, sessions: IWorkflowSessionAppAPI) {
+	constructor(tools: IToolAppAPI, models: IModelManagementAPI | undefined, sessions: IWorkflowSessionAppAPI) {
 		this.tools = tools;
 		this.models = models;
 		this.sessions = sessions;
@@ -863,6 +863,9 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 	}
 
 	resolveMappedModelTarget(target: CapabilityTarget): Promise<ModelManagementItem> {
+		if (!this.models) {
+			return Promise.reject(new Error('Model management is not available in this app-only Skill schema.'));
+		}
 		return this.models.resolveMappedModelTarget(target);
 	}
 }

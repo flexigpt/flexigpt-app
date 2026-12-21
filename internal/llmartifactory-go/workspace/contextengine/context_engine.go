@@ -12,7 +12,7 @@ import (
 const (
 	defaultMaxContextPromptBytes   = 128 << 10
 	defaultMaxContextDocumentBytes = 64 << 10
-	maxContextPromptBytes          = 2 << 20
+	maxContextPromptBytes          = 16 << 20
 
 	contextPromptSeparator   = "\n\n"
 	contextPromptStartFormat = "<<<WORKSPACE_ARTIFACT insert=%q name=%q source=%q>>>\n"

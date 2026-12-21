@@ -384,9 +384,9 @@ const buildByArtifact = (declarations: MCPComposerDeclarations[]): Map<string, M
 
 export class MCPManagementAPI implements IMCPAppAPI, IMCPManagementAPI, IMCPManagementPageAPI {
 	private readonly tools: IToolAppAPI;
-	private readonly models: IModelManagementAPI;
+	private readonly models: IModelManagementAPI | undefined;
 
-	constructor(tools: IToolAppAPI, models: IModelManagementAPI) {
+	constructor(tools: IToolAppAPI, models: IModelManagementAPI | undefined) {
 		this.tools = tools;
 		this.models = models;
 	}
@@ -1001,6 +1001,9 @@ export class MCPManagementAPI implements IMCPAppAPI, IMCPManagementAPI, IMCPMana
 	}
 
 	resolveMappedModelTarget(target: CapabilityTarget): Promise<ModelManagementItem> {
+		if (!this.models) {
+			return Promise.reject(new Error('Model management is not available in this app-only MCP schema.'));
+		}
 		return this.models.resolveMappedModelTarget(target);
 	}
 
