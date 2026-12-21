@@ -246,6 +246,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 	const [tabs, setTabs] = useState<ChatTabState[]>(() => initialModel.tabs);
 	const tabsRef = useRef(initialModel.tabs);
+	const knownSearchSessionIDsRef = useRef(
+		new Set(initialModel.tabs.flatMap(tab => (tab.sessionID ? [tab.sessionID] : [])))
+	);
 	const [searchRefreshKey, setSearchRefreshKey] = useState(0);
 	const searchRefreshTimerRef = useRef<number | null>(null);
 	const tabPersistenceIdentityRef = useRef(tabPersistenceIdentity(initialModel.tabs));
@@ -456,6 +459,14 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 			const sessionSnapshot = baseSnapshot === snapshot.base ? snapshot : { ...snapshot, base: baseSnapshot };
 			const activeTurn = selectedSessionTurn(baseSnapshot);
+			const previousTab = tabsRef.current.find(tab => tab.tabId === tabId);
+			const sessionID = baseSnapshot.session.id;
+			const isNewSearchSession = !knownSearchSessionIDsRef.current.has(sessionID);
+			if (isNewSearchSession) {
+				knownSearchSessionIDsRef.current.add(sessionID);
+			}
+			const searchTitle = workflowSessionTitle(baseSnapshot.session.title);
+			const searchTitleChanged = Boolean(previousTab && previousTab.conversation.title !== searchTitle);
 			updateTab(tabId, previous => {
 				if (previous.sessionID !== baseSnapshot.session.id) {
 					return previous;
@@ -561,7 +572,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					runtimeNotice: undefined,
 				};
 			});
-			scheduleSearchRefresh();
+			if (isNewSearchSession || searchTitleChanged) {
+				scheduleSearchRefresh();
+			}
 		},
 		[scheduleSearchRefresh, updateTab]
 	);
@@ -1017,6 +1030,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 		selectTab(targetId);
 
+		updateTab(targetId, current => (current.editingMessageId ? { ...current, editingMessageId: null } : current));
+
 		requestAnimationFrame(() => {
 			const area = conversationAreaRef.current;
 			if (!area) {
@@ -1029,7 +1044,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				console.error('Failed to reset composer for new conversation:', error);
 			});
 		});
-	}, [conversationAreaRef, selectTab]);
+	}, [conversationAreaRef, selectTab, updateTab]);
 
 	const closeTab = useCallback(
 		(tabId: string) => {
@@ -1166,6 +1181,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const loadConversationIntoTab = useCallback(
 		async (tabId: string, item: SessionListItem) => {
 			const loadVersion = beginTabLoad(tabId);
+			knownSearchSessionIDsRef.current.add(item.id);
 			conversationAreaRef.current?.hideComposer(tabId);
 			conversationAreaRef.current?.resetScrollToTop(tabId);
 

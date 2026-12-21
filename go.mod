@@ -10,7 +10,7 @@ require (
 	cel.dev/cel-go v0.33.5
 	github.com/adrg/xdg v0.5.3
 	github.com/flexigpt/agentskills-go v0.22.3
-	github.com/flexigpt/inference-go v0.30.3
+	github.com/flexigpt/inference-go v0.30.4
 	github.com/flexigpt/llmtools-go v0.25.3
 	github.com/flexigpt/mapstore-go v0.4.7
 	github.com/glebarez/go-sqlite v1.23.0

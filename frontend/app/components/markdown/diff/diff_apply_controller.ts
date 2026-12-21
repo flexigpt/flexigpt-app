@@ -278,7 +278,9 @@ class DiffApplyRuntime {
 		const files: DiffApplyFileView[] = this.parsed.files.map(file => {
 			const state = this.state(file.id);
 			const suggestion = suggestions.get(file.id);
-			const pathInput = state.pathInput ?? suggestion?.groundedTargetPath ?? '';
+			const suggestedPath =
+				suggestion?.groundedTargetPath ?? (file.kind === 'add' ? '' : (suggestion?.targetPath ?? ''));
+			const pathInput = state.pathInput ?? suggestedPath;
 			const targetPath = absolutePath(pathInput);
 			const invalidTarget = pathInput.trim().length > 0 && !targetPath;
 			const backendTarget = absolutePath(

@@ -48,6 +48,52 @@ interface SearchCacheEntry {
 
 const searchCache = new Map<string, SearchCacheEntry>();
 
+function rankLocalConversationSessions(sessions: SearchSessionListItem[], rawQuery: string): SearchSessionListItem[] {
+	const query = rawQuery.trim().toLocaleLowerCase();
+	if (!query) {
+		return sessions;
+	}
+
+	const terms = query.split(/\s+/).filter(Boolean);
+	const scored = sessions.flatMap((session, index) => {
+		const title = workflowSessionTitle(session.title).toLocaleLowerCase();
+		const haystack = `${title}\n${session.id.toLocaleLowerCase()}`;
+		if (!terms.every(term => haystack.includes(term))) {
+			return [];
+		}
+
+		let score = 0;
+		if (title === query) {
+			score += 1000;
+		} else if (title.startsWith(query)) {
+			score += 600;
+		} else if (title.includes(query)) {
+			score += 350;
+		}
+
+		const titleIndex = title.indexOf(query);
+		if (titleIndex >= 0) {
+			score += Math.max(0, 100 - titleIndex);
+		}
+
+		for (const term of terms) {
+			if (title.startsWith(term)) {
+				score += 60;
+			} else if (title.includes(` ${term}`)) {
+				score += 40;
+			} else if (title.includes(term)) {
+				score += 20;
+			}
+		}
+
+		return [{ session, score, index }];
+	});
+
+	return scored
+		.toSorted((left, right) => right.score - left.score || left.index - right.index)
+		.map(entry => entry.session);
+}
+
 interface UseConversationSearchArgs {
 	onSelectSession: (item: SessionListItem) => Promise<void>;
 	refreshKey: number;
@@ -187,9 +233,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				const activeQuery = prev.query;
 
 				if (activeQuery.length > 0 && activeQuery.length < 3) {
-					const filtered = nextRecentSessions.filter(session =>
-						workflowSessionTitle(session.title).toLowerCase().includes(activeQuery.toLowerCase())
-					);
+					const filtered = rankLocalConversationSessions(nextRecentSessions, activeQuery);
 
 					return {
 						...prev,
@@ -327,9 +371,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 	const filterLocalResults = useCallback(
 		(query: string) => {
-			const filtered = recentSessions.filter(session =>
-				workflowSessionTitle(session.title).toLowerCase().includes(query.toLowerCase())
-			);
+			const filtered = rankLocalConversationSessions(recentSessions, query);
 
 			setSearchState(prev => ({
 				...prev,
@@ -580,8 +622,11 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	}, []);
 
 	const orderedResults = useMemo(
-		() => (isLocalMode ? [...searchState.results].toSorted(sortConversationSearchResults) : searchState.results),
-		[isLocalMode, searchState.results]
+		() =>
+			isLocalMode && !searchState.query.trim()
+				? [...searchState.results].toSorted(sortConversationSearchResults)
+				: searchState.results,
+		[isLocalMode, searchState.query, searchState.results]
 	);
 
 	return {

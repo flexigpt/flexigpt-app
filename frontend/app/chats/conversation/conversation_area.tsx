@@ -202,6 +202,33 @@ function cleanCandidatePathToken(value: string): string {
 		.replaceAll(/[`"'>)}\].,;:!?]+$/g, '');
 }
 
+function looksLikeRegexLiteral(value: string): boolean {
+	const raw = value.trim();
+	if (!raw.startsWith('/') || raw.length < 2) {
+		return false;
+	}
+
+	const finalSlash = raw.lastIndexOf('/');
+	if (finalSlash <= 0) {
+		return false;
+	}
+
+	const pattern = raw.slice(1, finalSlash);
+	const flags = raw.slice(finalSlash + 1);
+	if (!/^[dgimsuvy]*$/.test(flags)) {
+		return false;
+	}
+	if (flags.length > 0) {
+		return true;
+	}
+
+	return (
+		/\\(?:[AbBdDsSwWZz]|[0-9])/.test(pattern) ||
+		/\(\?:|\(\?=|\(\?!|\[\^/.test(pattern) ||
+		/[()[\]{}*+?|^$]/.test(pattern)
+	);
+}
+
 function normalizeCandidatePathKey(path: string): string {
 	return path.trim().replaceAll('\\', '/').replaceAll(/\/+/g, '/');
 }
@@ -359,7 +386,7 @@ function pushUniqueCandidatePath(out: string[], seen: Set<string>, path: string)
 
 function appendCandidatePathSource(cumulative: string[], seen: Set<string>, source: CandidatePathSource): string[] {
 	const cleaned = cleanCandidatePathToken(source.path);
-	if (!cleaned || !isAbsoluteCandidatePath(cleaned)) {
+	if (!cleaned || !isAbsoluteCandidatePath(cleaned) || looksLikeRegexLiteral(cleaned)) {
 		return cumulative;
 	}
 
@@ -444,7 +471,7 @@ function extractPathMentionsFromText(text: string | undefined): string[] {
 		}
 
 		const cleaned = cleanCandidatePathToken(raw);
-		if (cleaned && isAbsoluteCandidatePath(cleaned)) {
+		if (cleaned && isAbsoluteCandidatePath(cleaned) && !looksLikeRegexLiteral(cleaned)) {
 			out.push(cleaned);
 		}
 	}
@@ -454,7 +481,7 @@ function extractPathMentionsFromText(text: string | undefined): string[] {
 
 function valueLooksPathLike(value: string): boolean {
 	const cleaned = cleanCandidatePathToken(value);
-	if (!cleaned || textContainsDiffPayload(value)) {
+	if (!cleaned || textContainsDiffPayload(value) || looksLikeRegexLiteral(cleaned)) {
 		return false;
 	}
 
@@ -1882,6 +1909,23 @@ function ConversationAreaInner(
 			focusComposerForTab(tabId);
 		},
 		[beginEditMessageForTab, focusComposerForTab]
+	);
+
+	const openComposerForNewRequest = useCallback(
+		(tabId: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
+			if (tab?.editingMessageId) {
+				cancelEditingForTab(tabId);
+				revealComposerAndInvoke(tabId, input => {
+					input.startNewRequestDraft();
+					input.focus();
+				});
+				return;
+			}
+
+			focusComposerForTab(tabId);
+		},
+		[cancelEditingForTab, focusComposerForTab, revealComposerAndInvoke, tabsRef]
 	);
 
 	const openExecutionResultInMessage = useCallback(
@@ -3721,7 +3765,7 @@ function ConversationAreaInner(
 											return;
 										}
 
-										focusComposerForTab(activeTabId);
+										openComposerForNewRequest(activeTabId);
 									}}
 									aria-label={
 										composerAttentionLabel

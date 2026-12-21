@@ -90,11 +90,39 @@ function attachmentItemTitle(item: ComposerAttachmentItem): string {
 	const label = attachmentItemLabel(item);
 
 	if (item.source === 'handle') {
-		return `${label}\nCaptured attachment`;
+		return label;
 	}
 
 	const path = attachmentSourcePath(item.attachment);
 	return path && path !== label ? `${label}\n${path}` : label;
+}
+
+function attachmentSearchScore(item: ComposerAttachmentItem, normalizedQuery: string): number {
+	if (!normalizedQuery) {
+		return 0;
+	}
+
+	const searchText = attachmentItemSearchText(item).toLocaleLowerCase();
+	if (!searchText.includes(normalizedQuery)) {
+		return -1;
+	}
+
+	const label = attachmentItemLabel(item).toLocaleLowerCase();
+	let score = 0;
+	if (label === normalizedQuery) {
+		score += 1000;
+	} else if (label.startsWith(normalizedQuery)) {
+		score += 600;
+	} else if (label.includes(normalizedQuery)) {
+		score += 350;
+	}
+
+	const index = searchText.indexOf(normalizedQuery);
+	if (index >= 0) {
+		score += Math.max(0, 120 - index);
+	}
+
+	return score;
 }
 
 function CapturedAttachmentHandleChip({
@@ -127,7 +155,7 @@ function CapturedAttachmentHandleChip({
 			className={`bg-base-200 hover:bg-base-300/80 text-base-content flex items-center gap-2 rounded-2xl px-2 py-0 ${
 				fullWidth ? 'w-full' : 'shrink-0'
 			}`}
-			title={isLabelTruncated ? `${displayLabel}\nCaptured attachment` : 'Captured attachment'}
+			title={displayLabel}
 			data-attachment-chip="captured-attachment"
 		>
 			<span className="shrink-0">{icon}</span>
@@ -204,14 +232,14 @@ export function ComposerAttachmentChipCollection({
 
 	const normalizedQuery = query.trim().toLocaleLowerCase();
 	const hasQuery = normalizedQuery.length > 0;
-	const matchesQuery = (item: ComposerAttachmentItem) =>
-		!normalizedQuery || attachmentItemSearchText(item).toLocaleLowerCase().includes(normalizedQuery);
-	const filteredAddedItems = addedItems.filter(s => {
-		return matchesQuery(s);
-	});
-	const filteredRemovedItems = removedItems.filter(s => {
-		return matchesQuery(s);
-	});
+	const rankItems = (items: ComposerAttachmentItem[]) =>
+		items
+			.map(item => ({ item, score: attachmentSearchScore(item, normalizedQuery) }))
+			.filter(entry => entry.score >= 0)
+			.toSorted((left, right) => right.score - left.score)
+			.map(entry => entry.item);
+	const filteredAddedItems = rankItems(addedItems);
+	const filteredRemovedItems = rankItems(removedItems);
 
 	const attachmentSummary = `${addedItems.length} added${
 		removedItems.length > 0 ? ` · ${removedItems.length} not added` : ''

@@ -99,8 +99,8 @@ github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeO
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
 github.com/flexigpt/agentskills-go v0.22.3 h1:+U6Ymy+Xog32RTDciF9hnQh5DPBEAk390yYb0fX6jpk=
 github.com/flexigpt/agentskills-go v0.22.3/go.mod h1:MGwUj9tOsnBESle57pxEivrTJtezpVEYoncKurUnRGM=
-github.com/flexigpt/inference-go v0.30.3 h1:Cp4OH2lWxoeQqjzNf6YEPvRJA+KAWma+opSOLIa+gFI=
-github.com/flexigpt/inference-go v0.30.3/go.mod h1:VUwI0L9gRoMTkXGK/aR9LaFnA8CHnz5ap9lBrrp/AR0=
+github.com/flexigpt/inference-go v0.30.4 h1:0mwBhn5gHccTJcAYm2WaqghtDPj3FPjTnmljogCJLtU=
+github.com/flexigpt/inference-go v0.30.4/go.mod h1:VUwI0L9gRoMTkXGK/aR9LaFnA8CHnz5ap9lBrrp/AR0=
 github.com/flexigpt/llmtools-go v0.25.3 h1:f47DuQr+71ZQQOsbY9k18ZmLXZDk22y+k16rdCqL9wM=
 github.com/flexigpt/llmtools-go v0.25.3/go.mod h1:thbEHtm/cbhF440qkceic+qdOYlPBxdoUdVlSkfX8h4=
 github.com/flexigpt/mapstore-go v0.4.7 h1:0vdIZpkztg3DrRR1QkIczXewWMqAsx4fosMQF7tBA2I=

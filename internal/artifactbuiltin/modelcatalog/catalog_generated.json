@@ -12678,14 +12678,15 @@
                     },
                     "reasoningCapabilities": {
                       "supportedReasoningLevels": [
+                        "low",
                         "high",
-                        "xhigh"
+                        "max"
                       ],
                       "supportedReasoningTypes": [
                         "singleWithLevels"
                       ],
                       "supportsSummaryStyle": true,
-                      "temperatureDisallowedWhenEnabled": false
+                      "temperatureDisallowedWhenEnabled": true
                     },
                     "toolCapabilities": {
                       "maxForcedTools": 1,
@@ -12726,7 +12727,7 @@
                   "providerModelID": "~deepseek/deepseek-flash-latest",
                   "type": "model"
                 },
-                "digest": "sha256:a16e527da5bfa0f45870f15fd988c36eba9228c39428edd11e4b600e4f3b4d4b",
+                "digest": "sha256:35c39256e44e1d8429169916fb50c2cf06b1461d959e7191d41f6ebf2acdd610",
                 "displayName": "DeepSeek Flash Latest",
                 "kind": "model",
                 "logicalName": "openrouter--deepseek-deepseek-flash-latest",
@@ -12735,20 +12736,20 @@
               }
             }
           ],
-          "digest": "sha256:32e554cdf122d8a57025b5e247dfbadb765160fcfe86710fa03641a97a0d0d5d",
+          "digest": "sha256:93da205f9f137443b6e1fae7fa457a01e8848e32896cee5c72560349892d4b3f",
           "locator": "model.yaml"
         }
       ],
       "embeddedRoot": "model/openrouter--deepseek-deepseek-flash-latest/unversioned",
       "files": [
         {
-          "content": "eyJjYXBhYmlsaXRpZXMiOnsibW9kYWxpdGllc0luIjpbInRleHRJbiJdLCJtb2RhbGl0aWVzT3V0IjpbInRleHRPdXQiXSwib3V0cHV0Q2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZE91dHB1dEZvcm1hdHMiOlsidGV4dCIsImpzb25TY2hlbWEiXSwic3VwcG9ydHNWZXJib3NpdHkiOmZhbHNlfSwicmVhc29uaW5nQ2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZFJlYXNvbmluZ0xldmVscyI6WyJoaWdoIiwieGhpZ2giXSwic3VwcG9ydGVkUmVhc29uaW5nVHlwZXMiOlsic2luZ2xlV2l0aExldmVscyJdLCJzdXBwb3J0c1N1bW1hcnlTdHlsZSI6dHJ1ZSwidGVtcGVyYXR1cmVEaXNhbGxvd2VkV2hlbkVuYWJsZWQiOmZhbHNlfSwidG9vbENhcGFiaWxpdGllcyI6eyJtYXhGb3JjZWRUb29scyI6MSwic3VwcG9ydGVkQ2xpZW50VG9vbE91dHB1dEZvcm1hdHMiOlsic3RyaW5nIiwiY29udGVudEl0ZW1MaXN0Il0sInN1cHBvcnRlZFRvb2xQb2xpY3lNb2RlcyI6WyJhdXRvIiwiYW55IiwidG9vbCIsIm5vbmUiXSwic3VwcG9ydGVkVG9vbFR5cGVzIjpbImZ1bmN0aW9uIl0sInN1cHBvcnRzUGFyYWxsZWxUb29sQ2FsbHMiOmZhbHNlfX0sImRlZmF1bHRzIjp7Im1heE91dHB1dFRva2VucyI6MzAwMDAwLCJtYXhQcm9tcHRUb2tlbnMiOjEwMDAwMDAsInJlYXNvbmluZyI6eyJsZXZlbCI6ImhpZ2giLCJ0b2tlbnMiOjAsInR5cGUiOiJzaW5nbGVXaXRoTGV2ZWxzIn0sInN0cmVhbSI6dHJ1ZSwic3lzdGVtUHJvbXB0IjoiIiwidGltZW91dE1TIjoxODAwMDAwfSwiZGlzcGxheU5hbWUiOiJEZWVwU2VlayBGbGFzaCBMYXRlc3QiLCJuYW1lIjoib3BlbnJvdXRlci0tZGVlcHNlZWstZGVlcHNlZWstZmxhc2gtbGF0ZXN0IiwicHJvdmlkZXIiOnsibmFtZSI6Im9wZW5yb3V0ZXIiLCJzY29wZSI6ImJ1aWx0aW4ifSwicHJvdmlkZXJNb2RlbElEIjoifmRlZXBzZWVrL2RlZXBzZWVrLWZsYXNoLWxhdGVzdCIsInR5cGUiOiJtb2RlbCJ9",
-          "digest": "sha256:32e554cdf122d8a57025b5e247dfbadb765160fcfe86710fa03641a97a0d0d5d",
+          "content": "eyJjYXBhYmlsaXRpZXMiOnsibW9kYWxpdGllc0luIjpbInRleHRJbiJdLCJtb2RhbGl0aWVzT3V0IjpbInRleHRPdXQiXSwib3V0cHV0Q2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZE91dHB1dEZvcm1hdHMiOlsidGV4dCIsImpzb25TY2hlbWEiXSwic3VwcG9ydHNWZXJib3NpdHkiOmZhbHNlfSwicmVhc29uaW5nQ2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZFJlYXNvbmluZ0xldmVscyI6WyJsb3ciLCJoaWdoIiwibWF4Il0sInN1cHBvcnRlZFJlYXNvbmluZ1R5cGVzIjpbInNpbmdsZVdpdGhMZXZlbHMiXSwic3VwcG9ydHNTdW1tYXJ5U3R5bGUiOnRydWUsInRlbXBlcmF0dXJlRGlzYWxsb3dlZFdoZW5FbmFibGVkIjp0cnVlfSwidG9vbENhcGFiaWxpdGllcyI6eyJtYXhGb3JjZWRUb29scyI6MSwic3VwcG9ydGVkQ2xpZW50VG9vbE91dHB1dEZvcm1hdHMiOlsic3RyaW5nIiwiY29udGVudEl0ZW1MaXN0Il0sInN1cHBvcnRlZFRvb2xQb2xpY3lNb2RlcyI6WyJhdXRvIiwiYW55IiwidG9vbCIsIm5vbmUiXSwic3VwcG9ydGVkVG9vbFR5cGVzIjpbImZ1bmN0aW9uIl0sInN1cHBvcnRzUGFyYWxsZWxUb29sQ2FsbHMiOmZhbHNlfX0sImRlZmF1bHRzIjp7Im1heE91dHB1dFRva2VucyI6MzAwMDAwLCJtYXhQcm9tcHRUb2tlbnMiOjEwMDAwMDAsInJlYXNvbmluZyI6eyJsZXZlbCI6ImhpZ2giLCJ0b2tlbnMiOjAsInR5cGUiOiJzaW5nbGVXaXRoTGV2ZWxzIn0sInN0cmVhbSI6dHJ1ZSwic3lzdGVtUHJvbXB0IjoiIiwidGltZW91dE1TIjoxODAwMDAwfSwiZGlzcGxheU5hbWUiOiJEZWVwU2VlayBGbGFzaCBMYXRlc3QiLCJuYW1lIjoib3BlbnJvdXRlci0tZGVlcHNlZWstZGVlcHNlZWstZmxhc2gtbGF0ZXN0IiwicHJvdmlkZXIiOnsibmFtZSI6Im9wZW5yb3V0ZXIiLCJzY29wZSI6ImJ1aWx0aW4ifSwicHJvdmlkZXJNb2RlbElEIjoifmRlZXBzZWVrL2RlZXBzZWVrLWZsYXNoLWxhdGVzdCIsInR5cGUiOiJtb2RlbCJ9",
+          "digest": "sha256:93da205f9f137443b6e1fae7fa457a01e8848e32896cee5c72560349892d4b3f",
           "locator": "model.yaml",
-          "size": 972
+          "size": 975
         }
       ],
-      "fingerprint": "sha256:beef60c8672338ed51c12294ebe9ca32694b0170f945840be1558fefc24ecac6"
+      "fingerprint": "sha256:8783f4dffc1f1d327bdf47273cf73b8fab1081106bca4157b4010f199ce51166"
     },
     {
       "address": {
@@ -12778,8 +12779,9 @@
                     },
                     "reasoningCapabilities": {
                       "supportedReasoningLevels": [
+                        "low",
                         "high",
-                        "xhigh"
+                        "max"
                       ],
                       "supportedReasoningTypes": [
                         "singleWithLevels"
@@ -12827,7 +12829,7 @@
                   "providerModelID": "~deepseek/deepseek-pro-latest",
                   "type": "model"
                 },
-                "digest": "sha256:558c1ec925460a0d92919806ac10038fdca2701aca865e8e1cf4f28c72c67c35",
+                "digest": "sha256:c04b1987053649c8df7a0645e934a288cd0f1d0399270e22c0fa93427c72a3f7",
                 "displayName": "DeepSeek Pro Latest",
                 "kind": "model",
                 "logicalName": "openrouter--deepseek-deepseek-pro-latest",
@@ -12836,20 +12838,20 @@
               }
             }
           ],
-          "digest": "sha256:1c3de9cfc1667a407227d27670a5589c08e7bd927ccdca86cce8a4098339ddf9",
+          "digest": "sha256:50c3ac8ec1c6ccd285ed0f330550bad27d45a3ceed68f8fe67e4873368a0da2e",
           "locator": "model.yaml"
         }
       ],
       "embeddedRoot": "model/openrouter--deepseek-deepseek-pro-latest/unversioned",
       "files": [
         {
-          "content": "eyJjYXBhYmlsaXRpZXMiOnsibW9kYWxpdGllc0luIjpbInRleHRJbiJdLCJtb2RhbGl0aWVzT3V0IjpbInRleHRPdXQiXSwib3V0cHV0Q2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZE91dHB1dEZvcm1hdHMiOlsidGV4dCIsImpzb25TY2hlbWEiXSwic3VwcG9ydHNWZXJib3NpdHkiOmZhbHNlfSwicmVhc29uaW5nQ2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZFJlYXNvbmluZ0xldmVscyI6WyJoaWdoIiwieGhpZ2giXSwic3VwcG9ydGVkUmVhc29uaW5nVHlwZXMiOlsic2luZ2xlV2l0aExldmVscyJdLCJzdXBwb3J0c1N1bW1hcnlTdHlsZSI6dHJ1ZSwidGVtcGVyYXR1cmVEaXNhbGxvd2VkV2hlbkVuYWJsZWQiOmZhbHNlfSwidG9vbENhcGFiaWxpdGllcyI6eyJtYXhGb3JjZWRUb29scyI6MSwic3VwcG9ydGVkQ2xpZW50VG9vbE91dHB1dEZvcm1hdHMiOlsic3RyaW5nIiwiY29udGVudEl0ZW1MaXN0Il0sInN1cHBvcnRlZFRvb2xQb2xpY3lNb2RlcyI6WyJhdXRvIiwiYW55IiwidG9vbCIsIm5vbmUiXSwic3VwcG9ydGVkVG9vbFR5cGVzIjpbImZ1bmN0aW9uIl0sInN1cHBvcnRzUGFyYWxsZWxUb29sQ2FsbHMiOmZhbHNlfX0sImRlZmF1bHRzIjp7Im1heE91dHB1dFRva2VucyI6Mzg0MDAwLCJtYXhQcm9tcHRUb2tlbnMiOjEwNDg1NzYsInJlYXNvbmluZyI6eyJsZXZlbCI6ImhpZ2giLCJ0b2tlbnMiOjAsInR5cGUiOiJzaW5nbGVXaXRoTGV2ZWxzIn0sInN0cmVhbSI6dHJ1ZSwic3lzdGVtUHJvbXB0IjoiIiwidGVtcGVyYXR1cmUiOjEsInRpbWVvdXRNUyI6MTgwMDAwMH0sImRpc3BsYXlOYW1lIjoiRGVlcFNlZWsgUHJvIExhdGVzdCIsIm5hbWUiOiJvcGVucm91dGVyLS1kZWVwc2Vlay1kZWVwc2Vlay1wcm8tbGF0ZXN0IiwicHJvdmlkZXIiOnsibmFtZSI6Im9wZW5yb3V0ZXIiLCJzY29wZSI6ImJ1aWx0aW4ifSwicHJvdmlkZXJNb2RlbElEIjoifmRlZXBzZWVrL2RlZXBzZWVrLXByby1sYXRlc3QiLCJ0eXBlIjoibW9kZWwifQ==",
-          "digest": "sha256:1c3de9cfc1667a407227d27670a5589c08e7bd927ccdca86cce8a4098339ddf9",
+          "content": "eyJjYXBhYmlsaXRpZXMiOnsibW9kYWxpdGllc0luIjpbInRleHRJbiJdLCJtb2RhbGl0aWVzT3V0IjpbInRleHRPdXQiXSwib3V0cHV0Q2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZE91dHB1dEZvcm1hdHMiOlsidGV4dCIsImpzb25TY2hlbWEiXSwic3VwcG9ydHNWZXJib3NpdHkiOmZhbHNlfSwicmVhc29uaW5nQ2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZFJlYXNvbmluZ0xldmVscyI6WyJsb3ciLCJoaWdoIiwibWF4Il0sInN1cHBvcnRlZFJlYXNvbmluZ1R5cGVzIjpbInNpbmdsZVdpdGhMZXZlbHMiXSwic3VwcG9ydHNTdW1tYXJ5U3R5bGUiOnRydWUsInRlbXBlcmF0dXJlRGlzYWxsb3dlZFdoZW5FbmFibGVkIjpmYWxzZX0sInRvb2xDYXBhYmlsaXRpZXMiOnsibWF4Rm9yY2VkVG9vbHMiOjEsInN1cHBvcnRlZENsaWVudFRvb2xPdXRwdXRGb3JtYXRzIjpbInN0cmluZyIsImNvbnRlbnRJdGVtTGlzdCJdLCJzdXBwb3J0ZWRUb29sUG9saWN5TW9kZXMiOlsiYXV0byIsImFueSIsInRvb2wiLCJub25lIl0sInN1cHBvcnRlZFRvb2xUeXBlcyI6WyJmdW5jdGlvbiJdLCJzdXBwb3J0c1BhcmFsbGVsVG9vbENhbGxzIjpmYWxzZX19LCJkZWZhdWx0cyI6eyJtYXhPdXRwdXRUb2tlbnMiOjM4NDAwMCwibWF4UHJvbXB0VG9rZW5zIjoxMDQ4NTc2LCJyZWFzb25pbmciOnsibGV2ZWwiOiJoaWdoIiwidG9rZW5zIjowLCJ0eXBlIjoic2luZ2xlV2l0aExldmVscyJ9LCJzdHJlYW0iOnRydWUsInN5c3RlbVByb21wdCI6IiIsInRlbXBlcmF0dXJlIjoxLCJ0aW1lb3V0TVMiOjE4MDAwMDB9LCJkaXNwbGF5TmFtZSI6IkRlZXBTZWVrIFBybyBMYXRlc3QiLCJuYW1lIjoib3BlbnJvdXRlci0tZGVlcHNlZWstZGVlcHNlZWstcHJvLWxhdGVzdCIsInByb3ZpZGVyIjp7Im5hbWUiOiJvcGVucm91dGVyIiwic2NvcGUiOiJidWlsdGluIn0sInByb3ZpZGVyTW9kZWxJRCI6In5kZWVwc2Vlay9kZWVwc2Vlay1wcm8tbGF0ZXN0IiwidHlwZSI6Im1vZGVsIn0=",
+          "digest": "sha256:50c3ac8ec1c6ccd285ed0f330550bad27d45a3ceed68f8fe67e4873368a0da2e",
           "locator": "model.yaml",
-          "size": 982
+          "size": 986
         }
       ],
-      "fingerprint": "sha256:9a68bf5dadc0e2bdae6cff240c6a2c5eb03144f5c2d0f5bf4416f0b749232348"
+      "fingerprint": "sha256:b36659394b48ce8b07014e852b4bb1d4090259ef67fb99e72a477836fa5e72b1"
     },
     {
       "address": {
@@ -12879,14 +12881,15 @@
                     },
                     "reasoningCapabilities": {
                       "supportedReasoningLevels": [
+                        "low",
                         "high",
-                        "xhigh"
+                        "max"
                       ],
                       "supportedReasoningTypes": [
                         "singleWithLevels"
                       ],
                       "supportsSummaryStyle": true,
-                      "temperatureDisallowedWhenEnabled": false
+                      "temperatureDisallowedWhenEnabled": true
                     },
                     "toolCapabilities": {
                       "maxForcedTools": 1,
@@ -12927,7 +12930,7 @@
                   "providerModelID": "deepseek/deepseek-v4.1-flash-1214",
                   "type": "model"
                 },
-                "digest": "sha256:cdd7ade5cddb7372f02c5baeaf09a2ec937ec65042c9b0746705188d2550b72c",
+                "digest": "sha256:a4c70d20b17d91220ebfe94404990995dcefa966587f40b1864a3af2363599b5",
                 "displayName": "DeepSeek V4.1 Flash 1214",
                 "kind": "model",
                 "logicalName": "openrouter-deepseek-deepseek-v4.1-flash-1214",
@@ -12936,20 +12939,20 @@
               }
             }
           ],
-          "digest": "sha256:cff5c7df175a12007037c3805cc17a6e09627a0d95dd802c9d312df413cac24f",
+          "digest": "sha256:e62713531a301c5e96f3ecc17344683f259906e0fd0b5cee4637229c81284a1d",
           "locator": "model.yaml"
         }
       ],
       "embeddedRoot": "model/openrouter-deepseek-deepseek-v4.1-flash-1214/unversioned",
       "files": [
         {
-          "content": "eyJjYXBhYmlsaXRpZXMiOnsibW9kYWxpdGllc0luIjpbInRleHRJbiJdLCJtb2RhbGl0aWVzT3V0IjpbInRleHRPdXQiXSwib3V0cHV0Q2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZE91dHB1dEZvcm1hdHMiOlsidGV4dCIsImpzb25TY2hlbWEiXSwic3VwcG9ydHNWZXJib3NpdHkiOmZhbHNlfSwicmVhc29uaW5nQ2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZFJlYXNvbmluZ0xldmVscyI6WyJoaWdoIiwieGhpZ2giXSwic3VwcG9ydGVkUmVhc29uaW5nVHlwZXMiOlsic2luZ2xlV2l0aExldmVscyJdLCJzdXBwb3J0c1N1bW1hcnlTdHlsZSI6dHJ1ZSwidGVtcGVyYXR1cmVEaXNhbGxvd2VkV2hlbkVuYWJsZWQiOmZhbHNlfSwidG9vbENhcGFiaWxpdGllcyI6eyJtYXhGb3JjZWRUb29scyI6MSwic3VwcG9ydGVkQ2xpZW50VG9vbE91dHB1dEZvcm1hdHMiOlsic3RyaW5nIiwiY29udGVudEl0ZW1MaXN0Il0sInN1cHBvcnRlZFRvb2xQb2xpY3lNb2RlcyI6WyJhdXRvIiwiYW55IiwidG9vbCIsIm5vbmUiXSwic3VwcG9ydGVkVG9vbFR5cGVzIjpbImZ1bmN0aW9uIl0sInN1cHBvcnRzUGFyYWxsZWxUb29sQ2FsbHMiOmZhbHNlfX0sImRlZmF1bHRzIjp7Im1heE91dHB1dFRva2VucyI6MzAwMDAwLCJtYXhQcm9tcHRUb2tlbnMiOjEwMDAwMDAsInJlYXNvbmluZyI6eyJsZXZlbCI6ImhpZ2giLCJ0b2tlbnMiOjAsInR5cGUiOiJzaW5nbGVXaXRoTGV2ZWxzIn0sInN0cmVhbSI6dHJ1ZSwic3lzdGVtUHJvbXB0IjoiIiwidGltZW91dE1TIjoxODAwMDAwfSwiZGlzcGxheU5hbWUiOiJEZWVwU2VlayBWNC4xIEZsYXNoIDEyMTQiLCJuYW1lIjoib3BlbnJvdXRlci1kZWVwc2Vlay1kZWVwc2Vlay12NC4xLWZsYXNoLTEyMTQiLCJwcm92aWRlciI6eyJuYW1lIjoib3BlbnJvdXRlciIsInNjb3BlIjoiYnVpbHRpbiJ9LCJwcm92aWRlck1vZGVsSUQiOiJkZWVwc2Vlay9kZWVwc2Vlay12NC4xLWZsYXNoLTEyMTQiLCJ0eXBlIjoibW9kZWwifQ==",
-          "digest": "sha256:cff5c7df175a12007037c3805cc17a6e09627a0d95dd802c9d312df413cac24f",
+          "content": "eyJjYXBhYmlsaXRpZXMiOnsibW9kYWxpdGllc0luIjpbInRleHRJbiJdLCJtb2RhbGl0aWVzT3V0IjpbInRleHRPdXQiXSwib3V0cHV0Q2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZE91dHB1dEZvcm1hdHMiOlsidGV4dCIsImpzb25TY2hlbWEiXSwic3VwcG9ydHNWZXJib3NpdHkiOmZhbHNlfSwicmVhc29uaW5nQ2FwYWJpbGl0aWVzIjp7InN1cHBvcnRlZFJlYXNvbmluZ0xldmVscyI6WyJsb3ciLCJoaWdoIiwibWF4Il0sInN1cHBvcnRlZFJlYXNvbmluZ1R5cGVzIjpbInNpbmdsZVdpdGhMZXZlbHMiXSwic3VwcG9ydHNTdW1tYXJ5U3R5bGUiOnRydWUsInRlbXBlcmF0dXJlRGlzYWxsb3dlZFdoZW5FbmFibGVkIjp0cnVlfSwidG9vbENhcGFiaWxpdGllcyI6eyJtYXhGb3JjZWRUb29scyI6MSwic3VwcG9ydGVkQ2xpZW50VG9vbE91dHB1dEZvcm1hdHMiOlsic3RyaW5nIiwiY29udGVudEl0ZW1MaXN0Il0sInN1cHBvcnRlZFRvb2xQb2xpY3lNb2RlcyI6WyJhdXRvIiwiYW55IiwidG9vbCIsIm5vbmUiXSwic3VwcG9ydGVkVG9vbFR5cGVzIjpbImZ1bmN0aW9uIl0sInN1cHBvcnRzUGFyYWxsZWxUb29sQ2FsbHMiOmZhbHNlfX0sImRlZmF1bHRzIjp7Im1heE91dHB1dFRva2VucyI6MzAwMDAwLCJtYXhQcm9tcHRUb2tlbnMiOjEwMDAwMDAsInJlYXNvbmluZyI6eyJsZXZlbCI6ImhpZ2giLCJ0b2tlbnMiOjAsInR5cGUiOiJzaW5nbGVXaXRoTGV2ZWxzIn0sInN0cmVhbSI6dHJ1ZSwic3lzdGVtUHJvbXB0IjoiIiwidGltZW91dE1TIjoxODAwMDAwfSwiZGlzcGxheU5hbWUiOiJEZWVwU2VlayBWNC4xIEZsYXNoIDEyMTQiLCJuYW1lIjoib3BlbnJvdXRlci1kZWVwc2Vlay1kZWVwc2Vlay12NC4xLWZsYXNoLTEyMTQiLCJwcm92aWRlciI6eyJuYW1lIjoib3BlbnJvdXRlciIsInNjb3BlIjoiYnVpbHRpbiJ9LCJwcm92aWRlck1vZGVsSUQiOiJkZWVwc2Vlay9kZWVwc2Vlay12NC4xLWZsYXNoLTEyMTQiLCJ0eXBlIjoibW9kZWwifQ==",
+          "digest": "sha256:e62713531a301c5e96f3ecc17344683f259906e0fd0b5cee4637229c81284a1d",
           "locator": "model.yaml",
-          "size": 979
+          "size": 982
         }
       ],
-      "fingerprint": "sha256:962574aff4208738b0a44334d7f90146fa4ad7e4cfdf6684f8c9ab8d1dcf59ec"
+      "fingerprint": "sha256:9596b9a992a4caf94eb4c452362e625546011a2b59efdd35a4d66f1bc4b855e7"
     },
     {
       "address": {

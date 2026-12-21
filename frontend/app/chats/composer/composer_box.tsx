@@ -102,6 +102,7 @@ export interface ComposerBoxHandle {
 	setSkillStateFromMessage(enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]): void;
 	restoreSessionConfiguration(configuration: SessionConfiguration): Promise<void>;
 	acknowledgeRetainedSubmission(configuration: SessionConfiguration, draftIdentity: string): boolean;
+	startNewRequestDraft(): void;
 }
 
 interface ComposerBoxProps {
@@ -574,6 +575,13 @@ export const ComposerBox = memo(
 				focus: () => editorAreaRef.current?.focus(),
 				getUIModelOption: () => composerContext.modelOptions,
 				resetEditor: () => editorAreaRef.current?.resetEditor(),
+				startNewRequestDraft: () => {
+					preEditConfigurationRef.current = undefined;
+					preEditWorkflowDraftRef.current = undefined;
+					preEditEditorDraftRef.current = undefined;
+					workflowDraft.clearSubmissionDraft();
+					editorAreaRef.current?.resetEditor();
+				},
 				resetForNewConversation,
 				openTemplateMenu: () => editorAreaRef.current?.openTemplateMenu(),
 				openToolMenu: () => editorAreaRef.current?.openToolMenu(),

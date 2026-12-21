@@ -234,7 +234,7 @@ function MessageAttachmentHandleChip({ attachmentHandle, fullWidth = false }: Me
 		<MessageBarChip
 			icon={icon}
 			label={truncated}
-			title={isLabelTruncated ? label : 'Immutable captured attachment'}
+			title={label}
 			dataMessageChip="attachment"
 			fullWidth={fullWidth}
 			trailing={

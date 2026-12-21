@@ -1162,3 +1162,36 @@
 - [x] need the composer to collapse as needed or auto when reading or some better ux.
 - [x] apply all diffs in convo is also needed in some way.
 - [x] anthropic released sdk v2 - temperature is not there in sdk, most probably cannot use current api version with new sdk.
+
+- [x] the compose button populates old message?? why?? edit shoudl popualte the edited message but compose shoudl start liek a new request in the convo?
+- [x] the tooltip says captured attachment and not attachment name i.e path.
+- [x] search doesnt work on path and partial thing i.e it is not ranked like before. as of now it is jsut on some name only i think.
+- [x] search seems to have a refresh even if a new conversation has not been added and it is jsut saved from previous.
+
+- [x] after diff fixes looks like target paths are not being populated form the convo now. for attachments etc and in diff there will be relative paths only we need to match those paths properly in attachments and give while making sure add paths are taken care of. currently some regex also comes there. no paths like with some regex etc shoudl be there. only proper paths that were there in convo and relative to the dirs in those paths a new path added in those fodlers are allowed and shoudl be absolute paths only. so lets say i have attachments 100 and then the llm outputs diffs with elative paths of those attachmetns with removign root of dir, then we shoudl be able to populate paths properly as target and use then when doing review all etc.
+
+- [x] deepseek has only high and xhigh in openrouter, recheck. thereis low, high, max.
+- [x] deepseek outputs a lot of thinking tokes, mostly the summary is detailed as of now. better convert it to concise or something. deepskeek can either exclude or include all. no in between. left as is.
+
+- [x] limit should be 32mb or more i think? extrapolate from million tokens now.
+- [x] diff issues
+  - [x] in review all modal: done things can be green, the blocked can be red and need info as yellow tints with pending things on top and done below.
+  - [x] in the batch modal of apply, similarly there can be tabs that have applied separately inside, need info separately and blocked separately and only tabs that actually have something can be there. there can be gree/etc tint per done card too. in hunks once applied, we may want to say applied just now or something.
+  - [x] the nav buttons need to be just above the edit etc buttons
+  - [x] a lot of diffs in the chat slows down the chat a lot especially when streaming later.
+  - [x] add file in diff always said need info even if a evidence in previous attached files says that there is a valid and inside the already attached paths exist. we should not exec on relative paths, but if a concrete absolute path which is inside any of the folders of previously attached files exist then we should say ok to that path.
+  - [x] previous hunks next hunks need some coloring
+  - [x] already applied hunk should not block hunk application or file application
+  - [x] after applied we need to show x already applied out of n rather than 0 out of n again
+  - [x] if same path multi diffs are there see that they are serialized top down in application too, unrelated ones can go parallelly anycase.
+
+- [x] docs should go as a link into the settings gear.
+
+- [x] in editor area, when editing, what we see is that later results are put in composer for some reason. they should not be put there. only results in this turn are to be added. this is edit workflow i.e when editing a previous messages, later results are there i.e not really that were in this turn but some later exec too. also, the selected mcp that was there in previous message are not there. also may be other things are not there??
+- [x] when i do edit, i see that older messages are visible in the scroll for a second and then get replaced. it should not happen. edit submit shoudl have clear scroll on submit.
+
+- [x] redundant pause, there is workflow scheduling pause and some other pause. there shoudl be only one pause i think which is pause autosubmit? may be if one implies other then we shoudl remove the other. there is zap and pause and non zap etc. should see their roles and then decide.
+- [x] approve and run is there, but fast forward doesnt seem to approve once and exec and submit all at once still. i saw some approve nad once in chip and then manually had to approve the modal again. also there is a jerky delay between modal opening etc.
+- [x] there seems to be some chat icon somewhere someplace. why??
+- [x] chips are not stable. liek when i click run in web search chip, then the chip goes away first then the mdoal opens, then when approved that chip is gone, then the result appears. seems liek slowish and more importantly lossy process.
+- [x] scroll eats a lot of processor and gpu still.

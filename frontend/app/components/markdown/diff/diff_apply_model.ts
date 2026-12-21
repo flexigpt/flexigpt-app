@@ -1187,17 +1187,27 @@ function addRankedInteractiveTarget(
 	}
 }
 
+function rawCandidateIsDirectory(value: string): boolean {
+	const trimmed = value.trim();
+	return trimmed.endsWith('/') || trimmed.endsWith('\\');
+}
+
 export function inferInteractiveDiffTargets(
 	files: InteractiveDiffFile[],
 	candidatePaths: string[] = [],
 	workspaceRoots: string[] = []
 ): Map<string, InteractiveDiffTargetSuggestion> {
-	const externalCandidates = normalizeInteractiveTargetPaths(candidatePaths);
+	const rawCandidates = candidatePaths.filter(value => typeof value === 'string' && value.trim().length > 0);
+	const directoryCandidates = normalizeInteractiveTargetPaths(
+		rawCandidates.filter(c => {
+			return rawCandidateIsDirectory(c);
+		})
+	);
+	const externalCandidates = normalizeInteractiveTargetPaths(
+		rawCandidates.filter(value => !rawCandidateIsDirectory(value))
+	);
 	const explicitRoots = normalizeInteractiveTargetPaths(workspaceRoots);
-	const suppliedDirectoryRoots = normalizeInteractiveTargetPaths([
-		...workspaceRoots,
-		...candidatePaths.filter(path => /[\\/]$/.test(path)),
-	]);
+	const suppliedDirectoryRoots = normalizeInteractiveTargetPaths([...workspaceRoots, ...directoryCandidates]);
 	const inferredAttachmentRoots: string[] = [];
 
 	for (const file of files) {
@@ -1217,6 +1227,11 @@ export function inferInteractiveDiffTargets(
 	}
 
 	const attachmentRoots = normalizeInteractiveTargetPaths(inferredAttachmentRoots);
+	const knownDirectoryRoots = normalizeInteractiveTargetPaths([
+		...suppliedDirectoryRoots,
+		...attachmentRoots,
+		...explicitRoots,
+	]);
 
 	const suggestions = new Map<string, InteractiveDiffTargetSuggestion>();
 
@@ -1228,6 +1243,8 @@ export function inferInteractiveDiffTargets(
 		const targetFileName = relativeSegments.at(-1) ?? '';
 		const targetDirectorySegments = relativeSegments.slice(0, -1);
 		const rankedTargets = new Map<string, RankedInteractiveTargetPath>();
+		const rootDerivedPaths: string[] = [];
+		let exactFileMatchPath: string | undefined;
 		let order = 0;
 
 		const addTarget = (path: string, rank: number) => {
@@ -1255,6 +1272,9 @@ export function inferInteractiveDiffTargets(
 
 			if (isExactFileMatch) {
 				addTarget(candidate, 0);
+				if (!exactFileMatchPath) {
+					exactFileMatchPath = candidate;
+				}
 			}
 
 			/*
@@ -1312,37 +1332,51 @@ export function inferInteractiveDiffTargets(
 			addTarget(joinInteractiveAbsolutePath(candidateParts, [...candidateDirectorySegments, ...relativeSegments]), 50);
 		}
 
-		for (const root of attachmentRoots) {
+		for (const root of knownDirectoryRoots) {
 			if (absolutePatchPath) {
 				if (isPathWithinRoot(absolutePatchPath, root)) {
-					addTarget(absolutePatchPath, 60);
+					addTarget(absolutePatchPath, attachmentRoots.includes(root) ? 30 : 40);
 				}
-			} else if (relativePatchPath) {
-				addTarget(joinWorkspaceRoot(root, relativePatchPath), 60);
+				continue;
 			}
-		}
 
-		for (const root of explicitRoots) {
-			if (absolutePatchPath) {
-				if (isPathWithinRoot(absolutePatchPath, root)) {
-					addTarget(absolutePatchPath, 100);
-				}
-			} else if (relativePatchPath) {
-				addTarget(joinWorkspaceRoot(root, relativePatchPath), 100);
+			if (!relativePatchPath) {
+				continue;
 			}
+
+			const joined = joinWorkspaceRoot(root, relativePatchPath);
+			if (!joined) {
+				continue;
+			}
+
+			addTarget(joined, attachmentRoots.includes(root) ? 30 : 40);
+			rootDerivedPaths.push(joined);
 		}
 
 		const candidates = [...rankedTargets.values()]
 			.toSorted((left, right) => left.rank - right.rank || left.order - right.order)
 			.map(target => target.path);
 
+		const uniqueRootDerivedPaths = normalizeInteractiveTargetPaths(rootDerivedPaths);
+		let groundedTargetPath: string | undefined;
+		if (file.kind === 'add') {
+			if (absolutePatchPath) {
+				if (suppliedDirectoryRoots.some(root => isPathWithinRoot(absolutePatchPath, root))) {
+					groundedTargetPath = absolutePatchPath;
+				}
+			} else if (uniqueRootDerivedPaths.length === 1) {
+				groundedTargetPath = uniqueRootDerivedPaths[0];
+			}
+		} else if (absolutePatchPath) {
+			groundedTargetPath = absolutePatchPath;
+		} else if (exactFileMatchPath) {
+			groundedTargetPath = exactFileMatchPath;
+		} else if (uniqueRootDerivedPaths.length === 1) {
+			groundedTargetPath = uniqueRootDerivedPaths[0];
+		}
+
 		suggestions.set(file.id, {
-			groundedTargetPath:
-				file.kind === 'add' &&
-				absolutePatchPath &&
-				suppliedDirectoryRoots.some(root => isPathWithinRoot(absolutePatchPath, root))
-					? absolutePatchPath
-					: undefined,
+			groundedTargetPath,
 			/*
 			 * Ranking is only presentation. The UI does not automatically turn
 			 * the first candidate into an explicit backend target.
