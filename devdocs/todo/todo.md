@@ -9,14 +9,16 @@
   - [ ] test workspace
   - [ ] test all management pages again properly
 
-- [ ] the tooltip says catured attachment and not attachment name.
-- [ ] search doesnt work on path and partial thing i.e it is not ranked liek before.
-- [ ] the edit button populates old message.
-- [x] limit should be 32mb or more i think? extrapolate from million tokens now.
-- [ ] deepseek has only high and xhigh in openrouter, recheck.
-- [ ] deepseek outputs a lot of thinking tokes, msotly the summary is detailed as of now. better convert it to concise or something.
+- [ ] the compose button populates old message?? why?? edit shoudl popualte the edited message but compose shoudl start liek a new request in the convo?
+- [ ] the tooltip says captured attachment and not attachment name i.e path.
+- [ ] search doesnt work on path and partial thing i.e it is not ranked like before. as of now it is jsut on some name only i think.
+- [ ] search seems to have a refresh even if a new conversation has not been added and it is jsut saved from previous.
 - [ ] after diff fixes looks like target paths are not being popualted form hte convo now. for attachments etc and in diff there will be relative paths only we need to match those paths properly in attachments and give while making sure add paths are taken care of. currently some regex also comes there.
 
+- [ ] deepseek has only high and xhigh in openrouter, recheck.
+- [ ] deepseek outputs a lot of thinking tokes, mostly the summary is detailed as of now. better convert it to concise or something.
+
+- [x] limit should be 32mb or more i think? extrapolate from million tokens now.
 - [x] diff issues
   - [x] in review all modal: done things can be green, the blocked can be red and need info as yellow tints with pending things on top and done below.
   - [x] in the batch modal of apply, similarly there can be tabs that have applied separately inside, need info separately and blocked separately and only tabs that actually have something can be there. there can be gree/etc tint per done card too. in hunks once applied, we may want to say applied just now or something.
