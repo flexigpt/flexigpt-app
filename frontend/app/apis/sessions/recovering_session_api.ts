@@ -1,5 +1,6 @@
 import type { CommandRecoveryService } from '@/apis/sessions/command_recovery';
 
+import type { AppCommandRecord } from '@/appsdk/commands/command';
 import type { CommandID, SessionID } from '@/appsdk/sessions/base_core';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
 import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
@@ -42,6 +43,19 @@ const COMMAND_OPERATIONS: Readonly<Record<string, AppCommandOperation>> = {
 	executeAppTool: AppCommandOperation.ExecuteAppTool,
 	stageAppContext: AppCommandOperation.StageAppContext,
 } as const satisfies Record<string, AppCommandOperation>;
+
+function receiptFromRecoveryRecord(record: AppCommandRecord, method: string): WorkflowSessionCommandReceipt {
+	if (record.receipt) {
+		return record.receipt;
+	}
+
+	const error = new Error(
+		record.problem?.message ??
+			`${method} did not return a backend receipt. Command ${record.commandID} is ${record.state}.`
+	);
+	error.name = 'WorkflowSessionCommandOutcomeUnknownError';
+	throw error;
+}
 
 function snapshotArguments(args: unknown[]): unknown[] {
 	if (typeof structuredClone === 'function') {
@@ -128,12 +142,14 @@ export function createRecoveringSessionAPI(
 					).bind(target)(...retainedArgs);
 				};
 
-				return recovery.executeCommand({
-					commandID: info.commandID,
-					operation,
-					sessionID: info.sessionID,
-					dispatch,
-				});
+				return recovery
+					.executeCommand({
+						commandID: info.commandID,
+						operation,
+						sessionID: info.sessionID,
+						dispatch,
+					})
+					.then(record => receiptFromRecoveryRecord(record, property));
 			};
 		},
 	});
