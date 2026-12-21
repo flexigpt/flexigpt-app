@@ -22,6 +22,7 @@ import supersub from 'remark-supersub';
 import { backendAPI } from '@/apis/backendapi';
 
 import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { createMessageDiffInventoryPlugin } from '@/components/markdown/diff/diff_inventory';
 import { useMessageDiffScope } from '@/components/markdown/diff/diff_scope';
 import { remarkInlineCodeMath, sanitizeLaTeXOutsideFences } from '@/components/markdown/latex_utils';
@@ -75,9 +76,8 @@ interface EnhancedMarkdownProps {
 	isBusy?: boolean;
 	hideMermaidCode?: boolean;
 	hideH1Title?: boolean;
-	diffCandidatePaths?: string[];
-	diffWorkspaceRoots?: string[];
-	diffCandidatePathsReady?: boolean;
+	diffPathCache?: DiffPathCacheSnapshot;
+	diffPathCacheReady?: boolean;
 	defaultCodeBlockExpanded?: boolean;
 	enableMessageDiffs?: boolean;
 	onLinkClick?: (href: string, event: ReactMouseEvent<HTMLAnchorElement>) => boolean;
@@ -291,9 +291,8 @@ export const EnhancedMarkdown = memo(function EnhancedMarkdown({
 	isBusy = false,
 	hideMermaidCode = false,
 	hideH1Title = false,
-	diffCandidatePaths,
-	diffWorkspaceRoots,
-	diffCandidatePathsReady = true,
+	diffPathCache,
+	diffPathCacheReady = true,
 	defaultCodeBlockExpanded = true,
 	enableMessageDiffs = false,
 	onLinkClick,
@@ -304,12 +303,11 @@ export const EnhancedMarkdown = memo(function EnhancedMarkdown({
 		() => ({
 			isBusy,
 			hideMermaidCode,
-			diffCandidatePaths,
-			diffWorkspaceRoots,
-			diffCandidatePathsReady,
+			diffPathCache,
+			diffPathCacheReady,
 			defaultCodeBlockExpanded,
 		}),
-		[defaultCodeBlockExpanded, diffCandidatePaths, diffCandidatePathsReady, diffWorkspaceRoots, hideMermaidCode, isBusy]
+		[defaultCodeBlockExpanded, diffPathCache, diffPathCacheReady, hideMermaidCode, isBusy]
 	);
 
 	return (

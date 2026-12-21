@@ -17,13 +17,14 @@ import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { jsonPointerValue } from '@/lib/jsonschema_utils';
 
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
+import { buildDiffPathCacheSnapshotsByMessageID } from '@/components/markdown/diff/diff_path_cache';
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 
-import type { Attachment } from '@/appsdk/contexts/attachment';
 import type { ModelOperation, SessionConfiguration, Turn } from '@/appsdk/sessions/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
@@ -62,7 +63,7 @@ import {
 	WorkflowExecutionChildLifetime,
 } from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
-import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
+import { UIToolCallStatus } from '@/appsdk/tools/ui_tool';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
@@ -135,10 +136,9 @@ import {
 } from '@/chats/workflowsession/workflow_lifecycle';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
-const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
+const EMPTY_DIFF_PATH_CACHES = new Map<string, DiffPathCacheSnapshot>();
 const EMPTY_TOOL_CALLS: UIToolCall[] = [];
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
-const MAX_DIFF_CANDIDATE_PATHS = 1024;
 const RICH_RENDER_DEFER_MESSAGE_COUNT = 4;
 const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
 const RICH_RENDER_BATCH_SIZE = 1;
@@ -154,6 +154,9 @@ function pendingSubmissionMessage(submission: PendingChatSubmission): UIConversa
 		role: RoleEnum.User,
 		status: Status.InProgress,
 		uiContent: submission.text,
+		...(submission.diffPathAttachments ? { attachments: submission.diffPathAttachments } : {}),
+		...(submission.diffPathInputs ? { inputs: submission.diffPathInputs } : {}),
+		...(submission.diffPathToolOutputs ? { uiToolOutputs: submission.diffPathToolOutputs } : {}),
 	};
 }
 
@@ -180,68 +183,6 @@ function workflowTriggerAvailabilityKey(
 
 const DIFF_MARKDOWN_SIGNAL_PATTERN =
 	/```(?:diff|patch|udiff)\b|^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)\s*$|^---\s+.+\n\+\+\+\s+/im;
-
-function textContainsDiffPayload(text: string | undefined): boolean {
-	return !!text && DIFF_MARKDOWN_SIGNAL_PATTERN.test(text);
-}
-
-const ABSOLUTE_PATH_PATTERN = /(?:[A-Za-z]:[\\/][^\s"'`<>|]+|\\\\[^\s"'`<>|]+|\/[^\s"'`<>|]+)/g;
-const PATH_LIKE_KEY_PATTERN =
-	/(?:^|[_-])(path|paths|file|files|dir|dirs|directory|directories|root|workspace)(?:$|[_-])/i;
-const EMBEDDED_POSIX_PATH_PREFIX_PATTERN = /[A-Za-z0-9_%+.-]/;
-
-interface CandidatePathSource {
-	path: string;
-	isDirectory?: boolean;
-}
-
-function cleanCandidatePathToken(value: string): string {
-	return value
-		.trim()
-		.replace(/^[`"'<({[]+/, '')
-		.replaceAll(/[`"'>)}\].,;:!?]+$/g, '');
-}
-
-function looksLikeRegexLiteral(value: string): boolean {
-	const raw = value.trim();
-	if (!raw.startsWith('/') || raw.length < 2) {
-		return false;
-	}
-
-	const finalSlash = raw.lastIndexOf('/');
-	if (finalSlash <= 0) {
-		return false;
-	}
-
-	const pattern = raw.slice(1, finalSlash);
-	const flags = raw.slice(finalSlash + 1);
-	if (!/^[dgimsuvy]*$/.test(flags)) {
-		return false;
-	}
-	if (flags.length > 0) {
-		return true;
-	}
-
-	return (
-		/\\(?:[AbBdDsSwWZz]|[0-9])/.test(pattern) ||
-		/\(\?:|\(\?=|\(\?!|\[\^/.test(pattern) ||
-		/[()[\]{}*+?|^$]/.test(pattern)
-	);
-}
-
-function normalizeCandidatePathKey(path: string): string {
-	return path.trim().replaceAll('\\', '/').replaceAll(/\/+/g, '/');
-}
-
-function isAbsoluteCandidatePath(path: string): boolean {
-	const normalized = path.trim();
-	return normalized.startsWith('/') || /^[A-Za-z]:[\\/]/.test(normalized) || normalized.startsWith('\\\\');
-}
-
-function looksLikeDirectoryPath(path: string): boolean {
-	const trimmed = path.trim();
-	return trimmed.endsWith('/') || trimmed.endsWith('\\');
-}
 
 function resolveActiveTab(tabs: ChatTabState[], selectedTabId: string): ChatTabState | undefined {
 	return tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0];
@@ -335,382 +276,9 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 	return true;
 }
 
-function stripTrailingCandidateSlashes(path: string): string {
-	const normalized = path.trim().replaceAll('\\', '/').replaceAll(/\/+/g, '/');
-	if (normalized === '/') {
-		return normalized;
-	}
-	return normalized.replaceAll(/\/+$/g, '');
-}
-
-function dirnameCandidatePath(path: string): string {
-	const normalized = stripTrailingCandidateSlashes(path);
-	const index = normalized.lastIndexOf('/');
-
-	if (index < 0) {
-		return '';
-	}
-	if (index === 0) {
-		return '/';
-	}
-	return normalized.slice(0, index);
-}
-
-function formatDirectoryCandidate(path: string): string {
-	const normalized = stripTrailingCandidateSlashes(path);
-	if (!normalized || normalized.endsWith('/')) {
-		return normalized;
-	}
-	return `${normalized}/`;
-}
-
-function pushUniqueCandidatePath(out: string[], seen: Set<string>, path: string): boolean {
-	if (out.length >= MAX_DIFF_CANDIDATE_PATHS) {
-		return false;
-	}
-
-	const cleaned = cleanCandidatePathToken(path);
-	if (!cleaned) {
-		return false;
-	}
-
-	const key = normalizeCandidatePathKey(cleaned);
-	if (!key || seen.has(key)) {
-		return false;
-	}
-
-	seen.add(key);
-	out.push(cleaned);
-	return true;
-}
-
-function appendCandidatePathSource(cumulative: string[], seen: Set<string>, source: CandidatePathSource): string[] {
-	const cleaned = cleanCandidatePathToken(source.path);
-	if (!cleaned || !isAbsoluteCandidatePath(cleaned) || looksLikeRegexLiteral(cleaned)) {
-		return cumulative;
-	}
-
-	let next = cumulative;
-	const push = (path: string) => {
-		const key = normalizeCandidatePathKey(cleanCandidatePathToken(path));
-		if (!key || seen.has(key) || next.length >= MAX_DIFF_CANDIDATE_PATHS) {
-			return false;
-		}
-		if (next === cumulative) {
-			next = [...cumulative];
-		}
-		return pushUniqueCandidatePath(next, seen, path);
-	};
-
-	const isDirectory = source.isDirectory === true || looksLikeDirectoryPath(cleaned);
-	if (isDirectory) {
-		push(formatDirectoryCandidate(cleaned));
-		return next;
-	}
-
-	push(cleaned);
-
-	// The containing directory is grounded by the supplied file path. Do not
-	// turn every ancestor, including the filesystem root, into a workspace hint.
-	const parent = dirnameCandidatePath(cleaned);
-	if (parent && isAbsoluteCandidatePath(parent)) {
-		push(formatDirectoryCandidate(parent));
-	}
-
-	return next;
-}
-
-function getAttachmentCandidatePathSources(attachment: Attachment): CandidatePathSource[] {
-	const out: CandidatePathSource[] = [];
-
-	if (attachment.fileRef) {
-		const path = attachment.fileRef.origPath || attachment.fileRef.path;
-		if (path) {
-			out.push({ path, isDirectory: attachment.fileRef.isDir });
-		}
-	}
-
-	if (attachment.imageRef) {
-		const path = attachment.imageRef.origPath || attachment.imageRef.path;
-		if (path) {
-			out.push({ path, isDirectory: attachment.imageRef.isDir });
-		}
-	}
-
-	if (attachment.contentBlock?.filePath) {
-		out.push({ path: attachment.contentBlock.filePath });
-	}
-
-	return out;
-}
-
-function extractPathMentionsFromText(text: string | undefined): string[] {
-	if (!text || textContainsDiffPayload(text)) {
-		return [];
-	}
-
-	// A patch's file headers are identifiers, not trusted local filesystem
-	// evidence. In particular, do not let appendCandidatePathSource derive
-	// parent directories from the patch body itself.
-	const out: string[] = [];
-
-	for (const match of text.matchAll(ABSOLUTE_PATH_PATTERN)) {
-		const raw = match[0] ?? '';
-		const index = match.index ?? 0;
-		const previous = index > 0 ? text[index - 1] : '';
-
-		// Avoid URLs and absolute-looking suffixes inside tokens such as
-		// `10/foo`, `+10/foo`, and `%q/foo`.
-		if (
-			previous === ':' ||
-			previous === '/' ||
-			previous === '\\' ||
-			(raw.startsWith('/') && EMBEDDED_POSIX_PATH_PREFIX_PATTERN.test(previous))
-		) {
-			continue;
-		}
-
-		const cleaned = cleanCandidatePathToken(raw);
-		if (cleaned && isAbsoluteCandidatePath(cleaned) && !looksLikeRegexLiteral(cleaned)) {
-			out.push(cleaned);
-		}
-	}
-
-	return out;
-}
-
-function valueLooksPathLike(value: string): boolean {
-	const cleaned = cleanCandidatePathToken(value);
-	if (!cleaned || textContainsDiffPayload(value) || looksLikeRegexLiteral(cleaned)) {
-		return false;
-	}
-
-	return isAbsoluteCandidatePath(cleaned);
-}
-
-function collectPathLikeStringsFromJSON(value: unknown, out: string[], keyHint = '', depth = 0) {
-	if (depth > 8 || value === null || value === undefined) {
-		return;
-	}
-
-	if (typeof value === 'string') {
-		if (textContainsDiffPayload(value)) {
-			return;
-		}
-
-		if (PATH_LIKE_KEY_PATTERN.test(keyHint) && valueLooksPathLike(value)) {
-			out.push(value);
-		}
-		return;
-	}
-
-	if (Array.isArray(value)) {
-		for (const item of value) {
-			collectPathLikeStringsFromJSON(item, out, keyHint, depth + 1);
-		}
-		return;
-	}
-
-	if (typeof value === 'object') {
-		for (const [key, item] of Object.entries(value)) {
-			collectPathLikeStringsFromJSON(item, out, key, depth + 1);
-		}
-	}
-}
-
-function extractPathMentionsFromStructuredText(text: string | undefined): string[] {
-	if (!text) {
-		return [];
-	}
-
-	try {
-		const parsed = JSON.parse(text) as unknown;
-		const out: string[] = [];
-		const jsonStrings: string[] = [];
-		collectPathLikeStringsFromJSON(parsed, jsonStrings);
-
-		for (const value of jsonStrings) {
-			if (valueLooksPathLike(value)) {
-				out.push(cleanCandidatePathToken(value));
-			}
-			out.push(...extractPathMentionsFromText(value));
-		}
-
-		return out;
-	} catch {
-		// Tool arguments are usually JSON, but may also be plain text.
-		return extractPathMentionsFromText(text);
-	}
-}
-
-function isPathEvidenceRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function attachmentReferencePathSources(value: unknown): CandidatePathSource[] {
-	const records: Record<string, unknown>[] = [];
-	const seen = new Set<object>();
-
-	const appendRecord = (candidate: unknown) => {
-		if (!isPathEvidenceRecord(candidate) || seen.has(candidate)) {
-			return;
-		}
-
-		seen.add(candidate);
-		records.push(candidate);
-	};
-
-	appendRecord(value);
-	if (isPathEvidenceRecord(value)) {
-		appendRecord(value.message);
-		appendRecord(value.input);
-		if (isPathEvidenceRecord(value.input)) {
-			appendRecord(value.input.message);
-		}
-	}
-
-	const sources: CandidatePathSource[] = [];
-
-	for (const record of records) {
-		const references = record.attachmentReferences;
-		if (!Array.isArray(references)) {
-			continue;
-		}
-
-		for (const reference of references) {
-			if (!isPathEvidenceRecord(reference)) {
-				continue;
-			}
-
-			const local =
-				reference.kind === 'file' ? reference.file : reference.kind === 'image' ? reference.image : undefined;
-
-			if (!isPathEvidenceRecord(local)) {
-				continue;
-			}
-
-			const path =
-				typeof local.originalPath === 'string' ? local.originalPath : typeof local.path === 'string' ? local.path : '';
-
-			if (!path) {
-				continue;
-			}
-
-			sources.push({
-				path,
-				isDirectory: local.isDirectory === true,
-			});
-		}
-	}
-
-	return sources;
-}
-
-interface CachedMessageCandidatePathSources {
-	uiContent: UIConversationMessage['uiContent'];
-	attachments: UIConversationMessage['attachments'];
-	uiToolCalls: UIConversationMessage['uiToolCalls'];
-	uiToolOutputs: UIConversationMessage['uiToolOutputs'];
-	inputs: unknown;
-	sources: CandidatePathSource[];
-}
-
-interface DiffCandidatePathBuild {
+interface DiffPathCacheBuild {
 	messages: UIConversationMessage[];
-	paths: Map<string, string[]>;
-}
-
-const MESSAGE_CANDIDATE_PATH_SOURCE_CACHE = new WeakMap<UIConversationMessage, CachedMessageCandidatePathSources>();
-
-function getMessageCandidatePathSources(message: UIConversationMessage): CandidatePathSource[] {
-	const cached = MESSAGE_CANDIDATE_PATH_SOURCE_CACHE.get(message);
-	const inputs = (message as { inputs?: unknown }).inputs;
-	if (
-		cached &&
-		cached.uiContent === message.uiContent &&
-		cached.attachments === message.attachments &&
-		cached.uiToolCalls === message.uiToolCalls &&
-		cached.uiToolOutputs === message.uiToolOutputs &&
-		cached.inputs === inputs
-	) {
-		return cached.sources;
-	}
-
-	const out: CandidatePathSource[] = [];
-
-	for (const attachment of message.attachments ?? []) {
-		out.push(...getAttachmentCandidatePathSources(attachment));
-	}
-
-	if (Array.isArray(inputs)) {
-		for (const input of inputs) {
-			out.push(...attachmentReferencePathSources(input));
-		}
-	}
-
-	// User-authored absolute paths are explicit evidence. Assistant prose is
-	// not filesystem evidence and must not seed later diff target inference.
-	if (message.role === RoleEnum.User) {
-		for (const path of extractPathMentionsFromText(message.uiContent)) {
-			out.push({ path });
-		}
-	}
-
-	for (const call of message.uiToolCalls ?? []) {
-		for (const path of extractPathMentionsFromStructuredText(call.arguments)) {
-			out.push({ path });
-		}
-	}
-
-	for (const output of message.uiToolOutputs ?? []) {
-		for (const path of extractPathMentionsFromStructuredText(output.arguments)) {
-			out.push({ path });
-		}
-
-		for (const item of output.toolOutputs ?? []) {
-			if (item.kind === UIToolOutputKind.File && item.fileItem?.fileName) {
-				out.push({ path: item.fileItem.fileName });
-			}
-		}
-	}
-
-	MESSAGE_CANDIDATE_PATH_SOURCE_CACHE.set(message, {
-		uiContent: message.uiContent,
-		attachments: message.attachments,
-		uiToolCalls: message.uiToolCalls,
-		uiToolOutputs: message.uiToolOutputs,
-		inputs,
-		sources: out,
-	});
-	return out;
-}
-
-function buildDiffCandidatePathsByMessageID(messages: UIConversationMessage[]): Map<string, string[]> {
-	const byID = new Map<string, string[]>();
-	const seen = new Set<string>();
-	let cumulative: string[] = [];
-
-	for (let messageIndex = 0; messageIndex < messages.length; messageIndex += 1) {
-		const message = messages[messageIndex];
-		let next = cumulative;
-
-		for (const source of getMessageCandidatePathSources(message)) {
-			if (next.length >= MAX_DIFF_CANDIDATE_PATHS) {
-				break;
-			}
-
-			next = appendCandidatePathSource(next, seen, source);
-		}
-
-		cumulative = next;
-		// Keep an entry for every message, not only messages that already
-		// contain a diff. A streamed assistant placeholder can gain a diff
-		// fence after this work has completed, and it must receive the
-		// cumulative path evidence that existed before that message.
-		byID.set(message.id, cumulative);
-	}
-
-	return byID;
+	paths: Map<string, DiffPathCacheSnapshot>;
 }
 
 function shouldDeferInitialRichRendering(messages: UIConversationMessage[]): boolean {
@@ -793,8 +361,8 @@ type TimelineItemRenderer = (
 	item: WorkflowTimelineItem,
 	index: number,
 	turnContextMessage: UIConversationMessage | undefined,
-	diffCandidatePaths: string[] | undefined,
-	diffCandidatePathsReady: boolean,
+	diffPathCache: DiffPathCacheSnapshot | undefined,
+	diffPathCacheReady: boolean,
 	deferRichRendering: boolean
 ) => ReactNode;
 
@@ -914,16 +482,16 @@ interface TimelineRenderItem {
 	item: WorkflowTimelineItem;
 	index: number;
 	turnContextMessage?: UIConversationMessage;
-	diffCandidatePaths?: string[];
-	diffCandidatePathsReady: boolean;
+	diffPathCache?: DiffPathCacheSnapshot;
+	diffPathCacheReady: boolean;
 	deferRichRendering: boolean;
 }
 
 function buildTimelineRenderItems(
 	items: WorkflowTimelineItem[],
 	messages: UIConversationMessage[],
-	diffCandidatePathsByMessageID: ReadonlyMap<string, string[]>,
-	diffCandidatePathsState: Map<string, string[]> | null,
+	diffPathCachesByMessageID: ReadonlyMap<string, DiffPathCacheSnapshot>,
+	diffPathCacheState: Map<string, DiffPathCacheSnapshot> | null,
 	deferRichWork: boolean,
 	richReadyCount: number,
 	candidateSourceMessages?: ReadonlyMap<string, UIConversationMessage>
@@ -935,7 +503,7 @@ function buildTimelineRenderItems(
 			return {
 				item,
 				index,
-				diffCandidatePathsReady: false,
+				diffPathCacheReady: false,
 				deferRichRendering: deferRichWork,
 			};
 		}
@@ -954,9 +522,9 @@ function buildTimelineRenderItems(
 					? next
 					: undefined;
 			})(),
-			diffCandidatePaths: diffCandidatePathsByMessageID.get(item.message.id),
-			diffCandidatePathsReady:
-				(diffCandidatePathsState?.has(item.message.id) ?? false) &&
+			diffPathCache: diffPathCachesByMessageID.get(item.message.id),
+			diffPathCacheReady:
+				(diffPathCacheState?.has(item.message.id) ?? false) &&
 				(candidateSourceMessages === undefined || candidateSourceMessages.get(item.message.id) === item.message),
 			deferRichRendering: deferRichWork || currentMessageRenderIndex >= richReadyCount,
 		};
@@ -998,28 +566,28 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 
 	const canBuildDiffCandidatePaths = !deferRichWork;
 	const deferredDiffMessages = useDeferredValue(canBuildDiffCandidatePaths ? messages : EMPTY_MESSAGES);
-	const deferredDiffCandidatePathBuild = useMemo<DiffCandidatePathBuild | undefined>(() => {
+	const deferredDiffPathCacheBuild = useMemo<DiffPathCacheBuild | undefined>(() => {
 		if (!canBuildDiffCandidatePaths || !conversationMayContainApplicableDiff(deferredDiffMessages)) {
 			return undefined;
 		}
 
 		return {
 			messages: deferredDiffMessages,
-			paths: buildDiffCandidatePathsByMessageID(deferredDiffMessages),
+			paths: buildDiffPathCacheSnapshotsByMessageID(deferredDiffMessages),
 		};
 	}, [canBuildDiffCandidatePaths, deferredDiffMessages]);
-	const diffCandidatePathsByMessageID = deferredDiffCandidatePathBuild?.paths ?? EMPTY_DIFF_CANDIDATE_PATHS;
+	const diffPathCachesByMessageID = deferredDiffPathCacheBuild?.paths ?? EMPTY_DIFF_PATH_CACHES;
 	const candidateSourceMessages = useMemo(
-		() => new Map(deferredDiffCandidatePathBuild?.messages.map(message => [message.id, message] as const)),
-		[deferredDiffCandidatePathBuild]
+		() => new Map(deferredDiffPathCacheBuild?.messages.map(message => [message.id, message] as const)),
+		[deferredDiffPathCacheBuild]
 	);
 	const timelineRenderItems = useMemo(
 		() =>
 			buildTimelineRenderItems(
 				items,
 				messages,
-				diffCandidatePathsByMessageID,
-				deferredDiffCandidatePathBuild?.paths ?? null,
+				diffPathCachesByMessageID,
+				deferredDiffPathCacheBuild?.paths ?? null,
 				deferRichWork,
 				richReadyCount,
 				candidateSourceMessages
@@ -1027,8 +595,8 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		[
 			candidateSourceMessages,
 			deferRichWork,
-			deferredDiffCandidatePathBuild?.paths,
-			diffCandidatePathsByMessageID,
+			deferredDiffPathCacheBuild?.paths,
+			diffPathCachesByMessageID,
 			items,
 			messages,
 			richReadyCount,
@@ -1056,8 +624,8 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 				timelineRenderItem.item,
 				timelineRenderItem.index,
 				timelineRenderItem.turnContextMessage,
-				timelineRenderItem.diffCandidatePaths,
-				timelineRenderItem.diffCandidatePathsReady,
+				timelineRenderItem.diffPathCache,
+				timelineRenderItem.diffPathCacheReady,
 				timelineRenderItem.deferRichRendering
 			)}
 		</div>
@@ -3323,8 +2891,8 @@ function ConversationAreaInner(
 			item: WorkflowTimelineItem,
 			index: number,
 			turnContextMessage: UIConversationMessage | undefined,
-			diffCandidatePaths: string[] | undefined,
-			diffCandidatePathsReady: boolean,
+			diffPathCache: DiffPathCacheSnapshot | undefined,
+			diffPathCacheReady: boolean,
 			deferRichRendering: boolean
 		) => {
 			const executionID =
@@ -3477,8 +3045,8 @@ function ConversationAreaInner(
 					deferRichRendering={deferRichRendering}
 					tabId={activeTabId}
 					onEditMessage={beginEditMessageAndShowComposer}
-					diffCandidatePaths={diffCandidatePaths}
-					diffCandidatePathsReady={diffCandidatePathsReady}
+					diffPathCache={diffPathCache}
+					diffPathCacheReady={diffPathCacheReady}
 					responseTiming={responseTiming}
 					streamingContext={streamingContext}
 					workflowActivity={messageWorkflowActivity}

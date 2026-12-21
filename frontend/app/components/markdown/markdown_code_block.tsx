@@ -4,6 +4,7 @@ import { FiAlertTriangle, FiChevronDown, FiChevronUp } from 'react-icons/fi';
 
 import { useHighlight } from '@/hooks/use_highlight';
 
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import type { MermaidRenderStatus } from '@/components/markdown/mermaid_diagram_card';
 import { CopyButton } from '@/components/copy_button';
 import { DownloadButton } from '@/components/download_button';
@@ -16,9 +17,8 @@ interface CodeProps {
 	value: string;
 	isBusy: boolean;
 	hideMermaidCode: boolean;
-	diffCandidatePaths?: string[];
-	diffWorkspaceRoots?: string[];
-	diffCandidatePathsReady?: boolean;
+	diffPathCache?: DiffPathCacheSnapshot;
+	diffPathCacheReady?: boolean;
 	defaultExpanded?: boolean;
 	disableControls?: boolean;
 	messageDiffID?: string;
@@ -132,9 +132,8 @@ export const CodeBlock = memo(function CodeBlock({
 	value,
 	isBusy,
 	hideMermaidCode,
-	diffCandidatePaths,
-	diffWorkspaceRoots,
-	diffCandidatePathsReady = true,
+	diffPathCache,
+	diffPathCacheReady = true,
 	defaultExpanded = true,
 	disableControls = false,
 	messageDiffID,
@@ -242,9 +241,8 @@ export const CodeBlock = memo(function CodeBlock({
 								language={language}
 								diffText={value}
 								isBusy={diffControlsDisabled}
-								candidatePaths={diffCandidatePaths}
-								workspaceRoots={diffWorkspaceRoots}
-								candidatePathsReady={diffCandidatePathsReady}
+								pathCache={diffPathCache}
+								pathCacheReady={diffPathCacheReady}
 								messageDiffID={messageDiffID}
 							/>
 						) : null}

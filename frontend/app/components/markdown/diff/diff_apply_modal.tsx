@@ -8,11 +8,11 @@ import type { DiffApplyOutcome } from '@/components/markdown/diff/diff_apply_mod
 import { Dropdown } from '@/components/dropdown';
 import {
 	diffStatusTint,
-	getInteractiveDiffTargetPath,
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
 } from '@/components/markdown/diff/diff_apply_model';
 import { renderDiagnosticsPanel, uniqueDiagnostics } from '@/components/markdown/diff/diff_diagnostic';
+import { getDiffPathForFile } from '@/components/markdown/diff/diff_path_cache';
 import { DiffStatusList } from '@/components/markdown/diff/diff_status_list';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -197,7 +197,7 @@ function FileCard({
 		view.applyOutcome?.resolvedTargetPath ||
 		view.reviewOutcome?.resolvedTargetPath ||
 		view.targetPath ||
-		getInteractiveDiffTargetPath(view.file) ||
+		getDiffPathForFile(view.file) ||
 		'Target path unresolved';
 	const candidates = view.candidates.slice(0, 24);
 	const dropdownItems = Object.fromEntries(candidates.map(candidate => [candidate, { isEnabled: true }])) as Record<

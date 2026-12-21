@@ -180,6 +180,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 		Boolean(detailsContent);
 	const hasContent = !!cardCopyContent;
 	const hasCopyContent = /\S/.test(copyContent);
+	const hasDiffActions = !isUser && !isBusy;
 	const hasUsage = Boolean(
 		usage &&
 		(usage.inputTokensTotal > 0 ||
@@ -226,8 +227,12 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 			: '';
 
 	return (
-		<div className={bodyPresent ? 'min-w-0 grow' : 'min-w-0'}>
-			<div className="flex min-w-0 items-center gap-2">
+		<div className={`max-w-full min-w-0 overflow-x-hidden ${bodyPresent || hasDiffActions ? 'w-full' : 'w-fit'}`}>
+			<div
+				className={`max-w-full min-w-0 items-center gap-2 ${
+					hasDiffActions ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]' : 'flex'
+				}`}
+			>
 				<div className="relative min-w-0 flex-1">
 					<div
 						className={`app-scrollbar-thin flex min-w-0 items-center gap-3 overflow-x-auto overscroll-contain px-1 py-0 ${
@@ -272,61 +277,63 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					) : null}
 				</div>
 
-				{!isUser && !isBusy ? (
-					<div className="shrink-0">
+				{hasDiffActions ? (
+					<div className="shrink-0 px-1">
 						<MessageDiffActions />
 					</div>
 				) : null}
 
-				<div className="flex shrink-0 items-center justify-end space-x-6 p-1">
-					{hasContent && !isBusy && (
-						<div className="mb-0.5 ml-1 items-center space-x-2 truncate" title="Disable Markdown">
-							<input
-								type="checkbox"
-								checked={disableMarkdown}
-								onChange={e => {
-									onDisableMarkdownChange(e.target.checked);
-								}}
-								className="checkbox checkbox-xs ml-1 rounded-full"
-								spellCheck="false"
-							/>
-							<span className="text-base-content text-xs text-nowrap">Disable Markdown</span>
-						</div>
-					)}
-					{hasDetails && !isBusy && (
-						<HoverTip content="Show message details" placement="top">
-							<button
-								type="button"
-								className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
-								onClick={toggleDetailsModal}
-								aria-label="Show message details"
-							>
-								<FiCode size={16} />
-							</button>
-						</HoverTip>
-					)}
-					{isUser && !isBusy && onEdit && (
-						<HoverTip content="Edit and resend from this message" placement="top">
-							<button
-								type="button"
-								className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
-								onClick={onEdit}
-								aria-label="Edit and resend from this message"
-							>
-								<FiEdit2 size={16} />
-							</button>
-						</HoverTip>
-					)}
+				<div className={`min-w-0 overflow-x-auto ${hasDiffActions ? '' : 'max-w-[50%] shrink-0'}`}>
+					<div className="flex w-max min-w-full items-center justify-end space-x-6 p-1">
+						{hasContent && !isBusy && (
+							<div className="mb-0.5 ml-1 items-center space-x-2 truncate" title="Disable Markdown">
+								<input
+									type="checkbox"
+									checked={disableMarkdown}
+									onChange={e => {
+										onDisableMarkdownChange(e.target.checked);
+									}}
+									className="checkbox checkbox-xs ml-1 rounded-full"
+									spellCheck="false"
+								/>
+								<span className="text-base-content text-xs text-nowrap">Disable Markdown</span>
+							</div>
+						)}
+						{hasDetails && !isBusy && (
+							<HoverTip content="Show message details" placement="top">
+								<button
+									type="button"
+									className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
+									onClick={toggleDetailsModal}
+									aria-label="Show message details"
+								>
+									<FiCode size={16} />
+								</button>
+							</HoverTip>
+						)}
+						{isUser && !isBusy && onEdit && (
+							<HoverTip content="Edit and resend from this message" placement="top">
+								<button
+									type="button"
+									className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
+									onClick={onEdit}
+									aria-label="Edit and resend from this message"
+								>
+									<FiEdit2 size={16} />
+								</button>
+							</HoverTip>
+						)}
 
-					{hasCopyContent && !isBusy && (
-						<HoverTip content="Copy message text" placement="top">
-							<CopyButton
-								value={copyContent}
-								className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
-								size={16}
-							/>
-						</HoverTip>
-					)}
+						{hasCopyContent && !isBusy && (
+							<HoverTip content="Copy message text" placement="top">
+								<CopyButton
+									value={copyContent}
+									className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
+									size={16}
+								/>
+							</HoverTip>
+						)}
+					</div>
 				</div>
 			</div>
 

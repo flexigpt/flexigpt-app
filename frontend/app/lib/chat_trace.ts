@@ -7,7 +7,7 @@ import type { ILogger } from '@/appsdk/logs/log_app_interface';
  * Error reports always write to the browser console.
  *
  */
-const CHAT_TRACE_FRONTEND_ENABLED = false;
+const CHAT_TRACE_FRONTEND_ENABLED = true;
 const CHAT_TRACE_BACKEND_LOG_ENABLED = false;
 
 export type ChatTraceFields = Record<string, unknown>;
@@ -55,7 +55,7 @@ export function chatReportError(event: string, error: unknown, fields: ChatTrace
 		error: traceErrorMessage(error),
 	});
 
-	console.error('### chat error', payload, error);
+	console.error('### chat error', payload, error, error instanceof Error ? error.stack : '');
 
 	if (CHAT_TRACE_BACKEND_LOG_ENABLED) {
 		backendLogger?.error('### chat error', payload);

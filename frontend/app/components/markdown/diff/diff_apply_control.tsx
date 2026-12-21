@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ParsedInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { DiffApplyActions, getDiffBlockPresentation } from '@/components/markdown/diff/diff_apply_actions';
 import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
@@ -11,28 +12,20 @@ interface DiffApplyControlProps {
 	language: string;
 	diffText: string;
 	isBusy: boolean;
-	candidatePaths?: string[];
-	candidatePathsReady?: boolean;
-	workspaceRoots?: string[];
+	pathCache?: DiffPathCacheSnapshot;
+	pathCacheReady?: boolean;
 	messageDiffID?: string;
 }
 
 interface DiffApplySessionProps {
 	parsed: ParsedInteractiveDiff;
-	candidatePaths?: string[];
-	workspaceRoots?: string[];
+	pathCache?: DiffPathCacheSnapshot;
 	openInitially: boolean;
 	consumeInitialReview: (parsed: ParsedInteractiveDiff) => boolean;
 }
 
-function DiffApplySession({
-	parsed,
-	candidatePaths,
-	workspaceRoots,
-	openInitially,
-	consumeInitialReview,
-}: DiffApplySessionProps) {
-	const controller = useDiffApplyController(parsed, candidatePaths, workspaceRoots);
+function DiffApplySession({ parsed, pathCache, openInitially, consumeInitialReview }: DiffApplySessionProps) {
+	const controller = useDiffApplyController(parsed, pathCache);
 	const [isDetailsOpen, setIsDetailsOpen] = useState(openInitially);
 	const { reviewAll } = controller;
 
@@ -88,13 +81,7 @@ function DiffApplySession({
 	);
 }
 
-function StandaloneDiffApplyControl({
-	language,
-	diffText,
-	candidatePaths,
-	candidatePathsReady = true,
-	workspaceRoots,
-}: DiffApplyControlProps) {
+function StandaloneDiffApplyControl({ language, diffText, pathCache, pathCacheReady = true }: DiffApplyControlProps) {
 	const [session, setSession] = useState<{
 		language: string;
 		diffText: string;
@@ -133,13 +120,13 @@ function StandaloneDiffApplyControl({
 					initialize(false);
 				}}
 				onApply={() => {}}
-				reviewDisabled={!candidatePathsReady}
-				detailsDisabled={!candidatePathsReady}
+				reviewDisabled={!pathCacheReady}
+				detailsDisabled={!pathCacheReady}
 				applyDisabled
 				reviewTitle={
-					candidatePathsReady
+					pathCacheReady
 						? 'Parse this patch and run a backend dry-run review. No files are changed.'
-						: 'Preparing trusted target path suggestions for this patch.'
+						: 'Preparing trusted diff path evidence for this patch.'
 				}
 			/>
 		);
@@ -149,8 +136,7 @@ function StandaloneDiffApplyControl({
 		<DiffApplySession
 			key={`${session.language}\u0000${session.diffText}`}
 			parsed={session.parsed}
-			candidatePaths={candidatePaths}
-			workspaceRoots={workspaceRoots}
+			pathCache={pathCache}
 			openInitially={session.openInitially}
 			consumeInitialReview={consumeInitialReview}
 		/>

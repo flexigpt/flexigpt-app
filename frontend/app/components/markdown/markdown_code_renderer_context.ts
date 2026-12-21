@@ -1,17 +1,18 @@
 import { createContext } from 'react';
 
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
+
 export interface MarkdownCodeRendererSettings {
 	isBusy: boolean;
 	hideMermaidCode: boolean;
-	diffCandidatePaths?: string[];
-	diffWorkspaceRoots?: string[];
-	diffCandidatePathsReady: boolean;
+	diffPathCache?: DiffPathCacheSnapshot;
+	diffPathCacheReady: boolean;
 	defaultCodeBlockExpanded: boolean;
 }
 
 export const MarkdownCodeRendererContext = createContext<MarkdownCodeRendererSettings>({
 	isBusy: false,
 	hideMermaidCode: false,
-	diffCandidatePathsReady: true,
+	diffPathCacheReady: true,
 	defaultCodeBlockExpanded: true,
 });

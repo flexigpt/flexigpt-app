@@ -1,6 +1,8 @@
 import { memo } from 'react';
 
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { BoundedMarkdown, PlainMessageText } from '@/components/markdown/bounded_markdown';
+import { sameDiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { MarkdownDiffInventory } from '@/components/markdown/markdown_enhanced';
 
 interface MessageContentCardProps {
@@ -10,20 +12,11 @@ interface MessageContentCardProps {
 	align: string;
 	renderAsMarkdown?: boolean;
 	deferRichRendering?: boolean;
-	diffCandidatePaths?: string[];
-	diffCandidatePathsReady?: boolean;
+	diffPathCache?: DiffPathCacheSnapshot;
+	diffPathCacheReady?: boolean;
 	streamingText?: string;
 	defaultCodeBlockExpanded?: boolean;
 	enableMessageDiffs?: boolean;
-}
-
-function samePaths(left?: string[], right?: string[]): boolean {
-	return (
-		left === right ||
-		(Boolean(left && right) &&
-			left?.length === right?.length &&
-			(left?.every((value, index) => value === right?.[index]) ?? false))
-	);
 }
 
 function areEqual(previous: MessageContentCardProps, next: MessageContentCardProps): boolean {
@@ -34,8 +27,8 @@ function areEqual(previous: MessageContentCardProps, next: MessageContentCardPro
 		previous.align === next.align &&
 		previous.renderAsMarkdown === next.renderAsMarkdown &&
 		previous.deferRichRendering === next.deferRichRendering &&
-		samePaths(previous.diffCandidatePaths, next.diffCandidatePaths) &&
-		previous.diffCandidatePathsReady === next.diffCandidatePathsReady &&
+		sameDiffPathCacheSnapshot(previous.diffPathCache, next.diffPathCache) &&
+		previous.diffPathCacheReady === next.diffPathCacheReady &&
 		previous.streamingText === next.streamingText &&
 		previous.enableMessageDiffs === next.enableMessageDiffs &&
 		previous.defaultCodeBlockExpanded === next.defaultCodeBlockExpanded
@@ -49,8 +42,8 @@ export const MessageContentCard = memo(function MessageContentCard({
 	align,
 	renderAsMarkdown = true,
 	deferRichRendering = false,
-	diffCandidatePaths,
-	diffCandidatePathsReady = true,
+	diffPathCache,
+	diffPathCacheReady = true,
 	streamingText,
 	defaultCodeBlockExpanded = true,
 	enableMessageDiffs = false,
@@ -81,8 +74,8 @@ export const MessageContentCard = memo(function MessageContentCard({
 			text={text}
 			align={align}
 			isBusy={isBusy}
-			diffCandidatePaths={diffCandidatePaths}
-			diffCandidatePathsReady={diffCandidatePathsReady}
+			diffPathCache={diffPathCache}
+			diffPathCacheReady={diffPathCacheReady}
 			defaultCodeBlockExpanded={defaultCodeBlockExpanded}
 			enableMessageDiffs={enableMessageDiffs}
 		/>

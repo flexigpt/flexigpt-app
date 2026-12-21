@@ -11,18 +11,22 @@ import type {
 	InteractiveDiffFile,
 	ParsedInteractiveDiff,
 } from '@/components/markdown/diff/diff_apply_model';
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import type { ApplyUnifiedDiffDiagnostic } from '@/components/markdown/diff/unified_diff';
 import {
 	buildInteractiveDiffRequest,
 	createDiffApplyOutcome,
-	inferInteractiveDiffTargets,
 	interpretScopedApplyResult,
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
-	normalizeInteractiveTargetPaths,
 } from '@/components/markdown/diff/diff_apply_model';
+import {
+	EMPTY_DIFF_PATH_CACHE,
+	inferInteractiveDiffTargets,
+	normalizeDiffTargetPaths,
+	sameDiffPathCacheSnapshot,
+} from '@/components/markdown/diff/diff_path_cache';
 
-const EMPTY_PATHS: string[] = [];
 const REVIEW_CONCURRENCY = 3;
 const WRITE_CONCURRENCY = 3;
 const CACHE_MAX_ENTRIES = 64;
@@ -118,16 +122,12 @@ function emptyFileState(pathInput?: string): FileState {
 }
 
 function absolutePath(value: string | undefined): string {
-	return normalizeInteractiveTargetPaths([value])[0] ?? '';
+	return normalizeDiffTargetPaths([value])[0] ?? '';
 }
 
 function pathIdentity(value: string): string {
 	const normalized = absolutePath(value);
 	return normalized.startsWith('//') || /^[A-Z]:\//.test(normalized) ? normalized.toLowerCase() : normalized;
-}
-
-function sameStrings(left: readonly string[], right: readonly string[]): boolean {
-	return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 async function concurrent<T>(
@@ -216,8 +216,7 @@ async function withWriteSlot<T>(view: DiffApplyFileView, work: () => Promise<T>)
 class DiffApplyRuntime {
 	private readonly states = new Map<string, FileState>();
 	private readonly listeners = new Set<() => void>();
-	private candidates: string[];
-	private roots: string[];
+	private pathCache: DiffPathCacheSnapshot;
 	private strict = false;
 	private sequence = 0;
 	private operation: Operation | null = null;
@@ -226,11 +225,9 @@ class DiffApplyRuntime {
 
 	public constructor(
 		private readonly parsed: ParsedInteractiveDiff,
-		candidates: string[],
-		roots: string[]
+		pathCache: DiffPathCacheSnapshot
 	) {
-		this.candidates = candidates;
-		this.roots = roots;
+		this.pathCache = pathCache;
 		this.publish();
 	}
 
@@ -251,12 +248,11 @@ class DiffApplyRuntime {
 		return this.listeners.size === 0 && this.operation === null;
 	}
 
-	public configure(candidates: string[], roots: string[]): void {
-		if (sameStrings(this.candidates, candidates) && sameStrings(this.roots, roots)) {
+	public configure(pathCache: DiffPathCacheSnapshot): void {
+		if (sameDiffPathCacheSnapshot(this.pathCache, pathCache)) {
 			return;
 		}
-		this.candidates = candidates;
-		this.roots = roots;
+		this.pathCache = pathCache;
 		this.publish();
 	}
 
@@ -274,12 +270,11 @@ class DiffApplyRuntime {
 	}
 
 	private publish(): void {
-		const suggestions = inferInteractiveDiffTargets(this.parsed.files, this.candidates, this.roots);
+		const suggestions = inferInteractiveDiffTargets(this.parsed.files, this.pathCache);
 		const files: DiffApplyFileView[] = this.parsed.files.map(file => {
 			const state = this.state(file.id);
 			const suggestion = suggestions.get(file.id);
-			const suggestedPath =
-				suggestion?.groundedTargetPath ?? (file.kind === 'add' ? '' : (suggestion?.targetPath ?? ''));
+			const suggestedPath = suggestion?.groundedTargetPath ?? '';
 			const pathInput = state.pathInput ?? suggestedPath;
 			const targetPath = absolutePath(pathInput);
 			const invalidTarget = pathInput.trim().length > 0 && !targetPath;
@@ -301,7 +296,7 @@ class DiffApplyRuntime {
 				pathInput,
 				targetPath,
 				effectiveTargetPath,
-				candidates: normalizeInteractiveTargetPaths([backendTarget, ...(suggestion?.candidates ?? [])]),
+				candidates: normalizeDiffTargetPaths([backendTarget, ...(suggestion?.candidates ?? [])]),
 				fingerprint: `${file.id}\u0000${effectiveTargetPath}\u0000${this.strict}`,
 				reviewOutcome: state.reviewOutcome,
 				applyOutcome: state.applyOutcome,
@@ -737,8 +732,7 @@ function pruneRuntimeCache(): void {
 
 export function useDiffApplyController(
 	parsed: ParsedInteractiveDiff,
-	candidatePaths: string[] = EMPTY_PATHS,
-	workspaceRoots: string[] = EMPTY_PATHS,
+	pathCache: DiffPathCacheSnapshot = EMPTY_DIFF_PATH_CACHE,
 	scopeKey?: string
 ): DiffApplyController {
 	const sourceIdentity = useMemo(
@@ -747,7 +741,7 @@ export function useDiffApplyController(
 	);
 	const runtime = useMemo(() => {
 		if (!scopeKey) {
-			return new DiffApplyRuntime(parsed, candidatePaths, workspaceRoots);
+			return new DiffApplyRuntime(parsed, pathCache);
 		}
 		const key = `${scopeKey}\u0000${sourceIdentity}`;
 		const existing = runtimeCache.get(key);
@@ -756,17 +750,17 @@ export function useDiffApplyController(
 			runtimeCache.set(key, existing);
 			return existing.runtime;
 		}
-		const created = new DiffApplyRuntime(parsed, candidatePaths, workspaceRoots);
+		const created = new DiffApplyRuntime(parsed, pathCache);
 		runtimeCache.set(key, { runtime: created, sourceBytes: key.length * 2 });
 		pruneRuntimeCache();
 		return created;
-		// Candidate changes configure the existing runtime without clearing results.
+		// Cache changes configure the existing runtime without clearing results.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [parsed, scopeKey, sourceIdentity]);
 
 	useLayoutEffect(() => {
-		runtime.configure(candidatePaths, workspaceRoots);
-	}, [candidatePaths, runtime, workspaceRoots]);
+		runtime.configure(pathCache);
+	}, [pathCache, runtime]);
 
 	return useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
 }

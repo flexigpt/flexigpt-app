@@ -2,6 +2,8 @@ import type { ComponentProps } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
+import { sameDiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
 
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
@@ -33,8 +35,8 @@ interface ChatMessageProps {
 	isBusy: boolean;
 	isEditing: boolean;
 	deferRichRendering: boolean;
-	diffCandidatePaths?: string[];
-	diffCandidatePathsReady?: boolean;
+	diffPathCache?: DiffPathCacheSnapshot;
+	diffPathCacheReady?: boolean;
 	onEdit?: () => void;
 	streamSource?: MessageStreamSource;
 	responseTiming?: AssistantResponseTiming;
@@ -167,10 +169,10 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 
 	// Equivalent freshly-created arrays must not rebuild the markdown and
 	// Mermaid subtree.
-	if (prev.diffCandidatePathsReady !== next.diffCandidatePathsReady) {
+	if (prev.diffPathCacheReady !== next.diffPathCacheReady) {
 		return false;
 	}
-	if (!stringArraysEqual(prev.diffCandidatePaths, next.diffCandidatePaths)) {
+	if (!sameDiffPathCacheSnapshot(prev.diffPathCache, next.diffPathCache)) {
 		return false;
 	}
 
@@ -256,8 +258,8 @@ export const ChatMessage = memo(function ChatMessage({
 	isBusy,
 	isEditing,
 	deferRichRendering,
-	diffCandidatePaths,
-	diffCandidatePathsReady,
+	diffPathCache,
+	diffPathCacheReady,
 	onEdit,
 	streamSource,
 	responseTiming,
@@ -491,8 +493,8 @@ export const ChatMessage = memo(function ChatMessage({
 			messageID={message.id}
 			source={baseContent}
 			isBusy={isBusy}
-			candidatePaths={diffCandidatePaths}
-			candidatePathsReady={diffCandidatePathsReady}
+			pathCache={diffPathCache}
+			pathCacheReady={diffPathCacheReady}
 		>
 			<div className="grid grid-cols-12 overflow-x-hidden p-1" style={{ fontSize: 14 }}>
 				{/* Row 1 ── icon + message bubble (only when showCardRow) */}
@@ -529,9 +531,9 @@ export const ChatMessage = memo(function ChatMessage({
 										align={align}
 										renderAsMarkdown={renderMarkdown}
 										deferRichRendering={deferRichRendering}
-										diffCandidatePaths={diffCandidatePaths}
+										diffPathCache={diffPathCache}
 										streamingText={isBusy ? streamSnapshot.text : undefined}
-										diffCandidatePathsReady={diffCandidatePathsReady}
+										diffPathCacheReady={diffPathCacheReady}
 										enableMessageDiffs={!isUser}
 									/>
 									<MessageMediaContent items={outputMedia} />
@@ -607,7 +609,7 @@ export const ChatMessage = memo(function ChatMessage({
 					)}
 				</div>
 				<div className="col-span-10 min-w-0">
-					<div className="flex min-w-0 items-center px-1 py-0">
+					<div className="flex min-w-0 items-center overflow-x-hidden px-1 py-0">
 						<MessageFooterArea
 							messageID={message.id}
 							isUser={isUser}

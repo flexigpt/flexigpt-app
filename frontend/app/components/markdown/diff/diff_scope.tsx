@@ -7,6 +7,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff/diff_apply_controller';
 import type { InteractiveDiffFile, ParsedInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
 import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
+import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
 import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
@@ -606,20 +607,13 @@ export function getMessageDiffSummary(snapshot: MessageDiffSnapshot): MessageDif
 const MessageDiffSession = memo(function MessageDiffSession({
 	store,
 	block,
-	candidatePaths,
-	workspaceRoots,
+	pathCache,
 }: {
 	store: MessageDiffStore;
 	block: MessageDiffBlock;
-	candidatePaths?: string[];
-	workspaceRoots?: string[];
+	pathCache?: DiffPathCacheSnapshot;
 }) {
-	const controller = useDiffApplyController(
-		block.parsed,
-		candidatePaths,
-		workspaceRoots,
-		`${store.cacheKey}:${block.id}`
-	);
+	const controller = useDiffApplyController(block.parsed, pathCache, `${store.cacheKey}:${block.id}`);
 
 	useLayoutEffect(() => {
 		store.publishController(block.id, controller);
@@ -628,15 +622,7 @@ const MessageDiffSession = memo(function MessageDiffSession({
 	return null;
 });
 
-function MessageDiffRuntime({
-	store,
-	candidatePaths,
-	workspaceRoots,
-}: {
-	store: MessageDiffStore;
-	candidatePaths?: string[];
-	workspaceRoots?: string[];
-}) {
+function MessageDiffRuntime({ store, pathCache }: { store: MessageDiffStore; pathCache?: DiffPathCacheSnapshot }) {
 	const snapshot = useMessageDiffSnapshot(store);
 	const detailsController = snapshot.details ? store.getControllerForUI(snapshot.details.blockID) : undefined;
 
@@ -645,13 +631,7 @@ function MessageDiffRuntime({
 			{snapshot.blocks
 				.filter(block => snapshot.activeBlockIDs.includes(block.id))
 				.map(block => (
-					<MessageDiffSession
-						key={block.id}
-						store={store}
-						block={block}
-						candidatePaths={candidatePaths}
-						workspaceRoots={workspaceRoots}
-					/>
+					<MessageDiffSession key={block.id} store={store} block={block} pathCache={pathCache} />
 				))}
 
 			{snapshot.details && detailsController ? (
@@ -670,29 +650,27 @@ export function MessageDiffScope({
 	messageID,
 	source,
 	isBusy,
-	candidatePaths,
-	candidatePathsReady = true,
-	workspaceRoots,
+	pathCache,
+	pathCacheReady = true,
 	children,
 }: {
 	messageID: string;
 	source: string;
 	isBusy: boolean;
-	candidatePaths?: string[];
-	candidatePathsReady?: boolean;
-	workspaceRoots?: string[];
+	pathCache?: DiffPathCacheSnapshot;
+	pathCacheReady?: boolean;
 	children: ReactNode;
 }) {
 	const store = useMemo(
-		() => new MessageDiffStore(isBusy, candidatePathsReady, messageID),
+		() => new MessageDiffStore(isBusy, pathCacheReady, messageID),
 		// A source replacement invalidates all previous review authorization.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[messageID, source]
 	);
 
 	useLayoutEffect(() => {
-		store.configure(isBusy, candidatePathsReady);
-	}, [candidatePathsReady, isBusy, store]);
+		store.configure(isBusy, pathCacheReady);
+	}, [isBusy, pathCacheReady, store]);
 
 	useEffect(() => {
 		store.resume();
@@ -701,12 +679,7 @@ export function MessageDiffScope({
 
 	return (
 		<MessageDiffContext.Provider value={store}>
-			<MessageDiffRuntime
-				key={`${messageID}\u0000${source}`}
-				store={store}
-				candidatePaths={candidatePaths}
-				workspaceRoots={workspaceRoots}
-			/>
+			<MessageDiffRuntime key={`${messageID}\u0000${source}`} store={store} pathCache={pathCache} />
 			{children}
 		</MessageDiffContext.Provider>
 	);

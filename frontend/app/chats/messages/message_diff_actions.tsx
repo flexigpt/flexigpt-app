@@ -9,11 +9,8 @@ import {
 	getDiffActionButtonClassName,
 	getDiffFilePresentation,
 } from '@/components/markdown/diff/diff_apply_actions';
-import {
-	diffStatusTint,
-	getInteractiveDiffTargetPath,
-	isDiffApplyOutcomeComplete,
-} from '@/components/markdown/diff/diff_apply_model';
+import { diffStatusTint, isDiffApplyOutcomeComplete } from '@/components/markdown/diff/diff_apply_model';
+import { getDiffPathForFile } from '@/components/markdown/diff/diff_path_cache';
 import {
 	getMessageDiffRows,
 	getMessageDiffSummary,
@@ -31,7 +28,7 @@ function getRowPath(row: MessageDiffRow): string {
 		row.view?.applyOutcome?.resolvedTargetPath ||
 		row.view?.reviewOutcome?.resolvedTargetPath ||
 		row.view?.targetPath ||
-		getInteractiveDiffTargetPath(row.file) ||
+		getDiffPathForFile(row.file) ||
 		'Target path unresolved'
 	);
 }

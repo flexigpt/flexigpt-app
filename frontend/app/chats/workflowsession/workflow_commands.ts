@@ -81,7 +81,7 @@ export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionC
 	receipt: T,
 	operation: string
 ): T {
-	if (receipt.accepted && receipt.committed) {
+	if ((receipt.accepted || receipt.pending) && receipt.committed) {
 		return receipt;
 	}
 

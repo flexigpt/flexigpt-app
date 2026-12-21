@@ -84,9 +84,8 @@ export function MarkdownPreRenderer({ node, children, ...props }: HTMLAttributes
 			value={value}
 			isBusy={settings.isBusy}
 			hideMermaidCode={settings.hideMermaidCode}
-			diffCandidatePaths={settings.diffCandidatePaths}
-			diffWorkspaceRoots={settings.diffWorkspaceRoots}
-			diffCandidatePathsReady={settings.diffCandidatePathsReady}
+			diffPathCache={settings.diffPathCache}
+			diffPathCacheReady={settings.diffPathCacheReady}
 			defaultExpanded={settings.defaultCodeBlockExpanded}
 			disableControls={settings.isBusy}
 			messageDiffID={typeof messageDiffID === 'string' ? messageDiffID : undefined}
