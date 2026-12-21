@@ -686,7 +686,6 @@ export interface Turn {
 	eventSequence: number;
 }
 
-/** @public */
 export interface SessionCommandReceipt {
 	commandID: CommandID;
 	accepted: boolean;
@@ -742,7 +741,6 @@ export interface SessionSnapshot {
 	sequence: number;
 }
 
-/** @public */
 export interface ConversationProjection {
 	schemaVersion: string;
 	sessionID: SessionID;
@@ -770,7 +768,6 @@ export interface SessionListItem {
 	activeTurns?: TurnID[];
 }
 
-/** @public */
 export interface TurnListItem {
 	id: TurnID;
 	sessionID: SessionID;
@@ -782,7 +779,6 @@ export interface TurnListItem {
 	outcome?: TurnOutcome;
 }
 
-/** @public */
 export interface CreateSessionCommand {
 	meta: SessionCommandMeta;
 	sessionID?: SessionID;
@@ -791,7 +787,6 @@ export interface CreateSessionCommand {
 	initialization?: SessionInitializationIntent;
 }
 
-/** @public */
 export interface StartTurnCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -813,7 +808,6 @@ export interface RenameSessionCommand {
 	title: string;
 }
 
-/** @public */
 export interface DeleteSessionCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -901,7 +895,6 @@ export interface CancelTurnCommand {
 	reason?: string;
 }
 
-/** @public */
 export interface EditAndResendCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;

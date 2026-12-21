@@ -56,7 +56,11 @@ import type {
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
-import type { ISkillManagementAPI } from '@/managementsdk/skills/skill_management_interface';
+import type {
+	ISkillManagementAPI,
+	SkillRegistrationOutcome,
+	SkillRemovalOutcome,
+} from '@/managementsdk/skills/skill_management_interface';
 import type {
 	ISkillManagementPageAPI,
 	SkillManagementPageData,
@@ -66,20 +70,6 @@ import type {
 import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
-
-/** @public */
-export interface SkillRegistrationOutcome {
-	source: StoreArtifactSourceSummary;
-	attachedCount: number;
-	warnings: string[];
-}
-
-/** @public */
-export interface SkillRemovalOutcome {
-	detached: boolean;
-	purged: boolean;
-	warning?: string;
-}
 
 interface ComposerSkillSummaryLoad {
 	summary?: ArtifactSkillSummary;

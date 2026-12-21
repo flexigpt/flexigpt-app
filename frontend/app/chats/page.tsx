@@ -10,7 +10,6 @@ import { PageFrame } from '@/components/page_frame';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
-import { agentAppAPI, mcpAppAPI, modelAppAPI, skillAppAPI, toolAppAPI, workspaceAppAPI } from '@/appsdk/app/appapi';
 import { ConversationArea } from '@/chats/conversation/conversation_area';
 import {
 	parseChatWorkflowStarterSearchParams,
@@ -77,17 +76,6 @@ export default function ChatsPage() {
 		return () => {
 			window.removeEventListener('error', onWindowError, true);
 			window.removeEventListener('unhandledrejection', onUnhandledRejection);
-		};
-	}, []);
-
-	useEffect(() => {
-		return () => {
-			void modelAppAPI.refreshCatalog();
-			void toolAppAPI.listComposerSelectableTools();
-			void agentAppAPI.preloadAgentCatalog();
-			void mcpAppAPI.listComposerMCPDeclarations();
-			void workspaceAppAPI.listComposerWorkspaceDirectories();
-			void skillAppAPI.listComposerSkillCatalog();
 		};
 	}, []);
 

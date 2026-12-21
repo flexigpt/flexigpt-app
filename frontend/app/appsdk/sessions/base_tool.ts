@@ -18,7 +18,6 @@ import type {
  * Turn and Session state that contains these values.
  */
 
-/** @public */
 export type DirectToolInvocationID = string;
 
 export enum SessionToolCallState {

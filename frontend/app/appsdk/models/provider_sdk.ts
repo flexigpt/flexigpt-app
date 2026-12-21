@@ -15,7 +15,6 @@ export interface ProviderSDKOption {
 	defaultHeaders: Record<string, string>;
 }
 
-/** @public */
 export interface ProviderSDKDefaults {
 	chatPath: string;
 	apiKeyHeaderKey: string;

@@ -50,7 +50,6 @@ enum WorkspaceConversationSkillUsageStatus {
 	Unavailable = 'unavailable',
 }
 
-/** @public */
 export enum WorkspaceSourceFormat {
 	WorkspaceSourceFormatYAML = 'yaml',
 	WorkspaceSourceFormatJSON = 'json',

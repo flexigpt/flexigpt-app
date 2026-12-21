@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/obj_utils';
+
 const HTTP_HEADER_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 const HTTP_HEADER_CONTROL_CHAR_RE = /[\r\n\u0000]/;
 
@@ -200,10 +202,6 @@ function isSensitiveHTTPHeaderName(name: string): boolean {
 	}
 
 	return /(?:^|[-_])(api[-_]?key|auth|authorization|cookie|secret|token)(?:$|[-_])/i.test(normalized);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 const normalize = (headers: Record<string, string> | undefined) =>

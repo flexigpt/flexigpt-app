@@ -63,7 +63,9 @@ export let agentManagementPageAPI = uninitializedAPI<IAgentManagementPageAPI>('a
 export let modelManagementPageAPI = uninitializedAPI<IModelManagementPageAPI>('modelManagementPageAPI');
 export let toolManagementPageAPI = uninitializedAPI<IToolManagementPageAPI>('toolManagementPageAPI');
 export let skillManagementPageAPI = uninitializedAPI<ISkillManagementPageAPI>('skillManagementPageAPI');
+/** @public */
 export let mcpManagementPageAPI = uninitializedAPI<IMCPManagementPageAPI>('mcpManagementPageAPI');
+/** @public */
 export let workspaceManagementPageAPI = uninitializedAPI<IWorkspaceManagementPageAPI>('workspaceManagementPageAPI');
 
 /**
@@ -80,6 +82,7 @@ export function setManagementPageAPI(api: ManagementPageAPI): void {
 	workspaceManagementPageAPI = api.workspaces;
 }
 
+/** @public */
 export function getManagementPageAPI(): ManagementPageAPI {
 	if (!currentManagementPageAPI) {
 		throw new Error('Management page APIs were used before setManagementPageAPI() initialized them.');

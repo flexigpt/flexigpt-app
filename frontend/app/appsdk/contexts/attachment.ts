@@ -11,7 +11,6 @@ export enum AttachmentKind {
 	commit = 'commit',
 }
 
-/** @public */
 export enum FileExt {
 	ExtTxt = '.txt',
 	ExtMd = '.md',
@@ -75,7 +74,6 @@ export enum FileExt {
 	ExtODS = '.ods',
 }
 
-/** @public */
 export enum MIMEType {
 	MIMEApplicationOctetStream = 'application/octet-stream',
 	MIMETextPlain = 'text/plain; charset=utf-8',
@@ -166,7 +164,6 @@ interface AttachmentFileRef {
 	origModTime: string;
 }
 
-/** @public */
 export interface AttachmentImageRef {
 	path: string;
 	name: string;

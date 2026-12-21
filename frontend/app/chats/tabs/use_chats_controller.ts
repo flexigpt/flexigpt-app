@@ -131,6 +131,19 @@ function normalizeBaseSessionSnapshot(snapshot: SessionSnapshot | null | undefin
 	};
 }
 
+function shouldObserveSessionTab(tab: ChatTabState, selectedTabID: string): boolean {
+	return Boolean(
+		tab.sessionID &&
+		tab.isPersisted &&
+		(tab.tabId === selectedTabID ||
+			tab.isBusy ||
+			tab.isHydrating ||
+			tab.pendingSubmission !== undefined ||
+			tab.pendingTurnID !== undefined ||
+			tab.pendingExecutionID !== undefined)
+	);
+}
+
 function lifecycleFromSnapshot(snapshot: UnifiedSessionSnapshot): ChatTabState['sessionLifecycle'] {
 	if (workflowSessionIsClosing(snapshot)) {
 		return UIWorkflowSessionViewLifecycle.Closing;
@@ -788,9 +801,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const sessionObserverBindingsKey = useMemo(
 		() =>
 			tabs
-				.flatMap(tab => (tab.sessionID && tab.isPersisted ? [`${tab.tabId}\u0000${tab.sessionID}`] : []))
+				.flatMap(tab =>
+					shouldObserveSessionTab(tab, selectedTabId) && tab.sessionID ? [`${tab.tabId}\u0000${tab.sessionID}`] : []
+				)
 				.join('\u0001'),
-		[tabs]
+		[selectedTabId, tabs]
 	);
 
 	useEffect(() => {
@@ -802,7 +817,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const observedTabs = tabsRef.current.flatMap(tab =>
-				tab.sessionID && tab.isPersisted ? [{ tabID: tab.tabId, sessionID: tab.sessionID }] : []
+				shouldObserveSessionTab(tab, selectedTabIdRef.current) && tab.sessionID
+					? [{ tabID: tab.tabId, sessionID: tab.sessionID }]
+					: []
 			);
 			const sessionIDByTabID = new Map(observedTabs.map(tab => [tab.tabID, tab.sessionID] as const));
 

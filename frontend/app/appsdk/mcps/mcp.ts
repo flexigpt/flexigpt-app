@@ -62,7 +62,6 @@ export function isMCPContentType(value: unknown): value is MCPContentType {
 	}
 }
 
-/** @public */
 export interface MCPContent {
 	type: MCPContentType;
 	text?: string;
@@ -84,14 +83,12 @@ interface MCPPromptMessage {
 	content: MCPContent;
 }
 
-/** @public */
 export interface MCPReadResourceResponseBody {
 	server: MCPRuntimeServerID;
 	uri: string;
 	contents?: MCPContent[];
 }
 
-/** @public */
 export interface MCPGetPromptResponseBody {
 	server: MCPRuntimeServerID;
 	promptName: string;
@@ -99,7 +96,6 @@ export interface MCPGetPromptResponseBody {
 	messages?: MCPPromptMessage[];
 }
 
-/** @public */
 export interface MCPCompletionResult {
 	values?: string[];
 	total?: number;
@@ -110,7 +106,7 @@ export interface MCPCompletionResult {
  * The generated binding declares refType as string. Keep this DTO broad so
  * future backend values are not rejected at the transport boundary.
  */
-/** @public */
+
 export interface MCPCompleteArgumentRequestBody {
 	refType: string;
 	name: string;
@@ -206,7 +202,6 @@ export enum MCPAuthState {
 	Error = 'error',
 }
 
-/** @public */
 export interface MCPAuthStatus {
 	server: MCPRuntimeServerID;
 	authMode: MCPHTTPAuthMode;
@@ -218,7 +213,6 @@ export interface MCPAuthStatus {
 	resource?: string;
 }
 
-/** @public */
 export interface MCPOAuthAuthorization {
 	server: MCPRuntimeServerID;
 	authorizationURL: string;
@@ -337,7 +331,6 @@ export enum MCPTaskSupport {
 	Required = 'required',
 }
 
-/** @public */
 export interface MCPServerPolicy {
 	defaultApprovalRule: MCPApprovalRule;
 	defaultExecutionMode: MCPExecutionMode;
@@ -598,7 +591,6 @@ export interface MCPServerRuntimeSnapshot {
 	snapshotDigest?: string;
 }
 
-/** @public */
 export interface MCPServerRuntimeDetails {
 	ref: ArtifactRef;
 	connection: MCPServerRuntimeSnapshot;
@@ -856,12 +848,10 @@ export interface MCPPromptRef {
 	digest?: string;
 }
 
-/** @public */
 export interface MCPRuntimeResourceTemplateSelection extends MCPResourceTemplateRef {
 	argumentValues?: Record<string, string>;
 }
 
-/** @public */
 export interface MCPRuntimePromptSelection extends MCPPromptRef {
 	argumentValues?: Record<string, string>;
 }

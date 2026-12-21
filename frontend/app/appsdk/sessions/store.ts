@@ -11,27 +11,23 @@ import type {
  * Session Store read and export projections.
  */
 
-/** @public */
 export interface ListBaseSessionsRequest {
 	pageSize?: number;
 	pageToken?: string;
 }
 
-/** @public */
 export interface SearchBaseSessionsRequest {
 	query: string;
 	pageSize?: number;
 	pageToken?: string;
 }
 
-/** @public */
 export interface ListBaseTurnsRequest {
 	sessionID: SessionID;
 	activeOnly?: boolean;
 	limit?: number;
 }
 
-/** @public */
 export interface BaseSessionPage {
 	items: SessionListItem[];
 	nextPageToken?: string;
@@ -71,20 +67,17 @@ export interface SemanticSessionExport {
 	workflow?: WorkflowState;
 }
 
-/** @public */
 export interface ListWorkflowSessionsRequest {
 	pageSize?: number;
 	pageToken?: string;
 }
 
-/** @public */
 export interface SearchWorkflowSessionsRequest {
 	query: string;
 	pageSize?: number;
 	pageToken?: string;
 }
 
-/** @public */
 export interface ListWorkflowExecutionsRequest {
 	sessionID: SessionID;
 	activeOnly?: boolean;

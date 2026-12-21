@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/obj_utils';
+
 const INTERNAL_PRESENTATION_FIELDS = new Set([
 	'id',
 	'choiceid',
@@ -74,10 +76,6 @@ function normalizedField(key: string): string {
 
 function normalizedLabel(value: string): string {
 	return value.replaceAll(/\s+/g, ' ').trim().toLocaleLowerCase();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function getPrimaryUserFacingLabel(...candidates: Array<string | null | undefined>): string {

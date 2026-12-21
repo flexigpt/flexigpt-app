@@ -222,7 +222,6 @@ export interface WorkflowCatalogOption {
 	isDefault?: boolean;
 }
 
-/** @public */
 export interface WorkflowEntryParticipant {
 	key: string;
 	displayName: string;
@@ -268,7 +267,6 @@ export interface WorkflowAdditionalInputPreparation {
 	firstErrorPath?: string;
 }
 
-/** @public */
 export interface WorkflowEntryAttachmentDestination {
 	key: string;
 	displayName: string;
@@ -280,7 +278,6 @@ export interface WorkflowEntryAttachmentDestination {
 	interaction?: WorkflowAttachmentInteraction;
 }
 
-/** @public */
 export interface WorkflowPreparationParticipant {
 	key: string;
 	displayName: string;
@@ -359,7 +356,6 @@ export interface WorkflowPreparationSubject {
 	configurationField?: string;
 }
 
-/** @public */
 export interface WorkflowPreparationDiagnostic {
 	code: string;
 	message: string;

@@ -78,6 +78,7 @@ export function setManagementAPI(api: ManagementAPI): void {
 	workspaceManagementAPI = api.workspaces;
 }
 
+/** @public */
 export function getManagementAPI(): ManagementAPI {
 	if (!currentManagementAPI) {
 		throw new Error('Management SDK was used before setManagementAPI() initialized it.');

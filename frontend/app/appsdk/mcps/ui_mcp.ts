@@ -113,7 +113,7 @@ export interface UIMCPConversationContext {
  * Frontend runtime selection hydrated from MCP discovery. This is distinct
  * from the durable SessionMCPToolSelection in session_mcp.ts.
  */
-/** @public */
+
 export interface UIMCPRuntimeToolSelection {
 	server: MCPRuntimeServerID;
 	toolName: string;

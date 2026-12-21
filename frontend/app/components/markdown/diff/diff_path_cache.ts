@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/obj_utils';
+
 import type { Attachment } from '@/appsdk/contexts/attachment';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
@@ -200,15 +202,21 @@ class DiffPathCache {
  * message adds its evidence after its own snapshot, so its attachments are
  * available to the next assistant response but cannot be confused with a
  * diff in that same message.
+ *
+ * When `snapshotMessageIDs` is supplied, predecessor evidence is still
+ * scanned, but snapshots are retained only for requested diff messages.
  */
 export function buildDiffPathCacheSnapshotsByMessageID(
-	messages: readonly UIConversationMessage[]
+	messages: readonly UIConversationMessage[],
+	snapshotMessageIDs?: ReadonlySet<string>
 ): Map<string, DiffPathCacheSnapshot> {
 	const cache = new DiffPathCache();
 	const snapshots = new Map<string, DiffPathCacheSnapshot>();
 
 	for (const message of messages) {
-		snapshots.set(message.id, cache.snapshot());
+		if (snapshotMessageIDs === undefined || snapshotMessageIDs.has(message.id)) {
+			snapshots.set(message.id, cache.snapshot());
+		}
 		cache.addMessage(message);
 	}
 
@@ -471,10 +479,6 @@ function extractAbsolutePathMentions(text: string | undefined): string[] {
 	}
 
 	return paths;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function appendStructuredPathSources(value: unknown, target: PathEvidenceSource[], keyHint = '', depth = 0): void {

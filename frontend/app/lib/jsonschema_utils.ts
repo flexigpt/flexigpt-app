@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/obj_utils';
+
 import type { JSONObject, JSONValue } from '@/appsdk/jsonschema/json';
 
 export const MAX_JSON_SCHEMA_INPUT_CHARS = 50_000;
@@ -70,11 +72,7 @@ function jsonPointerSegments(pointer: string): string[] {
 				.map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
 }
 
-export function escapeJSONPointerSegment(segment: string): string {
-	return segment.replaceAll('~', '~0').replaceAll('/', '~1');
-}
-
-export function jsonPointerTokens(pointer: string): string[] | undefined {
+function jsonPointerTokens(pointer: string): string[] | undefined {
 	if (pointer === '') {
 		return [];
 	}
@@ -644,10 +642,6 @@ export function buildJSONOrTextCodeBlock(raw?: unknown): string | null {
 	}
 
 	return buildJSONCodeBlock(normalizeStructuredJSONStringDeep(raw));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function normalizeStructuredJSONStringDeep(value: unknown): unknown {

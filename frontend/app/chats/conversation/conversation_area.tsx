@@ -142,6 +142,8 @@ const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
 const RICH_RENDER_DEFER_MESSAGE_COUNT = 4;
 const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
 const RICH_RENDER_BATCH_SIZE = 1;
+const ENABLE_AUTOMATIC_DIFF_PATH_CACHE = import.meta.env.VITE_ENABLE_DIFF_PATH_CACHE === 'enabled';
+
 const RICH_RENDER_IDLE_TIMEOUT_MS = 250;
 const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
 const MANUAL_ACTION_READY_RETRY_COUNT = 8;
@@ -297,8 +299,32 @@ function shouldDeferInitialRichRendering(messages: UIConversationMessage[]): boo
 	return false;
 }
 
-function conversationMayContainApplicableDiff(messages: UIConversationMessage[]): boolean {
-	return messages.some(message => DIFF_MARKDOWN_SIGNAL_PATTERN.test(message.uiContent ?? ''));
+function richReadyAssistantDiffMessageIDs(
+	items: readonly WorkflowTimelineItem[],
+	deferRichWork: boolean,
+	richReadyCount: number
+): Set<string> {
+	const ids = new Set<string>();
+	let messageIndex = 0;
+
+	for (const item of items) {
+		if (item.kind !== 'message') {
+			continue;
+		}
+
+		const richReady = !deferRichWork && messageIndex < richReadyCount;
+		messageIndex += 1;
+
+		if (
+			richReady &&
+			item.message.role === RoleEnum.Assistant &&
+			DIFF_MARKDOWN_SIGNAL_PATTERN.test(item.message.uiContent ?? '')
+		) {
+			ids.add(item.message.id);
+		}
+	}
+
+	return ids;
 }
 
 function scheduleDeferredUIWork(work: () => void): () => void {
@@ -524,8 +550,9 @@ function buildTimelineRenderItems(
 			})(),
 			diffPathCache: diffPathCachesByMessageID.get(item.message.id),
 			diffPathCacheReady:
-				(diffPathCacheState?.has(item.message.id) ?? false) &&
-				(candidateSourceMessages === undefined || candidateSourceMessages.get(item.message.id) === item.message),
+				!ENABLE_AUTOMATIC_DIFF_PATH_CACHE ||
+				((diffPathCacheState?.has(item.message.id) ?? false) &&
+					(candidateSourceMessages === undefined || candidateSourceMessages.get(item.message.id) === item.message)),
 			deferRichRendering: deferRichWork || currentMessageRenderIndex >= richReadyCount,
 		};
 	});
@@ -564,18 +591,22 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		});
 	}, [richReadyCount, richRenderTargetCount]);
 
-	const canBuildDiffCandidatePaths = !deferRichWork;
+	const richDiffMessageIDs = useMemo(
+		() => richReadyAssistantDiffMessageIDs(items, deferRichWork, richReadyCount),
+		[deferRichWork, items, richReadyCount]
+	);
+	const canBuildDiffCandidatePaths = ENABLE_AUTOMATIC_DIFF_PATH_CACHE && richDiffMessageIDs.size > 0;
 	const deferredDiffMessages = useDeferredValue(canBuildDiffCandidatePaths ? messages : EMPTY_MESSAGES);
 	const deferredDiffPathCacheBuild = useMemo<DiffPathCacheBuild | undefined>(() => {
-		if (!canBuildDiffCandidatePaths || !conversationMayContainApplicableDiff(deferredDiffMessages)) {
+		if (!canBuildDiffCandidatePaths || deferredDiffMessages.length === 0) {
 			return undefined;
 		}
 
 		return {
-			messages: deferredDiffMessages,
-			paths: buildDiffPathCacheSnapshotsByMessageID(deferredDiffMessages),
+			messages: deferredDiffMessages.filter(message => richDiffMessageIDs.has(message.id)),
+			paths: buildDiffPathCacheSnapshotsByMessageID(deferredDiffMessages, richDiffMessageIDs),
 		};
-	}, [canBuildDiffCandidatePaths, deferredDiffMessages]);
+	}, [canBuildDiffCandidatePaths, deferredDiffMessages, richDiffMessageIDs]);
 	const diffPathCachesByMessageID = deferredDiffPathCacheBuild?.paths ?? EMPTY_DIFF_PATH_CACHES;
 	const candidateSourceMessages = useMemo(
 		() => new Map(deferredDiffPathCacheBuild?.messages.map(message => [message.id, message] as const)),

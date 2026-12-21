@@ -1,4 +1,4 @@
-import { areComparableValuesEqual } from '@/lib/obj_utils';
+import { areComparableValuesEqual, isRecord } from '@/lib/obj_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import type { MCPContent } from '@/appsdk/mcps/mcp';
@@ -58,10 +58,6 @@ interface ConversationProjectionEvidence {
 }
 
 const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isTurn(value: unknown): value is Turn {
 	return isRecord(value) && typeof value.id === 'string' && value.id.trim().length > 0;

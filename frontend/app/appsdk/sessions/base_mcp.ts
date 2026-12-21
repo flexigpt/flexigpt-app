@@ -62,7 +62,6 @@ export interface MCPServerOverride {
 	value?: MCPServerSelection;
 }
 
-/** @public */
 export interface MCPAppContextContent {
 	type: string;
 	text?: string;
