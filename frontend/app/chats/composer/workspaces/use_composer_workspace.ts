@@ -14,14 +14,13 @@ import type {
 	WorkspaceMCPServer,
 	WorkspacePromptContribution,
 	WorkspaceRuntimePlan,
+	WorkspaceRuntimeSelection,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/workspace';
 import { workspaceAppAPI } from '@/appsdk/app/appapi';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
-import { workspaceManagementAPI } from '@/managementsdk/app/managementapi';
-import { workspaceManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 
 export interface UseComposerWorkspaceArgs {
@@ -62,6 +61,7 @@ export interface ComposerWorkspaceController {
 
 	refreshWorkspaces: () => Promise<void>;
 	attachWorkspace: (workspace: ComposerWorkspaceCandidate) => Promise<void>;
+	attachWorkspaceByRef: (workspace: ArtifactRef) => Promise<void>;
 	restoreSelection: (selection?: WorkspaceConversationSelection) => Promise<void>;
 	restoreSessionIntent: (intent?: WorkspaceSelectionIntent) => Promise<void>;
 	detachWorkspace: () => Promise<void>;
@@ -74,7 +74,6 @@ export interface ComposerWorkspaceController {
 	removeSkillRef: (artifact: ArtifactRef) => Promise<void>;
 	removeMCPRef: (artifact: ArtifactRef) => void;
 	refreshSelectedWorkspace: () => Promise<void>;
-	createWorkspaceDirectory: (path: string) => Promise<void>;
 	getSelectionSnapshot: () => WorkspaceConversationSelection | undefined;
 }
 
@@ -109,6 +108,29 @@ function cloneSelection(
 			...ref,
 			artifact: { ...ref.artifact },
 		})),
+	};
+}
+
+function workspaceRuntimeSelectionFromConversationSelection(
+	selection: WorkspaceConversationSelection
+): WorkspaceRuntimeSelection {
+	return {
+		...(selection.contextRefs === undefined
+			? {}
+			: {
+					promptArtifacts: selection.contextRefs.map(reference => ({ ...reference.artifact })),
+				}),
+		...(selection.skillRefs === undefined
+			? {}
+			: {
+					skillArtifacts: selection.skillRefs.map(reference => ({ ...reference.artifact })),
+				}),
+		...(selection.mcpRefs === undefined
+			? {}
+			: {
+					mcpArtifacts: selection.mcpRefs.map(reference => ({ ...reference.artifact })),
+				}),
+		requireComplete: false,
 	};
 }
 
@@ -356,7 +378,8 @@ export function useComposerWorkspace({
 		async (
 			candidate: ComposerWorkspaceCandidate,
 			existingSelection?: WorkspaceConversationSelection,
-			intent?: WorkspaceSelectionIntent
+			intent?: WorkspaceSelectionIntent,
+			refreshedPlan?: WorkspaceRuntimePlan
 		) => {
 			const version = requestVersion.current + 1;
 			requestVersion.current = version;
@@ -364,9 +387,11 @@ export function useComposerWorkspace({
 			setSelectionError(null);
 
 			try {
-				const nextPlan = await workspaceAppAPI.resolveWorkspaceRuntimePlan(workspaceRefOf(candidate), {
-					requireComplete: false,
-				});
+				const nextPlan =
+					refreshedPlan ??
+					(await workspaceAppAPI.resolveWorkspaceRuntimePlan(workspaceRefOf(candidate), {
+						requireComplete: false,
+					}));
 				if (requestVersion.current !== version) {
 					return;
 				}
@@ -410,7 +435,7 @@ export function useComposerWorkspace({
 	);
 
 	const refreshWorkspaces = useCallback(async () => {
-		await workspaceManagementPageAPI.loadManagementPage();
+		await workspaceAppAPI.listComposerWorkspaceDirectories(true);
 
 		try {
 			await reloadOrThrow();
@@ -427,6 +452,23 @@ export function useComposerWorkspace({
 			await resolveCandidate(candidate);
 		},
 		[resolveCandidate]
+	);
+
+	const attachWorkspaceByRef = useCallback(
+		async (reference: ArtifactRef) => {
+			const refreshedDirectories = await workspaceAppAPI.listComposerWorkspaceDirectories(true);
+			setDirectories(refreshedDirectories);
+
+			const candidate = candidateForRef(candidatesFor(refreshedDirectories), reference);
+			if (!candidate) {
+				throw new Error(
+					'Workspace setup completed, but the selected Workspace is not available in an application-visible directory.'
+				);
+			}
+
+			await attachWorkspace(candidate);
+		},
+		[attachWorkspace, setDirectories]
 	);
 
 	const detachWorkspace = useCallback(async () => {
@@ -704,13 +746,28 @@ export function useComposerWorkspace({
 			return;
 		}
 
-		const refreshed = await workspaceManagementAPI.refreshWorkspaceDirectory(current.directory.ref);
+		const contentRefresh = workspaceAppAPI.contentRefresh;
+		if (!contentRefresh) {
+			throw new Error('Workspace content refresh is unavailable in this app host.');
+		}
+
+		const refreshedResult = await contentRefresh.refresh({
+			workspace: { ...currentSelection.workspace },
+			selection: workspaceRuntimeSelectionFromConversationSelection(currentSelection),
+		});
+		const refreshedDirectory = refreshedResult.directory;
+
 		setDirectories(previous =>
-			previous.map(directory => (directory.ref.rootID === refreshed.ref.rootID ? refreshed : directory))
+			previous.map(directory =>
+				directory.ref.rootID === refreshedDirectory.ref.rootID ? refreshedDirectory : directory
+			)
 		);
 
 		const candidate = candidateForRef(
-			candidatesFor([...directories.filter(directory => directory.ref.rootID !== refreshed.ref.rootID), refreshed]),
+			candidatesFor([
+				...directories.filter(directory => directory.ref.rootID !== refreshedDirectory.ref.rootID),
+				refreshedDirectory,
+			]),
 			currentSelection.workspace
 		);
 
@@ -721,25 +778,8 @@ export function useComposerWorkspace({
 			return;
 		}
 
-		await resolveCandidate(candidate, currentSelection);
+		await resolveCandidate(candidate, currentSelection, undefined, refreshedResult.plan);
 	}, [directories, resolveCandidate, setDirectories, workspace]);
-
-	const createWorkspaceDirectory = useCallback(
-		async (path: string) => {
-			const directory = await workspaceManagementAPI.registerWorkspaceDirectory(path);
-			setDirectories(previous => [...previous.filter(value => value.ref.rootID !== directory.ref.rootID), directory]);
-
-			const candidate = candidatesFor([directory])[0];
-			if (!candidate) {
-				throw new Error(
-					'The directory was registered, but it has no effective Workspace. Fix any Workspace manifest diagnostics and refresh.'
-				);
-			}
-
-			await attachWorkspace(candidate);
-		},
-		[attachWorkspace, setDirectories]
-	);
 
 	const selectedContextIDs = useMemo(
 		() => new Set((selection?.contextRefs ?? []).map(ref => artifactRefKey(ref.artifact))),
@@ -822,6 +862,7 @@ export function useComposerWorkspace({
 		capabilityIssues,
 		refreshWorkspaces,
 		attachWorkspace,
+		attachWorkspaceByRef,
 		restoreSelection,
 		restoreSessionIntent,
 		detachWorkspace,
@@ -834,7 +875,6 @@ export function useComposerWorkspace({
 		removeSkillRef,
 		removeMCPRef,
 		refreshSelectedWorkspace,
-		createWorkspaceDirectory,
 		getSelectionSnapshot: () => cloneSelection(selectionRef.current),
 	};
 }

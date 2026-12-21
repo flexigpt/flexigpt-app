@@ -26,14 +26,14 @@ import type {
 } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceMCPSetupRequest } from '@/chats/composer/workspaces/workspace_selection_modal';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { hostAppAPI } from '@/appsdk/app/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { AppSetupArea, AppSetupIntent, AppSetupState } from '@/appsdk/host/host';
 import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/workspace';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
-import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
-import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';
 import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/workspaces/workspace_presentation';
 
 interface WorkspaceBottomBarChipProps {
@@ -127,7 +127,6 @@ function WorkspaceBottomBarChipContent({
 }: WorkspaceBottomBarChipProps) {
 	const open = useStoreState(store, 'open');
 	const [search, setSearch] = useSearchableMenuState(open);
-	const [isDirectoryRegistrationOpen, setIsDirectoryRegistrationOpen] = useState(false);
 	const [isSelectionOpen, setIsSelectionOpen] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [viewedContribution, setViewedContribution] = useState<WorkspaceContributionSourceSubject | null>(null);
@@ -164,6 +163,44 @@ function WorkspaceBottomBarChipContent({
 		: `${availableWorkspaces.length} available`;
 
 	const hoverContent = selected ? 'Change the attached Workspace' : 'Choose a Workspace';
+
+	const requestWorkspaceSetup = () => {
+		if (!hostAppAPI.requestSetup) {
+			setActionError('Workspace setup is unavailable in this host.');
+			return;
+		}
+
+		setActionError(null);
+
+		void hostAppAPI
+			.requestSetup({
+				area: AppSetupArea.Workspaces,
+				intent: AppSetupIntent.Create,
+			})
+			.then(async result => {
+				if (result.state === AppSetupState.Unavailable) {
+					throw new Error(result.message ?? 'Workspace setup is unavailable in this host.');
+				}
+
+				if (result.state !== AppSetupState.Completed) {
+					return;
+				}
+
+				if (result.selection) {
+					await state.attachWorkspaceByRef({
+						rootID: result.selection.rootID,
+						artifactID: result.selection.artifactID,
+					});
+				} else {
+					await state.refreshWorkspaces();
+				}
+
+				store.hide();
+			})
+			.catch((error: unknown) => {
+				setActionError(error instanceof Error ? error.message : 'Workspace setup could not be opened.');
+			});
+	};
 
 	const selectedWorkspacePanel = selected ? (
 		<div className="border-secondary/30 bg-secondary/10 rounded-xl border p-2">
@@ -320,11 +357,11 @@ function WorkspaceBottomBarChipContent({
 							disabled={isInputLocked}
 							onClick={() => {
 								store.hide();
-								setIsDirectoryRegistrationOpen(true);
+								requestWorkspaceSetup();
 							}}
 						>
 							<FiFolderPlus size={14} />
-							Add Workspace Directory
+							Open Workspace Setup
 						</button>
 					</div>
 				</ActionTriggerMenuBody>
@@ -393,27 +430,6 @@ function WorkspaceBottomBarChipContent({
 					{selectedWorkspacePanel}
 				</ComposerDropdownSelectedPanel>
 			</ActionTriggerMenu>
-
-			<WorkspaceDirectoryRegistrationModal
-				isOpen={isDirectoryRegistrationOpen}
-				onClose={() => {
-					setIsDirectoryRegistrationOpen(false);
-				}}
-				title={`Add Workspace Directory to ${workflowSessionLabels.singular}`}
-				description={`Choose a repository directory. Its effective Workspace will be selected for this ${workflowSessionLabels.singular.toLocaleLowerCase()} after discovery succeeds.`}
-				onRegister={async path => {
-					setActionError(null);
-
-					try {
-						await state.createWorkspaceDirectory(path);
-						store.hide();
-					} catch (error) {
-						const message = error instanceof Error ? error.message : 'Workspace directory could not be registered.';
-						setActionError(message);
-						throw error;
-					}
-				}}
-			/>
 
 			<WorkspaceDirectorySelectionModal
 				isOpen={isSelectionOpen}

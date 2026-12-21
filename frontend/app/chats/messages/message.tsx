@@ -494,7 +494,7 @@ export const ChatMessage = memo(function ChatMessage({
 			candidatePaths={diffCandidatePaths}
 			candidatePathsReady={diffCandidatePathsReady}
 		>
-			<div className="grid grid-cols-12 p-1" style={{ fontSize: 14 }}>
+			<div className="grid grid-cols-12 overflow-x-hidden p-1" style={{ fontSize: 14 }}>
 				{/* Row 1 ── icon + message bubble (only when showCardRow) */}
 				{showBodyWithMedia && (
 					<>

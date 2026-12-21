@@ -602,6 +602,23 @@ export default defineConfig({
 				...bootstrapNoRestrictedImportsRules,
 			},
 		},
+		{
+			files: ['chats/**/*.{ts,tsx}'],
+			rules: {
+				'no-restricted-imports': [
+					'error',
+					{
+						patterns: [
+							{
+								group: ['@/managementsdk', '@/managementsdk/**'],
+								message:
+									'Chat application code must use @/appsdk application interfaces and must not import the Management SDK.',
+							},
+						],
+					},
+				],
+			},
+		},
 	],
 
 	settings: {

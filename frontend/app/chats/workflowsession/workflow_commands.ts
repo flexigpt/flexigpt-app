@@ -70,7 +70,7 @@ export class WorkflowSessionCommandError extends Error {
 					? `${operation} is still pending. Retry the original command.`
 					: receipt.accepted
 						? `${operation} was not durably committed.`
-						: `${operation} was rejected.`)
+						: `${operation} was rejected. reciept: ${JSON.stringify(receipt, null, 2)}`)
 		);
 		this.name = 'WorkflowSessionCommandError';
 		this.receipt = receipt;

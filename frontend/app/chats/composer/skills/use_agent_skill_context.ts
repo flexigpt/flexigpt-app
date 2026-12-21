@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { agentAppAPI } from '@/appsdk/app/appapi';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/workflow_base';
-import { agentManagementAPI } from '@/managementsdk/app/managementapi';
 
 export interface ComposerAgentSkillContext {
 	key: string;
@@ -80,7 +80,7 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 		void Promise.allSettled(
 			request.agents.map(async agent => ({
 				agent,
-				resolution: await agentManagementAPI.resolveAgent(agent.ref),
+				resolution: await agentAppAPI.resolveAgent(agent.ref),
 			}))
 		).then(results => {
 			if (!active) {

@@ -1,6 +1,7 @@
 // oxlint-disable import/no-mutable-exports
 import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
 import type { IAttachmentAppAPI, IAttachmentsDropAppAPI, ITextAppAPI } from '@/appsdk/contexts/context_app_interface';
+import type { IHostAppAPI } from '@/appsdk/host/host_app_interface';
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
 import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
@@ -25,6 +26,7 @@ export interface AppAPIDependencies {
 	text: ITextAppAPI;
 	attachments: IAttachmentAppAPI;
 	attachmentDrops: IAttachmentsDropAppAPI;
+	host: IHostAppAPI;
 
 	sessions: IWorkflowSessionAppAPI;
 }
@@ -48,6 +50,7 @@ export class AppAPI {
 	readonly text: ITextAppAPI;
 	readonly attachments: IAttachmentAppAPI;
 	readonly attachmentDrops: IAttachmentsDropAppAPI;
+	readonly host: IHostAppAPI;
 
 	readonly sessions: IWorkflowSessionAppAPI;
 	readonly baseSessions: IBaseSessionAppAPI;
@@ -68,6 +71,7 @@ export class AppAPI {
 		this.text = dependencies.text;
 		this.attachments = dependencies.attachments;
 		this.attachmentDrops = dependencies.attachmentDrops;
+		this.host = dependencies.host;
 
 		this.sessions = dependencies.sessions;
 		this.baseSessions = dependencies.sessions;
@@ -108,6 +112,7 @@ export let textAppAPI = uninitializedAPI<ITextAppAPI>('textAppAPI');
 export let attachmentAppAPI = uninitializedAPI<IAttachmentAppAPI>('attachmentAppAPI');
 export let attachmentsDropAppAPI = uninitializedAPI<IAttachmentsDropAppAPI>('attachmentsDropAppAPI');
 
+export let hostAppAPI = uninitializedAPI<IHostAppAPI>('hostAppAPI');
 export let workflowSessionAppAPI = uninitializedAPI<IWorkflowSessionAppAPI>('workflowSessionAppAPI');
 export let baseSessionAppAPI = uninitializedAPI<IBaseSessionAppAPI>('baseSessionAppAPI');
 export let workflowAppAPI = uninitializedAPI<IWorkflowAppAPI>('workflowAppAPI');
@@ -135,6 +140,7 @@ export function setAppAPI(api: AppAPI): void {
 	textAppAPI = api.text;
 	attachmentAppAPI = api.attachments;
 	attachmentsDropAppAPI = api.attachmentDrops;
+	hostAppAPI = api.host;
 
 	workflowSessionAppAPI = api.sessions;
 	baseSessionAppAPI = api.baseSessions;

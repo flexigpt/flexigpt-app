@@ -65,6 +65,8 @@ const textStoreAPI: ITextAppAPI = {
 	materializeText: textBridge.materializeText,
 };
 
+const hostAPI = new HostAppAPI();
+
 const modelManagementAPI = new ModelManagementAPI();
 const toolManagementAPI = new ToolManagementAPI();
 const mcpManagementAPI = new MCPManagementAPI(toolManagementAPI, modelManagementAPI);
@@ -106,6 +108,7 @@ const appAPI = new AppAPI({
 	text: textStoreAPI,
 	attachments: attachmentAPI,
 	attachmentDrops: attachmentsDropAPI,
+	host: hostAPI,
 	sessions: recoveringSessionAPI,
 });
 setAppAPI(appAPI);
@@ -130,7 +133,6 @@ const managementPageAPI = new ManagementPageAPI({
 });
 setManagementPageAPI(managementPageAPI);
 
-const hostAPI = new HostAppAPI();
 export const appRuntimeServices: AppRuntimeServices = {
 	logger: backendLogAPI,
 	agents: agentManagementAPI,

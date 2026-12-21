@@ -12,7 +12,6 @@ import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interfa
 import { skillAppAPI } from '@/appsdk/app/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
-import { skillManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/skills/skill_utils';
 
 interface WorkspaceSkillSelectionState {
@@ -298,7 +297,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	);
 
 	const refreshSkills = useCallback(async () => {
-		await skillManagementPageAPI.refreshSkillCatalog();
+		await skillAppAPI.listComposerSkillCatalog(true);
 		try {
 			await reloadOrThrow();
 		} catch {

@@ -11,13 +11,12 @@ import type {
 import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/mcps/ui_mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
-import { mcpAppAPI } from '@/appsdk/app/appapi';
+import { mcpAppAPI, toolAppAPI } from '@/appsdk/app/appapi';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/artifact';
 import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
-import { toolManagementAPI } from '@/managementsdk/app/managementapi';
 import { uiToolStoreChoiceFromSelection } from '@/tools/tool_utils';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
@@ -71,8 +70,8 @@ export async function hydrateSessionToolOverrides(
 		}
 
 		try {
-			const target = await toolManagementAPI.mapToolTarget(artifactRef(artifact));
-			const resolved = await toolManagementAPI.resolveToolTarget(target);
+			const target = await toolAppAPI.mapToolTarget(artifactRef(artifact));
+			const resolved = await toolAppAPI.resolveToolTarget(target);
 			const choice = uiToolStoreChoiceFromSelection(
 				{
 					choiceID: commandChoiceID(),
