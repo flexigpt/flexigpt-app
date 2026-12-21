@@ -2,6 +2,8 @@ import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/componen
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
 
 const DEV_NULL = '/dev/null';
+export type DiffApplyOutcomeStatus = 'ready' | 'needs-info' | 'blocked' | 'applied' | 'already-applied' | 'partial';
+
 export type Status = DiffApplyOutcomeStatus | 'pending';
 
 /*
@@ -23,6 +25,7 @@ export type Status = DiffApplyOutcomeStatus | 'pending';
 
 export const MAX_INTERACTIVE_HUNK_PROBES = 64;
 const MAX_INTERACTIVE_DIFF_CHARACTERS = 1_500_000;
+const MAX_INTERACTIVE_PRESENTATION_HUNKS = 4096;
 const MAX_INTERACTIVE_DIFF_FILES = 100;
 const MAX_INTERACTIVE_DIAGNOSTICS = 128;
 
@@ -71,8 +74,6 @@ export interface ParsedInteractiveDiff {
 }
 
 export type DiffApplyPhase = 'dry-run' | 'apply';
-
-export type DiffApplyOutcomeStatus = 'ready' | 'needs-info' | 'blocked' | 'applied' | 'already-applied' | 'partial';
 
 export function isDiffApplyOutcomeComplete(status: DiffApplyOutcomeStatus | 'pending'): boolean {
 	return status === 'applied' || status === 'already-applied';
@@ -450,12 +451,20 @@ function extractHunks(
 ): {
 	hunks: InteractiveDiffHunk[];
 	hunkPrefixText: string;
+	hunksOmitted: boolean;
 } {
 	const hunkIndexes: number[] = [];
 
 	for (let index = 0; index < lines.length; index += 1) {
 		if ((lines[index] ?? '').startsWith('@@')) {
 			hunkIndexes.push(index);
+			if (hunkIndexes.length > MAX_INTERACTIVE_PRESENTATION_HUNKS) {
+				return {
+					hunks: [],
+					hunkPrefixText: sourceFromLines(lines.slice(0, hunkIndexes[0] ?? 0)),
+					hunksOmitted: true,
+				};
+			}
 		}
 	}
 
@@ -463,6 +472,7 @@ function extractHunks(
 		return {
 			hunks: [],
 			hunkPrefixText: sourceFromLines(lines),
+			hunksOmitted: false,
 		};
 	}
 
@@ -481,6 +491,7 @@ function extractHunks(
 	return {
 		hunks,
 		hunkPrefixText: sourceFromLines(lines.slice(0, firstHunkIndex)),
+		hunksOmitted: false,
 	};
 }
 
@@ -503,7 +514,14 @@ function finalizeStandardSection(section: WorkingDiffSection, sectionNumber: num
 		);
 	}
 
-	if (extracted.hunks.length === 0) {
+	if (extracted.hunksOmitted) {
+		appendDiagnostic(
+			diagnostics,
+			ApplyUnifiedDiffDiagnosticLevel.Info,
+			'hunk_presentation_omitted',
+			'Individual hunk presentation was omitted to bound UI memory. The complete file patch remains available for whole-file review and apply.'
+		);
+	} else if (extracted.hunks.length === 0) {
 		appendDiagnostic(
 			diagnostics,
 			ApplyUnifiedDiffDiagnosticLevel.Info,
@@ -789,6 +807,15 @@ function parseOpenAIPatch(text: string): {
 		const oldPath = section.kind === 'add' ? DEV_NULL : section.path || undefined;
 		const newPath = section.kind === 'delete' ? DEV_NULL : movedPath || section.path || undefined;
 		const diagnosticsForFile: ApplyUnifiedDiffDiagnostic[] = [];
+
+		if (extracted.hunksOmitted) {
+			appendDiagnostic(
+				diagnosticsForFile,
+				ApplyUnifiedDiffDiagnosticLevel.Info,
+				'hunk_presentation_omitted',
+				'Individual hunk presentation was omitted to bound UI memory. The complete file patch remains available for whole-file review and apply.'
+			);
+		}
 
 		appendDiagnostic(
 			diagnosticsForFile,

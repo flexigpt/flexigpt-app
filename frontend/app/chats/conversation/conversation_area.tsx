@@ -4,7 +4,6 @@ import {
 	memo,
 	startTransition,
 	useCallback,
-	useDeferredValue,
 	useEffect,
 	useImperativeHandle,
 	useLayoutEffect,
@@ -22,7 +21,10 @@ import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scr
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
-import { buildDiffPathCacheSnapshotsByMessageID } from '@/components/markdown/diff/diff_path_cache';
+import {
+	disposeConversationDiffPathCaches,
+	getConversationDiffPathCache,
+} from '@/components/markdown/diff/diff_path_cache';
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 
 import type { ModelOperation, SessionConfiguration, Turn } from '@/appsdk/sessions/base';
@@ -136,13 +138,11 @@ import {
 } from '@/chats/workflowsession/workflow_lifecycle';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
-const EMPTY_DIFF_PATH_CACHES = new Map<string, DiffPathCacheSnapshot>();
 const EMPTY_TOOL_CALLS: UIToolCall[] = [];
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
 const RICH_RENDER_DEFER_MESSAGE_COUNT = 4;
 const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
 const RICH_RENDER_BATCH_SIZE = 1;
-const ENABLE_AUTOMATIC_DIFF_PATH_CACHE = import.meta.env.VITE_ENABLE_DIFF_PATH_CACHE === 'enabled';
 
 const RICH_RENDER_IDLE_TIMEOUT_MS = 250;
 const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
@@ -182,9 +182,6 @@ function workflowTriggerAvailabilityKey(
 
 	return JSON.stringify([sessionID, snapshot.selection?.workflow]);
 }
-
-const DIFF_MARKDOWN_SIGNAL_PATTERN =
-	/```(?:diff|patch|udiff)\b|^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)\s*$|^---\s+.+\n\+\+\+\s+/im;
 
 function resolveActiveTab(tabs: ChatTabState[], selectedTabId: string): ChatTabState | undefined {
 	return tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0];
@@ -278,11 +275,6 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 	return true;
 }
 
-interface DiffPathCacheBuild {
-	messages: UIConversationMessage[];
-	paths: Map<string, DiffPathCacheSnapshot>;
-}
-
 function shouldDeferInitialRichRendering(messages: UIConversationMessage[]): boolean {
 	if (messages.length >= RICH_RENDER_DEFER_MESSAGE_COUNT) {
 		return true;
@@ -297,34 +289,6 @@ function shouldDeferInitialRichRendering(messages: UIConversationMessage[]): boo
 	}
 
 	return false;
-}
-
-function richReadyAssistantDiffMessageIDs(
-	items: readonly WorkflowTimelineItem[],
-	deferRichWork: boolean,
-	richReadyCount: number
-): Set<string> {
-	const ids = new Set<string>();
-	let messageIndex = 0;
-
-	for (const item of items) {
-		if (item.kind !== 'message') {
-			continue;
-		}
-
-		const richReady = !deferRichWork && messageIndex < richReadyCount;
-		messageIndex += 1;
-
-		if (
-			richReady &&
-			item.message.role === RoleEnum.Assistant &&
-			DIFF_MARKDOWN_SIGNAL_PATTERN.test(item.message.uiContent ?? '')
-		) {
-			ids.add(item.message.id);
-		}
-	}
-
-	return ids;
 }
 
 function scheduleDeferredUIWork(work: () => void): () => void {
@@ -516,11 +480,9 @@ interface TimelineRenderItem {
 function buildTimelineRenderItems(
 	items: WorkflowTimelineItem[],
 	messages: UIConversationMessage[],
-	diffPathCachesByMessageID: ReadonlyMap<string, DiffPathCacheSnapshot>,
-	diffPathCacheState: Map<string, DiffPathCacheSnapshot> | null,
+	diffPathCache: DiffPathCacheSnapshot,
 	deferRichWork: boolean,
-	richReadyCount: number,
-	candidateSourceMessages?: ReadonlyMap<string, UIConversationMessage>
+	richReadyCount: number
 ): TimelineRenderItem[] {
 	let messageRenderIndex = 0;
 
@@ -548,23 +510,27 @@ function buildTimelineRenderItems(
 					? next
 					: undefined;
 			})(),
-			diffPathCache: diffPathCachesByMessageID.get(item.message.id),
-			diffPathCacheReady:
-				!ENABLE_AUTOMATIC_DIFF_PATH_CACHE ||
-				((diffPathCacheState?.has(item.message.id) ?? false) &&
-					(candidateSourceMessages === undefined || candidateSourceMessages.get(item.message.id) === item.message)),
+			diffPathCache,
+			diffPathCacheReady: true,
 			deferRichRendering: deferRichWork || currentMessageRenderIndex >= richReadyCount,
 		};
 	});
 }
 
 const ConversationMessageList = memo(function ConversationMessageList(props: {
+	cacheOwnerID: string;
+	conversationID: string;
 	items: WorkflowTimelineItem[];
 	messages: UIConversationMessage[];
 	renderItem: TimelineItemRenderer;
 	deferRichWork: boolean;
 }) {
-	const { items, messages, renderItem, deferRichWork } = props;
+	const { cacheOwnerID, conversationID, items, messages, renderItem, deferRichWork } = props;
+	const candidateCache = useMemo(
+		() => getConversationDiffPathCache(cacheOwnerID, conversationID),
+		[cacheOwnerID, conversationID]
+	);
+	const diffPathCache = useMemo(() => candidateCache.update(messages), [candidateCache, messages]);
 	const messageItemCount = useMemo(
 		() => items.reduce((count, item) => count + (item.kind === 'message' ? 1 : 0), 0),
 		[items]
@@ -591,47 +557,9 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		});
 	}, [richReadyCount, richRenderTargetCount]);
 
-	const richDiffMessageIDs = useMemo(
-		() => richReadyAssistantDiffMessageIDs(items, deferRichWork, richReadyCount),
-		[deferRichWork, items, richReadyCount]
-	);
-	const canBuildDiffCandidatePaths = ENABLE_AUTOMATIC_DIFF_PATH_CACHE && richDiffMessageIDs.size > 0;
-	const deferredDiffMessages = useDeferredValue(canBuildDiffCandidatePaths ? messages : EMPTY_MESSAGES);
-	const deferredDiffPathCacheBuild = useMemo<DiffPathCacheBuild | undefined>(() => {
-		if (!canBuildDiffCandidatePaths || deferredDiffMessages.length === 0) {
-			return undefined;
-		}
-
-		return {
-			messages: deferredDiffMessages.filter(message => richDiffMessageIDs.has(message.id)),
-			paths: buildDiffPathCacheSnapshotsByMessageID(deferredDiffMessages, richDiffMessageIDs),
-		};
-	}, [canBuildDiffCandidatePaths, deferredDiffMessages, richDiffMessageIDs]);
-	const diffPathCachesByMessageID = deferredDiffPathCacheBuild?.paths ?? EMPTY_DIFF_PATH_CACHES;
-	const candidateSourceMessages = useMemo(
-		() => new Map(deferredDiffPathCacheBuild?.messages.map(message => [message.id, message] as const)),
-		[deferredDiffPathCacheBuild]
-	);
 	const timelineRenderItems = useMemo(
-		() =>
-			buildTimelineRenderItems(
-				items,
-				messages,
-				diffPathCachesByMessageID,
-				deferredDiffPathCacheBuild?.paths ?? null,
-				deferRichWork,
-				richReadyCount,
-				candidateSourceMessages
-			),
-		[
-			candidateSourceMessages,
-			deferRichWork,
-			deferredDiffPathCacheBuild?.paths,
-			diffPathCachesByMessageID,
-			items,
-			messages,
-			richReadyCount,
-		]
+		() => buildTimelineRenderItems(items, messages, diffPathCache, deferRichWork, richReadyCount),
+		[deferRichWork, diffPathCache, items, messages, richReadyCount]
 	);
 
 	return timelineRenderItems.map(timelineRenderItem => (
@@ -2717,6 +2645,7 @@ function ConversationAreaInner(
 		(tabId: string) => {
 			disposeInputRuntime(tabId);
 			disposeScrollRuntime(tabId);
+			disposeConversationDiffPathCaches(tabId);
 		},
 		[disposeInputRuntime, disposeScrollRuntime]
 	);
@@ -3182,6 +3111,8 @@ function ConversationAreaInner(
 							) : (
 								<ConversationMessageList
 									key={`${activeTabId}:${activeTab?.conversation.id ?? ''}`}
+									cacheOwnerID={activeTabId}
+									conversationID={activeTab?.conversation.id ?? activeTab?.sessionID ?? ''}
 									items={timelineItems}
 									messages={messages}
 									renderItem={itemContent}

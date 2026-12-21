@@ -25,17 +25,15 @@ interface CodeProps {
 }
 
 interface MermaidResultState {
-	key: string;
+	key: object;
 	status: Extract<MermaidRenderStatus, 'error'>;
 	message?: string;
 }
 
 interface ExpansionOverrideState {
-	key: string;
+	key: object;
 	isExpanded: boolean;
 }
-
-const getCodeBlockKey = (language: string, value: string) => `${language.toLowerCase()}\u0000${value}`;
 
 const shikiAllowedTags = new Set(['code', 'pre', 'span']);
 
@@ -142,7 +140,7 @@ export const CodeBlock = memo(function CodeBlock({
 
 	const normalizedLanguage = language.toLowerCase();
 	const isMermaid = normalizedLanguage === 'mermaid';
-	const codeBlockKey = useMemo(() => getCodeBlockKey(language, value), [language, value]);
+	const codeBlockKey = useMemo(() => ({ language, value }), [language, value]);
 
 	const [mermaidResult, setMermaidResult] = useState<MermaidResultState | null>(null);
 	const [expansionOverride, setExpansionOverride] = useState<ExpansionOverrideState | null>(null);

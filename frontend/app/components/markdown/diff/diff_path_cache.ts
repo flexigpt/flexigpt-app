@@ -1,37 +1,29 @@
+// oxlint-disable max-classes-per-file
 import { isRecord } from '@/lib/obj_utils';
 
 import type { Attachment } from '@/appsdk/contexts/attachment';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
-import { RoleEnum } from '@/appsdk/models/inference';
-import { UIToolOutputKind } from '@/appsdk/tools/ui_tool';
+import { RoleEnum, Status } from '@/appsdk/models/inference';
 
 const DEV_NULL = '/dev/null';
-const MAX_DIFF_PATH_CACHE_ENTRIES = 1024;
-const MAX_STRUCTURED_PATH_DEPTH = 8;
-const MAX_STRUCTURED_PATH_ITEMS = 4096;
-const MAX_PATH_EVIDENCE_TEXT_CHARS = 128_000;
+const MAX_CANDIDATES = 1024;
+const MAX_PATH_CHARACTERS = 4096;
+const MAX_TEXT_CHARACTERS = 128_000;
+const MAX_STRUCTURED_CHARACTERS = 256_000;
+const MAX_STRUCTURED_ITEMS = 4096;
+const MAX_STRUCTURED_DEPTH = 8;
+const MAX_CONVERSATION_CACHES = 8;
 
 const ABSOLUTE_PATH_TOKEN_PATTERN = /(?:[A-Za-z]:[\\/][^\s"'`<>|]+|\\\\[^\s"'`<>|]+|\/[^\s"'`<>|]+)/g;
-const PATH_LIKE_KEY_PATTERN = /(?:path|file|dir|directory|root|workspace)/i;
-const EMBEDDED_POSIX_PATH_PREFIX_PATTERN = /[A-Za-z0-9_%+.-]/;
-
+const PATH_KEY_PATTERN = /(?:path|file|dir|directory|root|workspace)/i;
+const DIRECTORY_KEY_PATTERN = /(?:dir|directory|root|workspace)/i;
+const EMBEDDED_PATH_PREFIX_PATTERN = /[A-Za-z0-9_%+.-]/;
 const DIFF_PAYLOAD_PATTERN =
-	/```(?:diff|patch|udiff)\b|^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)\s*$|^---\s+.+\n\+\+\+\s+/im;
+	/```(?:diff|patch|udiff)\b|^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)|^---[ \t].+\n\+\+\+[ \t]/im;
 
 interface PathEvidenceSource {
 	path: string;
-	isDirectory?: boolean;
-}
-
-interface CachedMessagePathSources {
-	role: UIConversationMessage['role'];
-	uiContent: UIConversationMessage['uiContent'];
-	attachments: UIConversationMessage['attachments'];
-	uiToolCalls: UIConversationMessage['uiToolCalls'];
-	uiToolOutputs: UIConversationMessage['uiToolOutputs'];
-	inputs: unknown;
-	sources: PathEvidenceSource[];
+	isDirectory: boolean;
 }
 
 interface DiffPathFileLike {
@@ -51,28 +43,44 @@ interface MatchableDiffPath {
 	parentIsFilesystemRoot: boolean;
 }
 
-const MESSAGE_PATH_SOURCE_CACHE = new WeakMap<UIConversationMessage, CachedMessagePathSources>();
+interface TraversalBudget {
+	items: number;
+	characters: number;
+	seen: WeakSet<object>;
+}
+
+interface CachedMessageEvidence {
+	source: WeakRef<UIConversationMessage>;
+	sources: PathEvidenceSource[];
+}
+
+interface OrderedEvidence {
+	id: string;
+	sources: PathEvidenceSource[];
+}
+
+interface IndexedPath {
+	path: string;
+	match: MatchableDiffPath;
+}
+
+interface IndexedSnapshot {
+	filesByBasename: Map<string, IndexedPath[]>;
+	directories: IndexedPath[];
+}
 
 export interface DiffPathCacheSnapshot {
-	/**
-	 * Absolute paths that identify existing files supplied by conversation
-	 * evidence. They can be used as modify, delete, or rename targets.
-	 */
 	readonly filePaths: readonly string[];
+	readonly directoryPaths: readonly string[];
 
 	/**
-	 * Explicit directory attachments plus non-root directories observed in
-	 * supplied file paths. These are used only for grounded added-file paths.
+	 * Runtime-cache namespace only. It is not path evidence.
+	 * Snapshots from different conversations must not share controller state.
 	 */
-	readonly directoryPaths: readonly string[];
+	readonly scopeKey?: string;
 }
 
 interface InteractiveDiffTargetSuggestion {
-	/**
-	 * A target is automatic only when exactly one grounded path exists.
-	 * An empty value means the user must select an explicit absolute target or
-	 * run backend review without a frontend-resolved target.
-	 */
 	targetPath: string;
 	candidates: string[];
 	groundedTargetPath?: string;
@@ -83,90 +91,152 @@ export const EMPTY_DIFF_PATH_CACHE: DiffPathCacheSnapshot = Object.freeze({
 	directoryPaths: Object.freeze([]) as readonly string[],
 });
 
-/**
- * Diff path behavior:
- *
- * - The cache contains only absolute local paths from prior conversation
- *   evidence. It never learns paths from assistant markdown or diff text.
- * - Existing-file changes resolve only to an observed file whose complete
- *   path segments end with the diff path.
- * - A filesystem root is never a directory anchor. A root-based path such as
- *   `/file.ts` must match a complete observed file path.
- * - New-file targets are the one permitted construction: an observed,
- *   non-root directory plus the new filename, after the diff directory
- *   suffix-matches that observed directory.
- * - No fallback target is manufactured from diff text alone.
- */
+const EMPTY_EVIDENCE: PathEvidenceSource[] = [];
+const snapshotIndexes = new WeakMap<DiffPathCacheSnapshot, IndexedSnapshot>();
+
+function newTraversalBudget(): TraversalBudget {
+	return {
+		items: MAX_STRUCTURED_ITEMS,
+		characters: MAX_STRUCTURED_CHARACTERS,
+		seen: new WeakSet(),
+	};
+}
+
+function normalizeDiffAbsolutePath(value: string | undefined | null): string {
+	if (!value || value.length > MAX_PATH_CHARACTERS) {
+		return '';
+	}
+
+	const raw = value.trim();
+	if (!raw || raw === DEV_NULL || /[\u0000-\u001F\u007F]/.test(raw)) {
+		return '';
+	}
+
+	const forward = raw.replaceAll('\\', '/');
+	const isUNC = forward.startsWith('//');
+	const normalized = isUNC ? `//${forward.slice(2).replaceAll(/\/+/g, '/')}` : forward.replaceAll(/\/+/g, '/');
+	const drive = /^([A-Za-z]):\//.exec(normalized);
+
+	if (drive) {
+		const parts = normalized.slice(3).split('/').filter(Boolean);
+		if (parts.some(part => part === '.' || part === '..')) {
+			return '';
+		}
+		return `${drive[1].toUpperCase()}:/${parts.join('/')}`;
+	}
+
+	if (isUNC) {
+		const parts = normalized.slice(2).split('/').filter(Boolean);
+		if (parts.length < 2 || parts.some(part => part === '.' || part === '..')) {
+			return '';
+		}
+		return `//${parts.join('/')}`;
+	}
+
+	if (!normalized.startsWith('/')) {
+		return '';
+	}
+
+	const parts = normalized.slice(1).split('/').filter(Boolean);
+	if (parts.some(part => part === '.' || part === '..')) {
+		return '';
+	}
+	return parts.length > 0 ? `/${parts.join('/')}` : '/';
+}
+
+function isFilesystemRootPath(path: string): boolean {
+	return path === '/' || /^[A-Z]:\/$/.test(path) || /^\/\/[^/]+\/[^/]+$/.test(path);
+}
+
+function isCaseInsensitivePath(path: string): boolean {
+	return path.startsWith('//') || /^[A-Z]:\//.test(path);
+}
+
+function diffPathIdentity(path: string): string {
+	return isCaseInsensitivePath(path) ? path.toLowerCase() : path;
+}
+
+function dirnameDiffAbsolutePath(path: string): string {
+	if (!path || isFilesystemRootPath(path)) {
+		return '';
+	}
+	if (/^[A-Z]:\/[^/]+$/.test(path)) {
+		return path.slice(0, 3);
+	}
+
+	const index = path.lastIndexOf('/');
+	if (index === 0) {
+		return '/';
+	}
+	return index > 0 ? normalizeDiffAbsolutePath(path.slice(0, index)) : '';
+}
+
+export function normalizeDiffTargetPaths(values: readonly (string | undefined | null)[]): string[] {
+	const paths: string[] = [];
+	const seen = new Set<string>();
+
+	for (const value of values) {
+		const path = normalizeDiffAbsolutePath(value);
+		const key = diffPathIdentity(path);
+		if (!path || isFilesystemRootPath(path) || seen.has(key)) {
+			continue;
+		}
+		seen.add(key);
+		paths.push(path);
+	}
+
+	return paths;
+}
+
 class DiffPathCache {
 	private readonly files = new Map<string, string>();
 	private readonly directories = new Map<string, string>();
-	private cachedSnapshot: DiffPathCacheSnapshot | undefined = EMPTY_DIFF_PATH_CACHE;
+	private cachedSnapshot: DiffPathCacheSnapshot | undefined;
+
+	public constructor(private readonly scopeKey?: string) {}
 
 	public addFilePath(value: string | undefined | null): boolean {
 		const path = normalizeDiffAbsolutePath(value);
-
 		if (!path || isFilesystemRootPath(path)) {
 			return false;
 		}
 
-		const changed = this.addFile(path);
-		const directoryChanged = this.addContainingDirectories(path, false);
-
-		return changed || directoryChanged;
+		const fileChanged = this.addFile(path);
+		const directoriesChanged = this.addContainingDirectories(path, false);
+		return fileChanged || directoriesChanged;
 	}
 
 	public addDirectoryPath(value: string | undefined | null): boolean {
 		const path = normalizeDiffAbsolutePath(value);
-
-		if (!path || isFilesystemRootPath(path)) {
-			return false;
-		}
-
-		return this.addContainingDirectories(path, true);
+		return path && !isFilesystemRootPath(path) ? this.addContainingDirectories(path, true) : false;
 	}
 
-	public addPathSource(source: PathEvidenceSource): boolean {
-		const cleaned = cleanPathToken(source.path);
-
-		if (!cleaned || looksLikeRegexLiteral(cleaned)) {
-			return false;
+	public addSources(sources: readonly PathEvidenceSource[]): void {
+		for (const source of sources) {
+			if (source.isDirectory) {
+				this.addDirectoryPath(source.path);
+			} else {
+				this.addFilePath(source.path);
+			}
 		}
-
-		const isDirectory = source.isDirectory === true || cleaned.endsWith('/') || cleaned.endsWith('\\');
-
-		return isDirectory ? this.addDirectoryPath(cleaned) : this.addFilePath(cleaned);
-	}
-
-	public addMessage(message: UIConversationMessage): boolean {
-		let changed = false;
-
-		for (const source of getMessagePathSources(message)) {
-			changed = this.addPathSource(source) || changed;
-		}
-
-		return changed;
 	}
 
 	public snapshot(): DiffPathCacheSnapshot {
-		if (this.cachedSnapshot) {
-			return this.cachedSnapshot;
+		if (!this.cachedSnapshot) {
+			this.cachedSnapshot = Object.freeze({
+				filePaths: Object.freeze([...this.files.values()]),
+				directoryPaths: Object.freeze([...this.directories.values()]),
+				...(this.scopeKey !== undefined ? { scopeKey: this.scopeKey } : {}),
+			});
 		}
-
-		this.cachedSnapshot = Object.freeze({
-			filePaths: Object.freeze([...this.files.values()]) as readonly string[],
-			directoryPaths: Object.freeze([...this.directories.values()]) as readonly string[],
-		});
-
 		return this.cachedSnapshot;
 	}
 
 	private addFile(path: string): boolean {
 		const key = diffPathIdentity(path);
-
-		if (!key || this.files.has(key) || this.files.size >= MAX_DIFF_PATH_CACHE_ENTRIES) {
+		if (this.files.has(key) || this.files.size >= MAX_CANDIDATES) {
 			return false;
 		}
-
 		this.files.set(key, path);
 		this.cachedSnapshot = undefined;
 		return true;
@@ -174,11 +244,9 @@ class DiffPathCache {
 
 	private addDirectory(path: string): boolean {
 		const key = diffPathIdentity(path);
-
-		if (!key || this.directories.has(key) || this.directories.size >= MAX_DIFF_PATH_CACHE_ENTRIES) {
+		if (this.directories.has(key) || this.directories.size >= MAX_CANDIDATES) {
 			return false;
 		}
-
 		this.directories.set(key, path);
 		this.cachedSnapshot = undefined;
 		return true;
@@ -188,39 +256,460 @@ class DiffPathCache {
 		let changed = false;
 		let directory = includePath ? path : dirnameDiffAbsolutePath(path);
 
-		while (directory && !isFilesystemRootPath(directory)) {
+		// Preserve ancestor anchors. Stop once no additional directory can fit.
+		while (directory && !isFilesystemRootPath(directory) && this.directories.size < MAX_CANDIDATES) {
 			changed = this.addDirectory(directory) || changed;
 			directory = dirnameDiffAbsolutePath(directory);
 		}
-
 		return changed;
 	}
 }
 
-/**
- * Builds the path snapshot available before each rendered message. A user
- * message adds its evidence after its own snapshot, so its attachments are
- * available to the next assistant response but cannot be confused with a
- * diff in that same message.
- *
- * When `snapshotMessageIDs` is supplied, predecessor evidence is still
- * scanned, but snapshots are retained only for requested diff messages.
- */
-export function buildDiffPathCacheSnapshotsByMessageID(
-	messages: readonly UIConversationMessage[],
-	snapshotMessageIDs?: ReadonlySet<string>
-): Map<string, DiffPathCacheSnapshot> {
-	const cache = new DiffPathCache();
-	const snapshots = new Map<string, DiffPathCacheSnapshot>();
+function cleanPathMention(value: string): string {
+	return value.replace(/^[`"'<({[]+/, '').replace(/[`"'>)}\].,;:!?]+$/, '');
+}
 
-	for (const message of messages) {
-		if (snapshotMessageIDs === undefined || snapshotMessageIDs.has(message.id)) {
-			snapshots.set(message.id, cache.snapshot());
-		}
-		cache.addMessage(message);
+function looksLikeRegexLiteral(value: string): boolean {
+	if (!value.startsWith('/')) {
+		return false;
 	}
 
-	return snapshots;
+	const finalSlash = value.lastIndexOf('/');
+	if (finalSlash <= 0) {
+		return false;
+	}
+
+	const pattern = value.slice(1, finalSlash);
+	const flags = value.slice(finalSlash + 1);
+	if (!/^[dgimsuvy]*$/.test(flags)) {
+		return false;
+	}
+
+	return (
+		flags.length > 0 ||
+		/\\(?:[AbBdDsSwWZz]|[0-9])/.test(pattern) ||
+		/\(\?:|\(\?=|\(\?!|\[\^/.test(pattern) ||
+		/[()[\]{}*+?|^$]/.test(pattern)
+	);
+}
+
+function appendEvidence(
+	target: Map<string, PathEvidenceSource>,
+	value: string | undefined | null,
+	isDirectory = false
+): void {
+	if (!value || value.length > MAX_PATH_CHARACTERS || target.size >= MAX_CANDIDATES) {
+		return;
+	}
+
+	const path = normalizeDiffAbsolutePath(value);
+	if (!path || isFilesystemRootPath(path)) {
+		return;
+	}
+
+	const directory = isDirectory || value.endsWith('/') || value.endsWith('\\');
+	const key = `${directory ? 'directory' : 'file'}\u0000${diffPathIdentity(path)}`;
+	if (!target.has(key)) {
+		target.set(key, { path, isDirectory: directory });
+	}
+}
+
+function appendTextMentions(
+	text: string | undefined,
+	target: Map<string, PathEvidenceSource>,
+	limit = MAX_TEXT_CHARACTERS
+): void {
+	if (!text || limit <= 0 || target.size >= MAX_CANDIDATES) {
+		return;
+	}
+
+	const bounded = text.slice(0, Math.min(limit, MAX_TEXT_CHARACTERS));
+	for (const match of bounded.matchAll(ABSOLUTE_PATH_TOKEN_PATTERN)) {
+		if (target.size >= MAX_CANDIDATES) {
+			break;
+		}
+
+		const raw = match[0];
+		const index = match.index ?? 0;
+		const previous = index > 0 ? bounded[index - 1] : '';
+
+		if (
+			(bounded.length < text.length && index + raw.length === bounded.length) ||
+			previous === ':' ||
+			previous === '/' ||
+			previous === '\\' ||
+			(raw.startsWith('/') && EMBEDDED_PATH_PREFIX_PATTERN.test(previous))
+		) {
+			continue;
+		}
+
+		const path = cleanPathMention(raw);
+		if (!looksLikeRegexLiteral(path)) {
+			appendEvidence(target, path);
+		}
+	}
+}
+
+function visitStructuredArguments(
+	value: unknown,
+	target: Map<string, PathEvidenceSource>,
+	budget: TraversalBudget,
+	keyHint = '',
+	depth = 0
+): void {
+	if (
+		depth > MAX_STRUCTURED_DEPTH ||
+		budget.items-- <= 0 ||
+		target.size >= MAX_CANDIDATES ||
+		value === null ||
+		value === undefined
+	) {
+		return;
+	}
+
+	if (typeof value === 'string') {
+		const limit = Math.min(MAX_TEXT_CHARACTERS, budget.characters);
+		if (limit <= 0) {
+			return;
+		}
+
+		const bounded = value.slice(0, limit);
+		budget.characters -= bounded.length;
+
+		// Preserve the existing exclusion of generated patch payload strings.
+		if (DIFF_PAYLOAD_PATTERN.test(bounded)) {
+			return;
+		}
+
+		if (PATH_KEY_PATTERN.test(keyHint)) {
+			appendEvidence(target, value, DIRECTORY_KEY_PATTERN.test(keyHint));
+		}
+		appendTextMentions(value, target, limit);
+		return;
+	}
+
+	if (typeof value !== 'object' || budget.seen.has(value)) {
+		return;
+	}
+	budget.seen.add(value);
+
+	if (Array.isArray(value)) {
+		for (let index = 0; index < value.length && budget.items > 0 && target.size < MAX_CANDIDATES; index += 1) {
+			visitStructuredArguments(value[index], target, budget, keyHint, depth + 1);
+		}
+		return;
+	}
+
+	if (!isRecord(value)) {
+		return;
+	}
+
+	// oxlint-disable-next-line guard-for-in
+	for (const key in value) {
+		if (budget.items <= 0 || target.size >= MAX_CANDIDATES) {
+			break;
+		}
+		if (Object.hasOwn(value, key)) {
+			visitStructuredArguments(value[key], target, budget, key, depth + 1);
+		}
+	}
+}
+
+function appendToolArguments(value: unknown, target: Map<string, PathEvidenceSource>, budget: TraversalBudget): void {
+	let parsed = value;
+
+	if (typeof value === 'string') {
+		if (value.length > MAX_TEXT_CHARACTERS || value.length > budget.characters) {
+			const limit = Math.min(MAX_TEXT_CHARACTERS, budget.characters);
+			if (limit > 0) {
+				const bounded = value.slice(0, limit);
+				budget.characters -= bounded.length;
+				if (!DIFF_PAYLOAD_PATTERN.test(bounded)) {
+					appendTextMentions(value, target, limit);
+				}
+			}
+			return;
+		}
+
+		try {
+			parsed = JSON.parse(value);
+			budget.characters -= value.length;
+		} catch {
+			parsed = value;
+		}
+	}
+
+	visitStructuredArguments(parsed, target, budget);
+}
+
+function appendAttachment(attachment: Attachment, target: Map<string, PathEvidenceSource>): void {
+	if (attachment.fileRef) {
+		appendEvidence(target, attachment.fileRef.origPath || attachment.fileRef.path, attachment.fileRef.isDir);
+	}
+	if (attachment.imageRef) {
+		appendEvidence(target, attachment.imageRef.origPath || attachment.imageRef.path, attachment.imageRef.isDir);
+	}
+
+	const block = (attachment as { contentBlock?: { filePath?: unknown } }).contentBlock;
+	if (typeof block?.filePath === 'string') {
+		appendEvidence(target, block.filePath);
+	}
+}
+
+function visitAttachmentReferences(
+	value: unknown,
+	target: Map<string, PathEvidenceSource>,
+	budget: TraversalBudget,
+	depth = 0
+): void {
+	if (
+		depth > MAX_STRUCTURED_DEPTH ||
+		budget.items-- <= 0 ||
+		target.size >= MAX_CANDIDATES ||
+		value === null ||
+		typeof value !== 'object' ||
+		budget.seen.has(value)
+	) {
+		return;
+	}
+	budget.seen.add(value);
+
+	if (Array.isArray(value)) {
+		for (let index = 0; index < value.length && budget.items > 0 && target.size < MAX_CANDIDATES; index += 1) {
+			visitAttachmentReferences(value[index], target, budget, depth + 1);
+		}
+		return;
+	}
+
+	if (!isRecord(value)) {
+		return;
+	}
+
+	if (Array.isArray(value.attachmentReferences)) {
+		for (const reference of value.attachmentReferences) {
+			if (budget.items-- <= 0 || target.size >= MAX_CANDIDATES) {
+				break;
+			}
+			if (!isRecord(reference)) {
+				continue;
+			}
+
+			const local = isRecord(reference.file) ? reference.file : isRecord(reference.image) ? reference.image : undefined;
+			if (!local) {
+				continue;
+			}
+
+			appendEvidence(
+				target,
+				typeof local.originalPath === 'string'
+					? local.originalPath
+					: typeof local.path === 'string'
+						? local.path
+						: undefined,
+				local.isDirectory === true || local.isDir === true
+			);
+		}
+	}
+
+	// oxlint-disable-next-line guard-for-in
+	for (const key in value) {
+		if (budget.items <= 0 || target.size >= MAX_CANDIDATES) {
+			break;
+		}
+		if (key !== 'attachmentReferences' && Object.hasOwn(value, key)) {
+			visitAttachmentReferences(value[key], target, budget, depth + 1);
+		}
+	}
+}
+
+function messageInputs(message: UIConversationMessage): unknown {
+	return (message as UIConversationMessage & { inputs?: unknown }).inputs;
+}
+
+function settledToolCalls(message: UIConversationMessage) {
+	return message.status === Status.InProgress || !message.uiToolCalls?.length ? undefined : message.uiToolCalls;
+}
+
+function sameToolArguments(left: UIConversationMessage, right: UIConversationMessage): boolean {
+	const first = settledToolCalls(left);
+	const second = settledToolCalls(right);
+	return (
+		first === second ||
+		Boolean(
+			first &&
+			second &&
+			first.length === second.length &&
+			first.every(
+				(call, index) =>
+					call.id === second[index].id &&
+					call.callID === second[index].callID &&
+					call.arguments === second[index].arguments
+			)
+		)
+	);
+}
+
+function sameEvidenceInput(left: UIConversationMessage, right: UIConversationMessage): boolean {
+	return (
+		left.role === right.role &&
+		sameToolArguments(left, right) &&
+		(left.role !== RoleEnum.User ||
+			(left.uiContent === right.uiContent &&
+				left.attachments === right.attachments &&
+				messageInputs(left) === messageInputs(right)))
+	);
+}
+
+function sameSources(left: PathEvidenceSource[], right: PathEvidenceSource[]): boolean {
+	return (
+		left.length === right.length &&
+		left.every((source, index) => source.path === right[index].path && source.isDirectory === right[index].isDirectory)
+	);
+}
+
+function collectMessageEvidence(message: UIConversationMessage): PathEvidenceSource[] {
+	const target = new Map<string, PathEvidenceSource>();
+
+	if (message.role === RoleEnum.User) {
+		const attachments = message.attachments ?? [];
+		for (
+			let index = 0;
+			index < Math.min(attachments.length, MAX_STRUCTURED_ITEMS) && target.size < MAX_CANDIDATES;
+			index += 1
+		) {
+			appendAttachment(attachments[index], target);
+		}
+
+		visitAttachmentReferences(messageInputs(message), target, newTraversalBudget());
+		appendTextMentions(message.uiContent, target);
+	}
+
+	const budget = newTraversalBudget();
+	for (const call of settledToolCalls(message) ?? []) {
+		if (budget.items-- <= 0 || target.size >= MAX_CANDIDATES) {
+			break;
+		}
+		appendToolArguments(call.arguments, target, budget);
+	}
+
+	// Deliberately do not inspect uiToolChoices, uiToolOutputs, Tool-role text,
+	// result summaries, result errors, or attachment contents.
+	return target.size > 0 ? [...target.values()] : EMPTY_EVIDENCE;
+}
+
+/**
+ * A conversation owns the cumulative candidate set.
+ *
+ * Evidence is retained per source message so an edit/removal can replace that
+ * contribution. Source references are weak; the cache does not keep message,
+ * attachment-content, or tool-result object graphs alive.
+ */
+export class ConversationDiffPathCache {
+	private readonly evidence = new Map<string, CachedMessageEvidence>();
+	private ordered: OrderedEvidence[] = [];
+	private currentSnapshot: DiffPathCacheSnapshot;
+
+	public constructor(private readonly scopeKey?: string) {
+		this.currentSnapshot = new DiffPathCache(scopeKey).snapshot();
+	}
+
+	public update(messages: readonly UIConversationMessage[]): DiffPathCacheSnapshot {
+		const next: OrderedEvidence[] = [];
+		const retained = new Set<string>();
+
+		for (const message of messages) {
+			if (message.role !== RoleEnum.User && !settledToolCalls(message)) {
+				continue;
+			}
+
+			retained.add(message.id);
+			const cached = this.evidence.get(message.id);
+			const previousSource = cached?.source.deref();
+			let sources: PathEvidenceSource[];
+
+			if (cached && previousSource && sameEvidenceInput(previousSource, message)) {
+				sources = cached.sources;
+			} else {
+				const collected = collectMessageEvidence(message);
+				sources = cached && sameSources(cached.sources, collected) ? cached.sources : collected;
+			}
+
+			if (previousSource !== message || !cached || cached.sources !== sources) {
+				this.evidence.set(message.id, {
+					source: new WeakRef(message),
+					sources,
+				});
+			}
+			next.push({ id: message.id, sources });
+		}
+
+		for (const id of this.evidence.keys()) {
+			if (!retained.has(id)) {
+				this.evidence.delete(id);
+			}
+		}
+
+		const unchanged =
+			next.length === this.ordered.length &&
+			next.every(
+				(entry, index) => entry.id === this.ordered[index].id && entry.sources === this.ordered[index].sources
+			);
+
+		if (unchanged) {
+			return this.currentSnapshot;
+		}
+
+		const cache = new DiffPathCache(this.scopeKey);
+		for (const entry of next) {
+			cache.addSources(entry.sources);
+		}
+		const snapshot = cache.snapshot();
+
+		this.ordered = next;
+		if (!sameDiffPathCacheSnapshot(this.currentSnapshot, snapshot)) {
+			this.currentSnapshot = snapshot;
+		}
+		return this.currentSnapshot;
+	}
+}
+
+interface ConversationCacheEntry {
+	ownerID: string;
+	cache: ConversationDiffPathCache;
+}
+
+const conversationCaches = new Map<string, ConversationCacheEntry>();
+
+export function getConversationDiffPathCache(ownerID: string, conversationID: string): ConversationDiffPathCache {
+	const key = JSON.stringify([ownerID, conversationID]);
+	const existing = conversationCaches.get(key);
+
+	if (existing) {
+		conversationCaches.delete(key);
+		conversationCaches.set(key, existing);
+		return existing.cache;
+	}
+
+	const cache = new ConversationDiffPathCache(key);
+	conversationCaches.set(key, { ownerID, cache });
+
+	while (conversationCaches.size > MAX_CONVERSATION_CACHES) {
+		const oldest = conversationCaches.keys().next().value;
+		if (oldest === undefined) {
+			break;
+		}
+		conversationCaches.delete(oldest);
+	}
+
+	return cache;
+}
+
+export function disposeConversationDiffPathCaches(ownerID: string): void {
+	for (const [key, entry] of conversationCaches) {
+		if (entry.ownerID === ownerID) {
+			conversationCaches.delete(key);
+		}
+	}
 }
 
 export function sameDiffPathCacheSnapshot(
@@ -233,517 +722,31 @@ export function sameDiffPathCacheSnapshot(
 
 	const first = left ?? EMPTY_DIFF_PATH_CACHE;
 	const second = right ?? EMPTY_DIFF_PATH_CACHE;
-
-	return sameStrings(first.filePaths, second.filePaths) && sameStrings(first.directoryPaths, second.directoryPaths);
-}
-
-/**
- * Normalizes an absolute local path without resolving it against the local
- * filesystem. Relative paths, traversal segments, controls, and `/dev/null`
- * are rejected.
- */
-function normalizeDiffAbsolutePath(value: string | undefined | null): string {
-	const raw = value?.trim() ?? '';
-
-	if (!raw || raw === DEV_NULL || /[\u0000-\u001F\u007F]/.test(raw)) {
-		return '';
-	}
-
-	const withForwardSlashes = raw.replaceAll('\\', '/');
-	const isUNC = withForwardSlashes.startsWith('//');
-	const normalized = isUNC
-		? `//${withForwardSlashes.slice(2).replaceAll(/\/+/g, '/')}`
-		: withForwardSlashes.replaceAll(/\/+/g, '/');
-
-	const drive = /^([A-Za-z]):\//.exec(normalized);
-
-	if (drive?.[1]) {
-		const parts = normalized.slice(3).split('/').filter(Boolean);
-
-		if (parts.some(part => part === '.' || part === '..')) {
-			return '';
-		}
-
-		const prefix = `${drive[1].toUpperCase()}:/`;
-		return parts.length > 0 ? `${prefix}${parts.join('/')}` : prefix;
-	}
-
-	if (isUNC) {
-		const parts = normalized.slice(2).split('/').filter(Boolean);
-
-		if (parts.length < 2 || parts.some(part => part === '.' || part === '..')) {
-			return '';
-		}
-
-		return `//${parts.join('/')}`;
-	}
-
-	if (!normalized.startsWith('/')) {
-		return '';
-	}
-
-	const parts = normalized.slice(1).split('/').filter(Boolean);
-
-	if (parts.some(part => part === '.' || part === '..')) {
-		return '';
-	}
-
-	return parts.length > 0 ? `/${parts.join('/')}` : '/';
-}
-
-function normalizeDiffAbsolutePaths(values: readonly (string | undefined | null)[]): string[] {
-	const paths: string[] = [];
-	const seen = new Set<string>();
-
-	for (const value of values) {
-		const path = normalizeDiffAbsolutePath(value);
-		const key = diffPathIdentity(path);
-
-		if (!path || seen.has(key)) {
-			continue;
-		}
-
-		seen.add(key);
-		paths.push(path);
-	}
-
-	return paths;
-}
-
-/**
- * Targets must name a file. Filesystem roots are not valid patch targets.
- */
-export function normalizeDiffTargetPaths(values: readonly (string | undefined | null)[]): string[] {
-	return normalizeDiffAbsolutePaths(values).filter(path => !isFilesystemRootPath(path));
+	return (
+		first.scopeKey === second.scopeKey &&
+		first.filePaths.length === second.filePaths.length &&
+		first.directoryPaths.length === second.directoryPaths.length &&
+		first.filePaths.every((path, index) => path === second.filePaths[index]) &&
+		first.directoryPaths.every((path, index) => path === second.directoryPaths[index])
+	);
 }
 
 export function getDiffPathForFile(file: DiffPathFileLike): string {
 	if (file.kind === 'add') {
 		return file.newPath ?? '';
 	}
-
 	if (file.kind === 'delete' || file.kind === 'rename') {
 		return file.oldPath ?? '';
 	}
-
 	return file.newPath ?? file.oldPath ?? '';
 }
 
-export function inferInteractiveDiffTargets(
-	files: readonly DiffPathFileLike[],
-	pathCache: DiffPathCacheSnapshot | undefined = EMPTY_DIFF_PATH_CACHE
-): Map<string, InteractiveDiffTargetSuggestion> {
-	const cache = normalizeCacheSnapshot(pathCache);
-	const suggestions = new Map<string, InteractiveDiffTargetSuggestion>();
-
-	for (const file of files) {
-		const requested = parseDiffPathForMatching(getDiffPathForFile(file));
-		const candidatePaths = new Map<string, string>();
-
-		if (requested?.basename) {
-			for (const candidate of cache.filePaths) {
-				const available = parseDiffPathForMatching(candidate);
-
-				if (available && pathSuffixMatches(available, requested, true)) {
-					addCandidate(candidatePaths, candidate);
-				}
-			}
-		}
-
-		/*
-		 * Existing changes never manufacture a target. For additions, the
-		 * filename can be joined to an observed non-root directory only after
-		 * the diff directory itself has a complete segment suffix match.
-		 */
-		if (file.kind === 'add' && candidatePaths.size === 0 && requested?.basename && requested.directory) {
-			const requestedDirectory = parseDiffPathForMatching(requested.directory);
-			const directoryIsRoot = requestedDirectory?.absolute && isFilesystemRootPath(requestedDirectory.normalized);
-
-			if (requestedDirectory && !directoryIsRoot) {
-				for (const directoryPath of cache.directoryPaths) {
-					const availableDirectory = parseDiffPathForMatching(directoryPath);
-
-					if (!availableDirectory || !pathSuffixMatches(availableDirectory, requestedDirectory, false)) {
-						continue;
-					}
-
-					const target = joinObservedDirectoryAndFile(directoryPath, requested.basename);
-					if (target) {
-						addCandidate(candidatePaths, target);
-					}
-				}
-			}
-		}
-
-		const candidates = [...candidatePaths.values()].slice(0, MAX_DIFF_PATH_CACHE_ENTRIES);
-		const groundedTargetPath = candidates.length === 1 ? candidates[0] : undefined;
-
-		suggestions.set(file.id, {
-			targetPath: groundedTargetPath ?? '',
-			candidates,
-			...(groundedTargetPath ? { groundedTargetPath } : {}),
-		});
-	}
-
-	return suggestions;
-}
-
-function sameStrings(left: readonly string[], right: readonly string[]): boolean {
-	return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-function cleanPathToken(value: string): string {
-	return value
-		.trim()
-		.replace(/^[`"'<({[]+/, '')
-		.replaceAll(/[`"'>)}\].,;:!?]+$/g, '');
-}
-
-function looksLikeRegexLiteral(value: string): boolean {
-	const raw = value.trim();
-
-	if (!raw.startsWith('/') || raw.length < 2) {
-		return false;
-	}
-
-	const finalSlash = raw.lastIndexOf('/');
-	if (finalSlash <= 0) {
-		return false;
-	}
-
-	const pattern = raw.slice(1, finalSlash);
-	const flags = raw.slice(finalSlash + 1);
-
-	if (!/^[dgimsuvy]*$/.test(flags)) {
-		return false;
-	}
-
-	if (flags.length > 0) {
-		return true;
-	}
-
-	return (
-		/\\(?:[AbBdDsSwWZz]|[0-9])/.test(pattern) ||
-		/\(\?:|\(\?=|\(\?!|\[\^/.test(pattern) ||
-		/[()[\]{}*+?|^$]/.test(pattern)
-	);
-}
-
-function containsDiffPayload(value: string): boolean {
-	return DIFF_PAYLOAD_PATTERN.test(value);
-}
-
-function isAbsolutePathToken(value: string): boolean {
-	return Boolean(normalizeDiffAbsolutePath(value));
-}
-
-function appendPathEvidence(target: PathEvidenceSource[], source: PathEvidenceSource): void {
-	if (target.length >= MAX_DIFF_PATH_CACHE_ENTRIES || !source.path) {
-		return;
-	}
-
-	target.push(source);
-}
-
-function appendPathEvidenceList(target: PathEvidenceSource[], sources: readonly PathEvidenceSource[]): void {
-	for (const source of sources) {
-		appendPathEvidence(target, source);
-	}
-}
-
-function extractAbsolutePathMentions(text: string | undefined): string[] {
-	if (!text || text.length > MAX_PATH_EVIDENCE_TEXT_CHARS || containsDiffPayload(text)) {
-		return [];
-	}
-
-	const paths: string[] = [];
-
-	for (const match of text.matchAll(ABSOLUTE_PATH_TOKEN_PATTERN)) {
-		const raw = match[0] ?? '';
-		const index = match.index ?? 0;
-		const previous = index > 0 ? text[index - 1] : '';
-
-		if (
-			previous === ':' ||
-			previous === '/' ||
-			previous === '\\' ||
-			(raw.startsWith('/') && EMBEDDED_POSIX_PATH_PREFIX_PATTERN.test(previous))
-		) {
-			continue;
-		}
-
-		const cleaned = cleanPathToken(raw);
-		if (cleaned && isAbsolutePathToken(cleaned) && !looksLikeRegexLiteral(cleaned)) {
-			paths.push(cleaned);
-		}
-	}
-
-	return paths;
-}
-
-function appendStructuredPathSources(value: unknown, target: PathEvidenceSource[], keyHint = '', depth = 0): void {
-	if (depth > MAX_STRUCTURED_PATH_DEPTH || target.length >= MAX_DIFF_PATH_CACHE_ENTRIES || value === null) {
-		return;
-	}
-
-	if (typeof value === 'string') {
-		if (containsDiffPayload(value)) {
-			return;
-		}
-
-		const cleaned = cleanPathToken(value);
-		if (PATH_LIKE_KEY_PATTERN.test(keyHint) && isAbsolutePathToken(cleaned) && !looksLikeRegexLiteral(cleaned)) {
-			appendPathEvidence(target, {
-				path: cleaned,
-				isDirectory: cleaned.endsWith('/') || cleaned.endsWith('\\'),
-			});
-		}
-
-		for (const path of extractAbsolutePathMentions(value)) {
-			appendPathEvidence(target, {
-				path,
-				isDirectory: path.endsWith('/') || path.endsWith('\\'),
-			});
-		}
-		return;
-	}
-
-	if (Array.isArray(value)) {
-		for (const item of value.slice(0, MAX_STRUCTURED_PATH_ITEMS)) {
-			appendStructuredPathSources(item, target, keyHint, depth + 1);
-		}
-		return;
-	}
-
-	if (!isRecord(value)) {
-		return;
-	}
-
-	for (const [key, item] of Object.entries(value).slice(0, MAX_STRUCTURED_PATH_ITEMS)) {
-		appendStructuredPathSources(item, target, key, depth + 1);
-	}
-}
-
-function pathSourcesFromStructuredValue(value: unknown): PathEvidenceSource[] {
-	if (value === undefined || value === null) {
-		return [];
-	}
-
-	let parsed = value;
-
-	if (typeof value === 'string') {
-		const trimmed = value.trim();
-
-		if (!trimmed) {
-			return [];
-		}
-
-		try {
-			parsed = JSON.parse(trimmed);
-		} catch {
-			parsed = value;
-		}
-	}
-
-	const sources: PathEvidenceSource[] = [];
-	appendStructuredPathSources(parsed, sources);
-	return sources;
-}
-
-function attachmentPathSources(attachment: Attachment): PathEvidenceSource[] {
-	const sources: PathEvidenceSource[] = [];
-
-	if (attachment.fileRef) {
-		const path = attachment.fileRef.origPath || attachment.fileRef.path;
-		if (path) {
-			appendPathEvidence(sources, { path, isDirectory: attachment.fileRef.isDir });
-		}
-	}
-
-	if (attachment.imageRef) {
-		const path = attachment.imageRef.origPath || attachment.imageRef.path;
-		if (path) {
-			appendPathEvidence(sources, { path, isDirectory: attachment.imageRef.isDir });
-		}
-	}
-
-	const contentBlock = (attachment as { contentBlock?: { filePath?: unknown } }).contentBlock;
-	if (typeof contentBlock?.filePath === 'string') {
-		appendPathEvidence(sources, { path: contentBlock.filePath });
-	}
-
-	return sources;
-}
-
-function appendAttachmentReferenceSource(reference: unknown, target: PathEvidenceSource[]): void {
-	if (!isRecord(reference)) {
-		return;
-	}
-
-	const local =
-		(isRecord(reference.file) ? reference.file : undefined) ??
-		(isRecord(reference.image) ? reference.image : undefined);
-
-	if (!local) {
-		return;
-	}
-
-	const path =
-		typeof local.originalPath === 'string' ? local.originalPath : typeof local.path === 'string' ? local.path : '';
-
-	if (!path) {
-		return;
-	}
-
-	appendPathEvidence(target, {
-		path,
-		isDirectory: local.isDirectory === true || local.isDir === true,
-	});
-}
-
-function appendAttachmentReferencePathSources(
-	value: unknown,
-	target: PathEvidenceSource[],
-	depth = 0,
-	seen = new Set<object>()
-): void {
-	if (depth > MAX_STRUCTURED_PATH_DEPTH || target.length >= MAX_DIFF_PATH_CACHE_ENTRIES || value === null) {
-		return;
-	}
-
-	if (Array.isArray(value)) {
-		for (const item of value.slice(0, MAX_STRUCTURED_PATH_ITEMS)) {
-			appendAttachmentReferencePathSources(item, target, depth + 1, seen);
-		}
-		return;
-	}
-
-	if (!isRecord(value) || seen.has(value)) {
-		return;
-	}
-
-	seen.add(value);
-
-	if (Array.isArray(value.attachmentReferences)) {
-		for (const reference of value.attachmentReferences.slice(0, MAX_STRUCTURED_PATH_ITEMS)) {
-			appendAttachmentReferenceSource(reference, target);
-		}
-	}
-
-	for (const child of Object.values(value).slice(0, MAX_STRUCTURED_PATH_ITEMS)) {
-		if (typeof child === 'object' && child !== null) {
-			appendAttachmentReferencePathSources(child, target, depth + 1, seen);
-		}
-	}
-}
-
-function toolOutputPathSources(output: UIToolOutput): PathEvidenceSource[] {
-	const sources = pathSourcesFromStructuredValue(output.arguments);
-
-	appendPathEvidenceList(sources, pathSourcesFromStructuredValue(output.summary));
-	appendPathEvidenceList(sources, pathSourcesFromStructuredValue(output.errorMessage));
-
-	for (const item of output.toolOutputs ?? []) {
-		switch (item.kind) {
-			case UIToolOutputKind.Text:
-				appendPathEvidenceList(sources, pathSourcesFromStructuredValue(item.textItem?.text));
-				break;
-
-			case UIToolOutputKind.File:
-				if (item.fileItem?.fileName) {
-					appendPathEvidence(sources, { path: item.fileItem.fileName });
-				}
-				break;
-
-			case UIToolOutputKind.Image:
-				if (item.imageItem?.imageName) {
-					appendPathEvidence(sources, { path: item.imageItem.imageName });
-				}
-				break;
-
-			default:
-				break;
-		}
-	}
-
-	return sources;
-}
-
-function getMessagePathSources(message: UIConversationMessage): PathEvidenceSource[] {
-	const cached = MESSAGE_PATH_SOURCE_CACHE.get(message);
-	const inputs = (message as UIConversationMessage & { inputs?: unknown }).inputs;
-
-	if (
-		cached &&
-		cached.role === message.role &&
-		cached.uiContent === message.uiContent &&
-		cached.attachments === message.attachments &&
-		cached.uiToolCalls === message.uiToolCalls &&
-		cached.uiToolOutputs === message.uiToolOutputs &&
-		cached.inputs === inputs
-	) {
-		return cached.sources;
-	}
-
-	const sources: PathEvidenceSource[] = [];
-
-	for (const attachment of message.attachments ?? []) {
-		appendPathEvidenceList(sources, attachmentPathSources(attachment));
-	}
-
-	appendAttachmentReferencePathSources(inputs, sources);
-
-	/*
-	 * User text and rendered tool-result text are explicit conversation
-	 * evidence. Assistant prose is deliberately excluded so an LLM-generated
-	 * path, especially one in a diff, cannot seed a later patch target.
-	 */
-	if (message.role === RoleEnum.User || message.role === RoleEnum.Tool) {
-		for (const path of extractAbsolutePathMentions(message.uiContent)) {
-			appendPathEvidence(sources, {
-				path,
-				isDirectory: path.endsWith('/') || path.endsWith('\\'),
-			});
-		}
-	}
-
-	for (const call of message.uiToolCalls ?? []) {
-		appendPathEvidenceList(sources, pathSourcesFromStructuredValue(call.arguments));
-	}
-
-	for (const output of message.uiToolOutputs ?? []) {
-		appendPathEvidenceList(sources, toolOutputPathSources(output));
-	}
-
-	MESSAGE_PATH_SOURCE_CACHE.set(message, {
-		role: message.role,
-		uiContent: message.uiContent,
-		attachments: message.attachments,
-		uiToolCalls: message.uiToolCalls,
-		uiToolOutputs: message.uiToolOutputs,
-		inputs,
-		sources,
-	});
-
-	return sources;
-}
-
-function normalizeCacheSnapshot(source: DiffPathCacheSnapshot): DiffPathCacheSnapshot {
-	const cache = new DiffPathCache();
-
-	for (const path of source.filePaths) {
-		cache.addFilePath(path);
-	}
-	for (const path of source.directoryPaths) {
-		cache.addDirectoryPath(path);
-	}
-
-	return cache.snapshot();
-}
-
 function normalizeDiffPatchPath(value: string | undefined | null): string {
-	const raw = value?.trim() ?? '';
+	if (!value || value.length > MAX_PATH_CHARACTERS) {
+		return '';
+	}
 
+	const raw = value.trim();
 	if (!raw || raw === DEV_NULL || /[\u0000-\u001F\u007F]/.test(raw)) {
 		return '';
 	}
@@ -757,19 +760,27 @@ function normalizeDiffPatchPath(value: string | undefined | null): string {
 		.replaceAll('\\', '/')
 		.replaceAll(/\/+/g, '/')
 		.replace(/^(?:\.\/)+/, '')
-		.replaceAll(/\/+$/g, '');
+		.replace(/\/+$/, '');
 	const parts = normalized.split('/').filter(Boolean);
+	return parts.length > 0 && !parts.some(part => part === '.' || part === '..') ? parts.join('/') : '';
+}
 
-	if (parts.length === 0 || parts.some(part => part === '.' || part === '..')) {
-		return '';
+function pathSegments(path: string, absolute: boolean): string[] {
+	const drive = /^([A-Z]):\//.exec(path);
+	if (drive) {
+		return [`${drive[1]}:`, ...path.slice(3).split('/').filter(Boolean)];
 	}
 
-	return parts.join('/');
+	if (path.startsWith('//')) {
+		const parts = path.slice(2).split('/').filter(Boolean);
+		return parts.length >= 2 ? [`//${parts[0]}/${parts[1]}`, ...parts.slice(2)] : [];
+	}
+
+	return (absolute ? path.slice(1) : path).split('/').filter(Boolean);
 }
 
 function parseDiffPathForMatching(value: string | undefined | null): MatchableDiffPath | undefined {
 	const normalized = normalizeDiffPatchPath(value);
-
 	if (!normalized) {
 		return undefined;
 	}
@@ -777,7 +788,6 @@ function parseDiffPathForMatching(value: string | undefined | null): MatchableDi
 	const absolute = normalizeDiffAbsolutePath(normalized);
 	const path = absolute || normalized;
 	const segments = pathSegments(path, Boolean(absolute));
-	const basename = segments.at(-1) ?? '';
 	const directory = absolute
 		? dirnameDiffAbsolutePath(path)
 		: path.includes('/')
@@ -789,26 +799,16 @@ function parseDiffPathForMatching(value: string | undefined | null): MatchableDi
 		absolute: Boolean(absolute),
 		segments,
 		caseInsensitive: isCaseInsensitivePath(path),
-		basename,
+		basename: segments.at(-1) ?? '',
 		directory,
 		parentIsFilesystemRoot: Boolean(absolute && directory && isFilesystemRootPath(directory)),
 	};
 }
 
-function pathSegments(path: string, absolute: boolean): string[] {
-	const drive = /^([A-Z]):\//.exec(path);
-
-	if (drive?.[1]) {
-		return [`${drive[1]}:`, ...path.slice(3).split('/').filter(Boolean)];
-	}
-
-	if (path.startsWith('//')) {
-		const parts = path.slice(2).split('/').filter(Boolean);
-
-		return parts.length >= 2 ? [`//${parts[0]}/${parts[1]}`, ...parts.slice(2)] : [];
-	}
-
-	return (absolute ? path.slice(1) : path).split('/').filter(Boolean);
+function pathsEqual(left: MatchableDiffPath, right: MatchableDiffPath): boolean {
+	return left.caseInsensitive || right.caseInsensitive
+		? left.normalized.toLowerCase() === right.normalized.toLowerCase()
+		: left.normalized === right.normalized;
 }
 
 function pathSuffixMatches(
@@ -819,86 +819,108 @@ function pathSuffixMatches(
 	if (requested.segments.length === 0) {
 		return false;
 	}
-
 	if (requireExactForRootParent && requested.absolute && requested.parentIsFilesystemRoot) {
 		return pathsEqual(available, requested);
 	}
-
 	if (available.segments.length < requested.segments.length) {
 		return false;
 	}
 
-	const caseInsensitive = available.caseInsensitive || requested.caseInsensitive;
+	const insensitive = available.caseInsensitive || requested.caseInsensitive;
 	const offset = available.segments.length - requested.segments.length;
-
 	return requested.segments.every((segment, index) => {
 		const candidate = available.segments[offset + index] ?? '';
-		return caseInsensitive ? candidate.toLocaleLowerCase() === segment.toLocaleLowerCase() : candidate === segment;
+		return insensitive ? candidate.toLowerCase() === segment.toLowerCase() : candidate === segment;
 	});
 }
 
-function pathsEqual(left: MatchableDiffPath, right: MatchableDiffPath): boolean {
-	return left.caseInsensitive || right.caseInsensitive
-		? left.normalized.toLocaleLowerCase() === right.normalized.toLocaleLowerCase()
-		: left.normalized === right.normalized;
+function getSnapshotIndex(snapshot: DiffPathCacheSnapshot): IndexedSnapshot {
+	const existing = snapshotIndexes.get(snapshot);
+	if (existing) {
+		return existing;
+	}
+
+	// Normalize external snapshots once, preserving ancestor-directory behavior.
+	const cache = new DiffPathCache();
+	for (const path of snapshot.filePaths.slice(0, MAX_CANDIDATES)) {
+		cache.addFilePath(path);
+	}
+	for (const path of snapshot.directoryPaths.slice(0, MAX_CANDIDATES)) {
+		cache.addDirectoryPath(path);
+	}
+	const normalized = cache.snapshot();
+
+	const filesByBasename = new Map<string, IndexedPath[]>();
+	for (const path of normalized.filePaths) {
+		const match = parseDiffPathForMatching(path);
+		if (!match) {
+			continue;
+		}
+		const key = match.basename.toLowerCase();
+		const group = filesByBasename.get(key) ?? [];
+		group.push({ path, match });
+		filesByBasename.set(key, group);
+	}
+
+	const directories: IndexedPath[] = [];
+	for (const path of normalized.directoryPaths) {
+		const match = parseDiffPathForMatching(path);
+		if (match) {
+			directories.push({ path, match });
+		}
+	}
+
+	const index = { filesByBasename, directories };
+	snapshotIndexes.set(snapshot, index);
+	return index;
 }
 
-function addCandidate(target: Map<string, string>, path: string): void {
-	const normalized = normalizeDiffTargetPaths([path])[0];
-	const identity = diffPathIdentity(normalized);
+export function inferInteractiveDiffTargets(
+	files: readonly DiffPathFileLike[],
+	pathCache: DiffPathCacheSnapshot | undefined = EMPTY_DIFF_PATH_CACHE
+): Map<string, InteractiveDiffTargetSuggestion> {
+	const index = getSnapshotIndex(pathCache ?? EMPTY_DIFF_PATH_CACHE);
+	const suggestions = new Map<string, InteractiveDiffTargetSuggestion>();
 
-	if (normalized && identity && !target.has(identity)) {
-		target.set(identity, normalized);
-	}
-}
+	for (const file of files) {
+		const requested = parseDiffPathForMatching(getDiffPathForFile(file));
+		const matches = new Map<string, string>();
 
-function joinObservedDirectoryAndFile(directory: string, fileName: string): string {
-	const normalizedDirectory = normalizeDiffAbsolutePath(directory);
+		if (requested?.basename) {
+			for (const candidate of index.filesByBasename.get(requested.basename.toLowerCase()) ?? []) {
+				if (pathSuffixMatches(candidate.match, requested, true)) {
+					matches.set(diffPathIdentity(candidate.path), candidate.path);
+				}
+			}
 
-	if (!normalizedDirectory || isFilesystemRootPath(normalizedDirectory) || !fileName || fileName.includes('/')) {
-		return '';
-	}
+			if (file.kind === 'add' && matches.size === 0 && requested.directory) {
+				const requestedDirectory = parseDiffPathForMatching(requested.directory);
+				if (
+					requestedDirectory &&
+					!(requestedDirectory.absolute && isFilesystemRootPath(requestedDirectory.normalized))
+				) {
+					for (const directory of index.directories) {
+						if (!pathSuffixMatches(directory.match, requestedDirectory, false)) {
+							continue;
+						}
 
-	return (
-		normalizeDiffTargetPaths([
-			normalizedDirectory.endsWith('/') ? `${normalizedDirectory}${fileName}` : `${normalizedDirectory}/${fileName}`,
-		])[0] ?? ''
-	);
-}
+						const target = normalizeDiffTargetPaths([`${directory.path}/${requested.basename}`])[0];
+						if (target) {
+							matches.set(diffPathIdentity(target), target);
+						}
+					}
+				}
+			}
+		}
 
-function dirnameDiffAbsolutePath(path: string): string {
-	if (!path || isFilesystemRootPath(path)) {
-		return '';
-	}
-
-	if (/^[A-Z]:\/[^/]+$/.test(path)) {
-		return path.slice(0, 3);
-	}
-
-	const index = path.lastIndexOf('/');
-
-	if (index < 0) {
-		return '';
-	}
-	if (index === 0) {
-		return '/';
-	}
-
-	return normalizeDiffAbsolutePath(path.slice(0, index));
-}
-
-function isFilesystemRootPath(path: string): boolean {
-	return path === '/' || /^[A-Z]:\/$/.test(path) || /^\/\/[^/]+\/[^/]+$/.test(path);
-}
-
-function isCaseInsensitivePath(path: string): boolean {
-	return path.startsWith('//') || /^[A-Z]:\//.test(path);
-}
-
-function diffPathIdentity(path: string): string {
-	if (!path) {
-		return '';
+		const candidates = [...matches.values()];
+		const groundedTargetPath = candidates.length === 1 ? candidates[0] : undefined;
+		suggestions.set(file.id, {
+			targetPath: groundedTargetPath ?? '',
+			candidates,
+			...(groundedTargetPath ? { groundedTargetPath } : {}),
+		});
 	}
 
-	return isCaseInsensitivePath(path) ? path.toLocaleLowerCase() : path;
+	return suggestions;
 }

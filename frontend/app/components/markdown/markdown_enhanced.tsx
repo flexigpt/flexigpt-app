@@ -241,7 +241,7 @@ const MarkdownDocument = memo(function MarkdownDocument({
 	const scope = enableMessageDiffs && !isBusy ? messageScope : null;
 	const inventoryRef = useRef<MessageDiffBlockSource[] | null>(null);
 	const rehypePlugins = useMemo<PluggableList>(() => {
-		const base = isBusy ? streamingRehypePlugins : richRehypePlugins;
+		const base = isBusy || inventoryOnly ? streamingRehypePlugins : richRehypePlugins;
 		if (!scope) {
 			return base;
 		}
@@ -252,7 +252,7 @@ const MarkdownDocument = memo(function MarkdownDocument({
 				inventoryRef.current = sources;
 			}),
 		];
-	}, [isBusy, scope]);
+	}, [inventoryOnly, isBusy, scope]);
 
 	useLayoutEffect(() => {
 		if (scope && inventoryRef.current) {
@@ -262,7 +262,7 @@ const MarkdownDocument = memo(function MarkdownDocument({
 
 	return (
 		<Markdown
-			remarkPlugins={isBusy ? streamingRemarkPlugins : richRemarkPlugins}
+			remarkPlugins={isBusy || inventoryOnly ? streamingRemarkPlugins : richRemarkPlugins}
 			rehypePlugins={rehypePlugins}
 			components={markdownComponents}
 			allowedElements={inventoryOnly ? [] : undefined}

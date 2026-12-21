@@ -427,6 +427,13 @@ export class MessageDiffStore {
 
 		this.operationToken.cancelled = true;
 
+		for (const waiters of this.controllerWaiters.values()) {
+			for (const resolve of waiters) {
+				resolve(undefined);
+			}
+		}
+		this.controllerWaiters.clear();
+
 		for (const controller of this.snapshot.controllers.values()) {
 			if (controller.busy) {
 				controller.cancel();
@@ -661,11 +668,12 @@ export function MessageDiffScope({
 	pathCacheReady?: boolean;
 	children: ReactNode;
 }) {
+	const settledSource = isBusy ? '' : source;
 	const store = useMemo(
 		() => new MessageDiffStore(isBusy, pathCacheReady, messageID),
-		// A source replacement invalidates all previous review authorization.
+		// Only a settled source replacement creates a new diff scope.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[messageID, source]
+		[messageID, settledSource]
 	);
 
 	useLayoutEffect(() => {
@@ -679,7 +687,7 @@ export function MessageDiffScope({
 
 	return (
 		<MessageDiffContext.Provider value={store}>
-			<MessageDiffRuntime key={`${messageID}\u0000${source}`} store={store} pathCache={pathCache} />
+			<MessageDiffRuntime store={store} pathCache={pathCache} />
 			{children}
 		</MessageDiffContext.Provider>
 	);

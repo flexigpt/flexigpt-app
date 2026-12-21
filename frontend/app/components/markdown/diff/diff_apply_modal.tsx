@@ -4,7 +4,7 @@ import { FiChevronRight } from 'react-icons/fi';
 
 import type { DropdownItem } from '@/components/dropdown';
 import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff/diff_apply_controller';
-import type { DiffApplyOutcome } from '@/components/markdown/diff/diff_apply_model';
+import type { DiffApplyOutcome, DiffApplyOutcomeStatus } from '@/components/markdown/diff/diff_apply_model';
 import { Dropdown } from '@/components/dropdown';
 import {
 	diffStatusTint,
@@ -31,7 +31,7 @@ function LazyPanel({
 	children,
 	defaultOpen = false,
 }: {
-	summary: string;
+	summary: ReactNode;
 	children: () => ReactNode;
 	defaultOpen?: boolean;
 }) {
@@ -82,8 +82,10 @@ function OutcomeNotice({ label, outcome }: { label: string; outcome?: DiffApplyO
 
 function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: DiffApplyController }) {
 	const inputPrefix = useId();
+	const autoReviewRequestedRef = useRef(false);
 	const fileComplete = isDiffApplyOutcomeComplete(view.status);
-	const statusFor = (id: string) => view.hunkOutcomes[id]?.status ?? (fileComplete ? view.status : 'pending');
+	const statusFor = (id: string): DiffApplyOutcomeStatus | 'pending' =>
+		view.hunkOutcomes[id]?.status ?? (fileComplete ? view.status : 'pending');
 	const selectable = (id: string) =>
 		!fileComplete &&
 		!isDiffApplyOutcomeComplete(statusFor(id)) &&
@@ -91,6 +93,30 @@ function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: 
 	const selectedCount = view.selectedHunkIDs.filter(id => selectable(id)).length;
 	const reviewed = Object.keys(view.hunkOutcomes).length > 0;
 	const busy = controller.busy !== null;
+
+	useEffect(() => {
+		if (
+			autoReviewRequestedRef.current ||
+			view.hunkReviewAttempted ||
+			reviewed ||
+			fileComplete ||
+			busy ||
+			view.file.hunks.length > MAX_INTERACTIVE_HUNK_PROBES
+		) {
+			return;
+		}
+
+		let cancelled = false;
+		queueMicrotask(() => {
+			if (!cancelled) {
+				autoReviewRequestedRef.current = true;
+				void controller.reviewHunks(view.file.id);
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [busy, controller, fileComplete, reviewed, view.file.hunks.length, view.file.id, view.hunkReviewAttempted]);
 
 	return (
 		<div className="space-y-3">
@@ -142,7 +168,11 @@ function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: 
 					const justApplied = outcome?.phase === 'apply' && outcome.status === 'applied';
 
 					return (
-						<section className={`space-y-2 rounded-xl border p-3 ${diffStatusTint(status)}`}>
+						<section
+							className={`space-y-2 rounded-xl border p-3 ${
+								status === 'pending' ? 'border-warning/30 bg-warning/10' : diffStatusTint(status)
+							}`}
+						>
 							{/* oxlint-disable-next-line jsx-a11y/label-has-associated-control */}
 							<label htmlFor={`${inputPrefix}-${index}`} className="flex items-start gap-2 text-xs">
 								<input
@@ -157,8 +187,12 @@ function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: 
 								/>
 								<span className="min-w-0">
 									<span className="font-medium">Hunk {index + 1}</span>
-									<span className="ml-2" title={outcome?.recordedAt}>
-										{justApplied ? 'Applied in this review' : status.replaceAll('-', ' ')}
+									<span className={`ml-2 ${status === 'pending' ? 'text-warning' : ''}`} title={outcome?.recordedAt}>
+										{justApplied
+											? 'Applied in this review'
+											: status === 'pending'
+												? 'Review pending'
+												: status.replaceAll('-', ' ')}
 									</span>
 									<code className="mt-1 block break-all">{hunk.header}</code>
 								</span>
@@ -306,7 +340,16 @@ function FileCard({
 			</LazyPanel>
 
 			{view.file.hunks.length > 0 ? (
-				<LazyPanel summary="Inspect hunks">{() => <HunkPanel view={view} controller={controller} />}</LazyPanel>
+				<LazyPanel
+					summary={
+						<span className={!view.hunkReviewAttempted && !complete ? 'text-warning' : ''}>
+							Inspect hunks
+							{!view.hunkReviewAttempted && !complete ? ' · review pending' : ''}
+						</span>
+					}
+				>
+					{() => <HunkPanel view={view} controller={controller} />}
+				</LazyPanel>
 			) : null}
 
 			<LazyPanel summary="File patch source">

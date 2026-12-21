@@ -134,7 +134,6 @@ function StandaloneDiffApplyControl({ language, diffText, pathCache, pathCacheRe
 
 	return (
 		<DiffApplySession
-			key={`${session.language}\u0000${session.diffText}`}
 			parsed={session.parsed}
 			pathCache={pathCache}
 			openInitially={session.openInitially}

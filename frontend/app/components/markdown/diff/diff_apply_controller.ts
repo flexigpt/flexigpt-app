@@ -58,6 +58,7 @@ export interface DiffApplyFileView {
 	reviewOutcome?: DiffApplyOutcome;
 	applyOutcome?: DiffApplyOutcome;
 	hunkOutcomes: Record<string, DiffApplyOutcome>;
+	hunkReviewAttempted: boolean;
 	selectedHunkIDs: string[];
 	status: DiffApplyOutcomeStatus | 'pending';
 	canApply: boolean;
@@ -99,6 +100,7 @@ interface FileState {
 	reviewOutcome?: DiffApplyOutcome;
 	applyOutcome?: DiffApplyOutcome;
 	hunkOutcomes: Record<string, DiffApplyOutcome>;
+	hunkReviewAttempted: boolean;
 	selectedHunkIDs: Set<string>;
 	completedHunkIDs: Set<string>;
 	appliedHunks: number;
@@ -114,6 +116,7 @@ function emptyFileState(pathInput?: string): FileState {
 	return {
 		pathInput,
 		hunkOutcomes: {},
+		hunkReviewAttempted: false,
 		selectedHunkIDs: new Set(),
 		completedHunkIDs: new Set(),
 		appliedHunks: 0,
@@ -217,6 +220,7 @@ class DiffApplyRuntime {
 	private readonly states = new Map<string, FileState>();
 	private readonly listeners = new Set<() => void>();
 	private pathCache: DiffPathCacheSnapshot;
+	private suggestions: ReturnType<typeof inferInteractiveDiffTargets>;
 	private strict = false;
 	private sequence = 0;
 	private operation: Operation | null = null;
@@ -228,7 +232,26 @@ class DiffApplyRuntime {
 		pathCache: DiffPathCacheSnapshot
 	) {
 		this.pathCache = pathCache;
+		this.suggestions = inferInteractiveDiffTargets(parsed.files, pathCache);
 		this.publish();
+	}
+
+	public matchesSource(parsed: ParsedInteractiveDiff): boolean {
+		return (
+			this.parsed.isDiffLike === parsed.isDiffLike &&
+			this.parsed.isOpenAIPatch === parsed.isOpenAIPatch &&
+			this.parsed.files.length === parsed.files.length &&
+			this.parsed.files.every((file, index) => {
+				const candidate = parsed.files[index];
+				return (
+					file.id === candidate.id &&
+					file.kind === candidate.kind &&
+					file.oldPath === candidate.oldPath &&
+					file.newPath === candidate.newPath &&
+					file.requestText === candidate.requestText
+				);
+			})
+		);
 	}
 
 	public getSnapshot = (): DiffApplyController => this.snapshot;
@@ -253,6 +276,7 @@ class DiffApplyRuntime {
 			return;
 		}
 		this.pathCache = pathCache;
+		this.suggestions = inferInteractiveDiffTargets(this.parsed.files, pathCache);
 		this.publish();
 	}
 
@@ -270,10 +294,9 @@ class DiffApplyRuntime {
 	}
 
 	private publish(): void {
-		const suggestions = inferInteractiveDiffTargets(this.parsed.files, this.pathCache);
 		const files: DiffApplyFileView[] = this.parsed.files.map(file => {
 			const state = this.state(file.id);
-			const suggestion = suggestions.get(file.id);
+			const suggestion = this.suggestions.get(file.id);
 			const suggestedPath = suggestion?.groundedTargetPath ?? '';
 			const pathInput = state.pathInput ?? suggestedPath;
 			const targetPath = absolutePath(pathInput);
@@ -301,6 +324,7 @@ class DiffApplyRuntime {
 				reviewOutcome: state.reviewOutcome,
 				applyOutcome: state.applyOutcome,
 				hunkOutcomes: state.hunkOutcomes,
+				hunkReviewAttempted: state.hunkReviewAttempted,
 				selectedHunkIDs: [...state.selectedHunkIDs],
 				status,
 				canApply:
@@ -470,9 +494,11 @@ class DiffApplyRuntime {
 		this.recordCompleted(view, ids, outcome);
 
 		if (selectedOnly && isDiffApplyOutcomeComplete(outcome.status)) {
+			const hunkOutcomes = { ...state.hunkOutcomes };
 			for (const id of ids) {
-				state.hunkOutcomes = { ...state.hunkOutcomes, [id]: outcome };
+				hunkOutcomes[id] = outcome;
 			}
+			state.hunkOutcomes = hunkOutcomes;
 		}
 
 		const total = view.file.hunks.length;
@@ -585,10 +611,14 @@ class DiffApplyRuntime {
 		}
 
 		if (force) {
-			const replacement = emptyFileState(state.pathInput);
-			this.states.set(fileID, replacement);
-			this.publish();
+			this.states.set(fileID, {
+				...emptyFileState(state.pathInput),
+				hunkReviewAttempted: true,
+			});
+		} else {
+			state.hunkReviewAttempted = true;
 		}
+		this.publish();
 
 		try {
 			await concurrent(
@@ -716,6 +746,25 @@ interface CachedRuntime {
 
 const runtimeCache = new Map<string, CachedRuntime>();
 
+function estimateRuntimeSourceBytes(parsed: ParsedInteractiveDiff): number {
+	let bytes = 0;
+	for (const file of parsed.files) {
+		bytes += file.requestText.length * 2;
+		if (file.sourceText !== file.requestText) {
+			bytes += file.sourceText.length * 2;
+		}
+		bytes += file.hunkPrefixText.length * 2;
+		for (const hunk of file.hunks) {
+			// Include string storage and a conservative per-hunk object cost.
+			bytes += (hunk.sourceText.length + hunk.header.length) * 2 + 192;
+		}
+		for (const diagnostic of file.diagnostics) {
+			bytes += (diagnostic.message.length + (diagnostic.code?.length ?? 0)) * 2;
+		}
+	}
+	return bytes;
+}
+
 function pruneRuntimeCache(): void {
 	let bytes = [...runtimeCache.values()].reduce((sum, entry) => sum + entry.sourceBytes, 0);
 	for (const [key, entry] of runtimeCache) {
@@ -735,28 +784,27 @@ export function useDiffApplyController(
 	pathCache: DiffPathCacheSnapshot = EMPTY_DIFF_PATH_CACHE,
 	scopeKey?: string
 ): DiffApplyController {
-	const sourceIdentity = useMemo(
-		() => JSON.stringify(parsed.files.map(file => [file.id, file.requestText])),
-		[parsed.files]
-	);
+	const runtimeKey = scopeKey ? JSON.stringify([pathCache.scopeKey ?? '', scopeKey]) : undefined;
 	const runtime = useMemo(() => {
-		if (!scopeKey) {
+		if (!runtimeKey) {
 			return new DiffApplyRuntime(parsed, pathCache);
 		}
-		const key = `${scopeKey}\u0000${sourceIdentity}`;
-		const existing = runtimeCache.get(key);
-		if (existing) {
-			runtimeCache.delete(key);
-			runtimeCache.set(key, existing);
+		const existing = runtimeCache.get(runtimeKey);
+		if (existing?.runtime.matchesSource(parsed)) {
+			runtimeCache.delete(runtimeKey);
+			runtimeCache.set(runtimeKey, existing);
 			return existing.runtime;
 		}
 		const created = new DiffApplyRuntime(parsed, pathCache);
-		runtimeCache.set(key, { runtime: created, sourceBytes: key.length * 2 });
+		runtimeCache.set(runtimeKey, {
+			runtime: created,
+			sourceBytes: runtimeKey.length * 2 + estimateRuntimeSourceBytes(parsed),
+		});
 		pruneRuntimeCache();
 		return created;
 		// Cache changes configure the existing runtime without clearing results.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [parsed, scopeKey, sourceIdentity]);
+	}, [parsed, runtimeKey]);
 
 	useLayoutEffect(() => {
 		runtime.configure(pathCache);

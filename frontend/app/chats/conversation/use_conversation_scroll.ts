@@ -243,6 +243,15 @@ export function useScrollRestore({
 			}
 
 			const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+			if (scrollEventPendingRef.current) {
+				scrollEventPendingRef.current = false;
+				const tabId = selectedTabIdRef.current;
+				if (tabId) {
+					setAutoFollowForTab(tabId, maxScrollTop - Math.max(0, el.scrollTop) <= SCROLL_AUTO_FOLLOW_THRESHOLD);
+					persistScrollPosition(tabId, el);
+				}
+			}
+
 			if (scrollLayoutChangePendingRef.current) {
 				scrollLayoutChangePendingRef.current = false;
 				if (!activeTabIsHydratingRef.current && shouldAutoFollowRef.current) {
@@ -252,15 +261,6 @@ export function useScrollRestore({
 					if (tabId) {
 						persistScrollPosition(tabId, el);
 					}
-				}
-			}
-
-			if (scrollEventPendingRef.current) {
-				scrollEventPendingRef.current = false;
-				const tabId = selectedTabIdRef.current;
-				if (tabId) {
-					updateAutoFollowFromPosition(el, tabId);
-					persistScrollPosition(tabId, el);
 				}
 			}
 
@@ -293,8 +293,8 @@ export function useScrollRestore({
 			messageNavigationCount,
 			persistScrollPosition,
 			selectedTabIdRef,
+			setAutoFollowForTab,
 			setScrollIndicatorStateIfChanged,
-			updateAutoFollowFromPosition,
 		]
 	);
 
@@ -376,6 +376,9 @@ export function useScrollRestore({
 		// Browser scroll events can arrive faster than frames. Defer all
 		// geometry reads and React state work to one animation frame.
 		scrollEventPendingRef.current = true;
+		// content-visibility may change estimated row positions as scrolling
+		// reveals content. No position measurement occurs until navigation.
+		messagePositionsDirtyRef.current = true;
 		scheduleScrollStateUpdate();
 	}, [scheduleScrollStateUpdate]);
 
