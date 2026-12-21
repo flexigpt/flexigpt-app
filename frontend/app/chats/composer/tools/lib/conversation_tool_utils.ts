@@ -1,5 +1,5 @@
 import type { ToolView } from '@/appsdk/tools/tool';
-import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/appsdk/uispec/ui_tool';
+import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/appsdk/tools/ui_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { toolIdentityKey } from '@/tools/tool_utils';
 

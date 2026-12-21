@@ -21,7 +21,7 @@ import type { AgentImportCommitResult, AgentImportDestination, AgentImportPrevie
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
 import { AgentImportIssueSeverity } from '@/appsdk/agents/agent';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
-import { agentManagementAPI } from '@/appsdk/managementapi';
+import { agentManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface AgentImportModalProps {
 	isOpen: boolean;

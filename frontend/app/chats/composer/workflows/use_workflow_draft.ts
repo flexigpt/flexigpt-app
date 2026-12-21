@@ -2,21 +2,21 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/sessions/ui_workflow';
 import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
 import type {
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/uispec/ui_workflow';
-import { workflowAppAPI } from '@/appsdk/appapi';
+import { workflowAppAPI } from '@/appsdk/app/appapi';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/workflow';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/workflow_base';
-import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/uispec/ui_workflow';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowDataForSubmission,

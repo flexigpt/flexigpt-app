@@ -1,10 +1,10 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { JSONRawString } from '@/appsdk/jsonschema/json';
+import type { UIMCPAppRenderTarget, UIMCPRuntimeToolSelection, UIMCPToolAppRenderInfo } from '@/appsdk/mcps/ui_mcp';
 import type { WebSearchToolCallItemUnion, WebSearchToolOutputItemUnion } from '@/appsdk/models/inference';
 import type { ModelOperationID, SessionID, TurnID, WaitID } from '@/appsdk/sessions/base_core';
 import type { SessionToolCallSource, SessionToolCallState } from '@/appsdk/sessions/base_tool';
 import type { ToolImplType, ToolStoreChoiceType, ToolView } from '@/appsdk/tools/tool';
-import type { UIMCPAppRenderTarget, UIMCPRuntimeToolSelection, UIMCPToolAppRenderInfo } from '@/appsdk/uispec/ui_mcp';
 
 export enum UIToolCallStatus {
 	Pending = 'pending',

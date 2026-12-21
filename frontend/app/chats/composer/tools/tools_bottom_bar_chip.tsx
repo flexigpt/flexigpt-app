@@ -26,7 +26,7 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { UIToolCatalogEntry } from '@/appsdk/uispec/ui_tool';
+import type { UIToolCatalogEntry } from '@/appsdk/tools/ui_tool';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';

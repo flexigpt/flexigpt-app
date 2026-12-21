@@ -25,6 +25,7 @@ import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 
 import type { Attachment } from '@/appsdk/contexts/attachment';
 import type { ModelOperation, SessionConfiguration, Turn } from '@/appsdk/sessions/base';
+import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowEntryDescription,
@@ -33,8 +34,7 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
-import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
-import type { UIToolCall } from '@/appsdk/uispec/ui_tool';
+import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
@@ -49,11 +49,12 @@ import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_mode
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
 import type { ManualActionPlan } from '@/chats/workflowsession/manual_action_plan';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import { workflowSessionAppAPI } from '@/appsdk/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/appsdk/sessions/base';
+import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import {
 	WorkflowActionKind,
 	WorkflowCompensationState,
@@ -61,8 +62,7 @@ import {
 	WorkflowExecutionChildLifetime,
 } from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
-import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/uispec/ui_tool';
-import { UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
+import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';

@@ -14,7 +14,7 @@ import type {
 	MCPStdioSecretDraft,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
-import type { UIMCPRuntimeServerView } from '@/appsdk/uispec/ui_mcp';
+import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/ui_mcp';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import {
 	getMCPServerAuthHealthStateBadgeClass,

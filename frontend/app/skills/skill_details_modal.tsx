@@ -14,7 +14,7 @@ import { ModalSection } from '@/components/modal/modal_section';
 import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/skill';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import { skillAppAPI } from '@/appsdk/appapi';
+import { skillAppAPI } from '@/appsdk/app/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { MessageContentCard } from '@/chats/messages/message_content_card';

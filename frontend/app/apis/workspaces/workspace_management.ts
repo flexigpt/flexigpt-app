@@ -5,7 +5,6 @@ import * as workspaceRuntime from '@/apis/workspaces/workspace_runtime';
 import * as workspaceStore from '@/apis/workspaces/workspace_store';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type { IModelManagementAPI, ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import type {
@@ -23,12 +22,13 @@ import type {
 	WorkspaceSourceExport,
 } from '@/appsdk/workspaces/workspace';
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/workspace_app_interface';
-import type { IWorkspaceManagementAPI } from '@/appsdk/workspaces/workspace_management_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
+import type { IWorkspaceManagementAPI } from '@/managementsdk/workspaces/workspace_management_interface';
 import type {
 	IWorkspaceManagementPageAPI,
 	WorkspaceDirectoryManagementPageData,
 	WorkspaceManagementPageData,
-} from '@/appsdk/workspaces/workspace_management_page_interface';
+} from '@/managementsdk/workspaces/workspace_management_page_interface';
 
 const COMPOSER_WORKSPACE_PAGE_SIZE = 100;
 const COMPOSER_WORKSPACE_READ_CONCURRENCY = 4;

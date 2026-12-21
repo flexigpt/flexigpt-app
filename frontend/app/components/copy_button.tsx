@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiCopy } from 'react-icons/fi';
 
-import { appLogger } from '@/appsdk/appapi';
+import { appLogger } from '@/appsdk/app/appapi';
 
 type CopyValue = string | null | undefined;
 type CopyState = 'idle' | 'copying' | 'copied' | 'failed';

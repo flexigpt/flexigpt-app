@@ -4,7 +4,7 @@ import { ManagementInfoRow } from '@/components/managementui/management_info_row
 import { ManagementPluginSource } from '@/components/managementui/management_plugin_source';
 
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import { toolManagementAPI } from '@/appsdk/managementapi';
+import { toolManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface ToolPluginDetailsModalProps {
 	isOpen: boolean;

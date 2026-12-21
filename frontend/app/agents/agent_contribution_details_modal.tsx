@@ -5,9 +5,9 @@ import { ManagementJSONSource } from '@/components/managementui/management_json_
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
-import { textAppAPI } from '@/appsdk/appapi';
+import { textAppAPI } from '@/appsdk/app/appapi';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
-import { mcpManagementAPI, modelManagementAPI } from '@/appsdk/managementapi';
+import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/managementapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';

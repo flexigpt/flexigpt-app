@@ -3,9 +3,6 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import * as workflowSessionRuntime from '@/apis/sessions/workflowsession_runtime';
 
-import type { IAgentManagementAPI } from '@/appsdk/agents/agent_management_interface';
-import type { IMCPManagementAPI } from '@/appsdk/mcps/mcp_management_interface';
-import type { IModelManagementAPI } from '@/appsdk/models/model_management_interface';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -44,6 +41,11 @@ import type {
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
+import type {
+	UIWorkflowExecutionObservation,
+	UIWorkflowSessionSnapshotObservation,
+	UIWorkflowSessionTurnObservation,
+} from '@/appsdk/sessions/ui_workflow';
 import type {
 	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
@@ -88,19 +90,17 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { IToolManagementAPI } from '@/appsdk/tools/tool_management_interface';
-import type {
-	UIWorkflowExecutionObservation,
-	UIWorkflowSessionSnapshotObservation,
-	UIWorkflowSessionTurnObservation,
-} from '@/appsdk/uispec/ui_workflow';
+import type { IAgentManagementAPI } from '@/managementsdk/agents/agent_management_interface';
+import type { IMCPManagementAPI } from '@/managementsdk/mcps/mcp_management_interface';
+import type { IModelManagementAPI } from '@/managementsdk/models/model_management_interface';
+import type { IToolManagementAPI } from '@/managementsdk/tools/tool_management_interface';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/appsdk/sessions/workflow';
 import {
 	UIWorkflowExecutionObservationKind,
 	UIWorkflowSessionSnapshotObservationKind,
 	UIWorkflowSessionTurnObservationKind,
-} from '@/appsdk/uispec/ui_workflow';
+} from '@/appsdk/sessions/ui_workflow';
+import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/appsdk/sessions/workflow';
 
 type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
 

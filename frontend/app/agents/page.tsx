@@ -36,16 +36,16 @@ import { ModalSection } from '@/components/modal/modal_section';
 import { PageFrame } from '@/components/page_frame';
 
 import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/agent';
-import type { AgentManagementPageData, AgentPluginData } from '@/appsdk/agents/agent_management_page_interface';
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
+import type { AgentManagementPageData, AgentPluginData } from '@/managementsdk/agents/agent_management_page_interface';
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
-import { agentManagementAPI } from '@/appsdk/managementapi';
-import { agentManagementPageAPI } from '@/appsdk/managementpageapi';
+import { agentManagementAPI } from '@/managementsdk/app/managementapi';
+import { agentManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 
 const AGENT_MANAGEMENT_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 const EMPTY_AGENT_MANAGEMENT_PAGE_DATA: AgentManagementPageData = {

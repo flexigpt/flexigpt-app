@@ -25,7 +25,6 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
-import type { IModelManagementAPI, ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
@@ -54,25 +53,28 @@ import type {
 	ISkillAppAPI,
 	PreparedInstructionSkillSource,
 } from '@/appsdk/skills/skill_app_interface';
-import type { ISkillManagementAPI } from '@/appsdk/skills/skill_management_interface';
+import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
+import type { ISkillManagementAPI } from '@/managementsdk/skills/skill_management_interface';
 import type {
 	ISkillManagementPageAPI,
 	SkillManagementPageData,
 	SkillManagementPresentation,
 	SkillPluginSkills,
-} from '@/appsdk/skills/skill_management_page_interface';
-import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
+} from '@/managementsdk/skills/skill_management_page_interface';
 import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
 
+/** @public */
 export interface SkillRegistrationOutcome {
 	source: StoreArtifactSourceSummary;
 	attachedCount: number;
 	warnings: string[];
 }
 
+/** @public */
 export interface SkillRemovalOutcome {
 	detached: boolean;
 	purged: boolean;

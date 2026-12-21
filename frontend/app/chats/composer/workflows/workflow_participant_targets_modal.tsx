@@ -15,7 +15,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { workflowSessionAppAPI } from '@/appsdk/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 import {
 	WorkflowBindingTargetFamily,

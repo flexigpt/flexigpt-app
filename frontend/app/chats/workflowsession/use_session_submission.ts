@@ -5,22 +5,22 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { generateTitle } from '@/lib/title_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
+import type { UIModelOption } from '@/appsdk/models/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { TurnID } from '@/appsdk/sessions/base_core';
+import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type { WorkflowExecution, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import type { WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
-import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
-import type { UIModelOption } from '@/appsdk/uispec/ui_model';
-import type { UIToolOutput } from '@/appsdk/uispec/ui_tool';
+import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
-import { workflowSessionAppAPI } from '@/appsdk/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { RoleEnum } from '@/appsdk/models/inference';
 import {
 	UIWorkflowInputOrigin,
 	UIWorkflowSessionPreferenceScope,
 	UIWorkflowSessionViewLifecycle,
-} from '@/appsdk/uispec/ui_workflow';
+} from '@/appsdk/sessions/ui_workflow';
 import { continuationInputForTurn } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';

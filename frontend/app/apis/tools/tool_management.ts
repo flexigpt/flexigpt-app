@@ -8,9 +8,9 @@ import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact'
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
-import type { IToolManagementAPI } from '@/appsdk/tools/tool_management_interface';
-import type { IToolManagementPageAPI, ToolPluginData } from '@/appsdk/tools/tool_management_page_interface';
-import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
+import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
+import type { IToolManagementAPI } from '@/managementsdk/tools/tool_management_interface';
+import type { IToolManagementPageAPI, ToolPluginData } from '@/managementsdk/tools/tool_management_page_interface';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { toolListItemFromView as rawToolListItemFromView } from '@/appsdk/tools/tool';
 import {

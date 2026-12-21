@@ -7,7 +7,7 @@ import { Base64EncodeUTF8, GenerateRandomString } from '@/lib/encode_decode';
 import { MimeTypeMap, ProgrammingLanguages } from '@/lib/extension_utils';
 
 import type { FileExt, FileFilter } from '@/appsdk/contexts/attachment';
-import { attachmentAppAPI } from '@/appsdk/appapi';
+import { attachmentAppAPI } from '@/appsdk/app/appapi';
 
 export interface DownloadButtonValue {
 	content: string | Blob;

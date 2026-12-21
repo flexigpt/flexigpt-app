@@ -16,12 +16,12 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/workspace';
-import { workspaceAppAPI } from '@/appsdk/appapi';
+import { workspaceAppAPI } from '@/appsdk/app/appapi';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
-import { workspaceManagementAPI } from '@/appsdk/managementapi';
-import { workspaceManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
+import { workspaceManagementAPI } from '@/managementsdk/app/managementapi';
+import { workspaceManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 
 export interface UseComposerWorkspaceArgs {

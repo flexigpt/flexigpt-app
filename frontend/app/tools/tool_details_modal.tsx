@@ -13,7 +13,7 @@ import { ManagementResourceError } from '@/components/managementui/management_re
 import type { ToolView } from '@/appsdk/tools/tool';
 import type { ToolDetailsSubject } from '@/tools/tool_details_subject';
 import type { ToolSchemaKind } from '@/tools/tool_schema_source';
-import { toolManagementAPI } from '@/appsdk/managementapi';
+import { toolManagementAPI } from '@/managementsdk/app/managementapi';
 import { getToolSchema, toolSchemaFileName } from '@/tools/tool_schema_source';
 
 interface ToolDetailsModalProps {

@@ -1,6 +1,7 @@
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
+import type { UIMCPRuntimeToolSelection } from '@/appsdk/mcps/ui_mcp';
 import type {
 	OutputUnion,
 	ReasoningContent,
@@ -10,7 +11,6 @@ import type {
 	URLCitation,
 	WebSearchToolOutputItemUnion,
 } from '@/appsdk/models/inference';
-import type { UIMCPRuntimeToolSelection } from '@/appsdk/uispec/ui_mcp';
 import type {
 	UIToolCall,
 	UIToolOutput,
@@ -18,10 +18,10 @@ import type {
 	UIToolSelection,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/appsdk/uispec/ui_tool';
+} from '@/appsdk/tools/ui_tool';
 import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/appsdk/models/inference';
 import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
-import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/uispec/ui_tool';
+import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
 import { getPrettyToolName } from '@/tools/tool_utils';
 
 function isSkillsToolName(name: string | undefined): boolean {

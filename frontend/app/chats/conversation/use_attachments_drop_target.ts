@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { useEffect } from 'react';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
-import { attachmentsDropAppAPI } from '@/appsdk/appapi';
+import { attachmentsDropAppAPI } from '@/appsdk/app/appapi';
 
 interface UseAttachmentsDropTargetArgs {
 	selectedTabIdRef: RefObject<string>;

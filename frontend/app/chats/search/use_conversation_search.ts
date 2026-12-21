@@ -4,9 +4,9 @@ import { cleanSearchQuery } from '@/lib/title_utils';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
-import { workflowSessionAppAPI } from '@/appsdk/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
+import { UIWorkflowSessionSnapshotObservationKind } from '@/appsdk/sessions/ui_workflow';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
-import { UIWorkflowSessionSnapshotObservationKind } from '@/appsdk/uispec/ui_workflow';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,

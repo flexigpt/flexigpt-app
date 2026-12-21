@@ -20,8 +20,8 @@ import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/mcp';
-import { mcpManagementAPI } from '@/appsdk/managementapi';
 import { MCPInputKind } from '@/appsdk/mcps/mcp';
+import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface MCPInstallationSetupModalProps {
 	isOpen: boolean;

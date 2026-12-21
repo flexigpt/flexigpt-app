@@ -12,8 +12,8 @@ import { ModalSection } from '@/components/modal/modal_section';
 
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/skill';
-import { skillManagementAPI } from '@/appsdk/managementapi';
-import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
+import { skillManagementAPI } from '@/managementsdk/app/managementapi';
+import { skillManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 

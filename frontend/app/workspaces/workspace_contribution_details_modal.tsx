@@ -4,8 +4,8 @@ import { ManagementJSONSource } from '@/components/managementui/management_json_
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
-import { textAppAPI } from '@/appsdk/appapi';
-import { mcpManagementAPI, modelManagementAPI } from '@/appsdk/managementapi';
+import { textAppAPI } from '@/appsdk/app/appapi';
+import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/managementapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';

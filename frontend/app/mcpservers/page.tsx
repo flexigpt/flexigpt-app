@@ -25,10 +25,10 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/appapi';
+import { mcpAppAPI } from '@/appsdk/app/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
-import { mcpManagementAPI } from '@/appsdk/managementapi';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/mcp';
+import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';
 import { MCPSettingsModal } from '@/mcpservers/mcp_settings_modal';

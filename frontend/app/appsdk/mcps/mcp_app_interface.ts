@@ -13,8 +13,8 @@ import type {
 	MCPServerView,
 	MCPToolCapabilityPage,
 } from '@/appsdk/mcps/mcp';
+import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/ui_mcp';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { UIMCPRuntimeServerView } from '@/appsdk/uispec/ui_mcp';
 
 /**
  * Configured MCP declarations available to Composer UI.

@@ -5,7 +5,7 @@ import { ElementApi, NodeApi } from 'platejs';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { ToolView } from '@/appsdk/tools/tool';
-import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/uispec/ui_tool';
+import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/tools/ui_tool';
 import type { ToolSelectionElementNode } from '@/chats/composer/document/nodes';
 import { ToolImplType } from '@/appsdk/tools/tool';
 import { KEY_TOOL_SELECTION } from '@/chats/composer/document/nodes';

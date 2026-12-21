@@ -19,8 +19,8 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { HoverTip } from '@/components/hover_tip';
 
 import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
+import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
-import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';

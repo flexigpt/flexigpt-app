@@ -1,5 +1,6 @@
 import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
 import type { ListWorkflowExecutionsRequest, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
+import type { UIWorkflowExecutionObservation } from '@/appsdk/sessions/ui_workflow';
 import type {
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowApplySessionPreferencesAndSubmitCommand,
@@ -38,7 +39,6 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { UIWorkflowExecutionObservation } from '@/appsdk/uispec/ui_workflow';
 
 /**
  * Provides Workflow catalog, submission, execution, trigger, and result

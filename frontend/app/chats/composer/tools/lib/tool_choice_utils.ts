@@ -1,4 +1,4 @@
-import type { UISelectedToolStoreChoice, UIToolSelection, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
+import type { UISelectedToolStoreChoice, UIToolSelection, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import { toolIdentityKey } from '@/tools/tool_utils';
 
 /** Editor selection to frontend choice. */

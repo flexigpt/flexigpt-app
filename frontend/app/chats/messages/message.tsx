@@ -4,8 +4,8 @@ import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
 import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
 
-import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
-import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
+import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';

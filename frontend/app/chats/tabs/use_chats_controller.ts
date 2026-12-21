@@ -16,9 +16,12 @@ import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
-import { workflowSessionAppAPI } from '@/appsdk/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
+import {
+	UIWorkflowSessionSnapshotObservationKind,
+	UIWorkflowSessionViewLifecycle,
+} from '@/appsdk/sessions/ui_workflow';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
-import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
 import {
 	acknowledgedPendingChatSubmissionMessage,
 	createEmptyTab,

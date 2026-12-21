@@ -5,6 +5,7 @@ import type {
 	AttachmentErrorReason,
 	AttachmentHandle,
 } from '@/appsdk/contexts/attachment';
+import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/appsdk/mcps/ui_mcp';
 import type {
 	InferenceError,
 	InferenceUsage,
@@ -19,14 +20,13 @@ import type {
 } from '@/appsdk/models/inference';
 import type { OperationResolutionSummary } from '@/appsdk/sessions/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
-import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/appsdk/uispec/ui_mcp';
 import type {
 	UIToolCall,
 	UIToolOutput,
 	UIToolSelection,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/appsdk/uispec/ui_tool';
+} from '@/appsdk/tools/ui_tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/appsdk/workspaces/workspace';
 
 /**

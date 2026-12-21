@@ -8,16 +8,16 @@ import type {
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
 } from '@/appsdk/mcps/mcp';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/mcps/ui_mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/uispec/ui_mcp';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
-import { mcpAppAPI } from '@/appsdk/appapi';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
+import { mcpAppAPI } from '@/appsdk/app/appapi';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/artifact';
-import { toolManagementAPI } from '@/appsdk/managementapi';
 import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import { toolManagementAPI } from '@/managementsdk/app/managementapi';
 import { uiToolStoreChoiceFromSelection } from '@/tools/tool_utils';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {

@@ -1,6 +1,6 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { IncludePreviousMessages } from '@/appsdk/models/model';
-import type { UIModelOption } from '@/appsdk/uispec/ui_model';
+import type { UIModelOption } from '@/appsdk/models/ui_model';
 import { ReasoningType } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
 import { modelRefEqual } from '@/models/model_utils';

@@ -5,6 +5,7 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
+import type { UIModelOption } from '@/appsdk/models/ui_model';
 import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverride } from '@/appsdk/sessions/base';
 import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
@@ -13,19 +14,18 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { UIModelOption } from '@/appsdk/uispec/ui_model';
-import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
+import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/ui_workflow';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/workflow_base';
-import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/uispec/ui_workflow';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';

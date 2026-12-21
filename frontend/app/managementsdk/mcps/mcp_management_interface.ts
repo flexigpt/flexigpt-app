@@ -23,8 +23,8 @@ import type {
 	MCPSetupSubmissionValue,
 	PortableSource,
 } from '@/appsdk/mcps/mcp';
-import type { ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { ModelManagementItem } from '@/managementsdk/models/model_management_interface';
 
 /**
  * Manages MCP Plugins, MCP servers, policies, settings, and secret-backed

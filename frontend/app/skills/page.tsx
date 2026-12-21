@@ -31,12 +31,12 @@ import { PageFrame } from '@/components/page_frame';
 
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/skill';
-import type { SkillManagementPresentation } from '@/appsdk/skills/skill_management_page_interface';
+import type { SkillManagementPresentation } from '@/managementsdk/skills/skill_management_page_interface';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
-import { skillManagementAPI } from '@/appsdk/managementapi';
-import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillManagementAPI } from '@/managementsdk/app/managementapi';
+import { skillManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 import { SkillManagementInsertFilter, skillMatchesManagementFilter } from '@/skills/skill_management_utils';

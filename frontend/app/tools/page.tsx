@@ -12,10 +12,10 @@ import { PageFrame } from '@/components/page_frame';
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { ToolListItem } from '@/appsdk/tools/tool';
 import type { ToolPluginData } from '@/tools/tool_utils';
-import { toolAppAPI } from '@/appsdk/appapi';
+import { toolAppAPI } from '@/appsdk/app/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
-import { toolManagementAPI } from '@/appsdk/managementapi';
-import { toolManagementPageAPI } from '@/appsdk/managementpageapi';
+import { toolManagementAPI } from '@/managementsdk/app/managementapi';
+import { toolManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { ToolPluginCard } from '@/tools/tool_plugin_card';
 import { toolArtifactKey, toolArtifactRef, toolPluginRef } from '@/tools/tool_utils';
 

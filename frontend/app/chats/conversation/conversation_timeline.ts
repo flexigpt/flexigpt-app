@@ -1,11 +1,11 @@
 import type { TurnID } from '@/appsdk/sessions/base_core';
+import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecutionPresentation,
 	WorkflowWorkItemID,
 	WorkflowWorkItemType,
 } from '@/appsdk/sessions/workflow';
-import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import {

@@ -34,18 +34,18 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
+import type { UIMCPConversationContext } from '@/appsdk/mcps/ui_mcp';
 import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/base';
 import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
 import type { ToolArgsTarget } from '@/appsdk/tools/tool';
-import type { UIMCPConversationContext } from '@/appsdk/uispec/ui_mcp';
 import type {
 	UIToolCall,
 	UIToolCatalogEntry,
 	UIToolOutput,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/appsdk/uispec/ui_tool';
+} from '@/appsdk/tools/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/workspace';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
@@ -56,7 +56,7 @@ import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import { UIWorkflowAdditionalInputState } from '@/appsdk/uispec/ui_workflow';
+import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/ui_workflow';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';

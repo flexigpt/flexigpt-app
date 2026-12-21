@@ -28,9 +28,9 @@ import type {
 	SetProviderAPIKeyRequest,
 } from '@/appsdk/models/model';
 import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
-import type { IModelManagementAPI } from '@/appsdk/models/model_management_interface';
-import type { IModelManagementPageAPI } from '@/appsdk/models/model_management_page_interface';
-import type { UIModelOption } from '@/appsdk/uispec/ui_model';
+import type { UIModelOption } from '@/appsdk/models/ui_model';
+import type { IModelManagementAPI } from '@/managementsdk/models/model_management_interface';
+import type { IModelManagementPageAPI } from '@/managementsdk/models/model_management_page_interface';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';
 import { ModelLookupScope } from '@/appsdk/models/model';

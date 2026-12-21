@@ -25,8 +25,8 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
-import { skillManagementAPI } from '@/appsdk/managementapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 import { canonicalSkillSource } from '@/skills/skill_artifact_source';
 import {
 	encodeSkillDocument,

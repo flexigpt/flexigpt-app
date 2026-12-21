@@ -4,7 +4,7 @@ import { ManagementInfoGrid } from '@/components/managementui/management_info_gr
 import { ManagementInfoRow } from '@/components/managementui/management_info_row';
 
 import type { MCPPluginView } from '@/appsdk/mcps/mcp';
-import { mcpManagementAPI } from '@/appsdk/managementapi';
+import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface MCPPluginDetailsModalProps {
 	isOpen: boolean;

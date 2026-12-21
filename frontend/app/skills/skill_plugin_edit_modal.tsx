@@ -13,7 +13,7 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import { skillManagementAPI } from '@/appsdk/managementapi';
+import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface SkillPluginEditModalProps {
 	isOpen: boolean;

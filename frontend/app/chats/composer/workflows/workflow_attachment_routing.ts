@@ -1,9 +1,9 @@
 import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
+import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
 import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowEntryAttachmentDestination,
 } from '@/appsdk/sessions/workflow_base';
-import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
 import { sessionAttachmentReferencesFromAttachments } from '@/chats/composer/workflows/session_attachment_input';

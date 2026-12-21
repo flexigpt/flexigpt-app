@@ -1,3 +1,5 @@
+// appsdk/workspaces/workspace_app_interface.ts
+
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	WorkspaceDirectoryRef,
@@ -8,16 +10,12 @@ import type {
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
 } from '@/appsdk/workspaces/workspace';
+import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/workspace_refresh_app_interface';
 
-/**
- * Provides effective Workspace discovery and runtime plan resolution for an
- * application.
- */
+/** Existing Workspace usage API with optional explicit source synchronization. */
 export interface IWorkspaceAppAPI {
-	/**
-	 * Loads Workspace directories and effective Workspace declarations used by
-	 * Composer controls.
-	 */
+	readonly contentRefresh?: IWorkspaceContentRefreshAppAPI;
+
 	listComposerWorkspaceDirectories(force?: boolean): Promise<WorkspaceDirectoryView[]>;
 
 	getWorkspaceDirectory(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryView>;

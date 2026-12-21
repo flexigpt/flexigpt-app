@@ -1,6 +1,6 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
-import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
+import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 
 /**
  * Provides Tools that can be selected and used by an application.

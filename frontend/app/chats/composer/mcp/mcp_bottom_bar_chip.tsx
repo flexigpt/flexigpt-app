@@ -52,7 +52,7 @@ import type {
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
-import { mcpAppAPI } from '@/appsdk/appapi';
+import { mcpAppAPI } from '@/appsdk/app/appapi';
 import {
 	getMCPStatusBadgeClass,
 	getMCPStatusLabel,
@@ -61,8 +61,8 @@ import {
 	MCPHTTPAuthMode,
 	MCPServerStatus,
 } from '@/appsdk/mcps/mcp';
+import { UIMCPCompletionRefType } from '@/appsdk/mcps/ui_mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
-import { UIMCPCompletionRefType } from '@/appsdk/uispec/ui_mcp';
 import {
 	mcpPromptKey,
 	mcpResourceKey,

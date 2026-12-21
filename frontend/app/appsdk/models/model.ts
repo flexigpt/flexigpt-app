@@ -16,6 +16,7 @@ import type {
 	ReasoningSummaryStyle,
 	ReasoningType,
 } from '@/appsdk/models/inference';
+import type { ModelTemperatureCapabilities } from '@/appsdk/models/model_parameter_capability';
 
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY = '__conversation__:previous-system-prompt';
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID = '__conversation__';
@@ -240,6 +241,8 @@ export interface ModelCapabilities {
 	toolCapabilities?: ModelToolCapabilities;
 	cacheCapabilities?: ModelCacheCapabilities;
 	paramDialect?: ModelParameterDialect;
+
+	temperatureCapabilities?: ModelTemperatureCapabilities;
 }
 
 export interface ModelProviderDocument {

@@ -19,10 +19,10 @@ import { PageFrame } from '@/components/page_frame';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/workspace';
-import { workspaceAppAPI } from '@/appsdk/appapi';
+import { workspaceAppAPI } from '@/appsdk/app/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { workspaceManagementAPI } from '@/appsdk/managementapi';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/workspace';
+import { workspaceManagementAPI } from '@/managementsdk/app/managementapi';
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';

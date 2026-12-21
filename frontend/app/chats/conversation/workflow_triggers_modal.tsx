@@ -14,7 +14,7 @@ import type {
 	WorkflowTriggerID,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { WorkflowTriggerKind, WorkflowTriggerRegistrationState } from '@/appsdk/sessions/workflow';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';

@@ -52,10 +52,10 @@ import type { SystemPromptController } from '@/chats/composer/skills/use_system_
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import { skillAppAPI } from '@/appsdk/appapi';
+import { skillAppAPI } from '@/appsdk/app/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { skillManagementAPI } from '@/appsdk/managementapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

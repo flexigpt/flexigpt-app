@@ -9,10 +9,10 @@ import { useAsyncResource } from '@/hooks/use_async_resource';
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interface';
-import { skillAppAPI } from '@/appsdk/appapi';
+import { skillAppAPI } from '@/appsdk/app/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/skills/skill_utils';
 
 interface WorkspaceSkillSelectionState {

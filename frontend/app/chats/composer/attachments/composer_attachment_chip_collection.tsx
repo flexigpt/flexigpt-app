@@ -18,7 +18,7 @@ import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { AttachmentContentBlockMode, AttachmentHandle } from '@/appsdk/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
+import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
 import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/attachment';
 import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 import {

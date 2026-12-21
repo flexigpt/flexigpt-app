@@ -15,7 +15,7 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
+import type { ModelProviderManagementItem } from '@/managementsdk/models/model_management_interface';
 
 type CredentialAction = 'replace' | 'remove';
 

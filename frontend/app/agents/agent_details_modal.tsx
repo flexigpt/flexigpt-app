@@ -19,7 +19,7 @@ import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/apps
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
-import { agentManagementAPI } from '@/appsdk/managementapi';
+import { agentManagementAPI } from '@/managementsdk/app/managementapi';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 
 interface AgentDetailsModalProps {

@@ -33,10 +33,10 @@ import type {
 	ModelHeaderPatch,
 	ModelProviderDocument,
 } from '@/appsdk/models/model';
-import type { ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
-import { modelManagementAPI } from '@/appsdk/managementapi';
+import type { ModelProviderManagementItem } from '@/managementsdk/models/model_management_interface';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/model';
 import { getProviderSDKOption } from '@/appsdk/models/provider_sdk';
+import { modelManagementAPI } from '@/managementsdk/app/managementapi';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
 import { parseProviderAuthentication, parseProviderConnection } from '@/models/model_provider_connection_utils';
 import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_utils';

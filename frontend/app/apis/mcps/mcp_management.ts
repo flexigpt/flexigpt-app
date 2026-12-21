@@ -51,12 +51,12 @@ import type {
 	PortableSource,
 } from '@/appsdk/mcps/mcp';
 import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
-import type { IMCPManagementAPI } from '@/appsdk/mcps/mcp_management_interface';
-import type { IMCPManagementPageAPI } from '@/appsdk/mcps/mcp_management_page_interface';
-import type { IModelManagementAPI, ModelManagementItem } from '@/appsdk/models/model_management_interface';
+import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/ui_mcp';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
-import type { UIMCPRuntimeServerView } from '@/appsdk/uispec/ui_mcp';
+import type { IMCPManagementAPI } from '@/managementsdk/mcps/mcp_management_interface';
+import type { IMCPManagementPageAPI } from '@/managementsdk/mcps/mcp_management_page_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
 import type { MCPSecretTarget } from '@/mcpservers/mcp_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';

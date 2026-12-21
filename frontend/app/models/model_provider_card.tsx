@@ -14,7 +14,10 @@ import { ManagementPluginCard } from '@/components/managementui/management_plugi
 import { MetadataPill } from '@/components/managementui/metadata_pill';
 import { StatusBadge } from '@/components/managementui/status_badge';
 
-import type { ModelManagementItem, ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
+import type {
+	ModelManagementItem,
+	ModelProviderManagementItem,
+} from '@/managementsdk/models/model_management_interface';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { getProviderSDKOption } from '@/appsdk/models/provider_sdk';
 import { ModelCard } from '@/models/model_card';

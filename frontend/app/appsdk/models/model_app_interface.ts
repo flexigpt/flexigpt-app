@@ -1,4 +1,4 @@
-import type { UIModelOption } from '@/appsdk/uispec/ui_model';
+import type { UIModelOption } from '@/appsdk/models/ui_model';
 
 /**
  * Runnable Models available to an application.

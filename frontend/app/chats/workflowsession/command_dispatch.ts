@@ -1,4 +1,4 @@
-import type { workflowSessionAppAPI } from '@/appsdk/appapi';
+import type { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import type { ContinueTurnCommand, ResolveWaitCommand, UpdateContinuationInputCommand } from '@/appsdk/sessions/base';
 import type { CommandID, SessionID } from '@/appsdk/sessions/base_core';
 import type {

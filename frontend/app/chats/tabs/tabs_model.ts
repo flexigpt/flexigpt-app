@@ -3,14 +3,14 @@ import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { SessionSnapshot } from '@/appsdk/sessions/base';
 import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
+import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
 } from '@/appsdk/sessions/workflow';
-import type { UIConversation, UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
 import { RoleEnum } from '@/appsdk/models/inference';
-import { UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
+import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 export const MAX_TABS = 16;

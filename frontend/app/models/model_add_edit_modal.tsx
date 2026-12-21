@@ -22,11 +22,14 @@ import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
 import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/model';
-import type { ModelManagementItem, ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
+import type {
+	ModelManagementItem,
+	ModelProviderManagementItem,
+} from '@/managementsdk/models/model_management_interface';
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
-import { modelManagementAPI } from '@/appsdk/managementapi';
 import { ModelArtifactType, ModelLookupScope } from '@/appsdk/models/model';
 import { getProviderSDKType } from '@/appsdk/models/provider_sdk';
+import { modelManagementAPI } from '@/managementsdk/app/managementapi';
 import { displayModelName, makeUniqueLogicalName } from '@/models/model_form_utils';
 import {
 	buildModelDefaultsFromRuntimeForm,

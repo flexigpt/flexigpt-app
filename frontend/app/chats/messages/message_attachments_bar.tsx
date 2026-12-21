@@ -18,7 +18,7 @@ import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariaki
 import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { OperationResolutionSummary } from '@/appsdk/sessions/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
-import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import type { MessageBarChipTone } from '@/chats/messages/message_bar_chip_utils';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
 import { MCPExecutionMode } from '@/appsdk/mcps/mcp';

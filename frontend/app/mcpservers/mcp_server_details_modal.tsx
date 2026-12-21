@@ -26,8 +26,7 @@ import type {
 	MCPServerView,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/appapi';
-import { mcpManagementAPI } from '@/appsdk/managementapi';
+import { mcpAppAPI } from '@/appsdk/app/appapi';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -39,6 +38,7 @@ import {
 	MCPServerType,
 	MCPToolRisk,
 } from '@/appsdk/mcps/mcp';
+import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
 import {
 	getAuthMode,

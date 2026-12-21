@@ -40,7 +40,7 @@ import type { PathAttachmentsResult } from '@/appsdk/contexts/attachment';
 import type { SkillArgument } from '@/appsdk/skills/skill';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interface';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
-import { skillAppAPI } from '@/appsdk/appapi';
+import { skillAppAPI } from '@/appsdk/app/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';

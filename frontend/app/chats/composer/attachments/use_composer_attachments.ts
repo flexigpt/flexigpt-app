@@ -11,12 +11,12 @@ import type {
 	DirectoryOverflowInfo,
 	PathAttachmentsResult,
 } from '@/appsdk/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
+import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
 import type {
 	ComposerAttachmentDraft,
 	DirectoryAttachmentGroup,
 } from '@/chats/composer/attachments/attachment_editor_utils';
-import { attachmentAppAPI } from '@/appsdk/appapi';
+import { attachmentAppAPI } from '@/appsdk/app/appapi';
 import { AttachmentKind } from '@/appsdk/contexts/attachment';
 import {
 	buildUIAttachmentForLocalPath,

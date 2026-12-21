@@ -13,12 +13,15 @@ import { ManagementPageHeader } from '@/components/managementui/management_page_
 import { PageFrame } from '@/components/page_frame';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { ModelManagementItem, ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
-import type { ModelManagementSnapshot } from '@/appsdk/models/model_management_page_interface';
+import type {
+	ModelManagementItem,
+	ModelProviderManagementItem,
+} from '@/managementsdk/models/model_management_interface';
+import type { ModelManagementSnapshot } from '@/managementsdk/models/model_management_page_interface';
 import type { ModelEditorSubmission } from '@/models/model_add_edit_modal';
 import type { ProviderEditorSubmission } from '@/models/model_provider_add_edit_modal';
-import { modelManagementAPI } from '@/appsdk/managementapi';
-import { modelManagementPageAPI } from '@/appsdk/managementpageapi';
+import { modelManagementAPI } from '@/managementsdk/app/managementapi';
+import { modelManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { DefaultProviderControl } from '@/models/default_provider_control';
 import { ModelAddEditModal } from '@/models/model_add_edit_modal';
 import { ModelProviderAddEditModal } from '@/models/model_provider_add_edit_modal';

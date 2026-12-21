@@ -1,4 +1,4 @@
-import type { UIToolCall } from '@/appsdk/uispec/ui_tool';
+import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,

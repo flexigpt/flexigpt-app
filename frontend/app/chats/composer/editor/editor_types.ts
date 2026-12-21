@@ -1,23 +1,23 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
+import type { UIMCPConversationContext } from '@/appsdk/mcps/ui_mcp';
+import type { UIModelSelectionSource } from '@/appsdk/models/ui_model';
 import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
+import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
+import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/ui_workflow';
 import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
 import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
-import type { UIMCPConversationContext } from '@/appsdk/uispec/ui_mcp';
-import type { UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
 import type {
 	UISelectedToolStoreChoice,
 	UIToolOutput,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/appsdk/uispec/ui_tool';
-import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/uispec/ui_workflow';
+} from '@/appsdk/tools/ui_tool';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
 import type { ComposerAttachmentDraft } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';

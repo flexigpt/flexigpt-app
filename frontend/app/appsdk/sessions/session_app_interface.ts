@@ -28,6 +28,10 @@ import type {
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type {
+	UIWorkflowSessionSnapshotObservation,
+	UIWorkflowSessionTurnObservation,
+} from '@/appsdk/sessions/ui_workflow';
+import type {
 	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -37,10 +41,6 @@ import type {
 	WorkflowSessionEvent,
 } from '@/appsdk/sessions/workflow';
 import type { IWorkflowAppAPI } from '@/appsdk/sessions/workflow_app_interface';
-import type {
-	UIWorkflowSessionSnapshotObservation,
-	UIWorkflowSessionTurnObservation,
-} from '@/appsdk/uispec/ui_workflow';
 
 /**
  * Provides conversation, turn, continuation, Tool-call, and wait operations
