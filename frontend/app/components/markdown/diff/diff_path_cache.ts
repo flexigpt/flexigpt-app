@@ -83,6 +83,8 @@ interface MessageEvidenceInput {
 	key: string;
 }
 
+type MessageEvidenceMode = 'all' | 'attachment-references-only';
+
 interface CachedMessageEvidence {
 	key: string;
 	sources: readonly DiffPathEvidenceSource[];
@@ -719,40 +721,49 @@ function reviewFilesKey(files: readonly DiffPathFileLike[]): string {
 	return finishFingerprint(state);
 }
 
-function messageEvidenceInput(message: UIConversationMessage): MessageEvidenceInput {
+function messageInputs(message: UIConversationMessage): unknown {
+	return (message as UIConversationMessage & { inputs?: unknown }).inputs;
+}
+
+function messageEvidenceInput(message: UIConversationMessage, mode: MessageEvidenceMode = 'all'): MessageEvidenceInput {
 	const state = createFingerprintState();
 	appendFingerprint(state, message.role);
+	appendFingerprint(state, mode);
 
 	if (message.role === RoleEnum.User) {
-		appendFingerprint(state, message.uiContent ?? '');
 		const append: AttachmentPathVisitor = (path, isDirectory) => {
 			appendFingerprint(state, isDirectory ? 'directory' : 'file');
 			appendFingerprint(state, path ?? '', MAX_PATH_CHARACTERS);
 		};
-		const attachments = message.attachments ?? [];
-		for (let index = 0; index < Math.min(attachments.length, MAX_STRUCTURED_ITEMS); index += 1) {
-			appendAttachment(attachments[index], append);
+
+		if (mode === 'all') {
+			appendFingerprint(state, message.uiContent ?? '');
+
+			const attachments = message.attachments ?? [];
+			for (let index = 0; index < Math.min(attachments.length, MAX_STRUCTURED_ITEMS); index += 1) {
+				appendAttachment(attachments[index], append);
+			}
+
+			appendHandleFingerprint(state, message.attachmentHandles, newTraversalBudget());
 		}
-		visitAttachmentReferences(
-			(message as UIConversationMessage & { inputs?: unknown }).inputs,
-			append,
-			newTraversalBudget()
-		);
-		appendHandleFingerprint(state, message.attachmentHandles, newTraversalBudget());
+
+		visitAttachmentReferences(messageInputs(message), append, newTraversalBudget());
 	}
 
-	let remaining = MAX_STRUCTURED_CHARACTERS;
+	if (mode === 'all') {
+		let remaining = MAX_STRUCTURED_CHARACTERS;
 
-	for (const call of settledToolCalls(message).slice(0, MAX_STRUCTURED_ITEMS)) {
-		if (remaining <= 0) {
-			break;
+		for (const call of settledToolCalls(message).slice(0, MAX_STRUCTURED_ITEMS)) {
+			if (remaining <= 0) {
+				break;
+			}
+			const argumentsText = typeof call.arguments === 'string' ? call.arguments : '';
+			const limit = Math.min(argumentsText.length, MAX_TEXT_CHARACTERS, remaining);
+			remaining -= limit;
+			appendFingerprint(state, call.id ?? '');
+			appendFingerprint(state, call.callID ?? '');
+			appendFingerprint(state, argumentsText, limit);
 		}
-		const argumentsText = typeof call.arguments === 'string' ? call.arguments : '';
-		const limit = Math.min(argumentsText.length, MAX_TEXT_CHARACTERS, remaining);
-		remaining -= limit;
-		appendFingerprint(state, call.id ?? '');
-		appendFingerprint(state, call.callID ?? '');
-		appendFingerprint(state, argumentsText, limit);
 	}
 
 	return { key: finishFingerprint(state) };
@@ -766,20 +777,29 @@ export function getDiffPathEvidenceFingerprint(message: UIConversationMessage): 
 	return messageEvidenceInput(message).key;
 }
 
-function collectMessageEvidence(message: UIConversationMessage): DiffPathEvidenceSource[] {
+function collectMessageEvidence(
+	message: UIConversationMessage,
+	mode: MessageEvidenceMode = 'all'
+): DiffPathEvidenceSource[] {
 	const target = new Map<string, DiffPathEvidenceSource>();
-	const attachments =
-		message.role === RoleEnum.User
-			? captureDiffAttachmentPathEvidence(
-					message.attachments ?? [],
-					(message as UIConversationMessage & { inputs?: unknown }).inputs
-				)
-			: [];
-	for (const source of attachments) {
-		appendEvidence(target, source.path, source.isDirectory);
-	}
+
 	if (message.role === RoleEnum.User) {
-		appendTextMentions(message.uiContent, target);
+		const sources =
+			mode === 'all'
+				? captureDiffAttachmentPathEvidence(message.attachments ?? [], messageInputs(message))
+				: captureDiffAttachmentPathEvidence([], messageInputs(message));
+
+		for (const source of sources) {
+			appendEvidence(target, source.path, source.isDirectory);
+		}
+
+		if (mode === 'all') {
+			appendTextMentions(message.uiContent, target);
+		}
+	}
+
+	if (mode === 'attachment-references-only') {
+		return [...target.values()];
 	}
 
 	const budget = newTraversalBudget();
@@ -1004,9 +1024,26 @@ export class ConversationDiffPathCache {
 
 		for (let index = end; index >= 0; index -= 1) {
 			const message = messages[index];
-			if (message.status === Status.InProgress) {
+			const inputs = messageInputs(message);
+			const readInProgressAttachmentReferences =
+				message.status === Status.InProgress &&
+				message.role === RoleEnum.User &&
+				Array.isArray(inputs) &&
+				inputs.length > 0;
+
+			if (message.status === Status.InProgress && !readInProgressAttachmentReferences) {
 				continue;
 			}
+			const evidenceMode: MessageEvidenceMode = readInProgressAttachmentReferences
+				? 'attachment-references-only'
+				: 'all';
+
+			/*
+			 * A local pending submission has no projected input containers and
+			 * remains excluded. A backend-admitted user row can remain
+			 * InProgress while later workflow work runs; its saved attachment
+			 * references are already immutable at this timeline position.
+			 */
 			const manualSources = this.manualSourcesForMessage(messages, index);
 			if (manualSources) {
 				paths.addSources(manualSources);
@@ -1019,7 +1056,7 @@ export class ConversationDiffPathCache {
 				continue;
 			}
 
-			const input = messageEvidenceInput(message);
+			const input = messageEvidenceInput(message, evidenceMode);
 			const cached = this.evidence.get(message.id);
 
 			if (cached?.key === input.key) {
@@ -1033,7 +1070,7 @@ export class ConversationDiffPathCache {
 					this.evidence.delete(message.id);
 				}
 
-				const sources = this.retain(collectMessageEvidence(message));
+				const sources = this.retain(collectMessageEvidence(message, evidenceMode));
 				this.evidence.set(message.id, {
 					key: input.key,
 					sources,

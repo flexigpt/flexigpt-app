@@ -82,7 +82,8 @@ The frontend must not inspect these as candidate evidence:
 
 Candidate extraction must not run during:
 
-- Streaming.
+- Streaming assistant output.
+- Provisional local user-submission state.
 - Ordinary message rendering.
 - Markdown rendering.
 - Scrolling.
@@ -90,6 +91,11 @@ Candidate extraction must not run during:
 
 Candidate extraction can run only when a user action requires it:
 
+- A backend-admitted user message can remain `InProgress` while later
+  Workflow, Tool, or response work runs. Its saved attachment references are
+  immutable at that timeline position and can be read during Review.
+- Provisional local attachment state, streaming user text, and unsettled Tool
+  arguments are never used as evidence.
 - Review.
 - Review all.
 - Review file.

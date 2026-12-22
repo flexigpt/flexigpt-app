@@ -408,6 +408,7 @@ describe('diff path cache - allowed evidence sources', () => {
 					{
 						fileRef: {
 							origPath: '/workspace/project/src/attached.ts',
+							path: '/workspace/project/src/attached.ts',
 							isDir: false,
 						},
 					},
@@ -425,8 +426,9 @@ describe('diff path cache - allowed evidence sources', () => {
 									attachmentReferences: [
 										{
 											file: {
-												origPath: '/workspace/project/src/attached.ts',
-												isDir: false,
+												originalPath: '/workspace/project/src/attached.ts',
+												path: '/workspace/project/src/attached.ts',
+												isDirectory: false,
 											},
 										},
 									],
@@ -448,6 +450,40 @@ describe('diff path cache - allowed evidence sources', () => {
 		expect(loadedSnapshot.filePaths).toContain('/workspace/project/src/attached.ts');
 		expect(candidatePaths(target, freshSnapshot)).toEqual(['/workspace/project/src/attached.ts']);
 		expect(candidatePaths(target, loadedSnapshot)).toEqual(['/workspace/project/src/attached.ts']);
+	});
+
+	it('uses saved attachment references from an admitted in-progress user row', () => {
+		const target = file('attached', 'src/attached.ts');
+		const history = [
+			message('user', RoleEnum.User, 'Attached file.', {
+				status: Status.InProgress,
+				inputs: [
+					{
+						submission: {
+							input: {
+								message: {
+									attachmentReferences: [
+										{
+											file: {
+												originalPath: '/workspace/project/src/attached.ts',
+												path: '/workspace/project/src/attached.ts',
+												isDirectory: false,
+											},
+										},
+									],
+								},
+							},
+						},
+					},
+				],
+			}),
+			message('review', RoleEnum.Assistant, 'Patch response'),
+		];
+		const cache = new ConversationDiffPathCache('in-progress-attachment', 'tab-in-progress-attachment');
+		const snapshot = cache.prepare(history, 'review', [target]);
+
+		expect(snapshot.filePaths).toEqual(['/workspace/project/src/attached.ts']);
+		expect(candidatePaths(target, snapshot)).toEqual(['/workspace/project/src/attached.ts']);
 	});
 
 	it('does not inspect content or Tool fields below an approved input envelope', () => {
