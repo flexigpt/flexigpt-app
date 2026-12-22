@@ -55,15 +55,20 @@ func validateAttachmentStoragePart(name, value string) error {
 	return nil
 }
 
-// AttachmentHandle is the only attachment value stored.
+// AttachmentHandle is the durable attachment value stored with messages.
 //
-// It intentionally contains no file content, URL-fetched bytes, local path,
-// or native resource. Label and mode are message-specific presentation and
-// materialization selections.
+// It contains no file content, URL-fetched bytes, or native resource.
+// Path, OrigPath, Name, and URL are immutable snapshot presentation facts.
+// Runtime materialization always uses AttachmentID and SnapshotID, never
+// these presentation values, to read attachment content.
 type AttachmentHandle struct {
 	AttachmentID AttachmentID               `json:"attachmentID"`
 	SnapshotID   AttachmentSnapshotID       `json:"snapshotID"`
 	Label        string                     `json:"label,omitempty"`
+	Path         string                     `json:"path,omitempty"`
+	OrigPath     string                     `json:"origPath,omitempty"`
+	Name         string                     `json:"name,omitempty"`
+	URL          string                     `json:"url,omitempty"`
 	Mode         AttachmentContentBlockMode `json:"mode"`
 	Kind         AttachmentKind             `json:"kind,omitempty"`
 	Digest       string                     `json:"digest,omitempty"`

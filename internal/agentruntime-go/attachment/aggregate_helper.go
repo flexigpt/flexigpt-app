@@ -120,6 +120,11 @@ func BuildAttachmentForFile(ctx context.Context, pathInfo *PathInfo) (*Attachmen
 }
 
 func buildUnreadableFileAttachment(pathInfo PathInfo) *Attachment {
+	originalModTime := time.Time{}
+	if pathInfo.ModTime != nil {
+		originalModTime = *pathInfo.ModTime
+	}
+
 	return &Attachment{
 		Kind:  AttachmentFile,
 		Label: filepath.Base(pathInfo.Path),
@@ -128,7 +133,10 @@ func buildUnreadableFileAttachment(pathInfo PathInfo) *Attachment {
 			AttachmentContentBlockModeNotReadable,
 		},
 		FileRef: &FileRef{
-			PathInfo: pathInfo,
+			PathInfo:    pathInfo,
+			OrigPath:    pathInfo.Path,
+			OrigSize:    pathInfo.Size,
+			OrigModTime: originalModTime,
 		},
 	}
 }

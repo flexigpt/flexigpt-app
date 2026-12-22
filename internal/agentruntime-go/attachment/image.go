@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -72,6 +73,9 @@ func (ref *ImageRef) PopulateRef(ctx context.Context, replaceOrig bool) error {
 	ref.Format = toolOut.Format
 
 	ref.Name = toolOut.Name
+	if strings.TrimSpace(ref.Name) == "" {
+		ref.Name = filepath.Base(ref.Path)
+	}
 	ref.MIMEType = MIMEType(toolOut.MIMEType)
 	return nil
 }

@@ -63,6 +63,9 @@ func (ref *FileRef) PopulateRef(ctx context.Context, replaceOrig bool) error {
 
 	ref.Path = pathInfo.Path
 	ref.Name = pathInfo.Name
+	if strings.TrimSpace(ref.Name) == "" {
+		ref.Name = filepath.Base(ref.Path)
+	}
 	ref.Exists = pathInfo.Exists
 	ref.IsDir = pathInfo.IsDir
 	ref.Size = pathInfo.SizeBytes

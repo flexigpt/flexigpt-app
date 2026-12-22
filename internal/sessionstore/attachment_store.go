@@ -297,6 +297,7 @@ func (s *Store) StoreSnapshot(
 		SnapshotID:   snapshot.ID,
 		Mode:         mode,
 	}
+	attachmentRuntime.PopulateHandlePresentation(&handle, snapshot.Reference)
 	if err := handle.Validate(); err != nil {
 		return attachmentRuntime.AttachmentHandle{}, err
 	}
@@ -444,4 +445,80 @@ func (s *Store) readAttachmentRecord(
 		return attachmentSnapshotRecord{}, err
 	}
 	return record, nil
+}
+
+// hydrateBaseAttachmentPresentations fills display-only attachment source
+// facts from their immutable snapshots. It intentionally ignores a missing or
+// unreadable snapshot so a historical session remains readable even if its
+// attachment payload was removed outside this store.
+func (s *Store) hydrateBaseAttachmentPresentations(
+	value *basesession.Session,
+) {
+	if s == nil || value == nil {
+		return
+	}
+
+	hydrateHandles := func(values []attachmentRuntime.AttachmentHandle) {
+		for index := range values {
+			s.hydrateAttachmentHandlePresentation(&values[index])
+		}
+	}
+	hydrateMessage := func(message *basesession.ConversationMessage) {
+		if message != nil {
+			hydrateHandles(message.Attachments)
+		}
+	}
+
+	for index := range value.Conversation.Messages {
+		hydrateMessage(&value.Conversation.Messages[index])
+	}
+	for turnIndex := range value.Turns {
+		turn := &value.Turns[turnIndex]
+		hydrateHandles(turn.Continuation.Attachments)
+		for messageIndex := range turn.Transcript {
+			hydrateMessage(&turn.Transcript[messageIndex])
+		}
+		for operationIndex := range turn.ModelOperations {
+			operation := &turn.ModelOperations[operationIndex]
+			for messageIndex := range operation.History {
+				hydrateMessage(&operation.History[messageIndex])
+			}
+			hydrateMessage(&operation.Current)
+		}
+	}
+}
+
+func (s *Store) hydrateAttachmentHandlePresentation(
+	handle *attachmentRuntime.AttachmentHandle,
+) {
+	if s == nil || handle == nil ||
+		!attachmentHandleNeedsPresentation(*handle) {
+		return
+	}
+
+	record, err := s.readAttachmentRecord(*handle)
+	if err != nil {
+		return
+	}
+	attachmentRuntime.PopulateHandlePresentation(
+		handle,
+		record.Snapshot.Reference,
+	)
+}
+
+func attachmentHandleNeedsPresentation(
+	handle attachmentRuntime.AttachmentHandle,
+) bool {
+	switch handle.Kind {
+	case attachmentRuntime.AttachmentFile, attachmentRuntime.AttachmentImage:
+		return strings.TrimSpace(handle.Path) == "" ||
+			!filepath.IsAbs(strings.TrimSpace(handle.Path)) ||
+			strings.TrimSpace(handle.OrigPath) == "" ||
+			!filepath.IsAbs(strings.TrimSpace(handle.OrigPath)) ||
+			strings.TrimSpace(handle.Name) == ""
+	case attachmentRuntime.AttachmentURL:
+		return strings.TrimSpace(handle.URL) == ""
+	default:
+		return handle.Kind == ""
+	}
 }

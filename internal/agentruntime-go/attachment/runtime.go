@@ -238,6 +238,7 @@ func (r *Runtime) Override(
 			output := handle
 			output.Mode = mode
 			output.Digest = representation.Digest
+			PopulateHandlePresentation(&output, snapshot.Reference)
 			return output, nil
 		}
 		return AttachmentHandle{}, ErrAttachmentRepresentationMissing
@@ -322,7 +323,9 @@ func (r *Runtime) materializeHandle(
 				representation.Failure,
 			)
 		}
-		return []ContentBlock{representation.Block}, nil
+		value := representation.Block
+		populateContentBlockReferenceSource(&value, snapshot.Reference)
+		return []ContentBlock{value}, nil
 	}
 	return nil, ErrAttachmentRepresentationMissing
 }
@@ -441,7 +444,11 @@ func inspectAttachmentReference(
 		if local == nil {
 			return AttachmentReference{}, nil, errors.New("local attachment reference is missing")
 		}
-		info, err := localAttachmentPathInfo(ctx, local.Path)
+		sourcePath := local.Path
+		if strings.TrimSpace(sourcePath) == "" {
+			sourcePath = local.OriginalPath
+		}
+		info, err := localAttachmentPathInfo(ctx, sourcePath)
 		if err != nil {
 			return AttachmentReference{}, nil, err
 		}
@@ -458,6 +465,13 @@ func inspectAttachmentReference(
 		}
 		normalized, err := ReferenceFromAttachment(value)
 		if err != nil {
+			return AttachmentReference{}, nil, err
+		}
+		if err := preserveOriginalLocalReferencePath(
+			&normalized,
+			reference.Kind,
+			local.OriginalPath,
+		); err != nil {
 			return AttachmentReference{}, nil, err
 		}
 		if err := applyReferencePresentation(&normalized, reference); err != nil {
@@ -547,6 +561,38 @@ func localAttachmentPathInfo(
 	}, nil
 }
 
+func preserveOriginalLocalReferencePath(
+	output *AttachmentReference,
+	kind AttachmentReferenceKind,
+	originalPath string,
+) error {
+	originalPath = strings.TrimSpace(originalPath)
+	if originalPath == "" {
+		return nil
+	}
+
+	switch kind {
+	case AttachmentReferenceFile:
+		if output == nil || output.File == nil {
+			return errors.New("normalized file attachment reference is unavailable")
+		}
+		output.File.OriginalPath = originalPath
+		if strings.TrimSpace(output.File.Path) == "" {
+			output.File.Path = originalPath
+		}
+	case AttachmentReferenceImage:
+		if output == nil || output.Image == nil {
+			return errors.New("normalized image attachment reference is unavailable")
+		}
+		output.Image.OriginalPath = originalPath
+		if strings.TrimSpace(output.Image.Path) == "" {
+			output.Image.Path = originalPath
+		}
+	default:
+	}
+	return nil
+}
+
 func applyReferencePresentation(
 	output *AttachmentReference,
 	input AttachmentReference,
@@ -623,6 +669,7 @@ func decorateAttachmentHandle(
 			break
 		}
 	}
+	PopulateHandlePresentation(&handle, snapshot.Reference)
 	return handle
 }
 

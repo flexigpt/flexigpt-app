@@ -47,6 +47,9 @@ func (s *Store) readDocument(id basesession.SessionID, _ bool) (sessionDocument,
 	if err != nil {
 		return sessionDocument{}, false, err
 	}
+	if doc.Base != nil {
+		s.hydrateBaseAttachmentPresentations(doc.Base)
+	}
 	if doc.SessionID != id {
 		return sessionDocument{}, false, fmt.Errorf(
 			"%w: document identity differs from requested Session ID",
@@ -251,6 +254,9 @@ func (s *Store) allDocuments() ([]sessionDocument, error) {
 		doc, err := decodeStoreDocument(data)
 		if err != nil {
 			return nil, err
+		}
+		if doc.Base != nil {
+			s.hydrateBaseAttachmentPresentations(doc.Base)
 		}
 		expected, err := stableSessionFilename(doc.SessionID, documentExtension)
 		if err != nil {

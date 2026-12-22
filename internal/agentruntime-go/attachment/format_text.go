@@ -1,6 +1,7 @@
 package attachment
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -9,6 +10,11 @@ func FormatTextBlockForLLM(b ContentBlock) (string, error) {
 	filePath := ""
 	if b.FilePath != nil {
 		filePath = strings.TrimSpace(*b.FilePath)
+	}
+	if filePath != "" && !filepath.IsAbs(filePath) {
+		if absolutePath, err := filepath.Abs(filePath); err == nil {
+			filePath = filepath.Clean(absolutePath)
+		}
 	}
 
 	fileName := ""
