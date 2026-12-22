@@ -153,7 +153,7 @@ function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string
 	const block = snapshot.blocks.find(candidate => candidate.id === messageDiffID);
 	const controller = store.getControllerForUI(messageDiffID);
 	const rawController = snapshot.controllers.get(messageDiffID);
-	const total = block?.parsed.files.length ?? 0;
+	const total = block?.parsed?.files.length;
 	const eligible = controller?.submittableFileCount ?? 0;
 	const presentation = controller
 		? getDiffBlockPresentation(controller)
@@ -175,7 +175,7 @@ function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string
 			onApply={() => {
 				void store.applyBlock(messageDiffID);
 			}}
-			reviewDisabled={disabled || total === 0}
+			reviewDisabled={disabled || !block || total === 0}
 			detailsDisabled={!snapshot.targetsReady}
 			applyDisabled={disabled || eligible === 0}
 			reviewing={active && operation?.kind.startsWith('review')}
@@ -183,7 +183,7 @@ function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string
 			detailsLabel={presentation.label}
 			detailsTone={presentation.tone}
 			reviewLabel={controller?.hasReviewResult ? 'Re-review' : 'Review'}
-			applyLabel={total === 1 ? 'Apply' : `Apply ${eligible}/${total}`}
+			applyLabel={total === undefined || total === 1 ? 'Apply' : `Apply ${eligible}/${total}`}
 			applyTitle={
 				rawController?.files.some(file => file.targetPath)
 					? 'Submit eligible unfinished changes. Explicit targets can permit submission without review.'

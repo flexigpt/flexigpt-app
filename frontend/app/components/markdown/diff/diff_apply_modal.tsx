@@ -224,7 +224,7 @@ function TargetPathPanel({ view, controller }: { view: DiffApplyFileView; contro
 			Object.fromEntries(candidates.map(candidate => [candidate, { isEnabled: true }])) as Record<string, DropdownItem>,
 		[candidates]
 	);
-	const valid = !draft.trim() || candidates.includes(draft) || Boolean(normalizeManualDiffTargetPath(draft));
+	const valid = !draft.trim() || Boolean(normalizeManualDiffTargetPath(draft));
 
 	const commit = () => {
 		if (!busy && valid && draft !== view.pathInput) {

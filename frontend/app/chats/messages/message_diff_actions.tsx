@@ -53,14 +53,17 @@ export function MessageDiffActions() {
 	const operation = snapshot.operation;
 	const progress = store.getProgress();
 	const attention = summary.needsInfo + summary.blocked + summary.partial;
-	const allComplete = summary.total > 0 && summary.completed === summary.total;
+	const hasUnparsedBlocks = snapshot.blocks.some(block => !block.parsed);
+	const allComplete = !hasUnparsedBlocks && summary.total > 0 && summary.completed === summary.total;
 	const unavailable = !snapshot.targetsReady || Boolean(operation);
-	const hasPatchNotes = snapshot.blocks.some(block => block.parsed.diagnostics.length > 0);
+	const hasPatchNotes = snapshot.blocks.some(block => (block.parsed?.diagnostics.length ?? 0) > 0);
 
 	const summaryText = [
-		summary.unresolved > 0
-			? `${summary.total} change entries; ${summary.unresolved} contain unresolved file sections`
-			: `${summary.total} file change${summary.total === 1 ? '' : 's'} in this reply`,
+		hasUnparsedBlocks
+			? `${snapshot.blocks.length} patch block${snapshot.blocks.length === 1 ? '' : 's'}. Review or open this list to load file sections.`
+			: summary.unresolved > 0
+				? `${summary.total} change entries; ${summary.unresolved} contain unresolved file sections`
+				: `${summary.total} file change${summary.total === 1 ? '' : 's'} in this reply`,
 		`${summary.eligible} can be submitted`,
 		`${summary.completed} completed`,
 		`${summary.ready} ready`,
@@ -135,7 +138,7 @@ export function MessageDiffActions() {
 						<button
 							type="button"
 							className={`${getDiffActionButtonClassName('content')} rounded-none border-0`}
-							disabled={unavailable || summary.total === 0}
+							disabled={unavailable || (!hasUnparsedBlocks && summary.total === 0)}
 							onClick={() => {
 								void store.reviewAll(hasRecordedResults);
 							}}
@@ -165,6 +168,11 @@ export function MessageDiffActions() {
 
 				<PopoverDisclosure
 					store={popover}
+					onClick={() => {
+						if (!open) {
+							store.prepareFileInventory();
+						}
+					}}
 					className={`${getDiffActionButtonClassName('content')} border-base-content/60 gap-1 rounded-none border-y-0 border-r-0 border-l px-2`}
 					aria-label={`Show file changes: ${summary.ready} ready, ${attention} need attention`}
 					title={summaryText}
@@ -294,7 +302,7 @@ export function MessageDiffActions() {
 
 						{hasPatchNotes
 							? snapshot.blocks
-									.filter(block => block.parsed.diagnostics.length > 0)
+									.filter(block => (block.parsed?.diagnostics.length ?? 0) > 0)
 									.map(block => (
 										<button
 											key={`notes:${block.id}`}

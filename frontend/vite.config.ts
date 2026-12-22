@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => {
 			port: Number(process.env.WAILS_VITE_PORT || 5173),
 			strictPort: true,
 		},
-		plugins: [reactRouter(), tailwindcss(), wails('app/apis/wailsbinding')],
+		plugins: [!process.env.VITEST && reactRouter(), tailwindcss(), wails('app/apis/wailsbinding')],
 		resolve: {
 			tsconfigPaths: true,
 		},

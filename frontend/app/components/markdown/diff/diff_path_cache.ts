@@ -13,6 +13,7 @@ const MAX_STRUCTURED_CHARACTERS = 256_000;
 const MAX_STRUCTURED_ITEMS = 4096;
 const MAX_STRUCTURED_DEPTH = 64;
 const MAX_CONVERSATION_CACHES = 16;
+const MAX_RETAINED_MESSAGES = 1024;
 
 // These limits apply to retained path-only message and manual evidence.
 // No message, attachment, Tool-result, or input object graph is retained.
@@ -22,6 +23,9 @@ const MAX_RETAINED_PATH_REFERENCES = MAX_CANDIDATES * 4;
 export const DIFF_PATH_CACHE_LIMITS = Object.freeze({
 	maxCandidates: MAX_CANDIDATES,
 	maxConversationCaches: MAX_CONVERSATION_CACHES,
+	maxRetainedMessages: MAX_RETAINED_MESSAGES,
+	maxSnapshotPathReferences: MAX_CANDIDATES,
+	maxSnapshotPathCharacters: MAX_RETAINED_PATH_CHARACTERS,
 	maxRetainedPathCharacters: MAX_RETAINED_PATH_CHARACTERS,
 	maxRetainedPathReferences: MAX_RETAINED_PATH_REFERENCES,
 });
@@ -31,7 +35,7 @@ const PATH_KEY_PATTERN =
 	/^(?:path|paths|file|files|filename|filenames|file_?paths?|directory|directories|dir|dirs|cwd|root|workspace|workspace_?path)$/i;
 const DIRECTORY_KEY_PATTERN = /^(?:directory|directories|dir|dirs|cwd|root|workspace|workspace_?path)$/i;
 const IGNORED_ARGUMENT_KEY_PATTERN =
-	/^(?:pattern|patterns|regex|regexp|glob|globs|query|diff|patch|content|contents|text|source|result|results|output|outputs|toolChoices|uiToolChoices|uiToolOutputs)$/i;
+	/(?:^|_)(?:patterns?|regex|regexp|globs?|query|queries|diff|patch|contents?|text|source|results?|outputs?|tool_choices|ui_tool_choices|ui_tool_outputs)(?:_|$)/i;
 const PATTERN_CHARACTERS = /[*?[\]{}|^$]/;
 const DIFF_PAYLOAD_PATTERN =
 	/^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)|^---[ \t].+\r?\n\+\+\+[ \t]/im;
@@ -69,7 +73,6 @@ interface TraversalBudget {
 
 interface MessageEvidenceInput {
 	key: string;
-	attachments: readonly DiffPathEvidenceSource[];
 }
 
 interface CachedMessageEvidence {
@@ -102,7 +105,6 @@ export const EMPTY_DIFF_PATH_CACHE: DiffPathCacheSnapshot = Object.freeze({
 	populated: false,
 });
 
-const messageEvidenceInputs = new WeakMap<UIConversationMessage, MessageEvidenceInput>();
 const snapshotIndexes = new WeakMap<DiffPathCacheSnapshot, IndexedSnapshot>();
 
 function newTraversalBudget(): TraversalBudget {
@@ -203,12 +205,14 @@ export function normalizeDiffTargetPaths(values: readonly (string | undefined | 
 
 export function normalizeManualDiffTargetPath(value: string): string {
 	// A manual target is a literal path, never a glob or regular expression.
-	return looksLikePattern(value) ? '' : normalizeDiffAbsolutePath(value);
+	const literal = value.trim();
+	return looksLikePattern(literal) ? '' : normalizeDiffAbsolutePath(literal);
 }
 
 class PathSet {
 	private readonly files = new Map<string, string>();
 	private readonly directories = new Map<string, string>();
+	private characters = 0;
 
 	private readonly filesByBasename = new Map<string, string[]>();
 
@@ -220,11 +224,15 @@ class PathSet {
 
 		const key = pathIdentity(path);
 		if (!this.files.has(key)) {
-			if (this.files.size >= MAX_CANDIDATES) {
+			if (
+				this.files.size + this.directories.size >= MAX_CANDIDATES ||
+				this.characters + path.length > MAX_RETAINED_PATH_CHARACTERS
+			) {
 				return;
 			}
 
 			this.files.set(key, path);
+			this.characters += path.length;
 			const basenameKey = basename(path).toLowerCase();
 			const group = this.filesByBasename.get(basenameKey) ?? [];
 			group.push(path);
@@ -243,11 +251,15 @@ class PathSet {
 				break;
 			}
 
-			if (this.directories.size >= MAX_CANDIDATES) {
+			if (
+				this.files.size + this.directories.size >= MAX_CANDIDATES ||
+				this.characters + path.length > MAX_RETAINED_PATH_CHARACTERS
+			) {
 				break;
 			}
 
 			this.directories.set(key, path);
+			this.characters += path.length;
 			path = dirname(path);
 		}
 	}
@@ -264,14 +276,22 @@ class PathSet {
 
 	public hasTerminalTargets(files: readonly DiffPathFileLike[]): boolean {
 		const index = this.index();
-		return files.length > 0 && files.every(file => hasTerminalTarget(file, index));
+		return (
+			files.length > 0 &&
+			files.every(
+				file =>
+					hasTerminalTarget(file, index) &&
+					(file.kind !== 'rename' || hasTerminalTarget({ id: file.id, kind: 'add', newPath: file.newPath }, index))
+			)
+		);
 	}
 
-	public snapshot(populated = true): DiffPathCacheSnapshot {
+	public snapshot(populated = true, scopeKey = ''): DiffPathCacheSnapshot {
 		return Object.freeze({
 			filePaths: Object.freeze([...this.files.values()]),
 			directoryPaths: Object.freeze([...this.directories.values()]),
 			populated,
+			scopeKey,
 		});
 	}
 
@@ -332,10 +352,7 @@ function isIgnoredArgumentKey(value: string): boolean {
 		.replaceAll(/[-\s]+/g, '_')
 		.toLowerCase();
 
-	return (
-		IGNORED_ARGUMENT_KEY_PATTERN.test(key) ||
-		/^(?:query|diff|patch|content|contents|text|source|result|results|output|outputs)(?:_.*)?$/.test(key)
-	);
+	return IGNORED_ARGUMENT_KEY_PATTERN.test(key);
 }
 
 function appendTextMentions(
@@ -377,23 +394,20 @@ function appendTextMentions(
 	}
 }
 
-function appendAttachment(attachment: Attachment, target: Map<string, DiffPathEvidenceSource>): void {
+type AttachmentPathVisitor = (path: string | undefined | null, isDirectory?: boolean) => void;
+
+function appendAttachment(attachment: Attachment, append: AttachmentPathVisitor): void {
 	if (attachment.fileRef) {
-		appendEvidence(target, attachment.fileRef.origPath || attachment.fileRef.path, attachment.fileRef.isDir);
+		append(attachment.fileRef.origPath || attachment.fileRef.path, attachment.fileRef.isDir);
 	}
 	if (attachment.imageRef) {
-		appendEvidence(target, attachment.imageRef.origPath || attachment.imageRef.path, attachment.imageRef.isDir);
-	}
-
-	const block = (attachment as { contentBlock?: { filePath?: unknown } }).contentBlock;
-	if (typeof block?.filePath === 'string') {
-		appendEvidence(target, block.filePath);
+		append(attachment.imageRef.origPath || attachment.imageRef.path, attachment.imageRef.isDir);
 	}
 }
 
 function visitAttachmentReferences(
 	value: unknown,
-	target: Map<string, DiffPathEvidenceSource>,
+	append: AttachmentPathVisitor,
 	budget: TraversalBudget,
 	depth = 0
 ): void {
@@ -401,7 +415,6 @@ function visitAttachmentReferences(
 		depth > MAX_STRUCTURED_DEPTH ||
 		budget.items-- <= 0 ||
 		budget.characters <= 0 ||
-		target.size >= MAX_CANDIDATES ||
 		value === null ||
 		typeof value !== 'object' ||
 		budget.seen.has(value)
@@ -412,7 +425,7 @@ function visitAttachmentReferences(
 
 	if (Array.isArray(value)) {
 		for (let index = 0; index < value.length && budget.items > 0; index += 1) {
-			visitAttachmentReferences(value[index], target, budget, depth + 1);
+			visitAttachmentReferences(value[index], append, budget, depth + 1);
 		}
 		return;
 	}
@@ -422,7 +435,7 @@ function visitAttachmentReferences(
 
 	if (Array.isArray(value.attachmentReferences)) {
 		for (const reference of value.attachmentReferences) {
-			if (budget.items-- <= 0 || budget.characters <= 0 || target.size >= MAX_CANDIDATES) {
+			if (budget.items-- <= 0 || budget.characters <= 0) {
 				break;
 			}
 			if (!isRecord(reference)) {
@@ -437,21 +450,12 @@ function visitAttachmentReferences(
 			const path =
 				typeof local.originalPath === 'string' ? local.originalPath : typeof local.path === 'string' ? local.path : '';
 			budget.characters -= Math.min(path.length, MAX_PATH_CHARACTERS);
-			appendEvidence(target, path, local.isDirectory === true || local.isDir === true);
+			append(path, local.isDirectory === true || local.isDir === true);
 		}
 	}
 
-	// Inspect attachment-reference containers only. Never inspect text,
-	// attachment contents, Tool choices, or Tool results.
-	// oxlint-disable-next-line guard-for-in
-	for (const key in value) {
-		if (budget.items <= 0 || budget.characters <= 0 || target.size >= MAX_CANDIDATES) {
-			break;
-		}
-		if (key !== 'attachmentReferences' && !isIgnoredArgumentKey(key) && Object.hasOwn(value, key)) {
-			visitAttachmentReferences(value[key], target, budget, depth + 1);
-		}
-	}
+	// Only the supplied reference container is approved. In particular, do
+	// not recurse into content, Tool choices, Tool outputs, or arbitrary data.
 }
 
 function captureDiffAttachmentPathEvidence(
@@ -459,13 +463,16 @@ function captureDiffAttachmentPathEvidence(
 	referenceContainers?: unknown
 ): DiffPathEvidenceSource[] {
 	const target = new Map<string, DiffPathEvidenceSource>();
+	const append: AttachmentPathVisitor = (path, isDirectory) => {
+		appendEvidence(target, path, isDirectory);
+	};
 	for (let index = 0; index < Math.min(attachments.length, MAX_STRUCTURED_ITEMS); index += 1) {
-		appendAttachment(attachments[index], target);
+		appendAttachment(attachments[index], append);
 		if (target.size >= MAX_CANDIDATES) {
 			break;
 		}
 	}
-	visitAttachmentReferences(referenceContainers, target, newTraversalBudget());
+	visitAttachmentReferences(referenceContainers, append, newTraversalBudget());
 	return [...target.values()];
 }
 
@@ -599,15 +606,53 @@ function finishFingerprint(state: FingerprintState): string {
 	return `${state.length}:${state.first >>> 0}:${state.second >>> 0}`;
 }
 
-function sourceKey(sources: readonly DiffPathEvidenceSource[]): string {
-	const state = createFingerprintState();
-
-	for (const source of sources) {
-		appendFingerprint(state, source.isDirectory ? 'directory' : 'file');
-		appendFingerprint(state, source.path);
+function appendHandleFingerprint(state: FingerprintState, value: unknown, budget: TraversalBudget, depth = 0): void {
+	if (depth > MAX_STRUCTURED_DEPTH || budget.items-- <= 0 || budget.characters <= 0) {
+		appendFingerprint(state, 'limit');
+		return;
 	}
 
-	return finishFingerprint(state);
+	appendFingerprint(state, typeof value);
+	if (value === null || typeof value !== 'object') {
+		const text = String(value);
+		const limit = Math.min(text.length, budget.characters);
+		appendFingerprint(state, text, limit);
+		budget.characters -= limit;
+		return;
+	}
+	if (budget.seen.has(value)) {
+		appendFingerprint(state, 'seen');
+		return;
+	}
+	budget.seen.add(value);
+
+	if (Array.isArray(value)) {
+		appendFingerprint(state, String(value.length));
+		for (const item of value) {
+			if (budget.items <= 0 || budget.characters <= 0) {
+				break;
+			}
+			appendHandleFingerprint(state, item, budget, depth + 1);
+		}
+		return;
+	}
+	if (!isRecord(value)) {
+		return;
+	}
+	// Handles contain immutable metadata, not attachment content. Hash that
+	// metadata for edit invalidation; never use it as candidate-path evidence.
+	// oxlint-disable-next-line guard-for-in
+	for (const key in value) {
+		if (budget.items <= 0 || budget.characters <= 0) {
+			break;
+		}
+		if (Object.hasOwn(value, key)) {
+			const limit = Math.min(key.length, budget.characters);
+			appendFingerprint(state, key, limit);
+			budget.characters -= limit;
+			appendHandleFingerprint(state, value[key], budget, depth + 1);
+		}
+	}
 }
 
 function reviewFilesKey(files: readonly DiffPathFileLike[]): string {
@@ -624,26 +669,27 @@ function reviewFilesKey(files: readonly DiffPathFileLike[]): string {
 }
 
 function messageEvidenceInput(message: UIConversationMessage): MessageEvidenceInput {
-	const cached = messageEvidenceInputs.get(message);
-	if (cached) {
-		return cached;
-	}
-
-	const attachments =
-		message.role === RoleEnum.User
-			? captureDiffAttachmentPathEvidence(
-					message.attachments ?? [],
-					(message as UIConversationMessage & { inputs?: unknown }).inputs
-				)
-			: [];
 	const state = createFingerprintState();
 	appendFingerprint(state, message.role);
 
 	if (message.role === RoleEnum.User) {
-		appendFingerprint(state, message.uiContent ?? '', MAX_TEXT_CHARACTERS);
+		appendFingerprint(state, message.uiContent ?? '');
+		const append: AttachmentPathVisitor = (path, isDirectory) => {
+			appendFingerprint(state, isDirectory ? 'directory' : 'file');
+			appendFingerprint(state, path ?? '', MAX_PATH_CHARACTERS);
+		};
+		const attachments = message.attachments ?? [];
+		for (let index = 0; index < Math.min(attachments.length, MAX_STRUCTURED_ITEMS); index += 1) {
+			appendAttachment(attachments[index], append);
+		}
+		visitAttachmentReferences(
+			(message as UIConversationMessage & { inputs?: unknown }).inputs,
+			append,
+			newTraversalBudget()
+		);
+		appendHandleFingerprint(state, message.attachmentHandles, newTraversalBudget());
 	}
 
-	appendFingerprint(state, sourceKey(attachments));
 	let remaining = MAX_STRUCTURED_CHARACTERS;
 
 	for (const call of settledToolCalls(message).slice(0, MAX_STRUCTURED_ITEMS)) {
@@ -658,14 +704,19 @@ function messageEvidenceInput(message: UIConversationMessage): MessageEvidenceIn
 		appendFingerprint(state, argumentsText, limit);
 	}
 
-	const input = { key: finishFingerprint(state), attachments };
-	messageEvidenceInputs.set(message, input);
-	return input;
+	return { key: finishFingerprint(state) };
 }
 
-function collectMessageEvidence(message: UIConversationMessage, input: MessageEvidenceInput): DiffPathEvidenceSource[] {
+function collectMessageEvidence(message: UIConversationMessage): DiffPathEvidenceSource[] {
 	const target = new Map<string, DiffPathEvidenceSource>();
-	for (const source of input.attachments) {
+	const attachments =
+		message.role === RoleEnum.User
+			? captureDiffAttachmentPathEvidence(
+					message.attachments ?? [],
+					(message as UIConversationMessage & { inputs?: unknown }).inputs
+				)
+			: [];
+	for (const source of attachments) {
 		appendEvidence(target, source.path, source.isDirectory);
 	}
 	if (message.role === RoleEnum.User) {
@@ -822,8 +873,9 @@ export class ConversationDiffPathCache {
 	public registerManualPath(messages: readonly UIConversationMessage[], throughMessageID: string, value: string): void {
 		const path = normalizeManualDiffTargetPath(value);
 		const end = messages.findIndex(message => message.id === throughMessageID);
-		if (!path || end < 0) {
-			throw new Error('A manual target needs an absolute literal path and an owning message.');
+		const anchor = messages[end];
+		if (!path || !anchor || anchor.role !== RoleEnum.Assistant || anchor.status === Status.InProgress) {
+			throw new Error('A manual target needs an absolute literal path and a settled assistant message.');
 		}
 
 		let owner: UIConversationMessage | undefined;
@@ -834,8 +886,8 @@ export class ConversationDiffPathCache {
 			}
 		}
 
-		if (!owner) {
-			throw new Error('A manual target needs a preceding user message.');
+		if (!owner || owner.status === Status.InProgress) {
+			throw new Error('A manual target needs a settled preceding user message.');
 		}
 
 		const ownerInput = messageEvidenceInput(owner);
@@ -893,6 +945,9 @@ export class ConversationDiffPathCache {
 
 		for (let index = end; index >= 0; index -= 1) {
 			const message = messages[index];
+			if (message.status === Status.InProgress) {
+				continue;
+			}
 			const manualSources = this.manualSourcesForMessage(messages, index);
 			if (manualSources) {
 				paths.addSources(manualSources);
@@ -919,13 +974,21 @@ export class ConversationDiffPathCache {
 					this.evidence.delete(message.id);
 				}
 
-				const sources = this.retain(collectMessageEvidence(message, input));
+				const sources = this.retain(collectMessageEvidence(message));
 				this.evidence.set(message.id, {
 					key: input.key,
 					sources,
 				});
 				this.parsedMessages += 1;
 				paths.addSources(sources);
+				while (this.evidence.size > MAX_RETAINED_MESSAGES) {
+					const oldest = this.evidence.entries().next().value;
+					if (!oldest) {
+						break;
+					}
+					this.release(oldest[1].sources);
+					this.evidence.delete(oldest[0]);
+				}
 			}
 
 			if (paths.hasTerminalTargets(files)) {
@@ -933,7 +996,7 @@ export class ConversationDiffPathCache {
 			}
 		}
 
-		const snapshot = paths.snapshot(true);
+		const snapshot = paths.snapshot(true, this.scopeKey);
 		this.prepared = {
 			messages: new WeakRef(messages),
 			throughMessageID,
@@ -985,6 +1048,7 @@ export function sameDiffPathCacheSnapshot(
 	const first = left ?? EMPTY_DIFF_PATH_CACHE;
 	const second = right ?? EMPTY_DIFF_PATH_CACHE;
 	return (
+		first.scopeKey === second.scopeKey &&
 		Boolean(first.populated) === Boolean(second.populated) &&
 		first.filePaths.length === second.filePaths.length &&
 		first.directoryPaths.length === second.directoryPaths.length &&
@@ -1141,9 +1205,9 @@ function hasTerminalTarget(file: DiffPathFileLike, index: IndexedSnapshot): bool
 		);
 	}
 
-	return (index.filesByBasename.get(requested.basename.toLowerCase()) ?? []).some(candidate =>
-		literalSuffixMatches(candidate, requested.normalized)
-	);
+	// Older history can contain another equal-priority relative suffix.
+	// A relative match is therefore not terminal.
+	return false;
 }
 
 function getSnapshotIndex(snapshot: DiffPathCacheSnapshot): IndexedSnapshot {

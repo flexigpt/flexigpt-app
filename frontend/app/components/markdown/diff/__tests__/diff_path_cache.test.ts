@@ -60,6 +60,7 @@ describe('diff path cache - literal path normalization', () => {
 		expect(normalizeManualDiffTargetPath('/workspace/../secret.ts')).toBe('');
 		expect(normalizeManualDiffTargetPath('/workspace/*.ts')).toBe('');
 		expect(normalizeManualDiffTargetPath('/workspace/\\d+/i')).toBe('');
+		expect(normalizeManualDiffTargetPath('  /workspace/\\d+/i  ')).toBe('');
 	});
 });
 
@@ -142,7 +143,7 @@ describe('diff path cache - lazy timeline population', () => {
 		expect(snapshot.filePaths).not.toContain('/future/secret.ts');
 		expect(snapshot.directoryPaths).toContain('/repo');
 		expect(snapshot.directoryPaths).not.toContain('/');
-		expect(Object.keys(snapshot).toSorted()).toEqual(['directoryPaths', 'filePaths', 'populated']);
+		expect(Object.keys(snapshot).toSorted()).toEqual(['directoryPaths', 'filePaths', 'populated', 'scopeKey']);
 		expect(Object.isFrozen(snapshot)).toBe(true);
 		expect(Object.isFrozen(snapshot.filePaths)).toBe(true);
 		expect(Object.isFrozen(snapshot.directoryPaths)).toBe(true);
@@ -211,6 +212,54 @@ describe('diff path cache - lazy timeline population', () => {
 
 		expect(cache.getStats().parsedMessages).toBe(1);
 	});
+
+	it('collects older equal-priority relative file matches', () => {
+		const history = [
+			message('older', RoleEnum.User, '`/older/src/shared.ts`'),
+			message('newer', RoleEnum.User, '`/newer/src/shared.ts`'),
+			message('review', RoleEnum.Assistant, 'Patch'),
+		];
+		const target = file('shared', 'src/shared.ts');
+		const cache = new ConversationDiffPathCache('relative', 'tab-relative');
+
+		expect(candidatePaths(target, cache.prepare(history, 'review', [target]))).toEqual([
+			'/newer/src/shared.ts',
+			'/older/src/shared.ts',
+		]);
+	});
+
+	it('keeps searching past relative directory fallback for an older file match', () => {
+		const history = [
+			message('older', RoleEnum.User, '`/older/src/shared.ts`'),
+			message('newer', RoleEnum.User, '`/newer/src/`'),
+			message('review', RoleEnum.Assistant, 'Patch'),
+		];
+		const target = file('shared', 'src/shared.ts');
+		const cache = new ConversationDiffPathCache('priority-history', 'tab-priority-history');
+
+		expect(candidatePaths(target, cache.prepare(history, 'review', [target]))).toEqual(['/older/src/shared.ts']);
+	});
+
+	it('collects a rename destination before stopping at an exact source', () => {
+		const history = [
+			message('older', RoleEnum.User, '`/destination/src/`'),
+			message('newer', RoleEnum.User, '`/source/src/old.ts`'),
+			message('review', RoleEnum.Assistant, 'Patch'),
+		];
+		const rename: DiffPathFileLike = {
+			id: 'rename',
+			kind: 'rename',
+			oldPath: '/source/src/old.ts',
+			newPath: '/destination/src/new.ts',
+		};
+		const cache = new ConversationDiffPathCache('rename', 'tab-rename');
+		const snapshot = cache.prepare(history, 'review', [rename]);
+
+		expect(snapshot.filePaths).toContain('/source/src/old.ts');
+		expect(candidatePaths(file('destination', '/destination/src/new.ts', 'add'), snapshot)).toEqual([
+			'/destination/src/new.ts',
+		]);
+	});
 });
 
 describe('diff path cache - manual targets', () => {
@@ -248,6 +297,21 @@ describe('diff path cache - manual targets', () => {
 		const snapshot = cache.prepare(editedTimeline, 'assistant-two', [file('unknown', 'missing.ts')]);
 
 		expect(snapshot.filePaths).not.toContain('/manual/project/target.ts');
+	});
+
+	it('removes evidence and manual targets when the owning user message is removed', () => {
+		const cache = new ConversationDiffPathCache('manual-remove', 'tab-manual-remove');
+		cache.registerManualPath(timeline, 'assistant-two', '/manual/project/target.ts');
+		cache.prepare(timeline, 'assistant-two');
+
+		const snapshot = cache.prepare(
+			timeline.filter(value => value.id !== 'user-two'),
+			'assistant-two'
+		);
+
+		expect(snapshot.filePaths).not.toContain('/manual/project/target.ts');
+		expect(snapshot.filePaths).not.toContain('/repo/current.ts');
+		expect(snapshot.filePaths).toContain('/repo/older.ts');
 	});
 });
 
@@ -335,6 +399,81 @@ describe('diff path cache - allowed evidence sources', () => {
 
 		expect(snapshot.filePaths).toContain('/attachments/known.ts');
 	});
+
+	it('does not treat handle labels as source paths', () => {
+		const history = [
+			message('user', RoleEnum.User, '', {
+				attachmentHandles: [{ id: 'handle', kind: 'file', label: '/labels/not-source-evidence.ts' }],
+			}),
+			message('review', RoleEnum.Assistant, 'Patch'),
+		];
+		const cache = new ConversationDiffPathCache('handles', 'tab-handles');
+
+		expect(cache.prepare(history, 'review').filePaths).toEqual([]);
+	});
+
+	it('does not search attachment contents or unrelated input objects for references', () => {
+		// oxlint-disable-next-line unicorn/consistent-function-scoping
+		const reference = (path: string) => ({
+			attachmentReferences: [{ file: { originalPath: path } }],
+		});
+		const history = [
+			message('user', RoleEnum.User, '', {
+				attachments: [{ contentBlock: { filePath: '/content/not-evidence.ts' } }],
+				inputs: [
+					{
+						...reference('/attachments/allowed.ts'),
+						uiToolOutputs: [reference('/outputs/not-evidence.ts')],
+						uiToolChoices: [reference('/choices/not-evidence.ts')],
+						nested: reference('/nested/not-evidence.ts'),
+					},
+				],
+			}),
+			message('review', RoleEnum.Assistant, 'Patch'),
+		];
+		const cache = new ConversationDiffPathCache('reference-containers', 'tab-reference-containers');
+
+		expect(cache.prepare(history, 'review').filePaths).toEqual(['/attachments/allowed.ts']);
+	});
+
+	it('excludes compound query, pattern, content, and output argument fields', () => {
+		const history = [
+			message('call', RoleEnum.Assistant, '', {
+				uiToolCalls: [
+					{
+						id: 'call',
+						callID: 'call',
+						arguments: JSON.stringify({
+							path: '/allowed/file.ts',
+							patternPath: '/patterns/not-evidence.ts',
+							searchQuery: '/queries/not-evidence.ts',
+							regexPath: '/regex/not-evidence.ts',
+							fileContent: '/content/not-evidence.ts',
+							uiToolOutputs: { path: '/outputs/not-evidence.ts' },
+							uiToolChoices: { path: '/choices/not-evidence.ts' },
+						}),
+					},
+				],
+			}),
+			message('review', RoleEnum.Assistant, 'Patch'),
+		];
+		const cache = new ConversationDiffPathCache('argument-fields', 'tab-argument-fields');
+
+		expect(cache.prepare(history, 'review').filePaths).toEqual(['/allowed/file.ts']);
+	});
+
+	it('does not extract user evidence from an in-progress message', () => {
+		const history = [
+			message('user', RoleEnum.User, '`/streaming/not-evidence.ts`', {
+				status: Status.InProgress,
+			}),
+			message('review', RoleEnum.Assistant, 'Patch'),
+		];
+		const cache = new ConversationDiffPathCache('streaming-user', 'tab-streaming-user');
+
+		expect(cache.prepare(history, 'review').filePaths).toEqual([]);
+		expect(cache.getStats().parsedMessages).toBe(0);
+	});
 });
 
 describe('diff path cache - bounded footprint and isolation', () => {
@@ -352,6 +491,33 @@ describe('diff path cache - bounded footprint and isolation', () => {
 
 		expect(stats.retainedPathCharacters).toBeLessThanOrEqual(DIFF_PATH_CACHE_LIMITS.maxRetainedPathCharacters);
 		expect(stats.retainedPathReferences).toBeLessThanOrEqual(DIFF_PATH_CACHE_LIMITS.maxRetainedPathReferences);
+	});
+
+	it('bounds empty contribution entries', () => {
+		const history = Array.from({ length: DIFF_PATH_CACHE_LIMITS.maxRetainedMessages + 10 }, (_, index) =>
+			message(`user-${index}`, RoleEnum.User, 'No path.')
+		);
+		history.push(message('review', RoleEnum.Assistant, 'Patch'));
+		const cache = new ConversationDiffPathCache('empty-entries', 'tab-empty-entries');
+
+		cache.prepare(history, 'review');
+
+		expect(cache.getStats().cachedMessages).toBeLessThanOrEqual(DIFF_PATH_CACHE_LIMITS.maxRetainedMessages);
+	});
+
+	it('bounds snapshot paths including derived parent directories', () => {
+		const history = Array.from({ length: 600 }, (_, index) =>
+			message(`user-${index}`, RoleEnum.User, `/cache/${'x'.repeat(3000)}/${index}/nested/file.ts`)
+		);
+		history.push(message('review', RoleEnum.Assistant, 'Patch'));
+		const cache = new ConversationDiffPathCache('snapshot-budget', 'tab-snapshot-budget');
+		const snapshot = cache.prepare(history, 'review');
+		const paths = [...snapshot.filePaths, ...snapshot.directoryPaths];
+
+		expect(paths.length).toBeLessThanOrEqual(DIFF_PATH_CACHE_LIMITS.maxSnapshotPathReferences);
+		expect(paths.reduce((total, path) => total + path.length, 0)).toBeLessThanOrEqual(
+			DIFF_PATH_CACHE_LIMITS.maxSnapshotPathCharacters
+		);
 	});
 
 	it('does not share evidence between conversations', () => {
