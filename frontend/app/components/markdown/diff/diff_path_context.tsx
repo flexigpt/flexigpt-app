@@ -6,7 +6,7 @@ import type {
 	DiffPathCacheSnapshot,
 	DiffPathFileLike,
 } from '@/components/markdown/diff/diff_path_cache';
-import { getDiffPathEvidenceFingerprint } from '@/components/markdown/diff/diff_path_cache';
+import { getDiffPathReviewPrefixFingerprint } from '@/components/markdown/diff/diff_path_cache';
 
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 
@@ -30,27 +30,8 @@ export function sameDiffPathReviewPrefix(
 	current: readonly UIConversationMessage[],
 	messageID: string
 ): boolean {
-	const end = current.findIndex(message => message.id === messageID);
-	if (end < 0 || previous[end]?.id !== messageID) {
-		return false;
-	}
-
-	for (let index = 0; index <= end; index += 1) {
-		const left = previous[index];
-		const right = current[index];
-		if (!left || left.id !== right.id || left.role !== right.role || left.status !== right.status) {
-			return false;
-		}
-
-		if (left === right) {
-			continue;
-		}
-
-		if (getDiffPathEvidenceFingerprint(left) !== getDiffPathEvidenceFingerprint(right)) {
-			return false;
-		}
-	}
-	return true;
+	const previousKey = getDiffPathReviewPrefixFingerprint(previous, messageID);
+	return previousKey !== undefined && previousKey === getDiffPathReviewPrefixFingerprint(current, messageID);
 }
 
 const ConversationPaths = createContext<ConversationPathContext | null>(null);
@@ -74,6 +55,33 @@ export function ConversationDiffPathProvider({
 	return <ConversationPaths.Provider value={value}>{children}</ConversationPaths.Provider>;
 }
 
+// oxlint-disable-next-line react/only-export-components
+export function createDiffPathReviewSource(
+	cache: ConversationDiffPathCache,
+	getMessages: () => readonly UIConversationMessage[],
+	messageID: string
+): DiffPathReviewSource {
+	let reviewedPrefix: string | undefined;
+	return {
+		scopeKey: cache.scopeKey,
+		ownerID: cache.ownerID,
+		prepare: files => {
+			const messages = getMessages();
+			const snapshot = cache.prepare(messages, messageID, files);
+			reviewedPrefix = getDiffPathReviewPrefixFingerprint(messages, messageID);
+			return snapshot;
+		},
+		isCurrent: () => {
+			return (
+				reviewedPrefix !== undefined && reviewedPrefix === getDiffPathReviewPrefixFingerprint(getMessages(), messageID)
+			);
+		},
+		registerManualPath: path => {
+			cache.registerManualPath(getMessages(), messageID, path);
+		},
+	};
+}
+
 /**
  * This source belongs to a mounted message scope only. It must not be passed
  * into a cached diff controller runtime. The runtime receives path snapshots.
@@ -82,27 +90,9 @@ export function ConversationDiffPathProvider({
 export function useConversationDiffPathReviewSource(messageID: string): DiffPathReviewSource | undefined {
 	const conversation = useContext(ConversationPaths);
 
-	return useMemo<DiffPathReviewSource | undefined>(() => {
-		if (!conversation) {
-			return undefined;
-		}
-		let reviewedMessages: WeakRef<readonly UIConversationMessage[]> | undefined;
-		return {
-			scopeKey: conversation.cache.scopeKey,
-			ownerID: conversation.cache.ownerID,
-			prepare: files => {
-				const messages = conversation.getMessages();
-				const snapshot = conversation.cache.prepare(messages, messageID, files);
-				reviewedMessages = new WeakRef(messages);
-				return snapshot;
-			},
-			isCurrent: () => {
-				const previous = reviewedMessages?.deref();
-				return Boolean(previous && sameDiffPathReviewPrefix(previous, conversation.getMessages(), messageID));
-			},
-			registerManualPath: path => {
-				conversation.cache.registerManualPath(conversation.getMessages(), messageID, path);
-			},
-		};
-	}, [conversation, messageID]);
+	return useMemo(
+		() =>
+			conversation ? createDiffPathReviewSource(conversation.cache, conversation.getMessages, messageID) : undefined,
+		[conversation, messageID]
+	);
 }

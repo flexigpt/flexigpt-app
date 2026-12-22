@@ -1,5 +1,6 @@
 import { CustomMDLanguage } from '@/components/markdown/custom_md_utils';
 import { looksLikeInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
+import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
 
 export interface MessageDiffBlockSource {
 	id: string;
@@ -38,6 +39,7 @@ export function createMessageDiffInventoryPlugin(
 	publish: (sources: MessageDiffBlockSource[]) => void
 ): () => (tree: MarkdownDiffNode) => void {
 	return () => tree => {
+		countDiffDebugEvent('markdownInventoryPasses');
 		const sources: MessageDiffBlockSource[] = [];
 
 		const visit = (node: MarkdownDiffNode): void => {

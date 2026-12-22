@@ -431,13 +431,29 @@ describe('review prefix freshness', () => {
 	it('detects replacement of an attachment collection without reading its contents', () => {
 		const history = [
 			message('user', RoleEnum.User, '', {
-				attachmentHandles: [{ id: 'old', label: 'file.ts', kind: 'file' }],
+				attachmentHandles: [
+					{
+						attachmentID: 'attachment',
+						snapshotID: 'old',
+						label: 'file.ts',
+						kind: 'file',
+						mode: 'text',
+					},
+				],
 			}),
 			message('assistant', RoleEnum.Assistant, PATCH),
 		];
 		const changed = [
 			message('user', RoleEnum.User, '', {
-				attachmentHandles: [{ id: 'new', label: 'file.ts', kind: 'file' }],
+				attachmentHandles: [
+					{
+						attachmentID: 'attachment',
+						snapshotID: 'new',
+						label: 'file.ts',
+						kind: 'file',
+						mode: 'text',
+					},
+				],
 			}),
 			history[1],
 		];

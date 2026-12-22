@@ -20,6 +20,7 @@ import {
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
 } from '@/components/markdown/diff/diff_apply_model';
+import { changeDiffDebugGauge, countDiffDebugEvent, setDiffDebugGauge } from '@/components/markdown/diff/diff_debug';
 import {
 	EMPTY_DIFF_PATH_CACHE,
 	inferInteractiveDiffTargets,
@@ -248,6 +249,7 @@ export class DiffApplyRuntime {
 		private readonly parsed: ParsedInteractiveDiff,
 		pathCache: DiffPathCacheSnapshot
 	) {
+		countDiffDebugEvent('runtimeCreations');
 		this.pathCache = pathCache;
 		this.suggestions = inferInteractiveDiffTargets(parsed.files, pathCache);
 		this.candidatesPopulated =
@@ -276,9 +278,14 @@ export class DiffApplyRuntime {
 	public getSnapshot = (): DiffApplyController => this.snapshot;
 
 	public subscribe = (listener: () => void): (() => void) => {
+		const previousSize = this.listeners.size;
 		this.listeners.add(listener);
+		changeDiffDebugGauge('runtimeSubscriptions', this.listeners.size - previousSize);
 		return () => {
-			this.listeners.delete(listener);
+			if (!this.listeners.delete(listener)) {
+				return;
+			}
+			changeDiffDebugGauge('runtimeSubscriptions', -1);
 			if (this.listeners.size === 0) {
 				this.cancel();
 				pruneRuntimeCache();
@@ -299,6 +306,7 @@ export class DiffApplyRuntime {
 	};
 
 	private replacePathCache(pathCache: DiffPathCacheSnapshot): void {
+		countDiffDebugEvent('runtimeConfigurations');
 		if (sameDiffPathCacheSnapshot(this.pathCache, pathCache)) {
 			return;
 		}
@@ -363,6 +371,7 @@ export class DiffApplyRuntime {
 	}
 
 	private publish(): void {
+		countDiffDebugEvent('runtimePublications');
 		const files: DiffApplyFileView[] = this.parsed.files.map(file => {
 			const state = this.state(file.id);
 			const suggestion = this.suggestions.get(file.id);
@@ -538,7 +547,7 @@ export class DiffApplyRuntime {
 					phase,
 					'needs-info',
 					this.pathCache.populated
-						? 'No durable absolute path from this conversation matches this change. If an older attachment should provide this target, its stored reference must include the original path. Attachment labels are not filesystem targets.'
+						? 'No saved absolute attachment path or earlier literal path matches this change. Select a candidate or enter an absolute target, then review again. Labels and names are not filesystem targets.'
 						: 'Review this change to load durable path evidence from earlier user messages, or enter an absolute target.'
 				);
 			}
@@ -548,6 +557,7 @@ export class DiffApplyRuntime {
 			 * remains authoritative for path validation, rename semantics,
 			 * patch applicability, and every resulting status.
 			 */
+			countDiffDebugEvent(phase === 'dry-run' ? 'backendReviews' : 'backendApplies');
 			const output = await backendAPI.applyUnifiedDiff({
 				diffText: buildInteractiveDiffRequest(view.file, hunkIDs),
 				dryRun: phase === 'dry-run',
@@ -891,6 +901,7 @@ export function disposeDiffApplyControllerCaches(ownerID: string): void {
 			runtimeCache.delete(key);
 		}
 	}
+	pruneRuntimeCache();
 }
 
 function estimateRuntimeSourceBytes(parsed: ParsedInteractiveDiff): number {
@@ -924,6 +935,8 @@ function pruneRuntimeCache(): void {
 		runtimeCache.delete(key);
 		bytes -= entry.sourceBytes;
 	}
+	setDiffDebugGauge('runtimeCacheEntries', runtimeCache.size);
+	setDiffDebugGauge('runtimeCacheSourceBytes', bytes);
 }
 
 export function useDiffApplyController(

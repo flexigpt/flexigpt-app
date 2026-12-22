@@ -1,4 +1,5 @@
 import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
+import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
 
 const DEV_NULL = '/dev/null';
@@ -881,6 +882,7 @@ export function looksLikeInteractiveDiff(value: string, language = ''): boolean 
 }
 
 export function parseInteractiveDiff(value: string, language = ''): ParsedInteractiveDiff {
+	countDiffDebugEvent('patchParses');
 	/*
 	 * Preserve line bodies as supplied. In particular, do not normalize bare
 	 * carriage returns, whitespace, hunk counts, or line numbers. The backend

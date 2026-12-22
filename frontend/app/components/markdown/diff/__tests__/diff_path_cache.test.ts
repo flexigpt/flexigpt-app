@@ -515,7 +515,15 @@ describe('diff path cache - allowed evidence sources', () => {
 	it('does not treat handle labels as source paths', () => {
 		const history = [
 			message('user', RoleEnum.User, '', {
-				attachmentHandles: [{ id: 'handle', kind: 'file', label: '/labels/not-source-evidence.ts' }],
+				attachmentHandles: [
+					{
+						attachmentID: 'attachment',
+						snapshotID: 'snapshot',
+						kind: 'file',
+						mode: 'text',
+						label: '/labels/not-source-evidence.ts',
+					},
+				],
 			}),
 			message('review', RoleEnum.Assistant, 'Patch'),
 		];

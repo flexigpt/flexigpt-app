@@ -9,6 +9,8 @@ import { chatTrace } from '@/lib/chat_trace';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
 
+import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
+
 import type { SessionListItem, SessionSnapshot } from '@/appsdk/sessions/base';
 import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/appsdk/sessions/workflow';
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
@@ -463,6 +465,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 	const applySessionSnapshot = useCallback(
 		(tabId: string, snapshot: UnifiedSessionSnapshot) => {
+			countDiffDebugEvent('sessionSnapshots');
 			const baseSnapshot = normalizeBaseSessionSnapshot(snapshot?.base);
 			if (!baseSnapshot) {
 				// Observers can briefly emit an incomplete value during

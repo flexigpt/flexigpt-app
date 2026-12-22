@@ -209,9 +209,9 @@ interface MessageAttachmentHandleChipProps {
 /**
  * Read-only display for an immutable BaseSession attachment handle.
  *
- * A handle has no source path, URL, picker metadata, source reference, or
- * fetched content. The UI deliberately renders only backend-captured label,
- * kind, and mode information.
+ * A handle preserves absolute path metadata, but no attachment content.
+ * This chip shows display fields only. Diff Review reads origPath/path,
+ * never the label or name, as path evidence.
  */
 function MessageAttachmentHandleChip({ attachmentHandle, fullWidth = false }: MessageAttachmentHandleChipProps) {
 	const label = attachmentHandle.label?.trim() || 'Captured attachment';

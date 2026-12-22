@@ -1,8 +1,11 @@
 // oxlint-disable max-classes-per-file
 import { isRecord } from '@/lib/obj_utils';
 
-import type { Attachment } from '@/appsdk/contexts/attachment';
+import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
+
+import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
+import { AttachmentKind } from '@/appsdk/contexts/attachment';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 
 const DEV_NULL = '/dev/null';
@@ -47,6 +50,7 @@ const DURABLE_ATTACHMENT_REFERENCE_ENVELOPE_KEYS = [
 	'inputMessage',
 	'continuation',
 ] as const;
+const DURABLE_ATTACHMENT_COLLECTION_KEYS = ['attachmentReferences', 'attachmentHandles', 'attachments'] as const;
 
 export interface DiffPathEvidenceSource {
 	readonly path: string;
@@ -406,6 +410,10 @@ function appendTextMentions(
 
 type AttachmentPathVisitor = (path: string | undefined | null, isDirectory?: boolean) => void;
 
+function isLocalAttachmentKind(kind: unknown): boolean {
+	return kind === undefined || kind === AttachmentKind.file || kind === AttachmentKind.image;
+}
+
 function durableAttachmentReferenceSource(
 	reference: Record<string, unknown>
 ): { path: string; isDirectory: boolean } | undefined {
@@ -417,9 +425,13 @@ function durableAttachmentReferenceSource(
 				? reference.fileRef
 				: isRecord(reference.imageRef)
 					? reference.imageRef
-					: undefined;
+					: isRecord(reference.handle)
+						? reference.handle
+						: typeof reference.attachmentID === 'string' && typeof reference.snapshotID === 'string'
+							? reference
+							: undefined;
 
-	if (!local) {
+	if (!local || !isLocalAttachmentKind(reference.kind) || !isLocalAttachmentKind(local.kind)) {
 		return undefined;
 	}
 
@@ -463,6 +475,12 @@ function appendAttachment(attachment: Attachment, append: AttachmentPathVisitor)
 	}
 }
 
+function appendAttachmentHandle(handle: AttachmentHandle, append: AttachmentPathVisitor): void {
+	if (isLocalAttachmentKind(handle.kind)) {
+		append(handle.origPath || handle.path);
+	}
+}
+
 function visitAttachmentReferences(
 	value: unknown,
 	append: AttachmentPathVisitor,
@@ -491,8 +509,12 @@ function visitAttachmentReferences(
 		return;
 	}
 
-	if (Array.isArray(value.attachmentReferences)) {
-		for (const reference of value.attachmentReferences) {
+	for (const key of DURABLE_ATTACHMENT_COLLECTION_KEYS) {
+		const references = value[key];
+		if (!Array.isArray(references)) {
+			continue;
+		}
+		for (const reference of references) {
 			if (budget.items-- <= 0 || budget.characters <= 0) {
 				break;
 			}
@@ -513,6 +535,7 @@ function visitAttachmentReferences(
 
 function captureDiffAttachmentPathEvidence(
 	attachments: readonly Attachment[],
+	handles: readonly AttachmentHandle[],
 	referenceContainers?: unknown
 ): DiffPathEvidenceSource[] {
 	const target = new Map<string, DiffPathEvidenceSource>();
@@ -521,6 +544,12 @@ function captureDiffAttachmentPathEvidence(
 	};
 	for (let index = 0; index < Math.min(attachments.length, MAX_STRUCTURED_ITEMS); index += 1) {
 		appendAttachment(attachments[index], append);
+		if (target.size >= MAX_CANDIDATES) {
+			break;
+		}
+	}
+	for (let index = 0; index < Math.min(handles.length, MAX_STRUCTURED_ITEMS); index += 1) {
+		appendAttachmentHandle(handles[index], append);
 		if (target.size >= MAX_CANDIDATES) {
 			break;
 		}
@@ -659,51 +688,29 @@ function finishFingerprint(state: FingerprintState): string {
 	return `${state.length}:${state.first >>> 0}:${state.second >>> 0}`;
 }
 
-function appendHandleFingerprint(state: FingerprintState, value: unknown, budget: TraversalBudget, depth = 0): void {
-	if (depth > MAX_STRUCTURED_DEPTH || budget.items-- <= 0 || budget.characters <= 0) {
-		appendFingerprint(state, 'limit');
-		return;
-	}
-
-	appendFingerprint(state, typeof value);
-	if (value === null || typeof value !== 'object') {
-		const text = String(value);
-		const limit = Math.min(text.length, budget.characters);
-		appendFingerprint(state, text, limit);
-		budget.characters -= limit;
-		return;
-	}
-	if (budget.seen.has(value)) {
-		appendFingerprint(state, 'seen');
-		return;
-	}
-	budget.seen.add(value);
-
-	if (Array.isArray(value)) {
-		appendFingerprint(state, String(value.length));
-		for (const item of value) {
-			if (budget.items <= 0 || budget.characters <= 0) {
+function appendHandleFingerprint(state: FingerprintState, handles: readonly AttachmentHandle[]): void {
+	let remaining = MAX_STRUCTURED_CHARACTERS;
+	for (let index = 0; index < Math.min(handles.length, MAX_STRUCTURED_ITEMS) && remaining > 0; index += 1) {
+		const handle = handles[index];
+		for (const value of [
+			handle.attachmentID,
+			handle.snapshotID,
+			handle.kind,
+			handle.mode,
+			handle.origPath,
+			handle.path,
+			handle.name,
+			handle.label,
+			handle.url,
+			handle.digest,
+		]) {
+			const text = value ?? '';
+			const limit = Math.min(text.length, MAX_PATH_CHARACTERS, remaining);
+			appendFingerprint(state, text, limit);
+			remaining -= limit;
+			if (remaining <= 0) {
 				break;
 			}
-			appendHandleFingerprint(state, item, budget, depth + 1);
-		}
-		return;
-	}
-	if (!isRecord(value)) {
-		return;
-	}
-	// Handles contain immutable metadata, not attachment content. Hash that
-	// metadata for edit invalidation; never use it as candidate-path evidence.
-	// oxlint-disable-next-line guard-for-in
-	for (const key in value) {
-		if (budget.items <= 0 || budget.characters <= 0) {
-			break;
-		}
-		if (Object.hasOwn(value, key)) {
-			const limit = Math.min(key.length, budget.characters);
-			appendFingerprint(state, key, limit);
-			budget.characters -= limit;
-			appendHandleFingerprint(state, value[key], budget, depth + 1);
 		}
 	}
 }
@@ -725,6 +732,14 @@ function messageInputs(message: UIConversationMessage): unknown {
 	return (message as UIConversationMessage & { inputs?: unknown }).inputs;
 }
 
+function hasAdmittedUserInput(message: UIConversationMessage): boolean {
+	const inputs = messageInputs(message);
+	return (
+		message.role === RoleEnum.User &&
+		((message.attachmentHandles?.length ?? 0) > 0 || (Array.isArray(inputs) ? inputs.length > 0 : isRecord(inputs)))
+	);
+}
+
 function messageEvidenceInput(message: UIConversationMessage, mode: MessageEvidenceMode = 'all'): MessageEvidenceInput {
 	const state = createFingerprintState();
 	appendFingerprint(state, message.role);
@@ -743,10 +758,9 @@ function messageEvidenceInput(message: UIConversationMessage, mode: MessageEvide
 			for (let index = 0; index < Math.min(attachments.length, MAX_STRUCTURED_ITEMS); index += 1) {
 				appendAttachment(attachments[index], append);
 			}
-
-			appendHandleFingerprint(state, message.attachmentHandles, newTraversalBudget());
 		}
 
+		appendHandleFingerprint(state, message.attachmentHandles ?? []);
 		visitAttachmentReferences(messageInputs(message), append, newTraversalBudget());
 	}
 
@@ -769,12 +783,24 @@ function messageEvidenceInput(message: UIConversationMessage, mode: MessageEvide
 	return { key: finishFingerprint(state) };
 }
 
-/**
- * This computes only a bounded evidence version. It does not create a path
- * snapshot or retain a message, attachment, Tool call, or input graph.
- */
-export function getDiffPathEvidenceFingerprint(message: UIConversationMessage): string {
-	return messageEvidenceInput(message).key;
+/** A review retains this small version, never a previous timeline graph. */
+export function getDiffPathReviewPrefixFingerprint(
+	messages: readonly UIConversationMessage[],
+	throughMessageID: string
+): string | undefined {
+	const end = messages.findIndex(message => message.id === throughMessageID);
+	if (end < 0) {
+		return undefined;
+	}
+	const state = createFingerprintState();
+	appendFingerprint(state, String(end + 1));
+	for (let index = 0; index <= end; index += 1) {
+		const message = messages[index];
+		appendFingerprint(state, message.id);
+		appendFingerprint(state, message.status);
+		appendFingerprint(state, messageEvidenceInput(message).key);
+	}
+	return finishFingerprint(state);
 }
 
 function collectMessageEvidence(
@@ -784,10 +810,11 @@ function collectMessageEvidence(
 	const target = new Map<string, DiffPathEvidenceSource>();
 
 	if (message.role === RoleEnum.User) {
-		const sources =
-			mode === 'all'
-				? captureDiffAttachmentPathEvidence(message.attachments ?? [], messageInputs(message))
-				: captureDiffAttachmentPathEvidence([], messageInputs(message));
+		const sources = captureDiffAttachmentPathEvidence(
+			mode === 'all' ? (message.attachments ?? []) : [],
+			message.attachmentHandles ?? [],
+			messageInputs(message)
+		);
 
 		for (const source of sources) {
 			appendEvidence(target, source.path, source.isDirectory);
@@ -965,8 +992,8 @@ export class ConversationDiffPathCache {
 			}
 		}
 
-		if (!owner || owner.status === Status.InProgress) {
-			throw new Error('A manual target needs a settled preceding user message.');
+		if (!owner || (owner.status === Status.InProgress && !hasAdmittedUserInput(owner))) {
+			throw new Error('A manual target needs a settled or backend-admitted preceding user message.');
 		}
 
 		const ownerInput = messageEvidenceInput(owner);
@@ -1003,6 +1030,7 @@ export class ConversationDiffPathCache {
 		throughMessageID: string,
 		files: readonly DiffPathFileLike[] = []
 	): DiffPathCacheSnapshot {
+		countDiffDebugEvent('pathPrepareCalls');
 		const filesKey = reviewFilesKey(files);
 		const prepared = this.prepared;
 		if (
@@ -1011,6 +1039,7 @@ export class ConversationDiffPathCache {
 			prepared.filesKey === filesKey &&
 			prepared.messages.deref() === messages
 		) {
+			countDiffDebugEvent('preparedSnapshotHits');
 			return prepared.snapshot;
 		}
 
@@ -1024,12 +1053,7 @@ export class ConversationDiffPathCache {
 
 		for (let index = end; index >= 0; index -= 1) {
 			const message = messages[index];
-			const inputs = messageInputs(message);
-			const readInProgressAttachmentReferences =
-				message.status === Status.InProgress &&
-				message.role === RoleEnum.User &&
-				Array.isArray(inputs) &&
-				inputs.length > 0;
+			const readInProgressAttachmentReferences = message.status === Status.InProgress && hasAdmittedUserInput(message);
 
 			if (message.status === Status.InProgress && !readInProgressAttachmentReferences) {
 				continue;
@@ -1039,10 +1063,10 @@ export class ConversationDiffPathCache {
 				: 'all';
 
 			/*
-			 * A local pending submission has no projected input containers and
-			 * remains excluded. A backend-admitted user row can remain
-			 * InProgress while later workflow work runs; its saved attachment
-			 * references are already immutable at this timeline position.
+			 * Local pending submissions have no durable handles or saved inputs.
+			 * Admitted user rows can remain InProgress during later work.
+			 * Only their saved handles and attachment references are read here,
+			 * not provisional attachments, streaming text, or Tool arguments.
 			 */
 			const manualSources = this.manualSourcesForMessage(messages, index);
 			if (manualSources) {
@@ -1076,6 +1100,7 @@ export class ConversationDiffPathCache {
 					sources,
 				});
 				this.parsedMessages += 1;
+				countDiffDebugEvent('messageEvidenceParses');
 				paths.addSources(sources);
 				while (this.evidence.size > MAX_RETAINED_MESSAGES) {
 					const oldest = this.evidence.entries().next().value;

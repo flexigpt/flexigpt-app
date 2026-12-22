@@ -12,7 +12,12 @@ import type { DiffPathReviewSource } from '@/components/markdown/diff/diff_path_
 import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
 import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import { EMPTY_DIFF_PATH_CACHE, normalizeManualDiffTargetPath } from '@/components/markdown/diff/diff_path_cache';
+import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
+import {
+	EMPTY_DIFF_PATH_CACHE,
+	normalizeManualDiffTargetPath,
+	sameDiffPathCacheSnapshot,
+} from '@/components/markdown/diff/diff_path_cache';
 import { useConversationDiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
 
 interface MessageDiffBlock extends MessageDiffBlockSource {
@@ -39,6 +44,7 @@ export interface MessageDiffSnapshot {
 	blocks: MessageDiffBlock[];
 	activeBlockIDs: string[];
 	controllers: ReadonlyMap<string, DiffApplyController>;
+	pathCache?: DiffPathCacheSnapshot;
 	operation: MessageDiffOperation | null;
 	details: MessageDiffDetails | null;
 	targetsReady: boolean;
@@ -122,6 +128,7 @@ export class MessageDiffStore {
 	};
 
 	private update(update: Partial<MessageDiffSnapshot>): void {
+		countDiffDebugEvent('storePublications');
 		this.snapshot = { ...this.snapshot, ...update };
 
 		for (const listener of this.listeners) {
@@ -175,6 +182,7 @@ export class MessageDiffStore {
 		}
 
 		this.cancel();
+		countDiffDebugEvent('inventorySourceChanges');
 		this.update({
 			blocks: sources.map(source => ({ ...source })),
 			activeBlockIDs: [],
@@ -257,43 +265,31 @@ export class MessageDiffStore {
 		);
 	}
 
-	private filesForTasks(tasks: readonly MessageDiffTask[]): InteractiveDiffFile[] {
-		const files: InteractiveDiffFile[] = [];
-		const seen = new Set<string>();
-
-		for (const task of tasks) {
-			const block = this.snapshot.blocks.find(candidate => candidate.id === task.blockID);
-			if (!block) {
-				continue;
-			}
-
-			for (const file of block.parsed?.files ?? []) {
-				if (task.fileID && file.id !== task.fileID) {
-					continue;
-				}
-
-				const key = `${block.id}\u0000${file.id}`;
-				if (!seen.has(key)) {
-					seen.add(key);
-					files.push(file);
-				}
-			}
+	private setPreparedPathCache(pathCache: DiffPathCacheSnapshot): void {
+		if (!sameDiffPathCacheSnapshot(this.snapshot.pathCache, pathCache)) {
+			this.update({ pathCache });
 		}
-
-		return files;
+		for (const controller of this.snapshot.controllers.values()) {
+			controller.setPathCache(pathCache);
+		}
 	}
 
-	private prepareCandidates(tasks: readonly MessageDiffTask[]): DiffPathCacheSnapshot | undefined {
-		return this.pathSource?.prepare(this.filesForTasks(tasks));
+	private prepareCandidates(): DiffPathCacheSnapshot | undefined {
+		// A file review must not remove evidence needed by another parsed file.
+		// Unparsed blocks stay lazy. All existing controllers share this version.
+		const files = this.snapshot.blocks.flatMap(block => block.parsed?.files ?? []);
+		const pathCache = this.pathSource?.prepare(files);
+		if (pathCache) {
+			this.setPreparedPathCache(pathCache);
+		}
+		return pathCache;
 	}
 
 	private checkPreparedEvidence(): boolean {
 		if (!this.pathSource || this.pathSource.isCurrent()) {
 			return true;
 		}
-		for (const controller of this.snapshot.controllers.values()) {
-			controller.setPathCache(EMPTY_DIFF_PATH_CACHE);
-		}
+		this.setPreparedPathCache(EMPTY_DIFF_PATH_CACHE);
 		this.update({
 			notice: 'Conversation path evidence changed or is no longer available. Review again before applying.',
 		});
@@ -308,7 +304,7 @@ export class MessageDiffStore {
 		if (manualPath && this.pathSource && controller && view) {
 			try {
 				this.pathSource.registerManualPath(manualPath);
-				controller.setPathCache(this.pathSource.prepare(controller.files.map(candidate => candidate.file)));
+				this.prepareCandidates();
 			} catch (error) {
 				this.update({ notice: getErrorMessage(error, 'The manual target could not be saved.') });
 				return;
@@ -340,7 +336,7 @@ export class MessageDiffStore {
 		});
 
 		try {
-			const candidatePaths = kind === 'review' || kind === 'review-hunks' ? this.prepareCandidates(tasks) : undefined;
+			const candidatePaths = kind === 'review' || kind === 'review-hunks' ? this.prepareCandidates() : undefined;
 
 			for (const task of tasks) {
 				if (this.disposed || token.cancelled) {
@@ -364,7 +360,7 @@ export class MessageDiffStore {
 				if (!mountedController || this.disposed || token.cancelled) {
 					break;
 				}
-				if ((kind === 'apply' || kind === 'apply-hunks') && !this.checkPreparedEvidence()) {
+				if (!this.checkPreparedEvidence()) {
 					break;
 				}
 
@@ -757,7 +753,7 @@ function MessageDiffRuntime({ store, pathCache }: { store: MessageDiffStore; pat
 							store={store}
 							blockID={block.id}
 							parsed={block.parsed}
-							pathCache={pathCache}
+							pathCache={snapshot.pathCache ?? pathCache}
 							ownerID={store.cacheOwnerID || undefined}
 						/>
 					) : null

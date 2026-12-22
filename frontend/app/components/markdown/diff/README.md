@@ -59,14 +59,18 @@ The frontend must not:
 Only these sources can contribute candidate paths:
 
 - Literal absolute paths in user message text.
-- Durable user attachment references, including references preserved inside a
-  loaded user-input envelope such as `submission.input.message`.
+- Durable file and image attachment handles, using `origPath` before `path`.
+- Durable user attachment references, including `AttachmentReference.handle`
+  and references or handle collections preserved inside a loaded user-input
+  envelope such as `submission.input.message`.
 - Settled Tool-call arguments.
 - Explicit manual absolute targets.
 
-An attachment display handle or label is not a durable path reference. A
-loaded handle without an original-path reference cannot contribute a target.
-The frontend must request a manual absolute target in that case.
+Handle paths are immutable backend-captured metadata. They can contribute
+targets for both new and loaded user messages. Labels and names cannot.
+A historical handle with neither `origPath` nor `path` cannot contribute a
+target unless a saved local attachment reference supplies an absolute path.
+Such a message otherwise needs a manual absolute target.
 
 The frontend must not inspect these as candidate evidence:
 
@@ -92,8 +96,8 @@ Candidate extraction must not run during:
 Candidate extraction can run only when a user action requires it:
 
 - A backend-admitted user message can remain `InProgress` while later
-  Workflow, Tool, or response work runs. Its saved attachment references are
-  immutable at that timeline position and can be read during Review.
+  Workflow, Tool, or response work runs. Its saved attachment handles and
+  references are immutable at that timeline position and can be read during Review.
 - Provisional local attachment state, streaming user text, and unsettled Tool
   arguments are never used as evidence.
 - Review.
@@ -110,6 +114,7 @@ Each unchanged relevant message is parsed at most once while its contribution re
 - A manual target becomes candidate evidence for the reviewed assistant message and later timeline positions.
 - A manual target does not affect earlier diffs.
 - A manual target is associated with the nearest preceding user message.
+- A backend-admitted preceding user message can still be `InProgress`.
 - Editing that user message invalidates the associated manual target.
 - A manual target contributes non-root parent directories.
 
@@ -201,6 +206,9 @@ It does not retain conversation messages, attachments, Tool calls, Tool outputs,
 
 The controller runtime receives path snapshots only. It does not retain a callback into the conversation timeline.
 
+The mounted review source retains a small prefix fingerprint for freshness.
+Garbage collection of an older projection does not invalidate an unchanged review.
+
 The cache is bounded by:
 
 - Maximum candidate count.
@@ -214,6 +222,8 @@ When the retained path-only budget is full, old parsed contributions can be evic
 
 - Repeated review of the same unchanged message and file set reuses one weakly keyed prepared snapshot.
 - Path snapshots contain references to path strings, not copied message data.
+- Review preparation includes all already parsed blocks in the message.
+- A prepared snapshot updates all existing controllers before the requested review.
 - Exact matches stop older history extraction when all reviewed files have terminal matches.
 - Relative directory fallback does not stop older extraction because an older literal file match has higher priority.
 - No cache update occurs from scrolling or streaming.
@@ -248,3 +258,7 @@ When the retained path-only budget is full, old parsed contributions can be evic
 - Bounded retained path evidence.
 
 The suite must remain under the normal Vitest discovery path.
+
+`__tests__/diff_attachment_review.test.ts` also covers admitted and loaded
+handle targets, backend request constraints, garbage-collection-independent
+freshness, and evidence consistency across file and block reviews.
