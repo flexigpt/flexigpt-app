@@ -8,10 +8,12 @@ import type { DiffApplyController, DiffApplyFileView } from '@/components/markdo
 import type { InteractiveDiffFile, ParsedInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
 import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
 import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
+import type { DiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
 import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
 import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import { MessageDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
+import { EMPTY_DIFF_PATH_CACHE, normalizeManualDiffTargetPath } from '@/components/markdown/diff/diff_path_cache';
+import { useConversationDiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
 
 interface MessageDiffBlock extends MessageDiffBlockSource {
 	parsed: ParsedInteractiveDiff;
@@ -91,12 +93,14 @@ export class MessageDiffStore {
 	private listeners = new Set<() => void>();
 	private controllerWaiters = new Map<string, Array<(controller: DiffApplyController | undefined) => void>>();
 	private operationToken: OperationToken | null = null;
+	private pathSource: DiffPathReviewSource | undefined;
 	private disposed = false;
 
 	public constructor(
 		isBusy: boolean,
 		targetsReady: boolean,
-		public readonly cacheKey = ''
+		public readonly cacheKey = '',
+		public readonly cacheOwnerID = ''
 	) {
 		this.snapshot = {
 			...EMPTY_SNAPSHOT,
@@ -139,9 +143,11 @@ export class MessageDiffStore {
 			}
 		}
 		this.controllerWaiters.clear();
+		this.pathSource = undefined;
 	};
 
-	public configure = (isBusy: boolean, targetsReady: boolean): void => {
+	public configure = (isBusy: boolean, targetsReady: boolean, pathSource?: DiffPathReviewSource): void => {
+		this.pathSource = pathSource;
 		if (this.snapshot.isBusy === isBusy && this.snapshot.targetsReady === targetsReady) {
 			return;
 		}
@@ -231,6 +237,55 @@ export class MessageDiffStore {
 		);
 	}
 
+	private filesForTasks(tasks: readonly MessageDiffTask[]): InteractiveDiffFile[] {
+		const files: InteractiveDiffFile[] = [];
+		const seen = new Set<string>();
+
+		for (const task of tasks) {
+			const block = this.snapshot.blocks.find(candidate => candidate.id === task.blockID);
+			if (!block) {
+				continue;
+			}
+
+			for (const file of block.parsed.files) {
+				if (task.fileID && file.id !== task.fileID) {
+					continue;
+				}
+
+				const key = `${block.id}\u0000${file.id}`;
+				if (!seen.has(key)) {
+					seen.add(key);
+					files.push(file);
+				}
+			}
+		}
+
+		return files;
+	}
+
+	private prepareCandidates(tasks: readonly MessageDiffTask[]): DiffPathCacheSnapshot | undefined {
+		return this.pathSource?.prepare(this.filesForTasks(tasks));
+	}
+
+	private setManualTarget(blockID: string, fileID: string, value: string): void {
+		const controller = this.snapshot.controllers.get(blockID);
+		const view = controller?.files.find(candidate => candidate.file.id === fileID);
+		const manualPath = value.trim() ? normalizeManualDiffTargetPath(value) : '';
+		const alreadySuggested = Boolean(manualPath && view?.candidates.includes(manualPath));
+
+		if (manualPath && !alreadySuggested && this.pathSource && controller && view) {
+			try {
+				this.pathSource.registerManualPath(manualPath);
+				controller.setPathCache(this.pathSource.prepare([view.file]));
+			} catch (error) {
+				this.update({ notice: getErrorMessage(error, 'The manual target could not be saved.') });
+				return;
+			}
+		}
+
+		controller?.setTargetPath(fileID, value);
+	}
+
 	private async runTasks(kind: OperationKind, tasks: MessageDiffTask[]): Promise<void> {
 		if (!this.canMutate() || tasks.length === 0) {
 			return;
@@ -250,6 +305,8 @@ export class MessageDiffStore {
 		});
 
 		try {
+			const candidatePaths = kind === 'review' || kind === 'review-hunks' ? this.prepareCandidates(tasks) : undefined;
+
 			for (const task of tasks) {
 				if (this.disposed || token.cancelled) {
 					break;
@@ -274,6 +331,10 @@ export class MessageDiffStore {
 				}
 
 				const controller = this.snapshot.controllers.get(task.blockID) ?? mountedController;
+				if (candidatePaths) {
+					controller.setPathCache(candidatePaths);
+				}
+
 				await task.run(controller);
 
 				const current = this.snapshot.operation;
@@ -515,7 +576,7 @@ export class MessageDiffStore {
 			},
 			setTargetPath: (fileID, value) => {
 				if (this.canMutate()) {
-					controller.setTargetPath(fileID, value);
+					this.setManualTarget(blockID, fileID, value);
 				}
 			},
 			setHunkSelected: (fileID, hunkID, selected) => {
@@ -616,12 +677,14 @@ const MessageDiffSession = memo(function MessageDiffSession({
 	store,
 	block,
 	pathCache,
+	ownerID,
 }: {
 	store: MessageDiffStore;
 	block: MessageDiffBlock;
 	pathCache?: DiffPathCacheSnapshot;
+	ownerID?: string;
 }) {
-	const controller = useDiffApplyController(block.parsed, pathCache, `${store.cacheKey}:${block.id}`);
+	const controller = useDiffApplyController(block.parsed, pathCache, `${store.cacheKey}:${block.id}`, ownerID);
 
 	useLayoutEffect(() => {
 		store.publishController(block.id, controller);
@@ -639,7 +702,13 @@ function MessageDiffRuntime({ store, pathCache }: { store: MessageDiffStore; pat
 			{snapshot.blocks
 				.filter(block => snapshot.activeBlockIDs.includes(block.id))
 				.map(block => (
-					<MessageDiffSession key={block.id} store={store} block={block} pathCache={pathCache} />
+					<MessageDiffSession
+						key={block.id}
+						store={store}
+						block={block}
+						pathCache={pathCache}
+						ownerID={store.cacheOwnerID || undefined}
+					/>
 				))}
 
 			{snapshot.details && detailsController ? (
@@ -670,16 +739,19 @@ export function MessageDiffScope({
 	children: ReactNode;
 }) {
 	const settledSource = isBusy ? '' : source;
+	const pathSource = useConversationDiffPathReviewSource(messageID);
+	const cacheKey = JSON.stringify([pathSource?.scopeKey ?? pathCache?.scopeKey ?? '', messageID]);
+	const controllerPathCache = pathSource ? EMPTY_DIFF_PATH_CACHE : pathCache;
 	const store = useMemo(
-		() => new MessageDiffStore(isBusy, pathCacheReady, messageID),
+		() => new MessageDiffStore(isBusy, pathCacheReady, cacheKey, pathSource?.ownerID ?? ''),
 		// Only a settled source replacement creates a new diff scope.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[messageID, settledSource]
+		[cacheKey, messageID, pathSource?.ownerID, settledSource]
 	);
 
 	useLayoutEffect(() => {
-		store.configure(isBusy, pathCacheReady);
-	}, [isBusy, pathCacheReady, store]);
+		store.configure(isBusy, pathCacheReady, pathSource);
+	}, [isBusy, pathCacheReady, pathSource, store]);
 
 	useEffect(() => {
 		store.resume();
@@ -687,11 +759,9 @@ export function MessageDiffScope({
 	}, [store]);
 
 	return (
-		<MessageDiffPathProvider messageID={messageID}>
-			<MessageDiffContext.Provider value={store}>
-				<MessageDiffRuntime store={store} pathCache={pathCache} />
-				{children}
-			</MessageDiffContext.Provider>
-		</MessageDiffPathProvider>
+		<MessageDiffContext.Provider value={store}>
+			<MessageDiffRuntime store={store} pathCache={controllerPathCache} />
+			{children}
+		</MessageDiffContext.Provider>
 	);
 }

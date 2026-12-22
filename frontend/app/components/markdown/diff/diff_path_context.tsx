@@ -22,8 +22,6 @@ interface ConversationPathContext {
 }
 
 const ConversationPaths = createContext<ConversationPathContext | null>(null);
-const MessagePaths = createContext<DiffPathReviewSource | undefined>(undefined);
-
 export function ConversationDiffPathProvider({
 	cache,
 	messages,
@@ -44,9 +42,15 @@ export function ConversationDiffPathProvider({
 	return <ConversationPaths.Provider value={value}>{children}</ConversationPaths.Provider>;
 }
 
-export function MessageDiffPathProvider({ messageID, children }: { messageID: string; children: ReactNode }) {
+/**
+ * This source belongs to a mounted message scope only. It must not be passed
+ * into a cached diff controller runtime. The runtime receives path snapshots.
+ */
+// oxlint-disable-next-line react/only-export-components
+export function useConversationDiffPathReviewSource(messageID: string): DiffPathReviewSource | undefined {
 	const conversation = useContext(ConversationPaths);
-	const source = useMemo<DiffPathReviewSource | undefined>(
+
+	return useMemo<DiffPathReviewSource | undefined>(
 		() =>
 			conversation
 				? {
@@ -60,11 +64,4 @@ export function MessageDiffPathProvider({ messageID, children }: { messageID: st
 				: undefined,
 		[conversation, messageID]
 	);
-
-	return <MessagePaths.Provider value={source}>{children}</MessagePaths.Provider>;
-}
-
-// oxlint-disable-next-line react/only-export-components
-export function useDiffPathReviewSource(): DiffPathReviewSource | undefined {
-	return useContext(MessagePaths);
 }

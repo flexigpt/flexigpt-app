@@ -277,7 +277,7 @@ function TargetPathPanel({ view, controller }: { view: DiffApplyFileView; contro
 			/>
 			<p className={valid ? 'text-base-content/60 text-xs' : 'text-warning text-xs'}>
 				{valid
-					? 'Blur or Enter saves the target. A saved target is added to this conversation at this message. Target changes start a new review scope.'
+					? 'Blur or Enter saves the target. In a conversation, a manual target is added at this message. Target changes start a new review scope.'
 					: 'An absolute literal path is required. Relative paths, roots, and patterns are not submitted.'}
 			</p>
 		</div>

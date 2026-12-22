@@ -5,11 +5,6 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { generateTitle } from '@/lib/title_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import {
-	captureDiffAttachmentPathEvidence,
-	getConversationDiffPathCache,
-} from '@/components/markdown/diff/diff_path_cache';
-
 import type { UIModelOption } from '@/appsdk/models/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { TurnID } from '@/appsdk/sessions/base_core';
@@ -74,7 +69,6 @@ function pendingChatSubmission(
 		createdAt: payload.submittedAt ?? new Date().toISOString(),
 		stage: 'sending',
 		...(replacesMessageID ? { replacesMessageID } : {}),
-		diffPathEvidence: captureDiffAttachmentPathEvidence(payload.attachments, payload.workflowAttachments),
 		authoritativeMessageCount,
 	};
 }
@@ -206,13 +200,6 @@ export function useSendMessage({
 	const acceptSubmission = useCallback(
 		(tabID: string, result: AcceptedSubmission): SessionConfiguration => {
 			const { receipt, sessionID, configuration } = result;
-			const evidence = tabsRef.current.find(tab => tab.tabId === tabID)?.pendingSubmission?.diffPathEvidence;
-			if (evidence?.length) {
-				const cache = getConversationDiffPathCache(tabID, sessionID);
-				for (const messageID of receipt.messageIDs ?? []) {
-					cache.stageMessageEvidence(messageID, evidence);
-				}
-			}
 
 			updateTab(tabID, current => {
 				const submittedAt = current.pendingSubmission?.createdAt;
@@ -252,7 +239,7 @@ export function useSendMessage({
 			scrollTabToBottomSoon(tabID);
 			return configuration;
 		},
-		[scrollTabToBottomSoon, tabsRef, updateTab]
+		[scrollTabToBottomSoon, updateTab]
 	);
 
 	const submissionFailure = useCallback(
@@ -454,13 +441,6 @@ export function useSendMessage({
 					turnID: turn.id,
 				});
 				requireAcceptedWorkflowSessionCommand(continueReceipt, 'Continue response');
-				const evidence = captureDiffAttachmentPathEvidence(payload.attachments, continuation);
-				if (evidence.length > 0) {
-					const cache = getConversationDiffPathCache(tabID, tab.sessionID);
-					for (const messageID of continueReceipt.messageIDs ?? []) {
-						cache.stageMessageEvidence(messageID, evidence);
-					}
-				}
 				scrollTabToBottomSoon(tabID);
 			} catch (error) {
 				updateTab(tabID, current => ({
@@ -508,13 +488,6 @@ export function useSendMessage({
 				turnID: snapshot.base.turn.id,
 			});
 			requireAcceptedWorkflowSessionCommand(receipt, 'Continue response');
-			const evidence = captureDiffAttachmentPathEvidence([], snapshot.base.turn.continuation);
-			if (evidence.length > 0) {
-				const cache = getConversationDiffPathCache(tabID, tab.sessionID);
-				for (const messageID of receipt.messageIDs ?? []) {
-					cache.stageMessageEvidence(messageID, evidence);
-				}
-			}
 			scrollTabToBottomSoon(tabID);
 		},
 		[scrollTabToBottomSoon, tabsRef]

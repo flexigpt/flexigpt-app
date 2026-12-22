@@ -12,7 +12,6 @@ import type {
 	ParsedInteractiveDiff,
 } from '@/components/markdown/diff/diff_apply_model';
 import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import type { DiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
 import type { ApplyUnifiedDiffDiagnostic } from '@/components/markdown/diff/unified_diff';
 import {
 	buildInteractiveDiffRequest,
@@ -24,12 +23,11 @@ import {
 import {
 	EMPTY_DIFF_PATH_CACHE,
 	inferInteractiveDiffTargets,
+	normalizeDiffAbsolutePath,
 	normalizeDiffTargetPaths,
 	normalizeManualDiffTargetPath,
 	sameDiffPathCacheSnapshot,
-	withManualDiffTarget,
 } from '@/components/markdown/diff/diff_path_cache';
-import { useDiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
 
 const REVIEW_CONCURRENCY = 3;
 const WRITE_CONCURRENCY = 3;
@@ -51,8 +49,8 @@ export interface DiffApplyFileView {
 	file: InteractiveDiffFile;
 	pathInput: string;
 	/**
-	 * An absolute user target or an absolute add-file target grounded by
-	 * supplied directory evidence. Backend validation remains authoritative.
+	 * An absolute user target or an absolute target grounded by literal known
+	 * file or directory evidence. Backend validation remains authoritative.
 	 */
 	targetPath: string;
 	/** Absolute target supplied to the backend for this scope. */
@@ -75,6 +73,7 @@ export interface DiffApplyFileView {
 export interface DiffApplyController {
 	files: DiffApplyFileView[];
 	candidatesPopulated: boolean;
+	setPathCache: (pathCache: DiffPathCacheSnapshot) => void;
 	patchDiagnostics: ApplyUnifiedDiffDiagnostic[];
 	strict: boolean;
 	busy: DiffApplyBusyState | null;
@@ -130,7 +129,7 @@ function emptyFileState(pathInput?: string): FileState {
 }
 
 function absolutePath(value: string | undefined): string {
-	return normalizeDiffTargetPaths([value])[0] ?? '';
+	return normalizeDiffAbsolutePath(value);
 }
 
 function pathIdentity(value: string): string {
@@ -225,7 +224,6 @@ class DiffApplyRuntime {
 	private readonly states = new Map<string, FileState>();
 	private readonly listeners = new Set<() => void>();
 	private readonly manualTargets = new Map<string, string>();
-	private pathSource: DiffPathReviewSource | undefined;
 	private candidatesPopulated = false;
 	private pathCache: DiffPathCacheSnapshot;
 	private suggestions: ReturnType<typeof inferInteractiveDiffTargets>;
@@ -241,7 +239,8 @@ class DiffApplyRuntime {
 	) {
 		this.pathCache = pathCache;
 		this.suggestions = inferInteractiveDiffTargets(parsed.files, pathCache);
-		this.candidatesPopulated = pathCache.populated === true || pathCache.filePaths.length > 0;
+		this.candidatesPopulated =
+			pathCache.populated === true || pathCache.filePaths.length > 0 || pathCache.directoryPaths.length > 0;
 		this.publish();
 	}
 
@@ -270,7 +269,6 @@ class DiffApplyRuntime {
 		return () => {
 			this.listeners.delete(listener);
 			if (this.listeners.size === 0) {
-				this.pathSource = undefined;
 				this.cancel();
 				pruneRuntimeCache();
 			}
@@ -281,21 +279,21 @@ class DiffApplyRuntime {
 		return this.listeners.size === 0 && this.operation === null;
 	}
 
-	public configure(pathCache: DiffPathCacheSnapshot, pathSource?: DiffPathReviewSource): void {
-		this.pathSource = pathSource;
-		// Conversation-owned evidence changes only on review or manual commit.
-		// A render-time empty snapshot must not replace a prepared scope.
-		if (pathSource) {
+	public configure(pathCache: DiffPathCacheSnapshot): void {
+		if (
+			this.pathCache.populated === true &&
+			pathCache.populated !== true &&
+			pathCache.filePaths.length === 0 &&
+			pathCache.directoryPaths.length === 0
+		) {
 			return;
 		}
 		this.replacePathCache(pathCache);
 	}
 
-	public releasePathSource(source?: DiffPathReviewSource): void {
-		if (!source || this.pathSource === source) {
-			this.pathSource = undefined;
-		}
-	}
+	public setPathCache = (pathCache: DiffPathCacheSnapshot): void => {
+		this.replacePathCache(pathCache);
+	};
 
 	private replacePathCache(pathCache: DiffPathCacheSnapshot): void {
 		if (sameDiffPathCacheSnapshot(this.pathCache, pathCache)) {
@@ -304,6 +302,9 @@ class DiffApplyRuntime {
 		const previous = this.suggestions;
 		this.pathCache = pathCache;
 		this.suggestions = inferInteractiveDiffTargets(this.parsed.files, pathCache);
+		this.candidatesPopulated =
+			pathCache.populated === true || pathCache.filePaths.length > 0 || pathCache.directoryPaths.length > 0;
+
 		for (const file of this.parsed.files) {
 			const state = this.states.get(file.id);
 			if (
@@ -315,22 +316,6 @@ class DiffApplyRuntime {
 			}
 		}
 		this.publish();
-	}
-
-	private prepareTargets(): string | undefined {
-		try {
-			if (this.pathSource) {
-				const unresolved = this.parsed.files.filter(file => !this.states.get(file.id)?.pathInput);
-				this.replacePathCache(this.pathSource.prepare(unresolved));
-			}
-			this.candidatesPopulated = true;
-			this.publish();
-			return undefined;
-		} catch (error) {
-			this.candidatesPopulated = false;
-			this.publish();
-			return getErrorMessage(error, 'Candidate paths could not be prepared for this message.');
-		}
 	}
 
 	private state(fileID: string): FileState {
@@ -411,6 +396,7 @@ class DiffApplyRuntime {
 		this.snapshot = {
 			files,
 			candidatesPopulated: this.candidatesPopulated,
+			setPathCache: this.setPathCache,
 			patchDiagnostics: this.parsed.diagnostics,
 			strict: this.strict,
 			busy: this.busy,
@@ -508,7 +494,15 @@ class DiffApplyRuntime {
 			}
 
 			const targetPath = absolutePath(view.effectiveTargetPath);
-			const allowed = normalizeDiffTargetPaths(targetPath ? [targetPath] : view.candidates);
+			const renameCandidates =
+				view.file.kind === 'rename'
+					? (inferInteractiveDiffTargets(
+							[{ id: 'rename-destination', kind: 'add', newPath: view.file.newPath }],
+							this.pathCache
+						).get('rename-destination')?.candidates ?? [])
+					: [];
+			const allowed = normalizeDiffTargetPaths([...(targetPath ? [targetPath] : view.candidates), ...renameCandidates]);
+
 			if (allowed.length === 0) {
 				return createDiffApplyOutcome(
 					phase,
@@ -516,20 +510,12 @@ class DiffApplyRuntime {
 					'No known absolute target matches this change. Select or enter an absolute target.'
 				);
 			}
-			if (view.file.kind === 'rename') {
-				const destination = absolutePath(view.file.newPath);
-				const grounded = inferInteractiveDiffTargets(
-					[{ id: 'rename-destination', kind: 'add', newPath: view.file.newPath }],
-					this.pathCache
-				).get('rename-destination')?.groundedTargetPath;
-				if (!destination || !grounded || pathIdentity(destination) !== pathIdentity(grounded)) {
-					return createDiffApplyOutcome(
-						phase,
-						'needs-info',
-						'A rename needs a known absolute destination in its patch header.'
-					);
-				}
-			}
+
+			/*
+			 * The frontend only sends a path-constrained request. The backend
+			 * remains authoritative for path validation, rename semantics,
+			 * patch applicability, and every resulting status.
+			 */
 			const output = await backendAPI.applyUnifiedDiff({
 				diffText: buildInteractiveDiffRequest(view.file, hunkIDs),
 				dryRun: phase === 'dry-run',
@@ -539,27 +525,13 @@ class DiffApplyRuntime {
 			});
 
 			const outcome = interpretScopedApplyResult(output, phase);
-			const resolved = absolutePath(outcome.resolvedTargetPath || targetPath);
-			if (
-				(output.files?.length ?? output.summary.files) !== 1 ||
-				(resolved && !allowed.some(path => pathIdentity(path) === pathIdentity(resolved)))
-			) {
-				return createDiffApplyOutcome(
-					phase,
-					'blocked',
-					'The backend returned a target outside this constrained file request.',
-					outcome.diagnostics
-				);
-			}
-			if (!resolved && (outcome.status === 'ready' || isDiffApplyOutcomeComplete(outcome.status))) {
-				return createDiffApplyOutcome(
-					phase,
-					'needs-info',
-					'The backend did not identify an allowed absolute target. Select a target and review again.',
-					outcome.diagnostics
-				);
-			}
-			return { ...outcome, resolvedTargetPath: resolved || undefined };
+			const resolved = absolutePath(outcome.resolvedTargetPath);
+			const acceptedResolvedPath =
+				resolved && allowed.some(path => pathIdentity(path) === pathIdentity(resolved))
+					? resolved
+					: targetPath || undefined;
+
+			return { ...outcome, resolvedTargetPath: acceptedResolvedPath };
 		} catch (error) {
 			return createDiffApplyOutcome(
 				phase,
@@ -640,7 +612,6 @@ class DiffApplyRuntime {
 		if (this.operation) {
 			return;
 		}
-		const preparationError = this.prepareTargets();
 		const selected = this.snapshot.files.filter(view => {
 			if (fileID && view.file.id !== fileID) {
 				return false;
@@ -669,9 +640,7 @@ class DiffApplyRuntime {
 					if (!view) {
 						return;
 					}
-					const outcome = preparationError
-						? createDiffApplyOutcome('dry-run', 'needs-info', preparationError)
-						: await this.request(operation, view, 'dry-run');
+					const outcome = await this.request(operation, view, 'dry-run');
 					if (outcome && !operation.cancelled) {
 						this.state(view.file.id).reviewOutcome = outcome;
 						if (outcome.status === 'already-applied') {
@@ -724,11 +693,6 @@ class DiffApplyRuntime {
 		if (this.operation) {
 			return;
 		}
-		const previous = this.view(fileID);
-		if (!previous || previous.file.hunks.length > MAX_INTERACTIVE_HUNK_PROBES) {
-			return;
-		}
-		const preparationError = this.prepareTargets();
 		const view = this.view(fileID);
 		if (!view || view.file.hunks.length > MAX_INTERACTIVE_HUNK_PROBES) {
 			return;
@@ -760,9 +724,7 @@ class DiffApplyRuntime {
 					if (!current) {
 						return;
 					}
-					const outcome = preparationError
-						? createDiffApplyOutcome('dry-run', 'needs-info', preparationError)
-						: await this.request(operation, current, 'dry-run', [hunk.id]);
+					const outcome = await this.request(operation, current, 'dry-run', [hunk.id]);
 					if (!outcome || operation.cancelled) {
 						return;
 					}
@@ -839,25 +801,13 @@ class DiffApplyRuntime {
 			this.publish();
 			return;
 		}
+
 		if (normalized) {
-			try {
-				this.pathSource?.registerManualPath(normalized);
-			} catch (error) {
-				this.states.set(fileID, {
-					...emptyFileState(value),
-					reviewOutcome: createDiffApplyOutcome('dry-run', 'needs-info', getErrorMessage(error, 'Target not saved.')),
-				});
-				this.publish();
-				return;
-			}
 			this.manualTargets.set(fileID, normalized);
 		} else {
 			this.manualTargets.delete(fileID);
 		}
-		this.states.set(fileID, emptyFileState(normalized));
-		if (normalized) {
-			this.replacePathCache(withManualDiffTarget(this.pathCache, normalized));
-		}
+		this.states.set(fileID, emptyFileState(normalized || undefined));
 		this.publish();
 	};
 
@@ -910,7 +860,6 @@ export function disposeDiffApplyControllerCaches(ownerID: string): void {
 	for (const [key, entry] of runtimeCache) {
 		if (entry.ownerID === ownerID) {
 			entry.runtime.cancel();
-			entry.runtime.releasePathSource();
 			runtimeCache.delete(key);
 		}
 	}
@@ -952,11 +901,10 @@ function pruneRuntimeCache(): void {
 export function useDiffApplyController(
 	parsed: ParsedInteractiveDiff,
 	pathCache: DiffPathCacheSnapshot = EMPTY_DIFF_PATH_CACHE,
-	scopeKey?: string
+	scopeKey?: string,
+	ownerID?: string
 ): DiffApplyController {
-	const pathSource = useDiffPathReviewSource();
-	const namespace = pathSource?.scopeKey ?? pathCache.scopeKey ?? '';
-	const runtimeKey = scopeKey ? JSON.stringify([namespace, scopeKey]) : undefined;
+	const runtimeKey = scopeKey || undefined;
 	const runtime = useMemo(() => {
 		if (!runtimeKey) {
 			return new DiffApplyRuntime(parsed, pathCache);
@@ -970,7 +918,7 @@ export function useDiffApplyController(
 		const created = new DiffApplyRuntime(parsed, pathCache);
 		runtimeCache.set(runtimeKey, {
 			runtime: created,
-			ownerID: pathSource?.ownerID,
+			ownerID,
 			sourceBytes: runtimeKey.length * 2 + estimateRuntimeSourceBytes(parsed),
 		});
 		pruneRuntimeCache();
@@ -980,11 +928,8 @@ export function useDiffApplyController(
 	}, [parsed, runtimeKey]);
 
 	useLayoutEffect(() => {
-		runtime.configure(pathCache, pathSource);
-		return () => {
-			runtime.releasePathSource(pathSource);
-		};
-	}, [pathCache, pathSource, runtime]);
+		runtime.configure(pathCache);
+	}, [pathCache, runtime]);
 
 	return useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
 }
