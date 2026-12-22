@@ -380,6 +380,54 @@ describe('review prefix freshness', () => {
 		).toBe(false);
 	});
 
+	it('accepts equivalent freshly projected loaded attachment evidence', () => {
+		const inputs = [
+			{
+				submission: {
+					input: {
+						message: {
+							attachmentReferences: [
+								{
+									file: {
+										originalPath: '/workspace/project/src/file.ts',
+										isDirectory: false,
+									},
+								},
+							],
+						},
+					},
+				},
+			},
+		];
+		const history = [
+			message('user', RoleEnum.User, 'Review this attachment.', { inputs }),
+			message('assistant', RoleEnum.Assistant, PATCH),
+		];
+		const equivalent = [
+			message('user', RoleEnum.User, 'Review this attachment.', { inputs: structuredClone(inputs) }),
+			history[1],
+		];
+		const changed = [
+			message('user', RoleEnum.User, 'Review this attachment.', {
+				inputs: [
+					{
+						submission: {
+							input: {
+								message: {
+									attachmentReferences: [{ file: { originalPath: '/other/src/file.ts', isDirectory: false } }],
+								},
+							},
+						},
+					},
+				],
+			}),
+			history[1],
+		];
+
+		expect(sameDiffPathReviewPrefix(history, equivalent, 'assistant')).toBe(true);
+		expect(sameDiffPathReviewPrefix(history, changed, 'assistant')).toBe(false);
+	});
+
 	it('detects replacement of an attachment collection without reading its contents', () => {
 		const history = [
 			message('user', RoleEnum.User, '', {

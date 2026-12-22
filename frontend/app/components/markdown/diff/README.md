@@ -59,9 +59,14 @@ The frontend must not:
 Only these sources can contribute candidate paths:
 
 - Literal absolute paths in user message text.
-- Durable user attachment references.
+- Durable user attachment references, including references preserved inside a
+  loaded user-input envelope such as `submission.input.message`.
 - Settled Tool-call arguments.
 - Explicit manual absolute targets.
+
+An attachment display handle or label is not a durable path reference. A
+loaded handle without an original-path reference cannot contribute a target.
+The frontend must request a manual absolute target in that case.
 
 The frontend must not inspect these as candidate evidence:
 

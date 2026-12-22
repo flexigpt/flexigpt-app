@@ -39,6 +39,14 @@ const IGNORED_ARGUMENT_KEY_PATTERN =
 const PATTERN_CHARACTERS = /[*?[\]{}|^$]/;
 const DIFF_PAYLOAD_PATTERN =
 	/^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)|^---[ \t].+\r?\n\+\+\+[ \t]/im;
+const DURABLE_ATTACHMENT_REFERENCE_ENVELOPE_KEYS = [
+	'submission',
+	'input',
+	'message',
+	'userInput',
+	'inputMessage',
+	'continuation',
+] as const;
 
 export interface DiffPathEvidenceSource {
 	readonly path: string;
@@ -396,6 +404,54 @@ function appendTextMentions(
 
 type AttachmentPathVisitor = (path: string | undefined | null, isDirectory?: boolean) => void;
 
+function durableAttachmentReferenceSource(
+	reference: Record<string, unknown>
+): { path: string; isDirectory: boolean } | undefined {
+	const local = isRecord(reference.file)
+		? reference.file
+		: isRecord(reference.image)
+			? reference.image
+			: isRecord(reference.fileRef)
+				? reference.fileRef
+				: isRecord(reference.imageRef)
+					? reference.imageRef
+					: undefined;
+
+	if (!local) {
+		return undefined;
+	}
+
+	const path = [local.originalPath, local.origPath, local.path].find(
+		(value): value is string => typeof value === 'string' && value.trim().length > 0
+	);
+	if (!path) {
+		return undefined;
+	}
+
+	return {
+		path,
+		isDirectory: local.isDirectory === true || local.isDir === true,
+	};
+}
+
+function appendDurableAttachmentReference(
+	reference: unknown,
+	append: AttachmentPathVisitor,
+	budget: TraversalBudget
+): void {
+	if (!isRecord(reference)) {
+		return;
+	}
+
+	const source = durableAttachmentReferenceSource(reference);
+	if (!source) {
+		return;
+	}
+
+	budget.characters -= Math.min(source.path.length, MAX_PATH_CHARACTERS);
+	append(source.path, source.isDirectory);
+}
+
 function appendAttachment(attachment: Attachment, append: AttachmentPathVisitor): void {
 	if (attachment.fileRef) {
 		append(attachment.fileRef.origPath || attachment.fileRef.path, attachment.fileRef.isDir);
@@ -438,24 +494,19 @@ function visitAttachmentReferences(
 			if (budget.items-- <= 0 || budget.characters <= 0) {
 				break;
 			}
-			if (!isRecord(reference)) {
-				continue;
-			}
-
-			const local = isRecord(reference.file) ? reference.file : isRecord(reference.image) ? reference.image : undefined;
-			if (!local) {
-				continue;
-			}
-
-			const path =
-				typeof local.originalPath === 'string' ? local.originalPath : typeof local.path === 'string' ? local.path : '';
-			budget.characters -= Math.min(path.length, MAX_PATH_CHARACTERS);
-			append(path, local.isDirectory === true || local.isDir === true);
+			appendDurableAttachmentReference(reference, append, budget);
 		}
 	}
 
-	// Only the supplied reference container is approved. In particular, do
-	// not recurse into content, Tool choices, Tool outputs, or arbitrary data.
+	// A loaded Workflow or BaseSession record can preserve the UserInput in a
+	// small envelope, for example submission.input.message. Traverse only
+	// these approved envelope names. Never recurse into content, Tool choices,
+	// Tool outputs, results, or arbitrary user data.
+	for (const key of DURABLE_ATTACHMENT_REFERENCE_ENVELOPE_KEYS) {
+		if (Object.hasOwn(value, key)) {
+			visitAttachmentReferences(value[key], append, budget, depth + 1);
+		}
+	}
 }
 
 function captureDiffAttachmentPathEvidence(
@@ -705,6 +756,14 @@ function messageEvidenceInput(message: UIConversationMessage): MessageEvidenceIn
 	}
 
 	return { key: finishFingerprint(state) };
+}
+
+/**
+ * This computes only a bounded evidence version. It does not create a path
+ * snapshot or retain a message, attachment, Tool call, or input graph.
+ */
+export function getDiffPathEvidenceFingerprint(message: UIConversationMessage): string {
+	return messageEvidenceInput(message).key;
 }
 
 function collectMessageEvidence(message: UIConversationMessage): DiffPathEvidenceSource[] {

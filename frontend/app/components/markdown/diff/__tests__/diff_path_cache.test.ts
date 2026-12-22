@@ -400,6 +400,82 @@ describe('diff path cache - allowed evidence sources', () => {
 		expect(snapshot.filePaths).toContain('/attachments/known.ts');
 	});
 
+	it('uses fresh source attachments and loaded workflow input references identically', () => {
+		const target = file('attached', 'src/attached.ts');
+		const freshHistory = [
+			message('fresh-user', RoleEnum.User, '', {
+				attachments: [
+					{
+						fileRef: {
+							origPath: '/workspace/project/src/attached.ts',
+							isDir: false,
+						},
+					},
+				],
+			}),
+			message('fresh-review', RoleEnum.Assistant, 'Patch response'),
+		];
+		const loadedHistory = [
+			message('loaded-user', RoleEnum.User, '', {
+				inputs: [
+					{
+						submission: {
+							input: {
+								message: {
+									attachmentReferences: [
+										{
+											file: {
+												origPath: '/workspace/project/src/attached.ts',
+												isDir: false,
+											},
+										},
+									],
+								},
+							},
+						},
+					},
+				],
+			}),
+			message('loaded-review', RoleEnum.Assistant, 'Patch response'),
+		];
+
+		const fresh = new ConversationDiffPathCache('fresh-attachment', 'tab-fresh');
+		const loaded = new ConversationDiffPathCache('loaded-attachment', 'tab-loaded');
+		const freshSnapshot = fresh.prepare(freshHistory, 'fresh-review', [target]);
+		const loadedSnapshot = loaded.prepare(loadedHistory, 'loaded-review', [target]);
+
+		expect(freshSnapshot.filePaths).toContain('/workspace/project/src/attached.ts');
+		expect(loadedSnapshot.filePaths).toContain('/workspace/project/src/attached.ts');
+		expect(candidatePaths(target, freshSnapshot)).toEqual(['/workspace/project/src/attached.ts']);
+		expect(candidatePaths(target, loadedSnapshot)).toEqual(['/workspace/project/src/attached.ts']);
+	});
+
+	it('does not inspect content or Tool fields below an approved input envelope', () => {
+		const history = [
+			message('user', RoleEnum.User, '', {
+				inputs: [
+					{
+						input: {
+							message: {
+								attachmentReferences: [{ file: { originalPath: '/attachments/allowed.ts', isDirectory: false } }],
+							},
+							content: {
+								attachmentReferences: [{ file: { originalPath: '/content/not-evidence.ts', isDirectory: false } }],
+							},
+							uiToolOutputs: {
+								attachmentReferences: [{ file: { originalPath: '/outputs/not-evidence.ts', isDirectory: false } }],
+							},
+						},
+					},
+				],
+			}),
+			message('review', RoleEnum.Assistant, 'Patch response'),
+		];
+		const cache = new ConversationDiffPathCache('approved-envelope', 'tab-approved-envelope');
+
+		expect(cache.prepare(history, 'review').filePaths).toEqual(['/attachments/allowed.ts']);
+	});
+
 	it('does not treat handle labels as source paths', () => {
 		const history = [
 			message('user', RoleEnum.User, '', {

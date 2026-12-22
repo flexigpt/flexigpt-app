@@ -537,7 +537,9 @@ export class DiffApplyRuntime {
 				return createDiffApplyOutcome(
 					phase,
 					'needs-info',
-					'No known absolute target matches this change. Select or enter an absolute target.'
+					this.pathCache.populated
+						? 'No durable absolute path from this conversation matches this change. If an older attachment should provide this target, its stored reference must include the original path. Attachment labels are not filesystem targets.'
+						: 'Review this change to load durable path evidence from earlier user messages, or enter an absolute target.'
 				);
 			}
 

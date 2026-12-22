@@ -1,4 +1,4 @@
-import { areComparableValuesEqual, isRecord } from '@/lib/obj_utils';
+import { isRecord } from '@/lib/obj_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import type { MCPContent } from '@/appsdk/mcps/mcp';
@@ -16,7 +16,7 @@ import type { SessionToolCall, SessionToolResult } from '@/appsdk/sessions/base_
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type { WorkflowActionDescriptor } from '@/appsdk/sessions/workflow';
 import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/ui_tool';
-import { ContentItemKind, RoleEnum, Status } from '@/appsdk/models/inference';
+import { ContentItemKind, OutputKind, RoleEnum, Status } from '@/appsdk/models/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/appsdk/sessions/base';
 import { SessionToolCallState, SessionToolResultKind } from '@/appsdk/sessions/base_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
@@ -46,18 +46,127 @@ interface SessionTurnIndex {
 }
 
 interface ConversationProjectionEvidence {
-	sessionID: string;
-	turnRevision?: number;
-	text?: string;
-	status?: string;
-	modelOperationID?: string;
-	errorCode?: string;
-	errorMessage?: string;
-	attachmentsHydrated?: boolean;
-	projectionInputs?: unknown;
+	fingerprint: string;
 }
 
 const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
+const MAX_PROJECTION_FINGERPRINT_DEPTH = 96;
+const EMPTY_PRESENTATION_OUTPUTS: OutputUnion[] = [];
+
+interface ProjectionFingerprintState {
+	first: number;
+	second: number;
+	length: number;
+}
+
+function appendProjectionFingerprintText(state: ProjectionFingerprintState, value: string): void {
+	state.length += value.length;
+
+	for (let index = 0; index < value.length; index += 1) {
+		const code = value.charCodeAt(index);
+		state.first = Math.imul(state.first ^ code, 0x01000193);
+		state.second = Math.imul(state.second ^ code, 0x85ebca6b);
+	}
+
+	state.first = Math.imul(state.first ^ value.length ^ 0xffff, 0x01000193);
+	state.second = Math.imul(state.second ^ value.length, 0xc2b2ae35);
+}
+
+function appendProjectionFingerprintValue(
+	state: ProjectionFingerprintState,
+	value: unknown,
+	seen: WeakSet<object>,
+	depth = 0
+): void {
+	if (value === null) {
+		appendProjectionFingerprintText(state, 'null');
+		return;
+	}
+
+	if (value === undefined) {
+		appendProjectionFingerprintText(state, 'undefined');
+		return;
+	}
+
+	const type = typeof value;
+	if (type === 'string') {
+		appendProjectionFingerprintText(state, 'string');
+		appendProjectionFingerprintText(state, value as string);
+		return;
+	}
+	if (type !== 'object') {
+		// oxlint-disable-next-line typescript/no-base-to-string
+		appendProjectionFingerprintText(state, `${type}:${String(value)}`);
+		return;
+	}
+
+	const object = value as object;
+	if (depth >= MAX_PROJECTION_FINGERPRINT_DEPTH) {
+		appendProjectionFingerprintText(state, 'depth-limit');
+		return;
+	}
+	if (seen.has(object)) {
+		appendProjectionFingerprintText(state, 'cycle');
+		return;
+	}
+
+	seen.add(object);
+
+	if (Array.isArray(value)) {
+		appendProjectionFingerprintText(state, `array:${value.length}`);
+		for (const item of value) {
+			appendProjectionFingerprintValue(state, item, seen, depth + 1);
+		}
+		seen.delete(object);
+		return;
+	}
+
+	if (value instanceof Date) {
+		appendProjectionFingerprintText(state, `date:${value.getTime()}`);
+		seen.delete(object);
+		return;
+	}
+
+	if (value instanceof Map) {
+		appendProjectionFingerprintText(state, `map:${value.size}`);
+		for (const [key, item] of value) {
+			appendProjectionFingerprintValue(state, key, seen, depth + 1);
+			appendProjectionFingerprintValue(state, item, seen, depth + 1);
+		}
+		seen.delete(object);
+		return;
+	}
+
+	if (value instanceof Set) {
+		appendProjectionFingerprintText(state, `set:${value.size}`);
+		for (const item of value) {
+			appendProjectionFingerprintValue(state, item, seen, depth + 1);
+		}
+		seen.delete(object);
+		return;
+	}
+
+	const record = value as Record<string, unknown>;
+	const keys = Object.keys(record).toSorted();
+	appendProjectionFingerprintText(state, `object:${keys.length}`);
+	for (const key of keys) {
+		appendProjectionFingerprintText(state, key);
+		appendProjectionFingerprintValue(state, record[key], seen, depth + 1);
+	}
+
+	seen.delete(object);
+}
+
+function projectionFingerprint(value: unknown): string {
+	const state: ProjectionFingerprintState = {
+		first: 0x811c9dc5,
+		second: 0x9e3779b9,
+		length: 0,
+	};
+
+	appendProjectionFingerprintValue(state, value, new WeakSet());
+	return `${state.length}:${state.first >>> 0}:${state.second >>> 0}`;
+}
 
 function isTurn(value: unknown): value is Turn {
 	return isRecord(value) && typeof value.id === 'string' && value.id.trim().length > 0;
@@ -256,6 +365,65 @@ function selectedToolResult(call: SessionToolCall): SessionToolResult | undefine
 	}
 
 	return call.results?.find(result => result.id === call.selectedResultID);
+}
+
+function selectedResultPresentationState(calls: readonly SessionToolCall[], index: SessionTurnIndex) {
+	return calls.map(call => {
+		const result = selectedToolResult(call);
+
+		return {
+			callID: call.id,
+			resultID: result?.id,
+			persisted: result ? index.persistedToolResultIDs.has(result.id) : false,
+		};
+	});
+}
+
+function messageProjectionFingerprint(
+	sessionID: string,
+	message: ConversationMessage,
+	indexedOperation: IndexedOperation | undefined,
+	index: SessionTurnIndex
+): string {
+	const operation = indexedOperation?.operation;
+	const operationCalls = operation ? (index.callsByOperationID.get(operation.id) ?? []) : [];
+
+	return projectionFingerprint({
+		sessionID,
+		message,
+		operation,
+		operationCalls,
+		operationTurn: indexedOperation
+			? {
+					id: indexedOperation.turn.id,
+					revision: indexedOperation.turn.revision,
+					state: indexedOperation.turn.state,
+					updatedAt: indexedOperation.turn.updatedAt,
+					outcome: indexedOperation.turn.outcome,
+					apps: indexedOperation.turn.apps,
+				}
+			: undefined,
+		messageResultCalls: (message.toolResults ?? []).map(result => index.callsByID.get(result.callID)?.call),
+		selectedResults: selectedResultPresentationState(operationCalls, index),
+	});
+}
+
+function fallbackProjectionFingerprint(turn: Turn, operation: ModelOperation, index: SessionTurnIndex): string {
+	const calls = index.callsByOperationID.get(operation.id) ?? [];
+
+	return projectionFingerprint({
+		turn: {
+			id: turn.id,
+			revision: turn.revision,
+			state: turn.state,
+			updatedAt: turn.updatedAt,
+			outcome: turn.outcome,
+			apps: turn.apps,
+		},
+		operation,
+		calls,
+		selectedResults: selectedResultPresentationState(calls, index),
+	});
 }
 
 function toolChoiceType(value: string | undefined): ToolStoreChoiceType {
@@ -545,6 +713,47 @@ function protocolOutputs(message: ConversationMessage): OutputUnion[] {
 	return output;
 }
 
+function mediaPresentationOutputs(outputs: OutputUnion[]): OutputUnion[] {
+	const presentation: OutputUnion[] = [];
+
+	for (const output of outputs) {
+		const outputMessage = output.kind === OutputKind.OutputMessage ? output.outputMessage : undefined;
+		if (!outputMessage?.contents) {
+			continue;
+		}
+
+		const mediaContents = outputMessage.contents.filter(
+			content => content.kind === ContentItemKind.Image || content.kind === ContentItemKind.File
+		);
+		if (mediaContents.length === 0) {
+			continue;
+		}
+
+		presentation.push({
+			...output,
+			outputMessage: {
+				...outputMessage,
+				contents: mediaContents,
+			},
+		});
+	}
+
+	return presentation.length > 0 ? presentation : EMPTY_PRESENTATION_OUTPUTS;
+}
+
+function indexedOperationForMessage(
+	message: ConversationMessage,
+	index: SessionTurnIndex
+): IndexedOperation | undefined {
+	if (message.modelOperationID) {
+		const turn = index.turnsByOperationID.get(message.modelOperationID);
+		const operation = turn?.modelOperations?.find(candidate => candidate.id === message.modelOperationID);
+		return operation && turn ? { operation, turn } : undefined;
+	}
+
+	return index.operationsByCurrentMessageID.get(message.id);
+}
+
 /*
  * `injectedContext` is intentionally not copied into UIConversationMessage
  * content. It is backend-authored semantic replay material. ProtocolInputs
@@ -557,13 +766,7 @@ function projectConversationMessage(
 	index: SessionTurnIndex
 ): UIConversationMessage {
 	const outputs = protocolOutputs(message);
-	const indexedOperation = message.modelOperationID
-		? (() => {
-				const turn = index.turnsByOperationID.get(message.modelOperationID);
-				const operation = turn?.modelOperations?.find(candidate => candidate.id === message.modelOperationID);
-				return operation && turn ? { operation, turn } : undefined;
-			})()
-		: index.operationsByCurrentMessageID.get(message.id);
+	const indexedOperation = indexedOperationForMessage(message, index);
 	const operationTurn = indexedOperation?.turn;
 	const operation = indexedOperation?.operation;
 	const operationCalls = operation ? (index.callsByOperationID.get(operation.id) ?? []) : [];
@@ -644,7 +847,7 @@ function projectConversationMessage(
 		inputs: (message.protocolInputs ?? [])
 			.map(raw => decodeWorkflowSessionOpaqueJSON(raw))
 			.filter(value => value !== undefined) as InputUnion[],
-		outputs,
+		outputs: mediaPresentationOutputs(outputs),
 		error: message.error ?? (message.role === SessionMessageRole.Assistant ? operation?.error : undefined),
 		debugDetails: completionDebugDetails,
 		debugDetailsError: completionDebugDetailsError,
@@ -679,6 +882,30 @@ function modelOperationIsLive(operation: ModelOperation): boolean {
 		operation.state === SessionOperationState.Preparing ||
 		operation.state === SessionOperationState.Running
 	);
+}
+
+function presentationFallbackOperations(turn: Turn): ModelOperation[] {
+	const operations = turn.modelOperations ?? [];
+	const live = operations.filter(o => {
+		return modelOperationIsLive(o);
+	});
+	const latest = operations.at(-1);
+
+	if (!latest || live.some(operation => operation.id === latest.id)) {
+		return live;
+	}
+
+	// Durable transcript rows remain the source of historical conversation
+	// output. A synthetic fallback exists only to present live work or the
+	// latest missing terminal result, not every obsolete retry attempt.
+	return [...live, latest];
+}
+
+function canReuseProjectedToolOutputs(
+	left: readonly UIToolOutput[] | undefined,
+	right: readonly UIToolOutput[]
+): boolean {
+	return left?.length === right.length && left.every((output, index) => output === right[index]);
 }
 
 function operationStatus(operation: ModelOperation): Status {
@@ -844,7 +1071,10 @@ function projectTerminalTurnOutcome(
  * Assistant-owned provider results and terminal unconsumed results receive
  * an input-side footer without creating a submitted user message.
  */
-function toolResultPresentationRows(messages: UIConversationMessage[]): UIConversationMessage[] {
+function toolResultPresentationRows(
+	messages: UIConversationMessage[],
+	previousMessagesByID?: ReadonlyMap<string, UIConversationMessage>
+): UIConversationMessage[] {
 	const inputResultIDs = new Set(
 		messages.flatMap(message =>
 			message.role === RoleEnum.User || message.role === RoleEnum.Tool
@@ -872,15 +1102,30 @@ function toolResultPresentationRows(messages: UIConversationMessage[]): UIConver
 			continue;
 		}
 
-		rows.push({
-			id: `session-result-presentation:${message.id}`,
-			createdAt: message.createdAt,
-			role: RoleEnum.Tool,
-			status: Status.Completed,
-			modelOperationID: message.modelOperationID,
-			uiContent: '',
-			uiToolOutputs: outputs,
-		});
+		const id = `session-result-presentation:${message.id}`;
+		const previous = previousMessagesByID?.get(id);
+		const reusable =
+			previous &&
+			previous.role === RoleEnum.Tool &&
+			previous.status === Status.Completed &&
+			previous.createdAt === message.createdAt &&
+			previous.modelOperationID === message.modelOperationID &&
+			previous.uiContent === '' &&
+			canReuseProjectedToolOutputs(previous.uiToolOutputs, outputs);
+
+		rows.push(
+			reusable
+				? previous
+				: {
+						id,
+						createdAt: message.createdAt,
+						role: RoleEnum.Tool,
+						status: Status.Completed,
+						modelOperationID: message.modelOperationID,
+						uiContent: '',
+						uiToolOutputs: outputs,
+					}
+		);
 	}
 
 	return rows;
@@ -901,7 +1146,7 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 	const index = indexTurns(scopedSnapshot);
 	const transcript = safeTurnTranscript(turn);
 	const messages = transcript.map(message => projectConversationMessage(message, scopedSnapshot, index));
-	for (const operation of turn.modelOperations ?? []) {
+	for (const operation of presentationFallbackOperations(turn)) {
 		const outputRecorded = transcript.some(
 			message => message.role === SessionMessageRole.Assistant && message.modelOperationID === operation.id
 		);
@@ -946,38 +1191,12 @@ export function projectSessionSnapshotToConversation(
 	const visibleMessageIDs = new Set(conversationMessages.map(message => message.id));
 	const messages = conversationMessages.map(message => {
 		const previous = previousMessagesByID.get(message.id);
-		const turn = message.modelOperationID
-			? ind.turnsByOperationID.get(message.modelOperationID)
-			: ind.operationsByCurrentMessageID.get(message.id)?.turn;
+		const indexedOperation = indexedOperationForMessage(message, ind);
 		const evidence: ConversationProjectionEvidence = {
-			sessionID: snapshot.session.id,
-			turnRevision: turn?.revision,
-			text: message.text,
-			status: message.status,
-			modelOperationID: message.modelOperationID,
-			errorCode: message.error?.code,
-			errorMessage: message.error?.message,
-			attachmentsHydrated: message.attachmentsHydrated,
-			projectionInputs: {
-				message,
-				operation: message.modelOperationID
-					? turn?.modelOperations?.find(operation => operation.id === message.modelOperationID)
-					: ind.operationsByCurrentMessageID.get(message.id)?.operation,
-				calls: message.modelOperationID ? ind.callsByOperationID.get(message.modelOperationID) : undefined,
-				turnActive: sessionTurnIsActive(turn),
-				apps: turn?.apps,
-				persistedResultIDs: (turn?.toolCalls ?? []).flatMap(call =>
-					(call.results ?? []).map(result => [result.id, ind.persistedToolResultIDs.has(result.id)])
-				),
-				appSessionRevision: turn?.apps?.length ? snapshot.session.revision : undefined,
-			},
+			fingerprint: messageProjectionFingerprint(snapshot.session.id, message, indexedOperation, ind),
 		};
 		const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
-		if (
-			previous &&
-			recorded?.sessionID === evidence.sessionID &&
-			areComparableValuesEqual(recorded.projectionInputs, evidence.projectionInputs)
-		) {
+		if (previous && recorded?.fingerprint === evidence.fingerprint) {
 			return previous;
 		}
 
@@ -991,7 +1210,7 @@ export function projectSessionSnapshotToConversation(
 			continue;
 		}
 
-		for (const operation of turn.modelOperations ?? []) {
+		for (const operation of presentationFallbackOperations(turn)) {
 			if (!visibleMessageIDs.has(operation.current.id)) {
 				continue;
 			}
@@ -1001,8 +1220,19 @@ export function projectSessionSnapshotToConversation(
 			);
 
 			if (!hasPersistedAssistant) {
+				const fallbackID = `session-stream:${turn.id}:${operation.id}`;
+				const fingerprint = fallbackProjectionFingerprint(turn, operation, ind);
+				const previous = previousMessagesByID.get(fallbackID);
+				const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
+
+				if (previous && recorded?.fingerprint === fingerprint) {
+					messages.push(previous);
+					continue;
+				}
+
 				const fallback = projectOperationFallback(turn, operation, snapshot, ind);
 				if (fallback) {
+					CONVERSATION_PROJECTION_EVIDENCE.set(fallback, { fingerprint });
 					messages.push(fallback);
 				}
 			}
@@ -1032,7 +1262,7 @@ export function projectSessionSnapshotToConversation(
 		title: workflowSessionTitle(snapshot.session.title),
 		createdAt: snapshot.session.createdAt,
 		updatedAt: snapshot.session.updatedAt,
-		messages: toolResultPresentationRows(messages),
+		messages: toolResultPresentationRows(messages, previousMessagesByID),
 	};
 
 	if (

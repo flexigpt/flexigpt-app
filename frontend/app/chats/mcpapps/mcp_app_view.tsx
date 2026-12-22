@@ -41,6 +41,7 @@ const DEFAULT_APP_HEIGHT = 480;
 const MIN_APP_HEIGHT = 160;
 const MAX_APP_HEIGHT = 1200;
 const APP_TOOL_RESULT_TIMEOUT_MS = 10 * 60 * 1000;
+const MAX_COMPLETED_APP_TOOL_RESULTS = 1024;
 const MAX_APPROVAL_PREVIEW_LENGTH = 4000;
 const MAX_EXTERNAL_URL_LENGTH = 8192;
 
@@ -489,20 +490,29 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	}, []);
 
 	const settleAppToolResult = useCallback((callID: string, result: MCPAppToolCallResult) => {
-		completedAppToolResultsRef.current.set(callID, result);
 		const pending = pendingAppToolResultsRef.current.get(callID);
-		if (!pending) {
+		if (pending) {
+			pendingAppToolResultsRef.current.delete(callID);
+			window.clearTimeout(pending.timer);
+			pending.resolve(result);
 			return;
 		}
 
-		pendingAppToolResultsRef.current.delete(callID);
-		window.clearTimeout(pending.timer);
-		pending.resolve(result);
+		const completed = completedAppToolResultsRef.current;
+		completed.set(callID, result);
+		while (completed.size > MAX_COMPLETED_APP_TOOL_RESULTS) {
+			const oldest = completed.keys().next().value;
+			if (oldest === undefined) {
+				break;
+			}
+			completed.delete(oldest);
+		}
 	}, []);
 
 	const waitForAppToolResult = useCallback((callID: string): Promise<MCPAppToolCallResult> => {
 		const completed = completedAppToolResultsRef.current.get(callID);
 		if (completed) {
+			completedAppToolResultsRef.current.delete(callID);
 			return Promise.resolve(completed);
 		}
 

@@ -36,6 +36,7 @@ import type {
 	UnifiedSessionSnapshot,
 	WorkflowEntryDescription,
 	WorkflowExecution,
+	WorkflowExecutionPresentation,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/workflow';
@@ -390,44 +391,6 @@ function assistantResponseTimingByMessageID(
 	return byMessageID;
 }
 
-function modelOperationForMessage(
-	snapshot: ChatTabState['sessionSnapshot'],
-	operationID: string | undefined
-): ModelOperation | undefined {
-	if (!operationID) {
-		return undefined;
-	}
-
-	for (const turn of snapshot?.turns ?? []) {
-		const operation = turn.modelOperations?.find(candidate => candidate.id === operationID);
-		if (operation) {
-			return operation;
-		}
-	}
-
-	return undefined;
-}
-
-function workflowNameForOperation(
-	snapshot: UnifiedSessionSnapshot | undefined,
-	operationID: string | undefined
-): string | undefined {
-	if (!snapshot || !operationID) {
-		return undefined;
-	}
-
-	const owningExecution = snapshot.workflow.executions.find(execution =>
-		execution.workItems.some(item => {
-			const turnID = item.input.baseTurn?.reference?.turnID;
-			const turn = snapshot.base.turns.find(candidate => candidate.id === turnID);
-			return turn?.modelOperations?.some(operation => operation.id === operationID) ?? false;
-		})
-	);
-	const executionID = owningExecution?.id ?? snapshot.foregroundExecutionID;
-
-	return snapshot.presentation.executions.find(item => item.executionID === executionID)?.workflow?.workflowName;
-}
-
 function streamingModelSettings(operation: ModelOperation | undefined): string[] {
 	const overrides = operation?.defaults.modelOverrides;
 	if (!overrides) {
@@ -451,21 +414,37 @@ function streamingModelSettings(operation: ModelOperation | undefined): string[]
 	return settings;
 }
 
-interface ConversationMessageRowProps extends Omit<ComponentProps<typeof ChatMessage>, 'onEdit'> {
+interface ConversationMessageRowProps extends Omit<ComponentProps<typeof ChatMessage>, 'onEdit' | 'onInspectWorkflow'> {
 	tabId: string;
 	onEditMessage: (tabId: string, messageID: string) => void;
+	executionID?: string;
+	onInspectExecution?: (tabId: string, executionID: string) => void;
 }
 
 const ConversationMessageRow = memo(function ConversationMessageRow({
 	tabId,
 	onEditMessage,
+	executionID,
+	onInspectExecution,
 	...messageProps
 }: ConversationMessageRowProps) {
 	const messageID = messageProps.message.id;
 	const onEdit = useCallback(() => {
 		onEditMessage(tabId, messageID);
 	}, [messageID, onEditMessage, tabId]);
-	return <ChatMessage {...messageProps} onEdit={onEdit} />;
+	const onInspectWorkflow = useCallback(() => {
+		if (executionID) {
+			onInspectExecution?.(tabId, executionID);
+		}
+	}, [executionID, onInspectExecution, tabId]);
+
+	return (
+		<ChatMessage
+			{...messageProps}
+			onEdit={onEdit}
+			onInspectWorkflow={executionID && onInspectExecution ? onInspectWorkflow : undefined}
+		/>
+	);
 });
 
 interface TimelineRenderItem {
@@ -475,6 +454,62 @@ interface TimelineRenderItem {
 	diffPathCache?: DiffPathCacheSnapshot;
 	diffPathCacheReady: boolean;
 	deferRichRendering: boolean;
+}
+
+interface WorkflowMessageIndex {
+	executionIDByMessageID: Map<string, string>;
+	operationByID: Map<string, ModelOperation>;
+	presentationByExecutionID: Map<string, WorkflowExecutionPresentation>;
+	workflowNameByOperationID: Map<string, string>;
+}
+
+function createWorkflowMessageIndex(
+	workflowSnapshot: UnifiedSessionSnapshot | undefined,
+	sessionSnapshot: ChatTabState['sessionSnapshot'],
+	messages: readonly UIConversationMessage[]
+): WorkflowMessageIndex {
+	const executionIDByMessageID = new Map<string, string>();
+	const operationByID = new Map<string, ModelOperation>();
+	const presentationByExecutionID = new Map<string, WorkflowExecutionPresentation>();
+	const workflowNameByOperationID = new Map<string, string>();
+	const executionIDByTurnID = new Map<string, string>();
+
+	for (const presentation of workflowSnapshot?.presentation.executions ?? []) {
+		presentationByExecutionID.set(presentation.executionID, presentation);
+		for (const workItem of presentation.workItems) {
+			if (workItem.baseTurnID && !executionIDByTurnID.has(workItem.baseTurnID)) {
+				executionIDByTurnID.set(workItem.baseTurnID, presentation.executionID);
+			}
+		}
+	}
+
+	for (const turn of sessionSnapshot?.turns ?? workflowSnapshot?.base.turns ?? []) {
+		const executionID = executionIDByTurnID.get(turn.id);
+		const workflowName = executionID ? presentationByExecutionID.get(executionID)?.workflow?.workflowName : undefined;
+
+		for (const operation of turn.modelOperations ?? []) {
+			operationByID.set(operation.id, operation);
+			if (workflowName) {
+				workflowNameByOperationID.set(operation.id, workflowName);
+			}
+		}
+	}
+
+	if (workflowSnapshot) {
+		for (const message of messages) {
+			const executionID = workflowExecutionIDForMessage(workflowSnapshot, message);
+			if (executionID) {
+				executionIDByMessageID.set(message.id, executionID);
+			}
+		}
+	}
+
+	return {
+		executionIDByMessageID,
+		operationByID,
+		presentationByExecutionID,
+		workflowNameByOperationID,
+	};
 }
 
 function buildTimelineRenderItems(
@@ -871,6 +906,11 @@ function ConversationAreaInner(
 		[activeWorkflowSnapshot?.presentation]
 	);
 
+	const workflowMessageIndex = useMemo(
+		() => createWorkflowMessageIndex(activeWorkflowSnapshot, activeTab?.sessionSnapshot, messages),
+		[activeTab?.sessionSnapshot, activeWorkflowSnapshot, messages]
+	);
+
 	const activeSessionToolActivity = useMemo(
 		() =>
 			activeTab?.sessionSnapshot
@@ -1005,6 +1045,15 @@ function ConversationAreaInner(
 	const [executionCancellationConfirmation, setExecutionCancellationConfirmation] =
 		useState<ExecutionCancellationConfirmation | null>(null);
 	const [executionDetails, setExecutionDetails] = useState<ExecutionCancellationConfirmation | null>(null);
+	const inspectExecutionForTab = useCallback(
+		(tabId: string, executionID: string) => {
+			setExecutionDetails({
+				tabId,
+				executionID,
+			});
+		},
+		[setExecutionDetails]
+	);
 	const [reuseExecutionState, setReuseExecutionState] = useState<HistoricalReuseState | null>(null);
 	const reuseExecution =
 		reuseExecutionState && activeWorkflowSnapshot
@@ -2863,11 +2912,9 @@ function ConversationAreaInner(
 			const executionID =
 				item.kind === 'activity'
 					? item.activity.executionID
-					: activeWorkflowSnapshot
-						? workflowExecutionIDForMessage(activeWorkflowSnapshot, item.message)
-						: undefined;
+					: workflowMessageIndex.executionIDByMessageID.get(item.message.id);
 			const executionPresentation = executionID
-				? activeWorkflowSnapshot?.presentation.executions.find(presentation => presentation.executionID === executionID)
+				? workflowMessageIndex.presentationByExecutionID.get(executionID)
 				: undefined;
 			const resultPublished =
 				executionPresentation?.publications?.some(
@@ -2919,7 +2966,7 @@ function ConversationAreaInner(
 						onInspectExecution={
 							executionID
 								? () => {
-										setExecutionDetails({ tabId: activeTabId, executionID });
+										inspectExecutionForTab(activeTabId, executionID);
 									}
 								: undefined
 						}
@@ -2982,7 +3029,7 @@ function ConversationAreaInner(
 					: waitingForOperation
 						? { startedAt: submittedAt }
 						: undefined;
-			const operation = modelOperationForMessage(activeTab?.sessionSnapshot, message.modelOperationID);
+			const operation = workflowMessageIndex.operationByID.get(message.modelOperationID ?? '');
 			const modelSettings = streamingModelSettings(operation);
 			const streamingContext: MessageStreamingContext | undefined =
 				isPendingSubmissionMessage && pendingSubmission
@@ -2993,7 +3040,7 @@ function ConversationAreaInner(
 						? { statusLabel: 'Waiting for response' }
 						: rowIsBusy && !composerVisible
 							? {
-									workflowName: workflowNameForOperation(activeWorkflowSnapshot, message.modelOperationID),
+									workflowName: workflowMessageIndex.workflowNameByOperationID.get(message.modelOperationID ?? ''),
 									modelName:
 										message.operationResolution?.model?.used?.displayName ??
 										operation?.preparation.resolution.model?.used?.displayName,
@@ -3015,13 +3062,8 @@ function ConversationAreaInner(
 					responseTiming={responseTiming}
 					streamingContext={streamingContext}
 					workflowActivity={messageWorkflowActivity}
-					onInspectWorkflow={
-						executionID
-							? () => {
-									setExecutionDetails({ tabId: activeTabId, executionID });
-								}
-							: undefined
-					}
+					executionID={executionID}
+					onInspectExecution={inspectExecutionForTab}
 				/>
 			);
 		},
@@ -3029,7 +3071,6 @@ function ConversationAreaInner(
 			activeTabId,
 			activeStreamingIDs,
 			responseTimingByMessageID,
-			activeWorkflowSnapshot,
 			activeEditingMessageId,
 			beginEditMessageAndShowComposer,
 			activeTab,
@@ -3039,12 +3080,13 @@ function ConversationAreaInner(
 			openExecutionResultInMessage,
 			requestStopTurnForTab,
 			toggleResponsePause,
-			setExecutionDetails,
 			runSessionAction,
 			openParticipantContinuation,
 			toggleExecutionPause,
 			setExecutionCancellationConfirmation,
 			setReviewOpen,
+			inspectExecutionForTab,
+			workflowMessageIndex,
 			composerVisible,
 		]
 	);
@@ -3153,7 +3195,7 @@ function ConversationAreaInner(
 							key={`details:${activeTabId}:${activeTab?.sessionID ?? ''}`}
 							executions={activeWorkflowSnapshot?.presentation.executions ?? []}
 							onInspectExecution={executionID => {
-								setExecutionDetails({ tabId: activeTabId, executionID });
+								inspectExecutionForTab(activeTabId, executionID);
 							}}
 						/>
 					</fieldset>

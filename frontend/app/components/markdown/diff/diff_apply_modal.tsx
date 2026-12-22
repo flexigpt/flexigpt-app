@@ -238,7 +238,7 @@ function TargetPathPanel({ view, controller }: { view: DiffApplyFileView; contro
 				{!controller.candidatesPopulated
 					? 'Review once to load candidate paths from conversation history up to this message. A manual target can also be entered.'
 					: candidates.length === 0
-						? 'No known target matches this change. Enter an absolute target, then review again.'
+						? 'No durable absolute target matches this change. A loaded attachment must preserve its original path; its display label is not a filesystem target. Enter an absolute target, then review again.'
 						: 'Only known absolute targets are listed.'}
 			</p>
 			<Dropdown<string>

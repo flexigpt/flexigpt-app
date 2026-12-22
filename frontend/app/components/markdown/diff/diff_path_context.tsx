@@ -6,9 +6,9 @@ import type {
 	DiffPathCacheSnapshot,
 	DiffPathFileLike,
 } from '@/components/markdown/diff/diff_path_cache';
+import { getDiffPathEvidenceFingerprint } from '@/components/markdown/diff/diff_path_cache';
 
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import { RoleEnum, Status } from '@/appsdk/models/inference';
 
 export interface DiffPathReviewSource {
 	readonly scopeKey: string;
@@ -21,15 +21,6 @@ export interface DiffPathReviewSource {
 interface ConversationPathContext {
 	cache: ConversationDiffPathCache;
 	getMessages: () => readonly UIConversationMessage[];
-}
-
-function sameItems(left: readonly unknown[] | undefined, right: readonly unknown[] | undefined): boolean {
-	if (left === right) {
-		return true;
-	}
-	const first = left ?? [];
-	const second = right ?? [];
-	return first.length === second.length && first.every((item, index) => item === second[index]);
 }
 
 // This compares source versions only. It does not extract candidate paths.
@@ -50,31 +41,12 @@ export function sameDiffPathReviewPrefix(
 		if (!left || left.id !== right.id || left.role !== right.role || left.status !== right.status) {
 			return false;
 		}
+
 		if (left === right) {
 			continue;
 		}
-		if (
-			right.role === RoleEnum.User &&
-			(left.uiContent !== right.uiContent ||
-				!sameItems(left.attachments, right.attachments) ||
-				!sameItems(left.attachmentHandles, right.attachmentHandles) ||
-				(left as UIConversationMessage & { inputs?: unknown }).inputs !==
-					(right as UIConversationMessage & { inputs?: unknown }).inputs)
-		) {
-			return false;
-		}
 
-		const first = left.status === Status.InProgress ? [] : (left.uiToolCalls ?? []);
-		const second = right.status === Status.InProgress ? [] : (right.uiToolCalls ?? []);
-		if (
-			first.length !== second.length ||
-			first.some(
-				(call, callIndex) =>
-					call.id !== second[callIndex].id ||
-					call.callID !== second[callIndex].callID ||
-					call.arguments !== second[callIndex].arguments
-			)
-		) {
+		if (getDiffPathEvidenceFingerprint(left) !== getDiffPathEvidenceFingerprint(right)) {
 			return false;
 		}
 	}

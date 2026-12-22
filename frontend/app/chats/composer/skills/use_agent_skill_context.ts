@@ -63,22 +63,21 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 	loading: boolean;
 	error?: string;
 } {
-	const requestJSON = JSON.stringify({
-		agents: selectedAgents(draft),
-		bindings: draft.entry?.bindings ?? [],
-	});
-	const request = useMemo(() => JSON.parse(requestJSON) as { agents: SelectedAgent[] }, [requestJSON]);
+	// This is exlpicit internal changes only in memo deps.
+	// oxlint-disable-next-line react-hooks/exhaustive-deps
+	const requestJSON = useMemo(() => JSON.stringify(selectedAgents(draft)), [draft.entry?.bindings, draft.selection]);
+	const requestAgents = useMemo(() => JSON.parse(requestJSON) as SelectedAgent[], [requestJSON]);
 	const [result, setResult] = useState<AgentSkillResult>();
 
 	useEffect(() => {
-		if (request.agents.length === 0) {
+		if (requestAgents.length === 0) {
 			return;
 		}
 
 		let active = true;
 
 		void Promise.allSettled(
-			request.agents.map(async agent => ({
+			requestAgents.map(async agent => ({
 				agent,
 				resolution: await agentAppAPI.resolveAgent(agent.ref),
 			}))
@@ -147,9 +146,9 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 		return () => {
 			active = false;
 		};
-	}, [request, requestJSON]);
+	}, [requestAgents, requestJSON]);
 
-	if (request.agents.length === 0) {
+	if (requestAgents.length === 0) {
 		return { skills: [], loading: false };
 	}
 	if (result?.key !== requestJSON) {

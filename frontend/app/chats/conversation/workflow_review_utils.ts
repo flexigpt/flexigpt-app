@@ -1,6 +1,6 @@
 import type { SessionSnapshot } from '@/appsdk/sessions/base';
 import type { TurnWait } from '@/appsdk/sessions/base_tool';
-import type { UnifiedSessionSnapshot, WorkflowWait } from '@/appsdk/sessions/workflow';
+import type { UnifiedSessionSnapshot, WorkflowActionDescriptor, WorkflowWait } from '@/appsdk/sessions/workflow';
 import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
 import { SessionWaitKind, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
 import { WorkflowActionOwner, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
@@ -60,24 +60,33 @@ function occurrenceTime(value: string): number {
 	return Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER;
 }
 
-function actionsForWait(args: {
-	workflow: UnifiedSessionSnapshot | undefined;
-	waitID: string;
-	turnID?: string;
-	executionID?: string;
-}) {
+type WaitActionIndex = Map<string, WorkflowActionDescriptor[]>;
+
+function waitActionKey(waitID: string, turnID?: string, executionID?: string): string {
+	return JSON.stringify([waitID, turnID ?? '', executionID ?? '']);
+}
+
+function createWaitActionIndex(workflow: UnifiedSessionSnapshot | undefined): WaitActionIndex {
+	const index: WaitActionIndex = new Map();
 	const actions = [
-		...(args.workflow?.presentation.actions ?? []),
-		...(args.workflow?.presentation.executions.flatMap(execution => execution.actions) ?? []),
+		...(workflow?.presentation.actions ?? []),
+		...(workflow?.presentation.executions.flatMap(execution => execution.actions) ?? []),
 	];
 
-	return actions.filter(
-		action =>
-			action.owner === WorkflowActionOwner.Wait &&
-			action.waitID === args.waitID &&
-			(args.turnID === undefined || action.turnID === args.turnID) &&
-			(args.executionID === undefined || action.executionID === args.executionID)
-	);
+	for (const action of actions) {
+		if (action.owner !== WorkflowActionOwner.Wait || !action.waitID) {
+			continue;
+		}
+
+		const key = waitActionKey(action.waitID, action.turnID, action.executionID);
+		index.set(key, [...(index.get(key) ?? []), action]);
+	}
+
+	return index;
+}
+
+function actionsForWait(args: { index: WaitActionIndex; waitID: string; turnID?: string; executionID?: string }) {
+	return args.index.get(waitActionKey(args.waitID, args.turnID, args.executionID)) ?? [];
 }
 
 export function collectWorkflowSessionReviewItems(
@@ -88,10 +97,12 @@ export function collectWorkflowSessionReviewItems(
 	const linkedWorkflowWaitIDs = new Set(
 		workflow?.presentation.waitRelations.flatMap(relation => (relation.workflowWaitID ? [relation.workflowWaitID] : []))
 	);
+	const presentationsByExecutionID = new Map(
+		workflow?.presentation.executions.map(presentation => [presentation.executionID, presentation])
+	);
+	const actionIndex = createWaitActionIndex(workflow);
 	const presentationForExecution = (executionID: string | undefined) =>
-		executionID
-			? workflow?.presentation.executions.find(presentation => presentation.executionID === executionID)
-			: undefined;
+		executionID ? presentationsByExecutionID.get(executionID) : undefined;
 	const workItemDisplayName = (executionID: string | undefined, workItemID: string | undefined) =>
 		presentationForExecution(executionID)?.workItems.find(workItem => workItem.id === workItemID)?.displayName;
 	const workflowDisplayName = (executionID: string | undefined) =>
@@ -123,7 +134,7 @@ export function collectWorkflowSessionReviewItems(
 				turnID: turn.id,
 				waitID: wait.id,
 				actions: actionsForWait({
-					workflow,
+					index: actionIndex,
 					waitID: wait.id,
 					turnID: turn.id,
 				}),
@@ -161,7 +172,7 @@ export function collectWorkflowSessionReviewItems(
 				executionID: execution.id,
 				waitID: wait.id,
 				actions: actionsForWait({
-					workflow,
+					index: actionIndex,
 					waitID: wait.id,
 					executionID: execution.id,
 				}),
