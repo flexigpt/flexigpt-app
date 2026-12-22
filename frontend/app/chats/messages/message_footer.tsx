@@ -152,7 +152,6 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	onEdit,
 	reasoningContents,
 	isBusy,
-	bodyPresent,
 	streamText,
 	streamThinking,
 	streamingContext,
@@ -180,7 +179,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 		Boolean(detailsContent);
 	const hasContent = !!cardCopyContent;
 	const hasCopyContent = /\S/.test(copyContent);
-	const hasDiffActions = !isUser && !isBusy;
+	const isIdleAssistant = !isUser && !isBusy;
 	const hasUsage = Boolean(
 		usage &&
 		(usage.inputTokensTotal > 0 ||
@@ -227,12 +226,8 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 			: '';
 
 	return (
-		<div className={`max-w-full min-w-0 overflow-x-hidden ${bodyPresent || hasDiffActions ? 'w-full' : 'w-fit'}`}>
-			<div
-				className={`max-w-full min-w-0 items-center gap-2 ${
-					hasDiffActions ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]' : 'flex'
-				}`}
-			>
+		<div className="w-full max-w-full overflow-x-hidden">
+			<div className="grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
 				<div className="relative min-w-0 flex-1">
 					<div
 						className={`app-scrollbar-thin flex min-w-0 items-center gap-3 overflow-x-auto overscroll-contain px-1 py-0 ${
@@ -277,13 +272,13 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					) : null}
 				</div>
 
-				{hasDiffActions ? (
+				{isIdleAssistant ? (
 					<div className="shrink-0 px-1">
 						<MessageDiffActions />
 					</div>
 				) : null}
 
-				<div className={`min-w-0 overflow-x-auto ${hasDiffActions ? '' : 'max-w-[50%] shrink-0'}`}>
+				<div className="max-w-[50%] min-w-0 shrink-0 overflow-x-auto">
 					<div className="flex w-max min-w-full items-center justify-end space-x-6 p-1">
 						{hasContent && !isBusy && (
 							<div className="mb-0.5 ml-1 items-center space-x-2 truncate" title="Disable Markdown">
