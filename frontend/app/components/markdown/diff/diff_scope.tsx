@@ -11,6 +11,7 @@ import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path
 import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
 import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
+import { MessageDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
 
 interface MessageDiffBlock extends MessageDiffBlockSource {
 	parsed: ParsedInteractiveDiff;
@@ -686,9 +687,11 @@ export function MessageDiffScope({
 	}, [store]);
 
 	return (
-		<MessageDiffContext.Provider value={store}>
-			<MessageDiffRuntime store={store} pathCache={pathCache} />
-			{children}
-		</MessageDiffContext.Provider>
+		<MessageDiffPathProvider messageID={messageID}>
+			<MessageDiffContext.Provider value={store}>
+				<MessageDiffRuntime store={store} pathCache={pathCache} />
+				{children}
+			</MessageDiffContext.Provider>
+		</MessageDiffPathProvider>
 	);
 }

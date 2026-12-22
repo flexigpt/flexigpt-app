@@ -9,6 +9,8 @@ import { chatTrace } from '@/lib/chat_trace';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
 
+import { getConversationDiffPathCache } from '@/components/markdown/diff/diff_path_cache';
+
 import type { SessionListItem, SessionSnapshot } from '@/appsdk/sessions/base';
 import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/appsdk/sessions/workflow';
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
@@ -546,6 +548,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					previous.pendingSubmission,
 					projectedConversation.messages
 				);
+				if (acknowledgedMessage && previous.pendingSubmission?.diffPathEvidence?.length) {
+					getConversationDiffPathCache(tabId, baseSnapshot.session.id).stageMessageEvidence(
+						acknowledgedMessage.id,
+						previous.pendingSubmission.diffPathEvidence
+					);
+				}
+
 				const acceptedSubmissionHasNoVisibleUserMessage =
 					Boolean(previous.pendingSubmission && !previous.pendingSubmission.text.trim()) &&
 					(acknowledgedTurnNowVisible || acknowledgedExecutionNowVisible);

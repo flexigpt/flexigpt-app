@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FiChevronRight } from 'react-icons/fi';
 
 import type { DropdownItem } from '@/components/dropdown';
@@ -12,7 +12,7 @@ import {
 	MAX_INTERACTIVE_HUNK_PROBES,
 } from '@/components/markdown/diff/diff_apply_model';
 import { renderDiagnosticsPanel, uniqueDiagnostics } from '@/components/markdown/diff/diff_diagnostic';
-import { getDiffPathForFile } from '@/components/markdown/diff/diff_path_cache';
+import { getDiffPathForFile, normalizeManualDiffTargetPath } from '@/components/markdown/diff/diff_path_cache';
 import { DiffStatusList } from '@/components/markdown/diff/diff_status_list';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -83,6 +83,7 @@ function OutcomeNotice({ label, outcome }: { label: string; outcome?: DiffApplyO
 function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: DiffApplyController }) {
 	const inputPrefix = useId();
 	const autoReviewRequestedRef = useRef(false);
+	const hunkIndexes = useMemo(() => new Map(view.file.hunks.map((hunk, index) => [hunk.id, index])), [view.file.hunks]);
 	const fileComplete = isDiffApplyOutcomeComplete(view.status);
 	const statusFor = (id: string): DiffApplyOutcomeStatus | 'pending' =>
 		view.hunkOutcomes[id]?.status ?? (fileComplete ? view.status : 'pending');
@@ -162,7 +163,7 @@ function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: 
 				label="Hunk status"
 				className="max-h-96"
 				renderItem={hunk => {
-					const index = view.file.hunks.findIndex(candidate => candidate.id === hunk.id);
+					const index = hunkIndexes.get(hunk.id) ?? 0;
 					const outcome = view.hunkOutcomes[hunk.id];
 					const status = statusFor(hunk.id);
 					const justApplied = outcome?.phase === 'apply' && outcome.status === 'applied';
@@ -213,6 +214,76 @@ function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: 
 	);
 }
 
+function TargetPathPanel({ view, controller }: { view: DiffApplyFileView; controller: DiffApplyController }) {
+	const inputID = useId();
+	const [draft, setDraft] = useState(view.pathInput);
+	const busy = controller.busy !== null;
+	const candidates = view.candidates;
+	const dropdownItems = useMemo(
+		() =>
+			Object.fromEntries(candidates.map(candidate => [candidate, { isEnabled: true }])) as Record<string, DropdownItem>,
+		[candidates]
+	);
+	const valid = !draft.trim() || candidates.includes(draft) || Boolean(normalizeManualDiffTargetPath(draft));
+
+	const commit = () => {
+		if (!busy && valid && draft !== view.pathInput) {
+			controller.setTargetPath(view.file.id, draft);
+		}
+	};
+
+	return (
+		<div className="space-y-2">
+			<p className="text-base-content/60 text-xs">
+				{!controller.candidatesPopulated
+					? 'Review once to load candidate paths from conversation history up to this message. A manual target can also be entered.'
+					: candidates.length === 0
+						? 'No known target matches this change. Enter an absolute target, then review again.'
+						: 'Only known absolute targets are listed.'}
+			</p>
+			<Dropdown<string>
+				dropdownItems={dropdownItems}
+				orderedKeys={candidates}
+				selectedKey={candidates.includes(view.pathInput) ? view.pathInput : ''}
+				onChange={candidate => {
+					controller.setTargetPath(view.file.id, candidate);
+				}}
+				title="Target path"
+				placeholderLabel="Select an absolute target"
+				filterDisabled={false}
+				inlineMenu
+				disabled={busy || candidates.length === 0}
+			/>
+			<label htmlFor={inputID} className="block text-xs font-medium">
+				Absolute target override
+			</label>
+			<input
+				id={inputID}
+				className={`input input-sm w-full rounded-lg font-mono text-xs ${valid ? '' : 'input-warning'}`}
+				value={draft}
+				disabled={busy}
+				spellCheck={false}
+				aria-invalid={!valid}
+				onChange={event => {
+					setDraft(event.currentTarget.value);
+				}}
+				onBlur={commit}
+				onKeyDown={event => {
+					if (event.key === 'Enter') {
+						event.preventDefault();
+						commit();
+					}
+				}}
+			/>
+			<p className={valid ? 'text-base-content/60 text-xs' : 'text-warning text-xs'}>
+				{valid
+					? 'Blur or Enter saves the target. A saved target is added to this conversation at this message. Target changes start a new review scope.'
+					: 'An absolute literal path is required. Relative paths, roots, and patterns are not submitted.'}
+			</p>
+		</div>
+	);
+}
+
 function FileCard({
 	view,
 	controller,
@@ -223,7 +294,6 @@ function FileCard({
 	focused: boolean;
 }) {
 	const ref = useRef<HTMLElement | null>(null);
-	const inputID = useId();
 	const busy = controller.busy !== null;
 	const complete = isDiffApplyOutcomeComplete(view.status);
 	const reviewed = Boolean(view.reviewOutcome || view.applyOutcome || Object.keys(view.hunkOutcomes).length > 0);
@@ -233,11 +303,7 @@ function FileCard({
 		view.targetPath ||
 		getDiffPathForFile(view.file) ||
 		'Target path unresolved';
-	const candidates = view.candidates.slice(0, 24);
-	const dropdownItems = Object.fromEntries(candidates.map(candidate => [candidate, { isEnabled: true }])) as Record<
-		string,
-		DropdownItem
-	>;
+	const pendingHunkCount = complete ? 0 : view.file.hunks.filter(hunk => !view.hunkOutcomes[hunk.id]).length;
 	const diagnostics = uniqueDiagnostics([
 		...view.file.diagnostics,
 		...(view.reviewOutcome?.diagnostics ?? []),
@@ -303,52 +369,19 @@ function FileCard({
 			</div>
 
 			<LazyPanel summary="Target path">
-				{() => (
-					<div className="space-y-2">
-						<Dropdown<string>
-							dropdownItems={dropdownItems}
-							orderedKeys={candidates}
-							selectedKey={candidates.includes(view.pathInput) ? view.pathInput : ''}
-							onChange={candidate => {
-								controller.setTargetPath(view.file.id, candidate);
-							}}
-							title={`Target for ${path}`}
-							placeholderLabel="Select an absolute target"
-							filterDisabled={false}
-							inlineMenu
-							disabled={busy}
-						/>
-						<label htmlFor={inputID} className="block text-xs font-medium">
-							Absolute target override
-						</label>
-						<input
-							id={inputID}
-							className="input input-sm w-full rounded-lg font-mono text-xs"
-							value={view.pathInput}
-							disabled={busy}
-							spellCheck={false}
-							onChange={event => {
-								controller.setTargetPath(view.file.id, event.currentTarget.value);
-							}}
-						/>
-						<p className="text-base-content/60 text-xs">
-							A target change starts a new review scope. Relative overrides are never submitted. The backend validates
-							the target and patch.
-						</p>
-					</div>
-				)}
+				{() => <TargetPathPanel key={view.pathInput} view={view} controller={controller} />}
 			</LazyPanel>
 
 			{view.file.hunks.length > 0 ? (
 				<LazyPanel
 					summary={
-						<span className={!view.hunkReviewAttempted && !complete ? 'text-warning' : ''}>
+						<span className={pendingHunkCount > 0 ? 'text-warning' : ''}>
 							Inspect hunks
-							{!view.hunkReviewAttempted && !complete ? ' · review pending' : ''}
+							{pendingHunkCount > 0 ? ` · ${pendingHunkCount} review pending` : ''}
 						</span>
 					}
 				>
-					{() => <HunkPanel view={view} controller={controller} />}
+					{() => <HunkPanel key={view.fingerprint} view={view} controller={controller} />}
 				</LazyPanel>
 			) : null}
 

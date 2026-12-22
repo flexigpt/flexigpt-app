@@ -4,12 +4,16 @@ import { useId, useState } from 'react';
 import type { Status } from '@/components/markdown/diff/diff_apply_model';
 import { isDiffApplyOutcomeComplete } from '@/components/markdown/diff/diff_apply_model';
 
-type Bucket = 'pending' | 'needs-info' | 'blocked' | 'applied';
+type Bucket = 'pending' | 'ready' | 'needs-info' | 'blocked' | 'partial' | 'applied';
+
+const PAGE_SIZE = 24;
 
 const BUCKETS: Array<{ key: Bucket; label: string }> = [
-	{ key: 'pending', label: 'Pending' },
+	{ key: 'pending', label: 'Review pending' },
+	{ key: 'ready', label: 'Ready' },
 	{ key: 'needs-info', label: 'Needs info' },
 	{ key: 'blocked', label: 'Blocked' },
+	{ key: 'partial', label: 'Partial' },
 	{ key: 'applied', label: 'Applied' },
 ];
 
@@ -17,7 +21,7 @@ function bucketFor(status: Status): Bucket {
 	if (isDiffApplyOutcomeComplete(status)) {
 		return 'applied';
 	}
-	if (status === 'blocked' || status === 'needs-info') {
+	if (status === 'blocked' || status === 'needs-info' || status === 'ready' || status === 'partial') {
 		return status;
 	}
 	return 'pending';
@@ -41,6 +45,7 @@ export function DiffStatusList<T>({
 	className?: string;
 }) {
 	const id = useId();
+	const [page, setPage] = useState(0);
 	const [selected, setSelected] = useState<Bucket>(() => {
 		const initial = items.find(item => itemKey(item) === initialItemKey);
 		return initial ? bucketFor(status(initial)) : 'pending';
@@ -54,6 +59,11 @@ export function DiffStatusList<T>({
 	if (!active) {
 		return <p className="text-base-content/60 p-3 text-xs">No changes in this scope.</p>;
 	}
+	const pageCount = Math.max(1, Math.ceil(active.items.length / PAGE_SIZE));
+	const focusedIndex = initialItemKey ? active.items.findIndex(item => itemKey(item) === initialItemKey) : -1;
+	const requestedPage = page === 0 && focusedIndex >= PAGE_SIZE ? Math.floor(focusedIndex / PAGE_SIZE) : page;
+	const currentPage = Math.min(requestedPage, pageCount - 1);
+	const visibleItems = active.items.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
 	return (
 		<div className={`flex min-h-0 flex-col overflow-hidden ${className}`}>
@@ -69,6 +79,7 @@ export function DiffStatusList<T>({
 						tabIndex={active.key === group.key ? 0 : -1}
 						className={`btn btn-xs rounded-lg ${active.key === group.key ? 'btn-neutral' : 'btn-ghost'}`}
 						onClick={() => {
+							setPage(0);
 							setSelected(group.key);
 						}}
 						onKeyDown={event => {
@@ -86,12 +97,15 @@ export function DiffStatusList<T>({
 								return;
 							}
 							event.preventDefault();
+							setPage(0);
 							setSelected(groups[next].key);
 							// oxlint-disable-next-line unicorn/prefer-query-selector
 							document.getElementById(`${id}-tab-${groups[next].key}`)?.focus();
 						}}
 					>
-						{group.label} ({group.items.length})
+						<span className={group.key === 'pending' ? 'text-warning' : ''}>
+							{group.label} ({group.items.length})
+						</span>
 					</button>
 				))}
 			</div>
@@ -102,10 +116,37 @@ export function DiffStatusList<T>({
 				tabIndex={0}
 				className="app-scrollbar-thin min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3"
 			>
-				{active.items.map(item => (
+				{visibleItems.map(item => (
 					<div key={itemKey(item)}>{renderItem(item)}</div>
 				))}
 			</div>
+			{pageCount > 1 ? (
+				<div className="flex shrink-0 items-center justify-between gap-2 border-t p-2 text-xs">
+					<button
+						type="button"
+						className="btn btn-ghost btn-xs"
+						disabled={currentPage === 0}
+						onClick={() => {
+							setPage(currentPage - 1);
+						}}
+					>
+						Previous
+					</button>
+					<output>
+						Page {currentPage + 1} of {pageCount}
+					</output>
+					<button
+						type="button"
+						className="btn btn-ghost btn-xs"
+						disabled={currentPage + 1 >= pageCount}
+						onClick={() => {
+							setPage(currentPage + 1);
+						}}
+					>
+						Next
+					</button>
+				</div>
+			) : null}
 		</div>
 	);
 }

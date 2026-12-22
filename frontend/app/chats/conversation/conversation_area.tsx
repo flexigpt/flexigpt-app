@@ -21,10 +21,13 @@ import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scr
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
+import { disposeDiffApplyControllerCaches } from '@/components/markdown/diff/diff_apply_controller';
 import {
 	disposeConversationDiffPathCaches,
+	EMPTY_DIFF_PATH_CACHE,
 	getConversationDiffPathCache,
 } from '@/components/markdown/diff/diff_path_cache';
+import { ConversationDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 
 import type { ModelOperation, SessionConfiguration, Turn } from '@/appsdk/sessions/base';
@@ -156,9 +159,6 @@ function pendingSubmissionMessage(submission: PendingChatSubmission): UIConversa
 		role: RoleEnum.User,
 		status: Status.InProgress,
 		uiContent: submission.text,
-		...(submission.diffPathAttachments ? { attachments: submission.diffPathAttachments } : {}),
-		...(submission.diffPathInputs ? { inputs: submission.diffPathInputs } : {}),
-		...(submission.diffPathToolOutputs ? { uiToolOutputs: submission.diffPathToolOutputs } : {}),
 	};
 }
 
@@ -530,7 +530,7 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		() => getConversationDiffPathCache(cacheOwnerID, conversationID),
 		[cacheOwnerID, conversationID]
 	);
-	const diffPathCache = useMemo(() => candidateCache.update(messages), [candidateCache, messages]);
+	const diffPathCache = EMPTY_DIFF_PATH_CACHE;
 	const messageItemCount = useMemo(
 		() => items.reduce((count, item) => count + (item.kind === 'message' ? 1 : 0), 0),
 		[items]
@@ -562,33 +562,37 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		[deferRichWork, diffPathCache, items, messages, richReadyCount]
 	);
 
-	return timelineRenderItems.map(timelineRenderItem => (
-		<div
-			key={timelineRenderItem.item.id}
-			data-chat-message-index={timelineRenderItem.item.kind === 'message' ? timelineRenderItem.index : undefined}
-			data-workflow-message-id={
-				timelineRenderItem.item.kind === 'message' ? timelineRenderItem.item.message.id : undefined
-			}
-			tabIndex={timelineRenderItem.item.kind === 'message' ? -1 : undefined}
-			style={
-				timelineRenderItem.item.kind === 'message'
-					? {
-							contentVisibility: 'auto',
-							containIntrinsicSize: 'auto 12rem',
-						}
-					: undefined
-			}
-		>
-			{renderItem(
-				timelineRenderItem.item,
-				timelineRenderItem.index,
-				timelineRenderItem.turnContextMessage,
-				timelineRenderItem.diffPathCache,
-				timelineRenderItem.diffPathCacheReady,
-				timelineRenderItem.deferRichRendering
-			)}
-		</div>
-	));
+	return (
+		<ConversationDiffPathProvider cache={candidateCache} messages={messages}>
+			{timelineRenderItems.map(timelineRenderItem => (
+				<div
+					key={timelineRenderItem.item.id}
+					data-chat-message-index={timelineRenderItem.item.kind === 'message' ? timelineRenderItem.index : undefined}
+					data-workflow-message-id={
+						timelineRenderItem.item.kind === 'message' ? timelineRenderItem.item.message.id : undefined
+					}
+					tabIndex={timelineRenderItem.item.kind === 'message' ? -1 : undefined}
+					style={
+						timelineRenderItem.item.kind === 'message'
+							? {
+									contentVisibility: 'auto',
+									containIntrinsicSize: 'auto 12rem',
+								}
+							: undefined
+					}
+				>
+					{renderItem(
+						timelineRenderItem.item,
+						timelineRenderItem.index,
+						timelineRenderItem.turnContextMessage,
+						timelineRenderItem.diffPathCache,
+						timelineRenderItem.diffPathCacheReady,
+						timelineRenderItem.deferRichRendering
+					)}
+				</div>
+			))}
+		</ConversationDiffPathProvider>
+	);
 });
 
 export interface ConversationAreaHandle {
@@ -2645,6 +2649,7 @@ function ConversationAreaInner(
 		(tabId: string) => {
 			disposeInputRuntime(tabId);
 			disposeScrollRuntime(tabId);
+			disposeDiffApplyControllerCaches(tabId);
 			disposeConversationDiffPathCaches(tabId);
 		},
 		[disposeInputRuntime, disposeScrollRuntime]

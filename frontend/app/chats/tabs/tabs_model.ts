@@ -1,8 +1,8 @@
 import { generateTitle } from '@/lib/title_utils';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { Attachment } from '@/appsdk/contexts/attachment';
-import type { InputUnion } from '@/appsdk/models/inference';
+import type { DiffPathEvidenceSource } from '@/components/markdown/diff/diff_path_cache';
+
 import type { SessionSnapshot } from '@/appsdk/sessions/base';
 import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
@@ -11,7 +11,6 @@ import type {
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
 } from '@/appsdk/sessions/workflow';
-import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
 import { RoleEnum } from '@/appsdk/models/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
@@ -45,9 +44,7 @@ export interface PendingChatSubmission {
 	 * Local path evidence retained until the durable user message is visible.
 	 * These values are presentation-only and do not alter backend input.
 	 */
-	diffPathAttachments?: Attachment[];
-	diffPathInputs?: InputUnion[];
-	diffPathToolOutputs?: UIToolOutput[];
+	diffPathEvidence?: DiffPathEvidenceSource[];
 	messageIDs?: string[];
 	/**
 	 * The user message replaced by an edit-and-resend submission. While this
