@@ -13,9 +13,7 @@ import type {
 	ConversationProjection,
 	ModelOperation,
 	Session,
-	SessionSnapshot,
 	Turn,
-	TurnSnapshot,
 } from '@/appsdk/sessions/base';
 import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 
@@ -111,25 +109,6 @@ function sessionTurnFromWails(value: unknown, operation: string): Turn {
 
 	projectTurnEnvelopeEnums(value, operation);
 	return fromWails<Turn>(value);
-}
-
-export function sessionSnapshotFromWails(value: unknown, operation: string): SessionSnapshot {
-	const snapshot = value as Record<string, unknown>;
-	sessionFromWails(snapshot.session, `${operation}.session`);
-
-	if (Array.isArray(snapshot.turns)) {
-		snapshot.turns.forEach((turn, index) => {
-			sessionTurnFromWails(turn, `${operation}.turns[${index}]`);
-		});
-	}
-
-	return fromWails<SessionSnapshot>(value);
-}
-
-export function sessionTurnSnapshotFromWails(value: unknown, operation: string): TurnSnapshot {
-	const snapshot = value as Record<string, unknown>;
-	sessionTurnFromWails(snapshot.turn, `${operation}.turn`);
-	return fromWails<TurnSnapshot>(value);
 }
 
 export function sessionConversationProjectionFromWails(value: unknown, operation: string): ConversationProjection {

@@ -62,6 +62,7 @@ function hasUnsubmittedComposerDraft(
 		(editorDraft?.mcpContext?.resourceTemplates?.length ?? 0) > 0 ||
 		(editorDraft?.mcpContext?.prompts?.length ?? 0) > 0 ||
 		(editorDraft?.toolOutputs?.length ?? 0) > 0 ||
+		(editorDraft?.appContext?.length ?? 0) > 0 ||
 		(editorDraft?.enabledSkillRefs?.length ?? 0) > 0 ||
 		(editorDraft?.activeSkillRefs?.length ?? 0) > 0 ||
 		editorDraft?.workspaceSelection ||

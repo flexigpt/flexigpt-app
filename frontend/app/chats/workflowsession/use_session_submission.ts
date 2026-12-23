@@ -368,6 +368,7 @@ export function useSendMessage({
 				isEditing: true,
 				sessionConfiguration: draft.configuration,
 				attachmentHandles: draft.message.attachments,
+				appContext: draft.message.appContext,
 				workflowDraft: {
 					selectionExplicit: true,
 					selection: draft.workflow,

@@ -1,18 +1,19 @@
 import { useSyncExternalStore } from 'react';
 
 import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatTrace } from '@/lib/chat_trace';
-import { isRecord } from '@/lib/obj_utils';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
-import type { OutputUnion, ReasoningContent } from '@/appsdk/models/inference';
+import type { ReasoningContent } from '@/appsdk/models/inference';
 import type { ConversationMessage, SessionConfiguration } from '@/appsdk/sessions/base';
 import type { SessionID } from '@/appsdk/sessions/base_core';
 import type {
 	SessionRuntimeEvent,
 	SessionRuntimeExecutionPresentation,
+	SessionRuntimeOperationError,
 	SessionRuntimeReadResult,
 	SessionRuntimeResponsePresentation,
 	SessionRuntimeSnapshot,
+	SessionRuntimeStepOutcomeProjection,
 	SessionRuntimeTimelineItem,
 } from '@/appsdk/sessions/session_runtime';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
@@ -23,7 +24,10 @@ import type {
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationPreferenceSet } from '@/appsdk/sessions/workflow_base';
-import type { WorkflowResponseAppPresentation } from '@/appsdk/sessions/workflow_response';
+import type {
+	WorkflowResponseAppPresentation,
+	WorkflowResponseAppToolResult,
+} from '@/appsdk/sessions/workflow_response';
 import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import { RoleEnum, Status, ToolType } from '@/appsdk/models/inference';
@@ -31,18 +35,18 @@ import { SessionMessageRole, SessionRuntimeEventKind, SessionTurnState } from '@
 import { sessionResponseKey, SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
 import { WorkflowExecutionState } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
-import { deriveUIFieldsFromOutputUnion } from '@/chats/workflowsession/completion_output_projection';
-import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';
 import {
 	projectRuntimeToolCall,
 	projectRuntimeToolResult,
+	runtimeResponseActions,
 	runtimeResponseIsActive,
 	runtimeResponseIsGenerating,
 	runtimeResponseTarget,
 } from '@/chats/workflowsession/runtime_presentation';
 
 const MAX_BUFFERED_EVENTS = 4096;
+const MAX_APP_RESULTS = 128;
 
 export type SessionRuntimeResyncReason =
 	| 'event-stream-changed'
@@ -53,7 +57,14 @@ export type SessionRuntimeResyncReason =
 	| 'event-buffer-overflow'
 	| 'conversation-replaced'
 	| 'listener-failure'
+	| 'listener-detached'
+	| 'listener-reattached'
 	| 'explicit';
+
+export interface SessionRuntimeReadFence {
+	receivedEvents: number;
+	invalidations: number;
+}
 
 export interface SessionRuntimeResponseTiming {
 	startedAt?: string;
@@ -102,6 +113,11 @@ export interface SessionRuntimeView {
 	needsResync?: SessionRuntimeResyncReason;
 }
 
+interface BufferedEvent {
+	event: SessionRuntimeEvent;
+	receivedAt: number;
+}
+
 interface ResponseOperation {
 	key: string;
 	targetKey: string;
@@ -113,8 +129,11 @@ interface ResponseOperation {
 	startedAt: string;
 	finishedAt?: string;
 	completed: boolean;
+	finalized: boolean;
 	provisional: boolean;
 	suppressed: boolean;
+	status?: Status;
+	error?: SessionRuntimeOperationError;
 }
 
 function emptyView(sessionID = ''): SessionRuntimeView {
@@ -155,6 +174,10 @@ function emptyView(sessionID = ''): SessionRuntimeView {
 const EMPTY_VIEW = emptyView();
 const emptySubscribe = (_listener: () => void) => () => {};
 const emptySnapshot = () => EMPTY_VIEW;
+
+function sameValue(left: unknown, right: unknown): boolean {
+	return left === right || JSON.stringify(left) === JSON.stringify(right);
+}
 
 function messageRole(role: SessionMessageRole): RoleEnum {
 	switch (role) {
@@ -198,15 +221,21 @@ function terminalMessage(value: string | undefined): boolean {
 	);
 }
 
-function thinkingContents(text: string | undefined, id: string): ReasoningContent[] | undefined {
-	return text?.trim() ? [{ id: `runtime-thinking:${id}`, role: RoleEnum.Assistant, thinking: [text] }] : undefined;
+function responseMessageStatus(response: SessionRuntimeResponsePresentation): Status {
+	if (response.state === SessionTurnState.Failed) {
+		return Status.Failed;
+	}
+	if (response.state === SessionTurnState.Cancelled) {
+		return Status.Cancelled;
+	}
+	if (response.status !== undefined) {
+		return messageStatus(response.status);
+	}
+	return response.error ? Status.Failed : Status.Completed;
 }
 
-function protocolOutputs(message: ConversationMessage): OutputUnion[] {
-	return (message.protocolOutputs ?? []).flatMap(raw => {
-		const decoded = decodeWorkflowSessionOpaqueJSON(raw);
-		return isRecord(decoded) ? [decoded as unknown as OutputUnion] : [];
-	});
+function thinkingContents(text: string | undefined, id: string): ReasoningContent[] | undefined {
+	return text?.trim() ? [{ id: `runtime-thinking:${id}`, role: RoleEnum.Assistant, thinking: [text] }] : undefined;
 }
 
 function timelineKey(item: SessionRuntimeTimelineItem): string {
@@ -217,14 +246,37 @@ function timelineKey(item: SessionRuntimeTimelineItem): string {
 			: `${item.kind}:${item.tieBreaker}`;
 }
 
+function mergeStepOutcomes(
+	execution: SessionRuntimeExecutionPresentation,
+	outcomes: readonly SessionRuntimeStepOutcomeProjection[]
+): SessionRuntimeExecutionPresentation {
+	const byFrame = new Map<string, SessionRuntimeStepOutcomeProjection>();
+
+	for (const projection of outcomes) {
+		if (projection.executionID === execution.executionID) {
+			byFrame.set(projection.frameID, projection);
+		}
+	}
+	for (const projection of execution.stepOutcomes ?? []) {
+		byFrame.set(projection.frameID, projection);
+	}
+
+	return byFrame.size > 0 ? { ...execution, stepOutcomes: [...byFrame.values()] } : execution;
+}
+
 export class SessionRuntimeStore {
 	private readonly listeners = new Set<() => void>();
-	private readonly bufferedEvents: SessionRuntimeEvent[] = [];
+	private readonly bufferedEvents: BufferedEvent[] = [];
 	private readonly responses = new Map<string, SessionRuntimeResponsePresentation>();
 	private readonly executions = new Map<string, SessionRuntimeExecutionPresentation>();
 	private readonly apps = new Map<string, WorkflowResponseAppPresentation>();
+	private readonly appResults = new Map<string, WorkflowResponseAppToolResult>();
 	private readonly timeline = new Map<string, SessionRuntimeTimelineItem>();
 	private readonly rawMessages = new Map<string, ConversationMessage>();
+	private readonly uiMessages = new Map<string, UIConversationMessage>();
+	private readonly messageIndexes = new Map<string, number>();
+	private readonly executionByMessage = new Map<string, string>();
+	private readonly responseKeyByOperationID = new Map<string, string>();
 	private readonly operations = new Set<ResponseOperation>();
 	private readonly operationByIdentity = new Map<string, ResponseOperation>();
 	private readonly currentOperation = new Map<string, ResponseOperation>();
@@ -234,7 +286,11 @@ export class SessionRuntimeStore {
 
 	private hydrated = false;
 	private destroyed = false;
-	private overflowed = false;
+	private reading = false;
+	private publishDepth = 0;
+	private receivedEvents = 0;
+	private invalidations = 0;
+	private lastOverflowAt = 0;
 	private operationSerial = 0;
 	private readState = SessionRuntimeReadState.Initializing;
 	private eventStreamID = '';
@@ -266,6 +322,9 @@ export class SessionRuntimeStore {
 	}
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
+		if (this.destroyed) {
+			return () => {};
+		}
 		this.listeners.add(listener);
 		return () => {
 			this.listeners.delete(listener);
@@ -273,6 +332,25 @@ export class SessionRuntimeStore {
 	};
 
 	public readonly getSnapshot = (): SessionRuntimeView => this.snapshot;
+
+	public beginRead(): SessionRuntimeReadFence {
+		if (this.destroyed) {
+			throw new Error('The conversation runtime was disposed.');
+		}
+		this.reading = true;
+		return {
+			receivedEvents: this.receivedEvents,
+			invalidations: this.invalidations,
+		};
+	}
+
+	public failRead(): void {
+		if (this.destroyed) {
+			return;
+		}
+		this.reading = false;
+		this.requestResync('invalid-event');
+	}
 
 	public getCommandState(): SessionRuntimeCommandState {
 		return {
@@ -301,25 +379,30 @@ export class SessionRuntimeStore {
 
 	public getResponseForMessage(messageID: string): SessionRuntimeResponsePresentation | undefined {
 		const operation = this.operationByMessage.get(messageID);
-		return operation
-			? this.responses.get(operation.targetKey)
+		if (operation) {
+			return this.responses.get(operation.targetKey);
+		}
+
+		const raw = this.rawMessages.get(messageID);
+		const key = raw?.modelOperationID ? this.responseKeyByOperationID.get(raw.modelOperationID) : undefined;
+		return key
+			? this.responses.get(key)
 			: [...this.responses.values()].find(response => response.messageID === messageID);
 	}
 
 	public getExecutionIDForMessage(messageID: string): string | undefined {
 		return (
+			this.executionByMessage.get(messageID) ??
 			this.operationByMessage.get(messageID)?.executionID ??
 			this.getResponseForMessage(messageID)?.executionID ??
-			this.conversation.messages
-				.find(message => message.id === messageID)
-				?.uiToolOutputs?.find(output => output.sessionApp)?.sessionApp?.executionID
+			this.uiMessages.get(messageID)?.uiToolOutputs?.find(output => output.sessionApp)?.sessionApp?.executionID
 		);
 	}
 
 	public getMessageForResponse(executionID: string, workItemID: string): UIConversationMessage | undefined {
 		const key = this.responseKey(executionID, workItemID);
 		const id = this.currentOperation.get(key)?.messageID ?? this.responses.get(key)?.messageID;
-		return id ? this.conversation.messages.find(message => message.id === id) : undefined;
+		return id ? this.uiMessages.get(id) : undefined;
 	}
 
 	public getStreamSourceForMessage(messageID: string): MessageStreamSource | undefined {
@@ -334,37 +417,62 @@ export class SessionRuntimeStore {
 			!operation.completed &&
 			!operation.suppressed &&
 			response?.state !== SessionTurnState.Paused &&
-			this.readState !== SessionRuntimeReadState.Deleted
+			this.readState !== SessionRuntimeReadState.Deleted &&
+			this.readState !== SessionRuntimeReadState.Unavailable
 		);
 	}
 
-	/** Authoritative narrow feature read, not a receipt-derived update. */
+	/** Replaces feature state from an authoritative narrow read. */
 	public replaceTriggerRegistrations(values: WorkflowTriggerRegistrationPresentation[]): void {
 		if (this.destroyed) {
 			return;
 		}
-		this.triggers = values;
+
+		const current = new Map(this.triggers.map(value => [value.id, value]));
+		this.triggers = values.map(value => {
+			const previous = current.get(value.id);
+			return previous && previous.revision > value.revision ? previous : value;
+		});
 		this.publish();
 	}
 
-	public applyReadResult(read: SessionRuntimeReadResult): void {
-		if (read.snapshot) {
-			this.hydrate(read.snapshot, read.state);
-		} else if (!this.destroyed) {
-			this.readState = read.state;
-			this.publish();
+	public applyReadResult(read: SessionRuntimeReadResult, fence?: SessionRuntimeReadFence): void {
+		if (this.destroyed) {
+			return;
 		}
+
+		this.reading = false;
+		if (read.snapshot) {
+			this.hydrate(read.snapshot, read.state, fence);
+			return;
+		}
+
+		this.hydrated = false;
+		this.readState = read.state;
+		this.needsResync = undefined;
+
+		if (read.state === SessionRuntimeReadState.Deleted) {
+			this.markDeleted(new Date().toISOString());
+		}
+		this.publish();
 	}
 
 	public requestResync(reason: SessionRuntimeResyncReason): void {
-		if (this.destroyed || this.needsResync) {
+		if (this.destroyed || this.readState === SessionRuntimeReadState.Deleted) {
 			return;
 		}
+
+		this.invalidations += 1;
+		if (this.needsResync) {
+			return;
+		}
+
 		this.needsResync = reason;
 		countChatDebugEvent('runtimeSessionResyncRequests');
 		if (reason === 'event-sequence-gap' || reason === 'event-stream-changed') {
 			countChatDebugEvent('runtimeSessionCursorGaps');
 		}
+
 		chatTrace('runtime.resync.required', {
 			sessionID: this.sessionID,
 			reason,
@@ -374,135 +482,189 @@ export class SessionRuntimeStore {
 		this.publish();
 	}
 
-	public hydrate(snapshot: SessionRuntimeSnapshot, readState?: SessionRuntimeReadState): void {
-		if (this.destroyed || snapshot.sessionID !== this.sessionID) {
+	public hydrate(
+		snapshot: SessionRuntimeSnapshot,
+		readState?: SessionRuntimeReadState,
+		readFence?: SessionRuntimeReadFence
+	): void {
+		if (this.destroyed) {
 			return;
+		}
+		if (snapshot.sessionID !== this.sessionID) {
+			throw new Error('The runtime Session read belongs to another conversation.');
 		}
 		if (!snapshot.eventStreamID || !Number.isSafeInteger(snapshot.eventSequence) || snapshot.eventSequence < 0) {
 			throw new Error('The runtime Session read has an invalid event watermark.');
 		}
+		if (this.hydrated && snapshot.eventStreamID === this.eventStreamID && snapshot.eventSequence < this.eventSequence) {
+			throw new Error('The runtime Session read regressed its public event watermark.');
+		}
 
+		const fence = readFence ?? {
+			receivedEvents: this.receivedEvents,
+			invalidations: this.invalidations,
+		};
+		const invalidatedDuringRead = this.invalidations > fence.invalidations ? this.needsResync : undefined;
+		const overflowedDuringRead = this.lastOverflowAt > fence.receivedEvents;
 		const buffered = this.bufferedEvents.splice(0);
 		changeChatDebugGauge('runtimeSessionBufferedEvents', -buffered.length);
-		const overflowed = this.overflowed;
-		this.overflowed = false;
-		this.clearOperations();
-		this.suppressedMessageIDs.clear();
+		this.reading = false;
+		this.publishDepth += 1;
 
-		this.hydrated = true;
-		this.needsResync = undefined;
-		this.eventStreamID = snapshot.eventStreamID;
-		this.eventSequence = snapshot.eventSequence;
-		this.sessionCursor = snapshot.sessionEventSequence;
-		this.workflowCursor = snapshot.workflowEventSequence;
-		this.sessionRevision = snapshot.sessionRevision;
-		this.workflowRevision = snapshot.workflowRevision;
-		this.conversationRevision = undefined;
-		this.conversationEpoch = undefined;
-		this.title = snapshot.title ?? snapshot.conversation.title ?? '';
-		this.selection = snapshot.selection;
-		this.foregroundExecutionID = snapshot.foregroundExecutionID;
-		this.closing = snapshot.closing;
-		this.readState =
-			readState ??
-			(snapshot.closing
-				? SessionRuntimeReadState.Closing
-				: snapshot.ready
-					? SessionRuntimeReadState.Available
-					: SessionRuntimeReadState.Initializing);
-		this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
-		this.composerConfigurationKey = JSON.stringify(this.composerConfiguration);
-		this.composerConfigurationVersion += 1;
-		this.actions = snapshot.presentation.actions;
-		this.triggers = snapshot.triggers ?? [];
-		this.destinationPreferences = snapshot.destinationPreferences ?? [];
+		try {
+			this.clearOperations();
+			this.suppressedMessageIDs.clear();
+			this.hydrated = true;
+			this.needsResync = undefined;
+			this.eventStreamID = snapshot.eventStreamID;
+			this.eventSequence = snapshot.eventSequence;
+			this.sessionCursor = snapshot.sessionEventSequence;
+			this.workflowCursor = snapshot.workflowEventSequence;
+			this.sessionRevision = snapshot.sessionRevision;
+			this.workflowRevision = snapshot.workflowRevision;
+			this.conversationRevision = snapshot.conversationBoundary?.revision;
+			this.conversationEpoch = snapshot.conversationBoundary?.epoch;
+			this.title = snapshot.title ?? snapshot.conversation.title ?? '';
+			this.selection = snapshot.selection;
+			this.foregroundExecutionID = snapshot.foregroundExecutionID;
+			this.closing = snapshot.closing;
+			this.readState =
+				readState ??
+				(snapshot.closing
+					? SessionRuntimeReadState.Closing
+					: snapshot.ready
+						? SessionRuntimeReadState.Available
+						: SessionRuntimeReadState.Initializing);
+			this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
+			this.composerConfigurationKey = JSON.stringify(this.composerConfiguration);
+			this.composerConfigurationVersion += 1;
+			this.actions = snapshot.presentation.actions;
+			this.triggers = snapshot.triggers ?? [];
+			this.destinationPreferences = snapshot.destinationPreferences ?? [];
 
-		this.responses.clear();
-		for (const response of snapshot.presentation.responses) {
-			this.responses.set(this.responseKey(response.executionID, response.workItemID), response);
-		}
-		this.executions.clear();
-		for (const execution of snapshot.presentation.executions) {
-			this.executions.set(execution.executionID, execution);
-		}
-		this.apps.clear();
-		for (const app of snapshot.presentation.apps) {
-			this.apps.set(app.appInstanceID, app);
-		}
-		this.timeline.clear();
-		for (const item of snapshot.presentation.timeline) {
-			this.timeline.set(timelineKey(item), item);
-		}
-		this.rawMessages.clear();
-		for (const message of snapshot.conversation.messages) {
-			this.rawMessages.set(message.id, message);
-		}
-
-		this.conversation = {
-			schemaVersion: snapshot.conversation.schemaVersion,
-			id: snapshot.sessionID,
-			title: this.title,
-			createdAt: snapshot.conversation.createdAt || snapshot.createdAt,
-			updatedAt: snapshot.conversation.updatedAt || snapshot.updatedAt,
-			messages: snapshot.conversation.messages.map(message => this.projectMessage(message)),
-		};
-
-		for (const response of this.responses.values()) {
-			const raw = response.messageID ? this.rawMessages.get(response.messageID) : undefined;
-			const operation = this.createOperation(
-				response.executionID,
-				response.workItemID,
-				raw?.modelOperationID,
-				raw?.createdAt || snapshot.updatedAt,
-				true
-			);
-			operation.source.replace(response.text ?? raw?.text ?? '', response.thinking ?? '');
-			operation.completed =
-				terminalMessage(raw?.status ?? response.status) ||
-				!runtimeResponseIsActive(response) ||
-				response.state === SessionTurnState.Waiting;
-			this.currentOperation.set(operation.targetKey, operation);
-
-			if (response.messageID) {
-				this.bindMessage(operation, response.messageID);
-				this.ensureOperationRow(operation);
-			} else if (!operation.completed) {
-				this.ensureOperationRow(operation);
+			this.responses.clear();
+			this.responseKeyByOperationID.clear();
+			for (const response of snapshot.presentation.responses) {
+				this.responses.set(this.responseKey(response.executionID, response.workItemID), response);
+				this.indexResponseOperations(response);
 			}
-		}
 
-		for (const app of this.apps.values()) {
-			this.upsertAppRow(app);
-		}
-
-		countChatDebugEvent('runtimeSessionHydrations');
-		chatTrace('runtime.hydrated', {
-			sessionID: this.sessionID,
-			eventStreamID: snapshot.eventStreamID,
-			eventSequence: snapshot.eventSequence,
-			messageCount: this.conversation.messages.length,
-			responseCount: this.responses.size,
-			executionCount: this.executions.size,
-			bufferedEventCount: buffered.length,
-		});
-		this.publish();
-
-		if (overflowed) {
-			this.requestResync('event-buffer-overflow');
-			return;
-		}
-		if (buffered.length > 0 && buffered.at(-1)?.eventStreamID !== snapshot.eventStreamID) {
-			for (const event of buffered) {
-				this.buffer(event);
+			this.executions.clear();
+			for (const execution of snapshot.presentation.executions) {
+				this.executions.set(execution.executionID, mergeStepOutcomes(execution, snapshot.stepOutcomes ?? []));
 			}
-			this.requestResync('event-stream-changed');
-			return;
-		}
 
-		for (const event of buffered) {
-			if (event.eventStreamID === snapshot.eventStreamID && event.eventSequence > snapshot.eventSequence) {
-				this.acceptEvent(event);
+			this.apps.clear();
+			this.appResults.clear();
+			for (const app of snapshot.presentation.apps) {
+				this.apps.set(app.appInstanceID, app);
 			}
+
+			this.timeline.clear();
+			for (const item of snapshot.presentation.timeline) {
+				this.timeline.set(timelineKey(item), item);
+			}
+
+			this.rawMessages.clear();
+			for (const message of snapshot.conversation.messages) {
+				this.rawMessages.set(message.id, message);
+			}
+			for (const messageID of this.executionByMessage.keys()) {
+				if (!this.rawMessages.has(messageID)) {
+					this.executionByMessage.delete(messageID);
+				}
+			}
+
+			this.conversation = {
+				schemaVersion: snapshot.conversation.schemaVersion,
+				id: snapshot.sessionID,
+				title: this.title,
+				createdAt: snapshot.conversation.createdAt || snapshot.createdAt,
+				updatedAt: snapshot.conversation.updatedAt || snapshot.updatedAt,
+				messages: [],
+			};
+			this.replaceMessages(snapshot.conversation.messages.map(message => this.projectMessage(message)));
+
+			for (const response of this.responses.values()) {
+				const raw = response.messageID ? this.rawMessages.get(response.messageID) : undefined;
+				const responseID = response.responseID ?? raw?.modelOperationID;
+				const operation = this.createOperation(
+					response.executionID,
+					response.workItemID,
+					responseID,
+					raw?.createdAt || snapshot.updatedAt,
+					responseID === undefined
+				);
+
+				const rawIsFinal = terminalMessage(raw?.status);
+				operation.source.replace(
+					rawIsFinal ? (raw?.text ?? response.text ?? '') : (response.text ?? raw?.text ?? ''),
+					response.thinking ?? ''
+				);
+				operation.completed =
+					rawIsFinal ||
+					terminalMessage(response.status) ||
+					!runtimeResponseIsActive(response) ||
+					response.state === SessionTurnState.Waiting;
+				operation.finalized = rawIsFinal;
+				operation.status = rawIsFinal
+					? messageStatus(raw?.status)
+					: operation.completed
+						? responseMessageStatus(response)
+						: Status.InProgress;
+				operation.error = raw?.error ?? response.error;
+				this.currentOperation.set(operation.targetKey, operation);
+
+				if (response.messageID) {
+					this.bindMessage(operation, response.messageID);
+				}
+				if (response.messageID || !operation.completed || response.text || response.thinking || response.error) {
+					this.ensureOperationRow(operation);
+					this.refreshOperationRow(operation);
+				}
+			}
+
+			for (const app of this.apps.values()) {
+				this.upsertAppRow(app);
+			}
+
+			countChatDebugEvent('runtimeSessionHydrations');
+			chatTrace('runtime.hydrated', {
+				sessionID: this.sessionID,
+				eventStreamID: snapshot.eventStreamID,
+				eventSequence: snapshot.eventSequence,
+				messageCount: this.conversation.messages.length,
+				responseCount: this.responses.size,
+				executionCount: this.executions.size,
+				bufferedEventCount: buffered.length,
+			});
+
+			for (const item of buffered) {
+				if (item.event.eventStreamID !== snapshot.eventStreamID) {
+					// A read started after this observation supersedes the old
+					// stream. A different stream observed during this read needs
+					// one further affected-Session recovery.
+					if (item.receivedAt > fence.receivedEvents) {
+						this.buffer(item);
+						this.requestResync('event-stream-changed');
+					}
+					continue;
+				}
+
+				if (item.event.eventSequence > snapshot.eventSequence) {
+					this.acceptEvent(item);
+				}
+			}
+
+			if (overflowedDuringRead) {
+				this.requestResync('event-buffer-overflow');
+			}
+			if (invalidatedDuringRead) {
+				this.requestResync(invalidatedDuringRead);
+			}
+		} finally {
+			this.publishDepth -= 1;
+			this.publish();
 		}
 	}
 
@@ -510,6 +672,8 @@ export class SessionRuntimeStore {
 		if (this.destroyed || event.sessionID !== this.sessionID) {
 			return;
 		}
+
+		this.receivedEvents += 1;
 		countChatDebugEvent('runtimeSessionEventsReceived');
 		chatTrace(`runtime.event.${event.kind}`, {
 			sessionID: event.sessionID,
@@ -522,32 +686,68 @@ export class SessionRuntimeStore {
 			byteOffset: event.responseDelta?.byteOffset,
 			deltaCharacters: event.responseDelta?.text.length,
 		});
-		this.acceptEvent(event);
+
+		// Session IDs are durable identities. A confirmed deletion must not
+		// wait behind an initial read or be resurrected by an older read.
+		if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
+			this.markDeleted(event.at);
+			this.publish();
+			return;
+		}
+
+		this.acceptEvent({ event, receivedAt: this.receivedEvents });
 	}
 
 	public dispose(): void {
 		if (this.destroyed) {
 			return;
 		}
+
 		this.destroyed = true;
+		this.hydrated = false;
+		this.readState = SessionRuntimeReadState.Unavailable;
+		this.needsResync = undefined;
 		this.clearOperations();
 		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 		this.bufferedEvents.length = 0;
+		this.publish();
 		this.listeners.clear();
 		changeChatDebugGauge('runtimeSessionStores', -1);
 	}
 
-	private acceptEvent(event: SessionRuntimeEvent): void {
-		if (!this.hydrated || this.needsResync) {
-			this.buffer(event);
+	private responseKey(executionID: string, workItemID: string): string {
+		return sessionResponseKey(this.sessionID, executionID, workItemID);
+	}
+
+	private identityKey(targetKey: string, responseID: string): string {
+		return JSON.stringify([targetKey, responseID]);
+	}
+
+	private indexResponseOperations(response: SessionRuntimeResponsePresentation): void {
+		const key = this.responseKey(response.executionID, response.workItemID);
+		if (response.responseID) {
+			this.responseKeyByOperationID.set(response.responseID, key);
+		}
+		for (const call of response.toolCalls ?? []) {
+			this.responseKeyByOperationID.set(call.originOperationID, key);
+		}
+	}
+
+	private acceptEvent(item: BufferedEvent): void {
+		const event = item.event;
+		if (this.readState === SessionRuntimeReadState.Deleted) {
 			return;
 		}
 		if (!event.eventStreamID || !Number.isSafeInteger(event.eventSequence) || event.eventSequence <= 0) {
 			this.requestResync('invalid-event');
 			return;
 		}
+		if (!this.hydrated || this.reading || this.needsResync) {
+			this.buffer(item);
+			return;
+		}
 		if (event.eventStreamID !== this.eventStreamID) {
-			this.buffer(event);
+			this.buffer(item);
 			this.requestResync('event-stream-changed');
 			return;
 		}
@@ -556,7 +756,7 @@ export class SessionRuntimeStore {
 			return;
 		}
 		if (event.eventSequence !== this.eventSequence + 1) {
-			this.buffer(event);
+			this.buffer(item);
 			this.requestResync('event-sequence-gap');
 			return;
 		}
@@ -570,7 +770,7 @@ export class SessionRuntimeStore {
 			return;
 		}
 		if (!this.applyConversationEpoch(event)) {
-			this.buffer(event);
+			this.buffer(item);
 			this.requestResync('conversation-replaced');
 			return;
 		}
@@ -579,43 +779,46 @@ export class SessionRuntimeStore {
 
 		if (event.execution) {
 			const previous = this.executions.get(event.execution.executionID);
-			// Equal state cursors do not make a distinct event kind redundant.
-			if (!previous || event.execution.revision >= previous.revision) {
+			if (previous && event.execution.revision < previous.revision) {
+				countChatDebugEvent('runtimeExecutionStateRegressions');
+			} else if (!sameValue(previous, event.execution)) {
 				this.executions.set(event.execution.executionID, event.execution);
 				changed = true;
 				countChatDebugEvent('runtimeExecutionUpdates');
 			}
 		}
+
 		if (event.activity) {
-			const item: SessionRuntimeTimelineItem = {
+			const timelineItem: SessionRuntimeTimelineItem = {
 				kind: 'activity',
 				occurredAtUnixMilli: Date.parse(event.activity.createdAt) || 0,
 				tieBreaker: event.activity.id,
 				activity: event.activity,
 			};
-			this.timeline.set(timelineKey(item), item);
-			changed = true;
-		}
-		if (event.response) {
-			changed = this.applyResponse(event.response, event.at) || changed;
-		}
-		if (event.message && !this.suppressedMessageIDs.has(event.message.id)) {
-			this.upsertConversationMessage(event.message);
-			changed = true;
-		}
-		for (const app of event.apps ?? []) {
-			this.apps.set(app.appInstanceID, app);
-			this.upsertAppRow(app);
+			this.timeline.set(timelineKey(timelineItem), timelineItem);
 			changed = true;
 		}
 
-		if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
-			this.readState = SessionRuntimeReadState.Deleted;
-			for (const operation of this.operations) {
-				if (!operation.completed) {
-					this.finishOperation(operation, event.at);
-				}
+		if (event.response) {
+			changed = this.applyResponse(event.response, event.at) || changed;
+		}
+
+		if (event.message && !this.suppressedMessageIDs.has(event.message.id)) {
+			this.upsertConversationMessage(event.message, event.executionID);
+			changed = true;
+		}
+
+		for (const app of event.apps ?? []) {
+			if (!sameValue(this.apps.get(app.appInstanceID), app)) {
+				this.apps.set(app.appInstanceID, app);
+				this.upsertAppRow(app);
+				changed = true;
 			}
+		}
+
+		if (event.appToolResult) {
+			this.upsertAppToolResult(event.appToolResult);
+			changed = true;
 		}
 
 		if (
@@ -631,17 +834,12 @@ export class SessionRuntimeStore {
 
 		if (event.kind === SessionRuntimeEventKind.ResponseCompleted) {
 			this.applyCompletion(event);
+			changed = true;
 		}
 
-		this.publish();
-	}
-
-	private responseKey(executionID: string, workItemID: string): string {
-		return sessionResponseKey(this.sessionID, executionID, workItemID);
-	}
-
-	private identityKey(targetKey: string, responseID: string): string {
-		return JSON.stringify([targetKey, responseID]);
+		if (changed || event.kind === SessionRuntimeEventKind.RecoveryApplied) {
+			this.publish();
+		}
 	}
 
 	private createOperation(
@@ -661,13 +859,16 @@ export class SessionRuntimeStore {
 			source: new ResponseStreamSource(),
 			startedAt: at,
 			completed: false,
+			finalized: false,
 			provisional,
 			suppressed: false,
 		};
 		this.operations.add(operation);
 		changeChatDebugGauge('runtimeSessionStreamSources', 1);
+
 		if (responseID) {
 			this.operationByIdentity.set(this.identityKey(targetKey, responseID), operation);
+			this.responseKeyByOperationID.set(responseID, targetKey);
 		}
 		return operation;
 	}
@@ -688,6 +889,24 @@ export class SessionRuntimeStore {
 				return existing;
 			}
 
+			const raw = [...this.rawMessages.values()].find(message => message.modelOperationID === event.responseID);
+			if (raw && terminalMessage(raw.status)) {
+				const historical = this.createOperation(
+					event.executionID,
+					event.workItemID,
+					event.responseID,
+					raw.createdAt,
+					false
+				);
+				historical.source.replace(raw.text ?? '');
+				historical.completed = true;
+				historical.finalized = true;
+				historical.status = messageStatus(raw.status);
+				historical.error = raw.error;
+				this.bindMessage(historical, raw.id);
+				return historical;
+			}
+
 			const streamText =
 				event.kind === SessionRuntimeEventKind.ResponseThinkingDelta
 					? current?.source.getThinking()
@@ -700,22 +919,22 @@ export class SessionRuntimeStore {
 			const completionMatches =
 				!event.responseCompleted?.messageID ||
 				!current?.messageID ||
+				current.messageID.startsWith('runtime-response:') ||
 				event.responseCompleted.messageID === current.messageID;
-			const representedCompletion =
-				current?.completed === true &&
-				event.responseSequence !== undefined &&
-				event.responseSequence <= (response?.responseSequence ?? 0);
+			const represented =
+				event.responseSequence !== undefined && event.responseSequence <= (response?.responseSequence ?? 0);
 
 			if (
 				current?.provisional &&
 				!current.responseID &&
-				(!current.completed || representedCompletion) &&
+				(!current.completed || (represented && current.messageID !== undefined)) &&
 				prefixMatches &&
 				completionMatches
 			) {
 				current.responseID = event.responseID;
 				current.provisional = false;
 				this.operationByIdentity.set(this.identityKey(key, event.responseID), current);
+				this.responseKeyByOperationID.set(event.responseID, key);
 				return current;
 			}
 		} else if (current && !current.completed) {
@@ -723,9 +942,12 @@ export class SessionRuntimeStore {
 		}
 
 		const operation = this.createOperation(event.executionID, event.workItemID, event.responseID, event.at, false);
-		if (event.responseSequence === undefined || event.responseSequence >= (response?.responseSequence ?? 0)) {
+		const canBecomeCurrent =
+			event.responseSequence === undefined || event.responseSequence >= (response?.responseSequence ?? 0);
+
+		if (canBecomeCurrent) {
 			if (current && !current.completed) {
-				this.finishOperation(current, event.at);
+				this.finishOperation(current, event.at, Status.Incomplete);
 			}
 			this.currentOperation.set(key, operation);
 		}
@@ -735,85 +957,117 @@ export class SessionRuntimeStore {
 	private bindMessage(operation: ResponseOperation, messageID: string): void {
 		const previousID = operation.messageID;
 		if (previousID && previousID !== messageID) {
+			if (!previousID.startsWith('runtime-response:')) {
+				this.requestResync('invalid-event');
+				return;
+			}
 			this.operationByMessage.delete(previousID);
 			this.responseTiming.delete(previousID);
-			this.conversation = {
-				...this.conversation,
-				messages: this.conversation.messages.filter(message => message.id !== previousID),
-			};
+			this.removeUIMessage(previousID);
 		}
+
 		operation.messageID = messageID;
 		this.operationByMessage.set(messageID, operation);
+		this.executionByMessage.set(messageID, operation.executionID);
 		this.responseTiming.set(messageID, {
 			startedAt: operation.startedAt,
 			finishedAt: operation.finishedAt,
 		});
 	}
 
-	private actionsForResponse(response: SessionRuntimeResponsePresentation): WorkflowActionDescriptor[] {
-		return [...this.actions, ...(this.executions.get(response.executionID)?.actions ?? [])].filter(
-			action =>
-				(!action.executionID || action.executionID === response.executionID) &&
-				(!action.workItemID || action.workItemID === response.workItemID)
+	private responseActions(response: SessionRuntimeResponsePresentation): WorkflowActionDescriptor[] {
+		// runtimeResponseActions treats execution presentation as the current
+		// authority instead of combining it with stale snapshot descriptors.
+		return runtimeResponseActions(
+			{
+				...this.snapshot,
+				actions: this.actions,
+				executions: [...this.executions.values()],
+			},
+			response
 		);
 	}
 
 	private ensureOperationRow(operation: ResponseOperation): boolean {
-		if (operation.suppressed) {
-			return false;
-		}
-		if (operation.messageID && this.conversation.messages.some(message => message.id === operation.messageID)) {
+		if (operation.suppressed || (operation.messageID && this.uiMessages.has(operation.messageID))) {
 			return false;
 		}
 
 		const id = operation.messageID ?? `runtime-response:${operation.key}`;
 		this.bindMessage(operation, id);
 		const response = this.responses.get(operation.targetKey);
+
 		this.upsertUIMessage({
 			id,
 			createdAt: operation.startedAt,
 			role: RoleEnum.Assistant,
-			status: operation.completed ? messageStatus(response?.status) : Status.InProgress,
+			status: operation.status ?? (operation.completed ? Status.Completed : Status.InProgress),
 			modelOperationID: operation.responseID ?? operation.key,
 			uiContent: operation.source.getText(),
 			uiReasoningContents: thinkingContents(operation.source.getThinking(), id),
-			uiToolCalls: response?.toolCalls?.map(call =>
-				projectRuntimeToolCall(call, runtimeResponseTarget(this.sessionID, response), this.actionsForResponse(response))
-			),
-			error: response?.error,
+			uiToolCalls: response ? this.projectCallsForOperation(response, operation.responseID, true) : undefined,
+			error: operation.error,
 		});
 		return true;
 	}
 
-	private finishOperation(operation: ResponseOperation, at: string): void {
-		operation.completed = true;
-		operation.finishedAt ??= at;
-		if (!operation.messageID || operation.suppressed) {
+	private refreshOperationRow(operation: ResponseOperation): void {
+		const id = operation.messageID;
+		if (!id || operation.suppressed) {
 			return;
 		}
-		const previous = this.conversation.messages.find(message => message.id === operation.messageID);
-		if (previous) {
+
+		const raw = this.rawMessages.get(id);
+		const previous = this.uiMessages.get(id);
+		const response = this.responses.get(operation.targetKey);
+		if (raw) {
+			this.upsertUIMessage(this.projectMessage(raw, previous, response));
+		} else if (previous) {
 			this.upsertUIMessage({
 				...previous,
-				status: Status.Incomplete,
+				status: operation.status ?? previous.status,
+				modelOperationID: operation.responseID ?? previous.modelOperationID,
 				uiContent: operation.source.getText(),
-				uiReasoningContents: thinkingContents(operation.source.getThinking(), previous.id),
-			});
-			this.responseTiming.set(previous.id, {
-				startedAt: operation.startedAt,
-				finishedAt: operation.finishedAt,
+				uiReasoningContents: thinkingContents(operation.source.getThinking(), id),
+				uiToolCalls: response
+					? this.projectCallsForOperation(response, operation.responseID, true)
+					: previous.uiToolCalls,
+				error: operation.error,
 			});
 		}
 	}
 
+	private finishOperation(
+		operation: ResponseOperation,
+		at: string,
+		status: Status,
+		error?: SessionRuntimeOperationError
+	): void {
+		operation.completed = true;
+		operation.status = status;
+		operation.error = error ?? operation.error;
+		operation.finishedAt ??= at;
+
+		if (operation.messageID) {
+			this.responseTiming.set(operation.messageID, {
+				startedAt: operation.startedAt,
+				finishedAt: operation.finishedAt,
+			});
+		}
+		this.refreshOperationRow(operation);
+	}
+
 	private applyDelta(event: SessionRuntimeEvent): boolean {
 		const delta = event.responseDelta;
-		if (!delta || !Number.isSafeInteger(delta.byteOffset) || delta.byteOffset < 0) {
+		if (
+			!delta ||
+			typeof delta.text !== 'string' ||
+			!Number.isSafeInteger(delta.byteOffset) ||
+			delta.byteOffset < 0 ||
+			!event.executionID ||
+			!event.workItemID
+		) {
 			this.requestResync('invalid-response-delta');
-			return false;
-		}
-		if (!event.executionID || !event.workItemID) {
-			this.requestResync('invalid-event');
 			return false;
 		}
 
@@ -858,20 +1112,22 @@ export class SessionRuntimeStore {
 
 	private applyCompletion(event: SessionRuntimeEvent): void {
 		const completed = event.responseCompleted;
-		const operation = this.operationForEvent(event);
-		if (!completed || !operation) {
+		if (!completed || typeof completed.text !== 'string') {
 			this.requestResync('invalid-event');
+			return;
+		}
+
+		const operation = this.operationForEvent(event);
+		if (!operation) {
 			return;
 		}
 		if (operation.suppressed || (completed.messageID && this.suppressedMessageIDs.has(completed.messageID))) {
 			return;
 		}
 
-		const previous = operation.messageID
-			? this.conversation.messages.find(message => message.id === operation.messageID)
-			: undefined;
+		const previous = operation.messageID ? this.uiMessages.get(operation.messageID) : undefined;
 		const id = completed.messageID ?? operation.messageID ?? `runtime-response:${operation.key}`;
-		const durable = this.conversation.messages.find(message => message.id === id);
+		const durable = this.uiMessages.get(id);
 		const status = completed.messageStatus
 			? messageStatus(completed.messageStatus)
 			: completed.error
@@ -882,6 +1138,9 @@ export class SessionRuntimeStore {
 
 		operation.source.replace(completed.text, completed.thinking ?? '');
 		operation.completed = true;
+		operation.finalized = true;
+		operation.status = status;
+		operation.error = completed.error;
 		operation.finishedAt = event.at;
 		this.bindMessage(operation, id);
 
@@ -897,18 +1156,7 @@ export class SessionRuntimeStore {
 		};
 		this.rawMessages.set(id, raw);
 		this.putMessageTimeline(raw);
-		this.upsertUIMessage({
-			...(previous ?? durable),
-			id,
-			createdAt: raw.createdAt,
-			role: RoleEnum.Assistant,
-			status,
-			modelOperationID: operation.responseID ?? durable?.modelOperationID ?? operation.key,
-			uiContent: completed.text,
-			// Completion replaces both streams, including an explicitly empty stream.
-			uiReasoningContents: thinkingContents(completed.thinking, id),
-			error: completed.error,
-		});
+		this.upsertUIMessage(this.projectMessage(raw, previous ?? durable));
 		countChatDebugEvent('runtimeResponseCompleted');
 	}
 
@@ -919,58 +1167,78 @@ export class SessionRuntimeStore {
 			countChatDebugEvent('runtimeResponseStateRegressions');
 			return false;
 		}
+		if (sameValue(previous, response)) {
+			countChatDebugEvent('runtimeResponseCursorDuplicates');
+			return false;
+		}
 
 		this.responses.set(key, response);
+		this.indexResponseOperations(response);
 		countChatDebugEvent('runtimeResponseStateUpdates');
 
 		let operation = response.messageID ? this.operationByMessage.get(response.messageID) : undefined;
-		operation ??= this.currentOperation.get(key);
+		const current = this.currentOperation.get(key);
+		operation ??= current;
 
-		if (!operation && (response.messageID || runtimeResponseIsGenerating(response))) {
-			operation = this.createOperation(response.executionID, response.workItemID, undefined, at, true);
-			operation.source.replace(response.text ?? '', response.thinking ?? '');
+		if (
+			operation &&
+			response.messageID &&
+			operation.messageID &&
+			operation.messageID !== response.messageID &&
+			!operation.messageID.startsWith('runtime-response:')
+		) {
+			operation = undefined;
+		}
+		if (operation && response.responseID && operation.responseID && operation.responseID !== response.responseID) {
+			operation = undefined;
+		}
+
+		if (!operation && (response.messageID || runtimeResponseIsGenerating(response) || response.error)) {
+			const raw = response.messageID ? this.rawMessages.get(response.messageID) : undefined;
+			const responseID = response.responseID ?? raw?.modelOperationID;
+			operation = this.createOperation(
+				response.executionID,
+				response.workItemID,
+				responseID,
+				raw?.createdAt || at,
+				responseID === undefined
+			);
+			operation.source.replace(response.text ?? raw?.text ?? '', response.thinking ?? '');
+
+			if (current && !current.completed) {
+				this.finishOperation(current, at, Status.Incomplete);
+			}
 			this.currentOperation.set(key, operation);
 		}
 
-		if (operation) {
-			if (response.messageID && (!operation.messageID || operation.messageID.startsWith('runtime-response:'))) {
-				this.bindMessage(operation, response.messageID);
-			}
-			if (!runtimeResponseIsGenerating(response)) {
-				if (response.text !== undefined) {
-					operation.source.replace(response.text, response.thinking ?? '');
-				}
-				if (!runtimeResponseIsActive(response) || response.state === SessionTurnState.Waiting) {
-					operation.completed = true;
-				}
-			}
-			this.ensureOperationRow(operation);
+		if (!operation) {
+			return true;
+		}
 
-			const id = operation.messageID;
-			const raw = id ? this.rawMessages.get(id) : undefined;
-			const row = id ? this.conversation.messages.find(message => message.id === id) : undefined;
-			if (raw) {
-				this.upsertUIMessage(this.projectMessage(raw, row, response));
-			} else if (row) {
-				this.upsertUIMessage({
-					...row,
-					...(runtimeResponseIsGenerating(response)
-						? {}
-						: {
-								uiContent: operation.source.getText(),
-								uiReasoningContents: thinkingContents(operation.source.getThinking(), row.id),
-							}),
-					uiToolCalls: response.toolCalls?.map(call =>
-						projectRuntimeToolCall(
-							call,
-							runtimeResponseTarget(this.sessionID, response),
-							this.actionsForResponse(response)
-						)
-					),
-					error: response.error,
-				});
+		if (response.messageID && operation.messageID !== response.messageID) {
+			this.bindMessage(operation, response.messageID);
+		}
+
+		if (!operation.finalized && !runtimeResponseIsGenerating(response)) {
+			if (response.text !== undefined) {
+				// A paused state read can trail deltas already applied locally.
+				if (
+					response.state !== SessionTurnState.Paused ||
+					new TextEncoder().encode(response.text).length >= new TextEncoder().encode(operation.source.getText()).length
+				) {
+					operation.source.replace(response.text, response.thinking ?? operation.source.getThinking());
+				}
+			} else if (response.thinking !== undefined) {
+				operation.source.replace(operation.source.getText(), response.thinking);
+			}
+
+			if (!runtimeResponseIsActive(response) || response.state === SessionTurnState.Waiting) {
+				this.finishOperation(operation, at, responseMessageStatus(response), response.error);
 			}
 		}
+
+		this.ensureOperationRow(operation);
+		this.refreshOperationRow(operation);
 		return true;
 	}
 
@@ -991,25 +1259,26 @@ export class SessionRuntimeStore {
 		}
 
 		const index = this.conversation.messages.findIndex(message => message.id === replacementID);
-		if (index >= 0) {
-			const removed = this.conversation.messages.slice(index);
-			for (const message of removed) {
-				this.suppressedMessageIDs.add(message.id);
-				this.rawMessages.delete(message.id);
-				this.timeline.delete(`message:${message.id}`);
-				const operation = this.operationByMessage.get(message.id);
-				if (operation) {
-					operation.suppressed = true;
-					operation.completed = true;
-				}
-				this.operationByMessage.delete(message.id);
-				this.responseTiming.delete(message.id);
-			}
-			this.conversation = {
-				...this.conversation,
-				messages: this.conversation.messages.slice(0, index),
-			};
+		if (index < 0) {
+			return this.conversationEpoch === undefined;
 		}
+
+		const removed = this.conversation.messages.slice(index);
+		for (const message of removed) {
+			this.suppressedMessageIDs.add(message.id);
+			this.rawMessages.delete(message.id);
+			this.timeline.delete(`message:${message.id}`);
+			this.executionByMessage.delete(message.id);
+
+			const operation = this.operationByMessage.get(message.id);
+			if (operation) {
+				operation.suppressed = true;
+				operation.completed = true;
+			}
+			this.operationByMessage.delete(message.id);
+			this.responseTiming.delete(message.id);
+		}
+		this.replaceMessages(this.conversation.messages.slice(0, index));
 		return true;
 	}
 
@@ -1024,6 +1293,7 @@ export class SessionRuntimeStore {
 				this.conversation = { ...this.conversation, title: this.title };
 				changed = true;
 			}
+
 			if (state.composerConfiguration) {
 				const key = JSON.stringify(state.composerConfiguration.configuration);
 				if (key !== this.composerConfigurationKey) {
@@ -1037,20 +1307,23 @@ export class SessionRuntimeStore {
 		}
 
 		if (state.workflowRevision >= this.workflowRevision) {
-			this.workflowRevision = state.workflowRevision;
-			changed ||=
-				this.foregroundExecutionID !== state.foregroundExecutionID ||
-				this.selection?.generation !== state.selection?.generation ||
-				this.selection?.updatedAt !== state.selection?.updatedAt ||
-				this.closing?.updatedAt !== state.closing?.updatedAt;
-			this.selection = state.selection;
-			this.foregroundExecutionID = state.foregroundExecutionID;
-			this.closing = state.closing;
-			this.readState = state.closing
+			const nextReadState = state.closing
 				? SessionRuntimeReadState.Closing
 				: state.initialization
 					? SessionRuntimeReadState.Initializing
 					: SessionRuntimeReadState.Available;
+
+			changed =
+				this.foregroundExecutionID !== state.foregroundExecutionID ||
+				!sameValue(this.selection, state.selection) ||
+				!sameValue(this.closing, state.closing) ||
+				this.readState !== nextReadState ||
+				changed;
+			this.workflowRevision = state.workflowRevision;
+			this.selection = state.selection;
+			this.foregroundExecutionID = state.foregroundExecutionID;
+			this.closing = state.closing;
+			this.readState = nextReadState;
 		}
 
 		if (
@@ -1065,15 +1338,30 @@ export class SessionRuntimeStore {
 		return changed;
 	}
 
+	private projectCallsForOperation(
+		response: SessionRuntimeResponsePresentation,
+		operationID: string | undefined,
+		currentFallback: boolean
+	) {
+		const calls = operationID
+			? (response.toolCalls ?? []).filter(call => call.originOperationID === operationID)
+			: currentFallback
+				? (response.toolCalls ?? [])
+				: [];
+
+		return calls.map(call =>
+			projectRuntimeToolCall(call, runtimeResponseTarget(this.sessionID, response), this.responseActions(response))
+		);
+	}
+
 	private projectMessage(
 		message: ConversationMessage,
 		previous?: UIConversationMessage,
-		response = [...this.responses.values()].find(candidate => candidate.messageID === message.id)
+		response = this.getResponseForMessage(message.id)
 	): UIConversationMessage {
-		const outputs = protocolOutputs(message);
-		const derived = outputs.length > 0 ? deriveUIFieldsFromOutputUnion(outputs, new Map()) : { uiContent: '' };
 		const operation = this.operationByMessage.get(message.id);
-		const finalStream = operation?.completed === true;
+		const operationID = operation?.responseID ?? message.modelOperationID;
+		const useStream = operation !== undefined && (operation.completed || response?.state === SessionTurnState.Paused);
 		const toolOutputs = (message.toolResults ?? []).map(result => {
 			const call = response?.toolCalls?.find(candidate => candidate.id === result.callID);
 			return projectRuntimeToolResult(result, call);
@@ -1084,74 +1372,164 @@ export class SessionRuntimeStore {
 			id: message.id,
 			createdAt: message.createdAt,
 			role: messageRole(message.role),
-			status: finalStream
-				? previous?.status === Status.InProgress || previous?.status === undefined
-					? messageStatus(message.status ?? response?.status)
-					: previous.status
-				: message.status
+			status:
+				operation?.status ??
+				(message.status !== undefined
 					? messageStatus(message.status)
-					: response && runtimeResponseIsGenerating(response)
+					: response && response.messageID === message.id && runtimeResponseIsGenerating(response)
 						? Status.InProgress
-						: Status.Completed,
-			modelOperationID: operation?.responseID ?? message.modelOperationID ?? previous?.modelOperationID,
+						: Status.Completed),
+			modelOperationID: operationID ?? previous?.modelOperationID,
 			attachmentHandles: message.attachments,
 			appContextUpdates: message.appContext,
-			outputs: outputs.length > 0 ? outputs : previous?.outputs,
-			error: message.error ?? response?.error,
-			uiContent: finalStream ? operation.source.getText() : (message.text ?? previous?.uiContent ?? derived.uiContent),
-			uiReasoningContents: finalStream
+			error: operation?.error ?? message.error,
+			uiContent: useStream ? operation.source.getText() : (message.text ?? previous?.uiContent ?? ''),
+			uiReasoningContents: useStream
 				? thinkingContents(operation.source.getThinking(), message.id)
-				: (derived.uiReasoningContents ??
-					thinkingContents(response?.thinking, message.id) ??
-					previous?.uiReasoningContents),
-			uiToolCalls:
-				response?.toolCalls?.map(call =>
-					projectRuntimeToolCall(
-						call,
-						runtimeResponseTarget(this.sessionID, response),
-						this.actionsForResponse(response)
-					)
-				) ??
-				derived.uiToolCalls ??
-				previous?.uiToolCalls,
-			uiToolOutputs: toolOutputs.length > 0 ? toolOutputs : (derived.uiToolOutputs ?? previous?.uiToolOutputs),
-			uiCitations: derived.uiCitations ?? previous?.uiCitations,
+				: response?.messageID === message.id
+					? (thinkingContents(response.thinking, message.id) ?? previous?.uiReasoningContents)
+					: previous?.uiReasoningContents,
+			uiToolCalls: response
+				? this.projectCallsForOperation(response, operationID, response.messageID === message.id)
+				: previous?.uiToolCalls,
+			uiToolOutputs: toolOutputs.length > 0 ? toolOutputs : previous?.uiToolOutputs,
 		};
 	}
 
 	private putMessageTimeline(message: ConversationMessage): void {
-		const item: SessionRuntimeTimelineItem = {
+		const previous = this.timeline.get(`message:${message.id}`);
+		this.timeline.set(`message:${message.id}`, {
 			kind: 'message',
-			occurredAtUnixMilli: Date.parse(message.createdAt) || 0,
-			tieBreaker: message.id,
+			occurredAtUnixMilli: previous?.occurredAtUnixMilli ?? (Date.parse(message.createdAt) || 0),
+			tieBreaker: previous?.tieBreaker ?? message.id,
 			message,
-		};
-		this.timeline.set(timelineKey(item), item);
+		});
 	}
 
-	private upsertConversationMessage(message: ConversationMessage): void {
+	private upsertConversationMessage(message: ConversationMessage, executionID?: string): void {
+		const previousRaw = this.rawMessages.get(message.id);
 		this.rawMessages.set(message.id, message);
+		if (executionID) {
+			this.executionByMessage.set(message.id, executionID);
+		}
+
 		let operation = this.operationByMessage.get(message.id);
-		operation ??= message.modelOperationID
-			? [...this.operations].find(candidate => candidate.responseID === message.modelOperationID)
-			: undefined;
+		if (!operation && message.modelOperationID) {
+			operation = [...this.operations].find(candidate => candidate.responseID === message.modelOperationID);
+		}
 
 		if (operation && !operation.suppressed) {
-			if (terminalMessage(message.status) && !operation.completed) {
+			this.bindMessage(operation, message.id);
+			if (terminalMessage(message.status)) {
 				operation.source.replace(message.text ?? operation.source.getText(), operation.source.getThinking());
 				operation.completed = true;
+				operation.finalized = true;
+				operation.status = messageStatus(message.status);
+				operation.error = message.error;
 			}
-			this.bindMessage(operation, message.id);
 		}
-		const previous = this.conversation.messages.find(candidate => candidate.id === message.id);
+
+		// A repeated Base message can trail the responseCompleted delivery.
+		// The operation's final streams and status remain authoritative.
+		const previous = this.uiMessages.get(message.id);
 		this.upsertUIMessage(this.projectMessage(message, previous));
 		this.putMessageTimeline(message);
-		countChatDebugEvent('runtimeConversationMessageUpserts');
+
+		for (const app of this.apps.values()) {
+			if (
+				message.toolResults?.some(
+					result => result.appInstanceID === app.appInstanceID || result.callID === app.originToolCallID
+				)
+			) {
+				this.upsertAppRow(app);
+			}
+		}
+
+		if (!sameValue(previousRaw, message)) {
+			countChatDebugEvent('runtimeConversationMessageUpserts');
+		}
+	}
+
+	private upsertAppToolResult(result: WorkflowResponseAppToolResult): void {
+		const key = result.resultID
+			? JSON.stringify([result.appInstanceID, result.resultID])
+			: JSON.stringify([result.appInstanceID, result.toolCallID]);
+		this.appResults.delete(key);
+		this.appResults.set(key, result);
+
+		while (this.appResults.size > MAX_APP_RESULTS) {
+			const oldest = this.appResults.keys().next().value;
+			if (oldest === undefined) {
+				break;
+			}
+			this.appResults.delete(oldest);
+		}
+
+		const app = this.apps.get(result.appInstanceID);
+		if (app && app.originToolCallID === result.toolCallID) {
+			this.upsertAppRow(app);
+		}
+		countChatDebugEvent('runtimeAppToolResultUpserts');
 	}
 
 	private upsertAppRow(app: WorkflowResponseAppPresentation): void {
 		const response = this.getResponse(app.executionID, app.workItemID);
 		const call = response?.toolCalls?.find(candidate => candidate.id === app.originToolCallID);
+		const result = [...this.appResults.values()].findLast(
+			candidate => candidate.appInstanceID === app.appInstanceID && candidate.toolCallID === app.originToolCallID
+		);
+
+		const appFields = {
+			mcpApp: {
+				resourceUri: app.resourceURI,
+				allowAppInitiatedToolCalls: app.allowAppInitiatedToolCalls,
+				requireApprovalForOpenLink: app.requireApprovalForOpenLink,
+				requireApprovalForContextUpdates: app.requireApprovalForContextUpdates,
+				...(result
+					? {
+							content: result.content,
+							structuredContent: result.structuredContent,
+							isError: result.isError,
+						}
+					: {}),
+			},
+			sessionApp: {
+				sessionID: this.sessionID,
+				executionID: app.executionID,
+				workItemID: app.workItemID,
+				appInstanceID: app.appInstanceID,
+				serverID: app.serverID,
+				resourceURI: app.resourceURI,
+				available: app.available,
+				unavailableReason: app.unavailableReason,
+			},
+		};
+
+		const owner = [...this.rawMessages.values()].find(message =>
+			message.toolResults?.some(
+				toolResult => toolResult.appInstanceID === app.appInstanceID || toolResult.callID === app.originToolCallID
+			)
+		);
+		const ownerRow = owner ? this.uiMessages.get(owner.id) : undefined;
+
+		if (ownerRow?.uiToolOutputs?.some(output => output.callID === app.originToolCallID)) {
+			this.removeUIMessage(`runtime-app:${app.appInstanceID}`);
+			this.upsertUIMessage({
+				...ownerRow,
+				uiToolOutputs: ownerRow.uiToolOutputs.map(output =>
+					output.callID === app.originToolCallID
+						? {
+								...output,
+								...appFields,
+								mcpApp: { ...output.mcpApp, ...appFields.mcpApp },
+							}
+						: output
+				),
+			});
+			this.executionByMessage.set(ownerRow.id, app.executionID);
+			return;
+		}
+
 		const output: UIToolOutput = {
 			id: `runtime-app-output:${app.appInstanceID}`,
 			callID: app.originToolCallID,
@@ -1166,25 +1544,13 @@ export class SessionRuntimeStore {
 					? call.arguments
 					: JSON.stringify(call.arguments ?? {})
 				: undefined,
-			mcpApp: {
-				resourceUri: app.resourceURI,
-				allowAppInitiatedToolCalls: app.allowAppInitiatedToolCalls,
-				requireApprovalForOpenLink: app.requireApprovalForOpenLink,
-				requireApprovalForContextUpdates: app.requireApprovalForContextUpdates,
-			},
-			sessionApp: {
-				sessionID: this.sessionID,
-				executionID: app.executionID,
-				workItemID: app.workItemID,
-				appInstanceID: app.appInstanceID,
-				serverID: app.serverID,
-				resourceURI: app.resourceURI,
-				available: app.available,
-				unavailableReason: app.unavailableReason,
-			},
+			...appFields,
 		};
+
+		const id = `runtime-app:${app.appInstanceID}`;
+		this.executionByMessage.set(id, app.executionID);
 		this.upsertUIMessage({
-			id: `runtime-app:${app.appInstanceID}`,
+			id,
 			createdAt: app.createdAt,
 			role: RoleEnum.Tool,
 			status: Status.Completed,
@@ -1193,26 +1559,65 @@ export class SessionRuntimeStore {
 		});
 	}
 
-	private upsertUIMessage(next: UIConversationMessage): void {
-		const index = this.conversation.messages.findIndex(message => message.id === next.id);
-		const messages = [...this.conversation.messages];
-		if (index >= 0) {
-			messages[index] = next;
-		} else {
-			messages.push(next);
-		}
+	private replaceMessages(messages: UIConversationMessage[]): void {
+		this.uiMessages.clear();
+		this.messageIndexes.clear();
+		messages.forEach((message, index) => {
+			this.uiMessages.set(message.id, message);
+			this.messageIndexes.set(message.id, index);
+		});
 		this.conversation = { ...this.conversation, messages };
 	}
 
-	private buffer(event: SessionRuntimeEvent): void {
+	private removeUIMessage(messageID: string): void {
+		if (!this.uiMessages.has(messageID)) {
+			return;
+		}
+		this.replaceMessages(this.conversation.messages.filter(message => message.id !== messageID));
+	}
+
+	private upsertUIMessage(next: UIConversationMessage): void {
+		const previous = this.uiMessages.get(next.id);
+		if (previous === next) {
+			return;
+		}
+
+		const index = this.messageIndexes.get(next.id);
+		const messages = [...this.conversation.messages];
+		if (index === undefined) {
+			this.messageIndexes.set(next.id, messages.length);
+			messages.push(next);
+		} else {
+			messages[index] = next;
+		}
+		this.uiMessages.set(next.id, next);
+		this.conversation = { ...this.conversation, messages };
+	}
+
+	private buffer(item: BufferedEvent): void {
 		if (this.bufferedEvents.length >= MAX_BUFFERED_EVENTS) {
 			changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 			this.bufferedEvents.length = 0;
-			this.overflowed = true;
+			this.lastOverflowAt = item.receivedAt;
 		}
-		this.bufferedEvents.push(event);
+
+		this.bufferedEvents.push(item);
 		changeChatDebugGauge('runtimeSessionBufferedEvents', 1);
 		countChatDebugEvent('runtimeSessionEventsBuffered');
+	}
+
+	private markDeleted(at: string): void {
+		this.reading = false;
+		this.readState = SessionRuntimeReadState.Deleted;
+		this.needsResync = undefined;
+		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
+		this.bufferedEvents.length = 0;
+
+		for (const operation of this.operations) {
+			if (!operation.completed) {
+				this.finishOperation(operation, at, Status.Cancelled);
+			}
+		}
 	}
 
 	private clearOperations(): void {
@@ -1228,6 +1633,10 @@ export class SessionRuntimeStore {
 	}
 
 	private publish(): void {
+		if (this.publishDepth > 0) {
+			return;
+		}
+
 		const streamingMessageIDs = new Set<string>();
 		for (const operation of this.operations) {
 			if (operation.messageID && this.isResponseBusyForMessage(operation.messageID)) {
@@ -1236,7 +1645,9 @@ export class SessionRuntimeStore {
 		}
 
 		const hasLiveWork =
+			!this.destroyed &&
 			this.readState !== SessionRuntimeReadState.Deleted &&
+			this.readState !== SessionRuntimeReadState.Unavailable &&
 			(streamingMessageIDs.size > 0 ||
 				[...this.responses.values()].some(r => {
 					return runtimeResponseIsGenerating(r);
@@ -1279,9 +1690,15 @@ export class SessionRuntimeStore {
 			hasLiveWork,
 			...(this.needsResync ? { needsResync: this.needsResync } : {}),
 		};
+
 		countChatDebugEvent('runtimeSessionStorePublishes');
 		for (const listener of this.listeners) {
-			listener();
+			try {
+				listener();
+			} catch (error) {
+				countChatDebugEvent('runtimeSessionListenerFailures');
+				chatReportError('runtime.store.listener.failed', error, { sessionID: this.sessionID });
+			}
 		}
 	}
 }

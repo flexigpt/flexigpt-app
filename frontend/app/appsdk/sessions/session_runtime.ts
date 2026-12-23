@@ -1,4 +1,5 @@
 import type {
+	ConversationBoundary,
 	ConversationMessage,
 	ConversationProjection,
 	SessionConfiguration,
@@ -10,7 +11,6 @@ import type {
 import type { MessageID, SessionID, SessionOpaqueJSON, SessionRevision } from '@/appsdk/sessions/base_core';
 import type { SessionToolCall, TurnWait } from '@/appsdk/sessions/base_tool';
 import type {
-	UnifiedWaitRelation,
 	WorkflowActionAuthority,
 	WorkflowActionDescriptor,
 	WorkflowActivity,
@@ -126,6 +126,12 @@ export interface SessionRuntimeResponseContinuationPresentation {
 export interface SessionRuntimeResponsePresentation {
 	executionID: SessionRuntimeExecutionID;
 	workItemID: SessionRuntimeWorkItemID;
+	/**
+	 * Identifies the operation represented by text, thinking, and messageID.
+	 * Older backends can omit it. In that case the UI also uses the stored
+	 * message's modelOperationID.
+	 */
+	responseID?: string;
 	revision: SessionRevision;
 	responseSequence: number;
 	state: SessionTurnState;
@@ -170,8 +176,6 @@ export interface SessionRuntimePresentation {
 	responses: SessionRuntimeResponsePresentation[];
 	apps: WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
-	/** @deprecated Use the waits on each Workflow response. */
-	waitRelations: UnifiedWaitRelation[];
 }
 
 /**
@@ -233,6 +237,19 @@ export interface SessionRuntimeEvent {
 	response?: SessionRuntimeResponsePresentation;
 }
 
+export type SessionRuntimeInvalidationReason =
+	'invalid-event' | 'listener-failure' | 'listener-detached' | 'listener-reattached';
+
+/**
+ * A frontend delivery failure, not a fabricated backend runtime event.
+ * An omitted sessionID means that the bridge could not identify the affected
+ * Session. Each attached Session must then recover independently.
+ */
+export interface SessionRuntimeInvalidation {
+	sessionID?: SessionID;
+	reason: SessionRuntimeInvalidationReason;
+}
+
 /**
  * SessionRuntimeSnapshot is the one public full Session view used for initial
  * hydration and recovery after a detected cursor gap.
@@ -249,6 +266,11 @@ export interface SessionRuntimeSnapshot {
 	createdAt: string;
 	updatedAt: string;
 	conversation: ConversationProjection;
+	/**
+	 * Optional until the backend exposes the publication boundary in its
+	 * public hydration result. This must be backend-authored.
+	 */
+	conversationBoundary?: ConversationBoundary;
 	composerConfiguration: SessionComposerConfigurationPresentation;
 	selection?: WorkflowSelection;
 	closing?: WorkflowClosing;

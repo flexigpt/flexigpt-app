@@ -4,6 +4,8 @@ import { FiSearch } from 'react-icons/fi';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
+import { chatReportError } from '@/lib/chat_trace';
+
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
@@ -38,7 +40,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 			query,
 			results,
 			loading,
-			error,
+			stateError,
 			hasMore,
 			showSearchAllHintShortQuery,
 			setQuery,
@@ -90,7 +92,9 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 				popover.setOpen(false);
 				setFocusedIndex(-1);
 				inputRef.current?.blur();
-				void pickSession(session);
+				void pickSession(session).catch((error: unknown) => {
+					chatReportError('runtime.search-open.failed', error, { sessionID: session.id });
+				});
 			},
 			[pickSession, popover]
 		);
@@ -180,7 +184,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 					<ConversationSearchDropdown
 						results={results}
 						loading={loading}
-						error={error}
+						error={stateError}
 						hasMore={hasMore}
 						onLoadMore={loadMore}
 						onRetry={retryCurrentMode}

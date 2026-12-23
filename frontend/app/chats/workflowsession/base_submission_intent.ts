@@ -473,6 +473,11 @@ export async function buildBaseSessionSubmissionIntent(
 	payload: EditorSubmitPayload,
 	model: UIModelOption
 ): Promise<BaseSessionSubmissionIntent> {
+	if (payload.toolOutputs.length > 0) {
+		throw new Error(
+			'Carried Tool results cannot be submitted as new message input. Remove them from this draft. Runtime Tool results remain attached to their owning response.'
+		);
+	}
 	const skillOverrides = skillOverridesFromPayload(payload);
 	const modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);
 	const workspace = workspaceSelectionFromPayload(payload);
@@ -527,6 +532,7 @@ export async function buildBaseSessionSubmissionIntent(
 			text: payload.text,
 			sourceAttachments: payload.attachments,
 			existingAttachmentHandles: payload.existingAttachmentHandles,
+			appContext: payload.appContext,
 		}),
 	};
 }

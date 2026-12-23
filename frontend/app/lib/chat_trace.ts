@@ -57,7 +57,10 @@ export function chatReportError(event: string, error: unknown, fields: ChatTrace
 		error: traceErrorMessage(error),
 	});
 
-	recordChatDebugEvent(event, { ...fields, error: traceErrorMessage(error) });
+	recordChatDebugEvent(event, {
+		...fields,
+		errorType: error instanceof Error ? error.name : typeof error,
+	});
 	console.error('### chat error', payload, error, error instanceof Error ? error.stack : '');
 
 	if (CHAT_TRACE_BACKEND_LOG_ENABLED) {

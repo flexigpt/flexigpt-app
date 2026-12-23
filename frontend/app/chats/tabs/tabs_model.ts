@@ -116,6 +116,7 @@ export interface ChatTabState {
 	isBusy: boolean;
 	isHydrating: boolean;
 	composerConfigurationRestored: boolean;
+	composerConfigurationVersion?: number;
 
 	isPersisted: boolean;
 	manualTitleLocked: boolean;

@@ -4,6 +4,7 @@ import type { UIMCPConversationContext } from '@/appsdk/mcps/ui_mcp';
 import type { UIModelSelectionSource } from '@/appsdk/models/ui_model';
 import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
 import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/ui_workflow';
 import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
@@ -51,6 +52,7 @@ export interface EditorExternalMessage {
 	toolChoices?: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: UIMCPConversationContext;
+	appContext?: MCPAppContextUpdate[];
 	toolOutputs?: UIToolOutput[];
 	enabledSkillRefs?: ArtifactRef[];
 	activeSkillRefs?: ArtifactRef[];
@@ -97,6 +99,7 @@ export interface EditorSubmitPayload {
 	toolOutputs: UIToolOutput[];
 	finalToolChoices: UIToolStoreChoice[];
 	mcpContext?: UIMCPConversationContext;
+	appContext?: MCPAppContextUpdate[];
 	enabledSkillRefs?: ArtifactRef[];
 	enabledSkillSelections?: SessionArtifactSelection[];
 	activeSkillRefs?: ArtifactRef[];

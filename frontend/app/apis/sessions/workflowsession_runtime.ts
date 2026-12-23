@@ -1,12 +1,9 @@
-import { Events } from '@wailsio/runtime';
-
 import { chatReportError } from '@/lib/chat_trace';
 
 import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/apiutils/transport';
 import {
 	workflowSessionBindingOptionsFromWails,
 	workflowSessionCatalogOptionsFromWails,
-	workflowSessionConversationProjectionFromWails,
 	workflowSessionDestinationPreferencesFromWails,
 	workflowSessionDestinationTargetChoicesFromWails,
 	workflowSessionDirectToolResponseFromWails,
@@ -16,22 +13,15 @@ import {
 	workflowSessionFromWails,
 	workflowSessionMessageEditDraftFromWails,
 	workflowSessionPreparationSummaryFromWails,
-	workflowSessionReadResultFromWails,
 	workflowSessionRuntimeCommandReceiptFromWails,
-	workflowSessionRuntimeEventFromWails,
 	workflowSessionRuntimeReadResultFromWails,
-	workflowSessionRuntimeSnapshotFromWails,
 	workflowSessionSemanticSessionExportFromWails,
 	workflowSessionTriggerRegistrationPresentationFromWails,
-	workflowSessionUnifiedSessionSnapshotFromWails,
-	workflowSessionUnifiedTurnSnapshotFromWails,
-	workflowSessionWorkflowProjectionFromWails,
 } from '@/apis/sessions/workflowsession_projection';
 import {
 	ExportSemanticSession,
 	ListWorkflowExecutions,
 	ListWorkflowSessions,
-	ReadWorkflow,
 	ReadWorkflowExecution,
 	ReadWorkflowSession,
 	SearchWorkflowSessions,
@@ -40,98 +30,57 @@ import {
 	AcceptTriggerEvent,
 	ApplySessionPreferencesAndSubmit,
 	CancelExecution,
-	CancelTurn,
-	CompleteCallAsError as completeToolCallWithError,
-	ContinueTurn,
 	CreateSession,
 	DeleteSession,
 	EditAndResend,
-	ExecuteAppTool,
-	ExecuteCalls,
 	ExecuteDirectTool,
 	ExecuteWorkItems,
-	GetConversation,
 	GetSessionReadResult,
-	GetSessionSnapshot,
 	GetTriggerRegistration,
-	GetTurnSnapshot,
 	GetWorkflowDestinationPreferences,
 	GetWorkflowEntryDescription,
 	ListTriggerRegistrations,
 	ListWorkflowBindingOptions,
 	ListWorkflowDestinationOptions,
 	ListWorkflowOptions,
-	OpenAppView,
 	PauseExecution,
-	PauseTurn,
 	PrepareMessageEditDraft,
 	PrepareUserMessageSkillTemplate,
 	PrepareWorkflowSubmission,
 	PreviewInstructionSkill,
 	PublishExecutionResult,
-	ReadAppResource,
 	RegisterWorkflowTriggers,
 	RemoveTriggerRegistration,
 	RenameSession,
 	ResolveApplicationDefaultModel,
 	ResolveDirectToolWait,
-	ResolveTurnWait,
 	ResolveWorkflowWait,
 	ResumeExecution,
-	ResumeTurn,
-	RetryCall,
 	RetryWorkItem,
 	SelectWorkflow,
-	SetAutomationHold,
 	SetTriggerRegistrationState,
 	SetWorkflowDestinationPreferences,
 	SignalExecution,
-	SkipCall,
-	StageAppContext,
 	Submit,
-	UpdateContinuationInput,
 	UpdateSessionConfiguration,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
 
 import type {
-	CancelTurnCommand,
-	CompleteCallAsErrorCommand,
-	ContinueTurnCommand,
-	ConversationProjection,
-	ExecuteCallsCommand,
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
-	PauseTurnCommand,
 	RenameSessionCommand,
-	ResumeTurnCommand,
-	RetryCallCommand,
-	SetAutomationHoldCommand,
-	SkipCallCommand,
-	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/appsdk/sessions/base';
-import type { SessionArtifactSelection, SessionCommandMeta, SessionID, TurnID } from '@/appsdk/sessions/base_core';
-import type {
-	MCPAppContextUpdate,
-	MCPAppExecuteToolCommand,
-	MCPAppOpenViewCommand,
-	MCPAppReadResourceRequest,
-	MCPAppResourceReadResult,
-	MCPAppStageContextCommand,
-} from '@/appsdk/sessions/base_mcp';
+import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type {
 	DirectToolResponse,
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
 } from '@/appsdk/sessions/base_tool';
-import type {
-	SessionMessageEditDraft,
-	SessionRuntimeEvent,
-	SessionRuntimeReadResult,
-	SessionRuntimeSnapshot,
-} from '@/appsdk/sessions/session_runtime';
+import type { SessionMessageEditDraft, SessionRuntimeReadResult } from '@/appsdk/sessions/session_runtime';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
@@ -141,9 +90,6 @@ import type {
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type {
-	UnifiedSessionReadResult,
-	UnifiedSessionSnapshot,
-	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowCancelExecutionCommand,
@@ -156,7 +102,6 @@ import type {
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowPreparationSummary,
-	WorkflowProjection,
 	WorkflowPublishExecutionResultCommand,
 	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
@@ -187,27 +132,14 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import { SessionAutomationHoldScope } from '@/appsdk/sessions/base';
 import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/appsdk/sessions/base_tool';
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/sessions/workflow';
 import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/sessions/workflow_base';
 
-const WORKFLOW_SESSION_RUNTIME_EVENT_NAME = 'workflow-session:event';
-
-type RuntimeEventListener = (event: SessionRuntimeEvent) => void;
-
-const runtimeEventListeners = new Set<RuntimeEventListener>();
-let runtimeEventBridgeAttached = false;
-let runtimeEventBridgeUnsubscribe: (() => void) | undefined;
-
 type WailsSetTriggerRegistrationStateCommand = Parameters<typeof SetTriggerRegistrationState>[0];
 type WailsResolveWorkflowWaitCommand = Parameters<typeof ResolveWorkflowWait>[0];
-type WailsResolveTurnWaitCommand = Parameters<typeof ResolveTurnWait>[0];
-type WailsSetAutomationHoldCommand = Parameters<typeof SetAutomationHold>[0];
 type WailsExecuteDirectToolCommand = Parameters<typeof ExecuteDirectTool>[0];
 type WailsResolveDirectToolWaitCommand = Parameters<typeof ResolveDirectToolWait>[0];
-type WailsStageAppContextCommand = Parameters<typeof StageAppContext>[0];
-type WailsUpdateContinuationInputCommand = Parameters<typeof UpdateContinuationInput>[0];
 type WailsPublishExecutionResultCommand = Parameters<typeof PublishExecutionResult>[0];
 type WailsRemoveTriggerRegistrationCommand = Parameters<typeof RemoveTriggerRegistration>[0];
 type WailsRegisterWorkflowTriggersCommand = Parameters<typeof RegisterWorkflowTriggers>[0];
@@ -218,67 +150,6 @@ type WailsWorkflowSessionCreateCommand = Parameters<typeof CreateSession>[0];
 type WailsSetWorkflowDestinationPreferencesCommand = Parameters<typeof SetWorkflowDestinationPreferences>[0];
 type WailsWorkflowDestinationOptionRequest = Parameters<typeof ListWorkflowDestinationOptions>[0];
 type WailsApplySessionPreferencesAndSubmitCommand = Parameters<typeof ApplySessionPreferencesAndSubmit>[0];
-
-function runtimeEventPayload(raw: unknown): unknown {
-	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-		return raw;
-	}
-
-	const envelope = raw as Record<string, unknown>;
-
-	// Wails delivers an event envelope to Events.On. The workflow event is
-	// stored in `data`; parsing the envelope itself makes `owner` undefined.
-	if (
-		envelope.name === WORKFLOW_SESSION_RUNTIME_EVENT_NAME &&
-		Object.hasOwn(envelope, 'data') &&
-		envelope.data !== undefined
-	) {
-		return envelope.data;
-	}
-
-	return raw;
-}
-
-function dispatchRuntimeEvent(raw: unknown): void {
-	let event: SessionRuntimeEvent;
-
-	try {
-		event = workflowSessionRuntimeEventFromWails(runtimeEventPayload(raw), WORKFLOW_SESSION_RUNTIME_EVENT_NAME);
-	} catch (error) {
-		console.error('Invalid WorkflowSession runtime event payload:', error, raw);
-		return;
-	}
-
-	for (const listener of runtimeEventListeners) {
-		try {
-			listener(event);
-		} catch (error) {
-			console.error('WorkflowSession runtime event listener failed:', error);
-		}
-	}
-}
-
-function attachRuntimeEventBridge(): void {
-	if (runtimeEventBridgeAttached) {
-		return;
-	}
-
-	runtimeEventBridgeUnsubscribe = Events.On(WORKFLOW_SESSION_RUNTIME_EVENT_NAME, event => {
-		dispatchRuntimeEvent(event);
-	});
-	runtimeEventBridgeAttached = true;
-}
-
-function detachRuntimeEventBridgeWhenUnused(): void {
-	if (!runtimeEventBridgeAttached || runtimeEventListeners.size > 0) {
-		return;
-	}
-
-	const unsubscribe = runtimeEventBridgeUnsubscribe;
-	runtimeEventBridgeUnsubscribe = undefined;
-	runtimeEventBridgeAttached = false;
-	unsubscribe?.();
-}
 
 function workflowMetaToWails(meta: WorkflowCommandMeta) {
 	return {
@@ -604,17 +475,6 @@ function deleteSessionCommandToWails(command: WorkflowSessionDeleteCommand) {
 	};
 }
 
-function updateContinuationInputCommandToWails(
-	command: UpdateContinuationInputCommand
-): WailsUpdateContinuationInputCommand {
-	const { input, ...rest } = command;
-
-	return toWails<WailsUpdateContinuationInputCommand>({
-		...rest,
-		input: withWailsAppContext(input, 'UpdateContinuationInputCommand.input'),
-	});
-}
-
 function triggerRegistrationStateCommandToWails(
 	command: WorkflowSetTriggerRegistrationStateCommand
 ): WailsSetTriggerRegistrationStateCommand {
@@ -638,41 +498,6 @@ function resolveWorkflowWaitCommandToWails(command: WorkflowResolveWaitCommand):
 			WorkflowWaitResolution,
 			'ResolveWorkflowWaitCommand.resolution'
 		),
-	};
-}
-
-function resolveTurnWaitCommandToWails(command: {
-	meta: SessionCommandMeta;
-	sessionID: SessionID;
-	turnID: TurnID;
-	waitID: string;
-	resolution: SessionWaitResolution;
-	input?: unknown;
-}): WailsResolveTurnWaitCommand {
-	return {
-		...command,
-		resolution: enumToWails<SessionWaitResolution, WailsResolveTurnWaitCommand['resolution']>(
-			command.resolution,
-			SessionWaitResolution,
-			'ResolveTurnWaitCommand.resolution'
-		),
-	};
-}
-
-function automationHoldCommandToWails(command: SetAutomationHoldCommand): WailsSetAutomationHoldCommand {
-	const { scope, ...rest } = command;
-
-	return {
-		...rest,
-		...(scope === undefined
-			? {}
-			: {
-					scope: enumToWails<SessionAutomationHoldScope, NonNullable<WailsSetAutomationHoldCommand['scope']>>(
-						scope,
-						SessionAutomationHoldScope,
-						'SetAutomationHoldCommand.scope'
-					),
-				}),
 	};
 }
 
@@ -704,43 +529,10 @@ function resolveDirectToolWaitCommandToWails(command: ResolveDirectToolWaitComma
 	};
 }
 
-function stageAppContextCommandToWails(command: MCPAppStageContextCommand): WailsStageAppContextCommand {
-	const { update, ...rest } = command;
-
-	return toWails<WailsStageAppContextCommand>({
-		...rest,
-		update: appContextUpdateToWails(update, 'StageAppContextCommand.update'),
-	});
-}
-
-export function subscribeRuntimeEvents(listener: RuntimeEventListener): () => void {
-	runtimeEventListeners.add(listener);
-	attachRuntimeEventBridge();
-
-	let stopped = false;
-
-	return () => {
-		if (stopped) {
-			return;
-		}
-
-		stopped = true;
-		runtimeEventListeners.delete(listener);
-		detachRuntimeEventBridgeWhenUnused();
-	};
-}
-
 export async function getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult> {
 	return workflowSessionRuntimeReadResultFromWails(
 		await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
 		'GetSessionReadResult'
-	);
-}
-
-export async function getRuntimeSessionSnapshot(sessionID: SessionID): Promise<SessionRuntimeSnapshot> {
-	return workflowSessionRuntimeSnapshotFromWails(
-		await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
-		'GetSessionSnapshot'
 	);
 }
 
@@ -754,13 +546,6 @@ export async function prepareMessageEditDraft(
 			messageID as Parameters<typeof PrepareMessageEditDraft>[1]
 		),
 		'PrepareMessageEditDraft'
-	);
-}
-
-export async function getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
-	return workflowSessionReadResultFromWails(
-		await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
-		'GetSessionReadResult'
 	);
 }
 
@@ -1007,92 +792,6 @@ export async function deleteSession(command: WorkflowSessionDeleteCommand): Prom
 	);
 }
 
-export async function updateContinuationInput(
-	command: UpdateContinuationInputCommand
-): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await UpdateContinuationInput(updateContinuationInputCommandToWails(command)),
-		'UpdateContinuationInput'
-	);
-}
-
-export async function continueTurn(command: ContinueTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await ContinueTurn(command as Parameters<typeof ContinueTurn>[0]),
-		'ContinueTurn'
-	);
-}
-
-export async function executeCalls(command: ExecuteCallsCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await ExecuteCalls(command as Parameters<typeof ExecuteCalls>[0]),
-		'ExecuteCalls'
-	);
-}
-
-export async function retryCall(command: RetryCallCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await RetryCall(command as Parameters<typeof RetryCall>[0]),
-		'retryCall'
-	);
-}
-
-export async function skipCall(command: SkipCallCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await SkipCall(command as Parameters<typeof SkipCall>[0]),
-		'SkipCall'
-	);
-}
-
-export async function completeCallAsError(command: CompleteCallAsErrorCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await completeToolCallWithError(command as Parameters<typeof completeToolCallWithError>[0]),
-		'CompleteCallAsError'
-	);
-}
-
-export async function resolveTurnWait(command: {
-	meta: SessionCommandMeta;
-	sessionID: SessionID;
-	turnID: TurnID;
-	waitID: string;
-	resolution: SessionWaitResolution;
-	input?: unknown;
-}): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await ResolveTurnWait(resolveTurnWaitCommandToWails(command)),
-		'ResolveTurnWait'
-	);
-}
-
-export async function setAutomationHold(command: SetAutomationHoldCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await SetAutomationHold(automationHoldCommandToWails(command)),
-		'SetAutomationHold'
-	);
-}
-
-export async function pauseTurn(command: PauseTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await PauseTurn(command as Parameters<typeof PauseTurn>[0]),
-		'pauseTurn'
-	);
-}
-
-export async function resumeTurn(command: ResumeTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await ResumeTurn(command as Parameters<typeof ResumeTurn>[0]),
-		'resumeTurn'
-	);
-}
-
-export async function cancelTurn(command: CancelTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await CancelTurn(command as Parameters<typeof CancelTurn>[0]),
-		'cancelTurn'
-	);
-}
-
 export async function editAndResend(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
 	return workflowSessionRuntimeCommandReceiptFromWails(
 		await EditAndResend(submitCommandToWails(command) as Parameters<typeof EditAndResend>[0]),
@@ -1116,31 +815,6 @@ export async function previewInstructionSkill(
 	)) as InstructionSkillPreviewResult;
 }
 
-export async function openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await OpenAppView(command as Parameters<typeof OpenAppView>[0]),
-		'OpenAppView'
-	);
-}
-
-export async function executeAppTool(command: MCPAppExecuteToolCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await ExecuteAppTool(command as Parameters<typeof ExecuteAppTool>[0]),
-		'ExecuteAppTool'
-	);
-}
-
-export async function stageAppContext(command: MCPAppStageContextCommand): Promise<WorkflowSessionCommandReceipt> {
-	return workflowSessionRuntimeCommandReceiptFromWails(
-		await StageAppContext(stageAppContextCommandToWails(command)),
-		'StageAppContext'
-	);
-}
-
-export async function readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
-	return fromWails<MCPAppResourceReadResult>(await ReadAppResource(request as Parameters<typeof ReadAppResource>[0]));
-}
-
 export async function executeDirectTool(command: ExecuteDirectToolCommand): Promise<DirectToolResponse> {
 	return workflowSessionDirectToolResponseFromWails(
 		await ExecuteDirectTool(directToolCommandToWails(command)),
@@ -1161,35 +835,6 @@ export async function publishExecutionResult(
 	return workflowSessionRuntimeCommandReceiptFromWails(
 		await PublishExecutionResult(publishExecutionResultCommandToWails(command)),
 		'PublishExecutionResult'
-	);
-}
-
-export async function getConversation(sessionID: SessionID): Promise<ConversationProjection> {
-	return workflowSessionConversationProjectionFromWails(
-		await GetConversation(sessionID as Parameters<typeof GetConversation>[0]),
-		'GetConversation'
-	);
-}
-
-/** @public */
-export async function getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
-	return workflowSessionUnifiedSessionSnapshotFromWails(
-		await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
-		'GetSessionSnapshot'
-	);
-}
-
-export async function getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
-	return workflowSessionUnifiedTurnSnapshotFromWails(
-		await GetTurnSnapshot(turnID as Parameters<typeof GetTurnSnapshot>[0]),
-		'GetTurnSnapshot'
-	);
-}
-
-export async function readWorkflow(sessionID: SessionID): Promise<WorkflowProjection> {
-	return workflowSessionWorkflowProjectionFromWails(
-		await ReadWorkflow(sessionID as Parameters<typeof ReadWorkflow>[0]),
-		'ReadWorkflow'
 	);
 }
 

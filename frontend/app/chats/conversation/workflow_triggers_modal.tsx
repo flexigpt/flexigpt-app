@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatTrace } from '@/lib/chat_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -26,9 +26,9 @@ interface WorkflowTriggersModalProps {
 	sessionID: string;
 	store: SessionRuntimeStore;
 	onClose: () => void;
-	onRegister: (triggerName: string, replaceTriggerIDs?: string[]) => void;
-	onSetState: (triggerID: string, state: WorkflowTriggerRegistrationState) => void;
-	onRemove: (triggerID: string) => void;
+	onRegister: (triggerName: string, replaceTriggerIDs?: string[]) => Promise<void>;
+	onSetState: (triggerID: string, state: WorkflowTriggerRegistrationState) => Promise<void>;
+	onRemove: (triggerID: string) => Promise<void>;
 }
 
 function matches(
@@ -62,12 +62,17 @@ export function WorkflowTriggersModal({
 	const [entry, setEntry] = useState<WorkflowEntryDescription>();
 	const [error, setError] = useState<string>();
 	const [activation, setActivation] = useState<{ trigger: WorkflowEntryTrigger; replaceID?: string }>();
+	const [mutating, setMutating] = useState(false);
+	const mutationRunning = useRef(false);
+	const refreshRef = useRef<(() => Promise<void>) | undefined>(undefined);
+	const activeRef = useRef(false);
 
 	useEffect(() => {
 		if (!isOpen) {
 			return;
 		}
 		let active = true;
+		activeRef.current = true;
 		let running = false;
 		let requested = false;
 
@@ -101,6 +106,7 @@ export function WorkflowTriggersModal({
 				}
 			}
 		};
+		refreshRef.current = read;
 
 		const unsubscribe = workflowSessionAppAPI.observeRuntimeSession(sessionID, event => {
 			if (
@@ -113,9 +119,42 @@ export function WorkflowTriggersModal({
 		void read();
 		return () => {
 			active = false;
+			activeRef.current = false;
+			if (refreshRef.current === read) {
+				refreshRef.current = undefined;
+			}
 			unsubscribe();
 		};
 	}, [isOpen, sessionID, store]);
+
+	const mutate = async (operation: string, command: () => Promise<void>, closeActivation = false) => {
+		if (mutationRunning.current) {
+			return;
+		}
+		mutationRunning.current = true;
+		setMutating(true);
+		setError(undefined);
+		try {
+			await command();
+			if (activeRef.current) {
+				if (closeActivation) {
+					setActivation(undefined);
+				}
+				// This is a narrow feature read, not a Session refresh.
+				await refreshRef.current?.();
+			}
+		} catch (cause) {
+			chatReportError('runtime.trigger-command.failed', cause, { sessionID, operation });
+			if (activeRef.current) {
+				setError(cause instanceof Error ? cause.message : 'The trigger command failed.');
+			}
+		} finally {
+			mutationRunning.current = false;
+			if (activeRef.current) {
+				setMutating(false);
+			}
+		}
+	};
 
 	if (!isOpen) {
 		return null;
@@ -147,9 +186,14 @@ export function WorkflowTriggersModal({
 								<button
 									type="button"
 									className="btn btn-primary btn-sm rounded-xl"
+									disabled={mutating}
 									onClick={() => {
-										onRegister(activation.trigger.name, activation.replaceID ? [activation.replaceID] : undefined);
-										setActivation(undefined);
+										void mutate(
+											'register',
+											() =>
+												onRegister(activation.trigger.name, activation.replaceID ? [activation.replaceID] : undefined),
+											true
+										);
 									}}
 								>
 									{activation.replaceID ? 'Replace capture' : 'Capture and activate'}
@@ -228,12 +272,15 @@ export function WorkflowTriggersModal({
 												<button
 													type="button"
 													className="btn btn-ghost btn-xs"
+													disabled={mutating}
 													onClick={() => {
-														onSetState(
-															registration.id,
-															active
-																? WorkflowTriggerRegistrationState.Disabled
-																: WorkflowTriggerRegistrationState.Active
+														void mutate('set-state', () =>
+															onSetState(
+																registration.id,
+																active
+																	? WorkflowTriggerRegistrationState.Disabled
+																	: WorkflowTriggerRegistrationState.Active
+															)
 														);
 													}}
 												>
@@ -255,8 +302,9 @@ export function WorkflowTriggersModal({
 											<button
 												type="button"
 												className="btn btn-ghost btn-xs text-error"
+												disabled={mutating}
 												onClick={() => {
-													onRemove(registration.id);
+													void mutate('remove', () => onRemove(registration.id));
 												}}
 											>
 												Remove

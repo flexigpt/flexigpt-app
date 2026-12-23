@@ -9,6 +9,7 @@ import type {
 } from '@/appsdk/sessions/workflow_response';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
+import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 
 type ResponseControlFields = Omit<WorkflowResponseControlCommand, 'meta' | 'target' | 'kind'>;
@@ -22,6 +23,16 @@ export async function controlRuntimeResponse(
 ): Promise<WorkflowSessionCommandReceipt> {
 	if (store.sessionID !== target.sessionID) {
 		throw new Error('The response belongs to another conversation.');
+	}
+
+	const view = store.getSnapshot();
+	if (
+		!view.hydrated ||
+		view.needsResync ||
+		view.readState === SessionRuntimeReadState.Deleted ||
+		view.readState === SessionRuntimeReadState.Unavailable
+	) {
+		throw new Error('The conversation runtime is recovering or unavailable. The action was not sent.');
 	}
 
 	const response = store.getResponse(target.executionID, target.workItemID);
@@ -101,7 +112,14 @@ export function waitForRuntimeValue<T>(
 				return;
 			}
 			try {
-				const value = select(store.getSnapshot());
+				const view = store.getSnapshot();
+				if (
+					view.readState === SessionRuntimeReadState.Deleted ||
+					view.readState === SessionRuntimeReadState.Unavailable
+				) {
+					throw new Error(`The conversation became unavailable while waiting for ${label}.`);
+				}
+				const value = select(view);
 				if (value !== undefined) {
 					finish();
 					resolve(value);

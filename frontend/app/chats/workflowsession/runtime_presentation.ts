@@ -18,7 +18,12 @@ import {
 	SessionWaitKind,
 	SessionWaitStatus,
 } from '@/appsdk/sessions/base_tool';
-import { WorkflowActionKind, WorkflowExecutionState, WorkflowSessionClosingPhase } from '@/appsdk/sessions/workflow';
+import {
+	WorkflowActionKind,
+	WorkflowActionOwner,
+	WorkflowExecutionState,
+	WorkflowSessionClosingPhase,
+} from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
 import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
@@ -97,11 +102,31 @@ export function runtimeResponseActions(
 	response: SessionRuntimeResponsePresentation
 ): WorkflowActionDescriptor[] {
 	const execution = view.executions.find(candidate => candidate.executionID === response.executionID);
-	return [...view.actions, ...(execution?.actions ?? [])].filter(
-		action =>
-			(!action.executionID || action.executionID === response.executionID) &&
-			(!action.workItemID || action.workItemID === response.workItemID)
-	);
+	const source = execution ? execution.actions : view.actions;
+	const callIDs = new Set((response.toolCalls ?? []).map(call => call.id));
+	const waitIDs = new Set((response.waits ?? []).map(wait => wait.id));
+
+	return source.filter(action => {
+		if (action.executionID && action.executionID !== response.executionID) {
+			return false;
+		}
+		if (action.workItemID) {
+			return action.workItemID === response.workItemID;
+		}
+		if (action.owner === WorkflowActionOwner.ToolCall) {
+			return action.toolCallID !== undefined && callIDs.has(action.toolCallID);
+		}
+		if (action.owner === WorkflowActionOwner.Wait) {
+			return action.waitID !== undefined && waitIDs.has(action.waitID);
+		}
+
+		// An unscoped Turn descriptor cannot identify a participant in a
+		// multi-response execution without exposing private Base Turn IDs.
+		if (action.owner === WorkflowActionOwner.Turn) {
+			return view.responses.filter(candidate => candidate.executionID === response.executionID).length === 1;
+		}
+		return false;
+	});
 }
 
 function toolStatus(state: SessionToolCallState): UIToolCallStatus {
@@ -288,8 +313,14 @@ export function getRuntimeResponseComposerState(
 	);
 	const canStageContinuationInput =
 		response?.state === SessionTurnState.Waiting &&
-		waits.every(wait => wait.status === SessionWaitStatus.Pending && wait.kind === SessionWaitKind.ManualToolExecution);
-	const canComposeContinuationInput = canStageContinuationInput && !hasUnresolvedCalls && waits.length === 0;
+		waits.every(
+			wait =>
+				wait.status === SessionWaitStatus.Pending &&
+				(wait.kind === SessionWaitKind.ManualToolExecution || wait.kind === SessionWaitKind.ContinuationReview)
+		);
+	const canComposeContinuationInput =
+		canStageContinuationInput &&
+		(continueAction ? continueAction.available : !hasUnresolvedCalls && waits.length === 0);
 	const hasStagedContinuation = Boolean(
 		isActive && response && response.continuation.revision > (response.continuation.consumedRevision ?? 0)
 	);
@@ -301,7 +332,8 @@ export function getRuntimeResponseComposerState(
 		hasStagedContinuation,
 		canStageContinuationInput,
 		canComposeContinuationInput,
-		canContinueWithoutDraft: hasAcceptedContent && (continueAction?.available ?? canComposeContinuationInput),
+		canContinueWithoutDraft:
+			hasAcceptedContent && (continueAction ? continueAction.available : canComposeContinuationInput),
 	};
 }
 

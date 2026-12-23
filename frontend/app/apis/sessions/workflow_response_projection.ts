@@ -85,6 +85,7 @@ export function sessionAttachmentContentFromWails(
 			content = omitManyKeys(content, [key]);
 		}
 	}
+	result.content = content;
 
 	return fromWails<SessionAttachmentContentReadResult>(result);
 }

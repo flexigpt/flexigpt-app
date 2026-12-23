@@ -422,6 +422,9 @@ function ConversationAreaInner(
 			if (!tab?.sessionID || !tab.runtimeStore?.getSnapshot().hydrated) {
 				throw new Error('The owning conversation runtime is unavailable.');
 			}
+			if (tab.runtimeStore.getSnapshot().needsResync) {
+				throw new Error('The conversation runtime is recovering. The action was not sent.');
+			}
 			return { tab, store: tab.runtimeStore, sessionID: tab.sessionID };
 		},
 		[tabsRef]
@@ -519,6 +522,19 @@ function ConversationAreaInner(
 					if (!response) {
 						return [];
 					}
+					const failed = response.toolCalls?.find(
+						call =>
+							batch.callIDs.includes(call.id) &&
+							[
+								SessionToolCallState.Failed,
+								SessionToolCallState.Blocked,
+								SessionToolCallState.Uncertain,
+								SessionToolCallState.Cancelled,
+							].includes(call.state)
+					);
+					if (failed) {
+						throw new Error(failed.lastFailure || 'An approved Tool action did not become executable.');
+					}
 					const calls = projectRuntimeResponseToolActivity(view, response).calls;
 					const available = calls
 						.filter(call => batch.callIDs.includes(call.id) && call.sessionActions?.canExecute)
@@ -553,6 +569,16 @@ function ConversationAreaInner(
 					const execution = owner.store.getExecution(batch.executionID);
 					if (!execution) {
 						return [];
+					}
+					const failed = execution.workItems.find(
+						item =>
+							batch.workItemIDs.includes(item.id) &&
+							[WorkflowWorkItemState.Failed, WorkflowWorkItemState.Uncertain, WorkflowWorkItemState.Blocked].includes(
+								item.state
+							)
+					);
+					if (failed) {
+						throw new Error(failed.error?.message || 'An approved Workflow step did not become executable.');
 					}
 					const ids = batch.workItemIDs.filter(id =>
 						execution.actions.some(
@@ -646,11 +672,17 @@ function ConversationAreaInner(
 			setReviewTarget(undefined);
 			try {
 				await executePlan(plan, true);
+			} catch (error) {
+				chatReportError('runtime.approved-actions.failed', error, { tabID: plan.tabID });
+				setActionError({
+					tabId: plan.tabID,
+					message: error instanceof Error ? error.message : 'The approved actions could not finish.',
+				});
 			} finally {
 				removeApprovalPlan(action.item.key);
 			}
 		},
-		[approvalPlans, executePlan, removeApprovalPlan, resolveReviewCommand, setReviewTarget]
+		[approvalPlans, executePlan, removeApprovalPlan, resolveReviewCommand, setReviewTarget, setActionError]
 	);
 	const approvalForPlan = useCallback(
 		(item: WorkflowSessionReviewItem, plan: ManualActionPlan) => {
@@ -1015,6 +1047,9 @@ function ConversationAreaInner(
 			if (execution.sessionID !== owner.sessionID || !execution.origin) {
 				throw new Error('The captured execution settings are unavailable.');
 			}
+			if (tabsRef.current.find(candidate => candidate.tabId === tabId)?.sessionID !== owner.sessionID) {
+				return;
+			}
 			setExecutionDetails(undefined);
 			setHistorical({
 				tabId,
@@ -1026,7 +1061,7 @@ function ConversationAreaInner(
 					: undefined,
 			});
 		},
-		[requireRuntime, tabId, setExecutionDetails, setHistorical]
+		[requireRuntime, tabId, tabsRef, setExecutionDetails, setHistorical]
 	);
 	const reuseSettings = useCallback(async () => {
 		if (!historical?.execution.origin) {
@@ -1060,6 +1095,7 @@ function ConversationAreaInner(
 			text: historical.sourceMessage?.text ?? (typeof primary === 'string' ? primary : ''),
 			sessionConfiguration: invocation.configuration,
 			attachmentHandles: historical.sourceMessage?.attachments,
+			appContext: historical.sourceMessage?.appContext,
 			workflowSelection: selection,
 			workflowData: invocation.input,
 			workflowDestinationOverrides: invocation.destinationOverrides,
@@ -1839,15 +1875,9 @@ function ConversationAreaInner(
 					onClose={() => {
 						setTriggersSessionID(undefined);
 					}}
-					onRegister={(name, replacements) => {
-						run(() => registerTrigger(name, replacements));
-					}}
-					onSetState={(id, state) => {
-						run(() => setTriggerState(id, state));
-					}}
-					onRemove={id => {
-						run(() => removeTrigger(id));
-					}}
+					onRegister={registerTrigger}
+					onSetState={setTriggerState}
+					onRemove={removeTrigger}
 				/>
 			) : null}
 		</>
@@ -1869,7 +1899,14 @@ function propsEqual(previous: ConversationAreaProps, next: ConversationAreaProps
 	) {
 		return false;
 	}
-	const rendered = new Set([next.selectedTabId, ...next.mountedInputTabIds]);
+	const rendered = new Set([
+		previous.selectedTabId,
+		next.selectedTabId,
+		...previous.mountedInputTabIds,
+		...next.mountedInputTabIds,
+		...previous.tabs.filter(tab => tab.isBusy).map(tab => tab.tabId),
+		...next.tabs.filter(tab => tab.isBusy).map(tab => tab.tabId),
+	]);
 	return [...rendered].every(
 		id => previous.tabs.find(tab => tab.tabId === id) === next.tabs.find(tab => tab.tabId === id)
 	);

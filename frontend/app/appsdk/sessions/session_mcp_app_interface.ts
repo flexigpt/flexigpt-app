@@ -1,11 +1,4 @@
 import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/mcp';
-import type {
-	MCPAppExecuteToolCommand,
-	MCPAppOpenViewCommand,
-	MCPAppReadResourceRequest,
-	MCPAppResourceReadResult,
-	MCPAppStageContextCommand,
-} from '@/appsdk/sessions/base_mcp';
 import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import type {
 	ExecuteWorkflowResponseAppToolCommand,
@@ -17,8 +10,8 @@ import type {
 } from '@/appsdk/sessions/workflow_response';
 
 /**
- * Provides Session-scoped MCP App view, Tool, resource, and context
- * operations.
+ * MCP App operations use Workflow response identities.
+ * Base Turn IDs and private App routes do not cross this application boundary.
  */
 export interface IMCPAppSessionAPI {
 	openWorkflowResponseAppView(command: OpenWorkflowResponseAppViewCommand): Promise<WorkflowSessionCommandReceipt>;
@@ -38,12 +31,4 @@ export interface IMCPAppSessionAPI {
 	readWorkflowResponseAppToolResult(
 		request: ReadWorkflowResponseAppToolResultRequest
 	): Promise<WorkflowResponseAppToolResult>;
-
-	openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt>;
-
-	executeAppTool(command: MCPAppExecuteToolCommand): Promise<WorkflowSessionCommandReceipt>;
-
-	stageAppContext(command: MCPAppStageContextCommand): Promise<WorkflowSessionCommandReceipt>;
-
-	readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult>;
 }

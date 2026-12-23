@@ -36,6 +36,7 @@ import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
 import type { UIMCPConversationContext } from '@/appsdk/mcps/ui_mcp';
 import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/base';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
 import type { ToolArgsTarget } from '@/appsdk/tools/tool';
@@ -364,6 +365,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const reportedComposerErrorRef = useRef<string | undefined>(undefined);
 
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
+	const [appContext, setAppContext] = useState<MCPAppContextUpdate[]>([]);
 	const [attachmentHandles, setAttachmentHandlesState] = useState<AttachmentHandle[]>([]);
 	const [removedAttachmentHandles, setRemovedAttachmentHandlesState] = useState<AttachmentHandle[]>([]);
 	const [workflowAttachmentRoutes, setWorkflowAttachmentRoutes] = useState<Record<string, string>>({});
@@ -506,7 +508,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	);
 	const hasMissingAttachments = missingAttachments.length > 0;
 	const hasNewContinuationInput =
-		hasText || attachments.length > 0 || attachmentHandles.length > 0 || mcp.selectedServerCount > 0;
+		hasText ||
+		attachments.length > 0 ||
+		attachmentHandles.length > 0 ||
+		appContext.length > 0 ||
+		mcp.selectedServerCount > 0;
 	const continueAcceptedWithoutNewInput =
 		submissionMode === 'continuation' &&
 		hasContinuationToSend &&
@@ -538,6 +544,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		removedAttachmentHandles.length > 0 ||
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
+		appContext.length > 0 ||
 		sessionToolOutputs.length > 0 ||
 		workflowResultSource !== undefined;
 
@@ -949,6 +956,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				webSearch: webSearchTemplates,
 				mcp: mcp.mcpContext,
 				toolOutputs,
+				appContext,
 				enabledSkills: getCurrentInstalledEnabledSkillRefs(),
 				activeSkills: getCurrentActiveSkillRefs(),
 				workspace: workspace.getSelectionSnapshot(),
@@ -973,6 +981,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			webSearchTemplates,
 			mcp.mcpContext,
 			toolOutputs,
+			appContext,
 			getCurrentInstalledEnabledSkillRefs,
 			getCurrentActiveSkillRefs,
 			workspace,
@@ -1006,6 +1015,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		const hasAttachments = attachments.length > 0 || attachmentHandles.length > 0;
 		const hasOutputs = toolOutputs.length > 0;
+		const hasCapturedAppContext = appContext.length > 0;
 		const hasMCPContent = mcp.selectedServerCount > 0;
 		const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
 		const hasResultSource = workflowResultSource !== undefined;
@@ -1014,6 +1024,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		return (
 			hasAttachments ||
 			hasOutputs ||
+			hasCapturedAppContext ||
 			hasMCPContent ||
 			hasWorkflowData ||
 			hasResultSource ||
@@ -1028,6 +1039,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isSubmitting,
 		mcp.selectedServerCount,
 		toolOutputs.length,
+		appContext.length,
 		workflowInput?.allowsEmptySubmission,
 		workflowInput?.blocksSubmission,
 		workflowInput?.hasSubmissionData,
@@ -1111,6 +1123,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setToolArgsTarget(null);
 		clearAttachments();
 		setToolOutputs([]);
+		setAppContext([]);
 		replaceAttachmentHandles([]);
 		replaceRemovedAttachmentHandles([]);
 		clearAttachedToolValidation();
@@ -1173,6 +1186,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					? { workflowAttachments: routedAttachments.workflowAttachments }
 					: {}),
 				toolOutputs,
+				appContext: structuredClone(appContext),
 				finalToolChoices,
 				mcpContext: mcp.mcpContext,
 				enabledSkillRefs: getCurrentInstalledEnabledSkillRefs(),
@@ -1201,6 +1215,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			submissionMode,
 			systemPrompt,
 			toolOutputs,
+			appContext,
 			toolSelectionIssues,
 			webSearchTemplates,
 			workflowAttachmentDestinations,
@@ -1250,6 +1265,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const hasNonEmptyText = textToSend.trim().length > 0;
 			const hasAttachmentsToSend = attachments.length > 0 || attachmentHandles.length > 0;
 			const hasToolOutputsToSend = finalToolOutputs.length > 0;
+			const hasCapturedAppContext = appContext.length > 0;
 			const hasMCPContentToSend = mcp.selectedServerCount > 0;
 			const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
 			const hasResultSource = workflowResultSource !== undefined;
@@ -1259,6 +1275,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				!hasNonEmptyText &&
 				!hasAttachmentsToSend &&
 				!hasToolOutputsToSend &&
+				!hasCapturedAppContext &&
 				!hasMCPContentToSend &&
 				!hasContinuationToSend &&
 				!hasWorkflowData &&
@@ -1334,6 +1351,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setConversationToolsState,
 		setSubmitting,
 		toolOutputs,
+		appContext,
 		submissionBlockedReason,
 		workflowInput,
 		submissionMode,
@@ -1433,6 +1451,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					void workspace.restoreSelection(incoming.workspaceSelection);
 				}
 				setToolOutputs(incoming.toolOutputs ?? []);
+				setAppContext(structuredClone(incoming.appContext ?? []));
 
 				const configuration = incoming.sessionConfiguration;
 				if (configuration) {
@@ -1548,6 +1567,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			toolSelectionIssues: structuredClone(toolSelectionIssues),
 			mcpContext: mcp.mcpContext ? structuredClone(mcp.mcpContext) : undefined,
 			toolOutputs: structuredClone(toolOutputs),
+			appContext: structuredClone(appContext),
 			enabledSkillRefs: structuredClone(getCurrentInstalledEnabledSkillRefs()),
 			activeSkillRefs: structuredClone(getCurrentInstalledActiveSkillRefs()),
 			workspaceSelection: workspace.getSelectionSnapshot(),
@@ -1565,6 +1585,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		mcp.mcpContext,
 		removedAttachmentHandles,
 		toolOutputs,
+		appContext,
 		toolSelectionIssues,
 		webSearchTemplates,
 		workflowAttachmentRoutes,
@@ -2113,6 +2134,22 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 														setWorkflowResultSource(undefined);
 													}}
 													aria-label="Remove execution result source"
+												>
+													<FiX size={13} />
+												</button>
+											</div>
+										) : null}
+										{appContext.length > 0 ? (
+											<div className="bg-base-200 flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1 text-xs">
+												<span>Captured App context ({appContext.length})</span>
+												<button
+													type="button"
+													className="btn btn-ghost btn-xs rounded-lg"
+													disabled={isInputLocked || isSubmitting}
+													onClick={() => {
+														setAppContext([]);
+													}}
+													aria-label="Remove captured App context"
 												>
 													<FiX size={13} />
 												</button>

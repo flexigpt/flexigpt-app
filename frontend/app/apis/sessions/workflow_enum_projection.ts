@@ -21,7 +21,6 @@ import {
 
 import { SessionConfigurationOwner, SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/appsdk/sessions/base';
 import {
-	UnifiedSessionReadState,
 	WorkflowActionAuthority,
 	WorkflowActionKind,
 	WorkflowActionOwner,
@@ -411,20 +410,6 @@ const workflowStepOutcomeEnumSchema = objectField({
 	receipt: externalReceiptEnumSchema,
 });
 
-const workflowProjectionEnumSchema = objectField({
-	activities: arrayField(workflowActivityEnumSchema),
-	executions: arrayField(workflowExecutionEnumSchema),
-	presentations: arrayField(workflowExecutionPresentationEnumSchema),
-	publications: arrayField(workflowConversationPublicationProjectionEnumSchema),
-	destinationPreferences: arrayField(workflowDestinationPreferenceSetEnumSchema),
-	triggers: arrayField(workflowTriggerRegistrationPresentationEnumSchema),
-	stepOutcomes: arrayField(
-		objectField({
-			outcomes: arrayField(workflowStepOutcomeEnumSchema),
-		})
-	),
-});
-
 const workflowSessionReceiptEnumSchema = objectField({
 	rejection: objectField({
 		code: enumField(WorkflowSessionCommandRejectionCode),
@@ -561,37 +546,8 @@ const workflowExecutionListItemEnumSchema = objectField({
 	outcome: workflowExecutionOutcomeEnumSchema,
 });
 
-const unifiedTimelineItemEnumSchema = objectField({
-	message: conversationMessageEnumSchema,
-	activity: workflowActivityEnumSchema,
-});
-
-const unifiedSessionPresentationEnumSchema = objectField({
-	authorityBoundary: enumField(WorkflowActionAuthority),
-	timeline: arrayField(unifiedTimelineItemEnumSchema),
-	executions: arrayField(workflowExecutionPresentationEnumSchema),
-	actions: arrayField(workflowActionDescriptorEnumSchema),
-});
-
-const unifiedSessionSnapshotEnvelopeEnumSchema = objectField({
-	closing: workflowClosingEnumSchema,
-	presentation: unifiedSessionPresentationEnumSchema,
-});
-
-const unifiedTurnSnapshotEnvelopeEnumSchema = objectField({
-	actions: arrayField(workflowActionDescriptorEnumSchema),
-});
-
-const unifiedSessionReadResultEnvelopeEnumSchema = objectField({
-	state: enumField(UnifiedSessionReadState),
-});
-
 export function projectWorkflowExecutionEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, workflowExecutionEnumSchema, operation);
-}
-
-export function projectWorkflowProjectionEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, workflowProjectionEnumSchema, operation);
 }
 
 export function projectWorkflowStateEnums(value: unknown, operation: string): void {
@@ -640,18 +596,6 @@ export function projectWorkflowBindingOptionsEnums(value: unknown, operation: st
 
 export function projectWorkflowDestinationOptionsEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, arrayField(workflowDestinationTargetChoiceEnumSchema), operation);
-}
-
-export function projectUnifiedSessionSnapshotEnvelopeEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, unifiedSessionSnapshotEnvelopeEnumSchema, operation);
-}
-
-export function projectUnifiedTurnSnapshotEnvelopeEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, unifiedTurnSnapshotEnvelopeEnumSchema, operation);
-}
-
-export function projectUnifiedSessionReadResultEnvelopeEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, unifiedSessionReadResultEnvelopeEnumSchema, operation);
 }
 
 const runtimeWaitPresentationEnumSchema = objectField({

@@ -9,17 +9,12 @@ import {
 	sessionConversationMessageFromWails,
 	sessionConversationProjectionFromWails,
 	sessionFromWails,
-	sessionSnapshotFromWails,
-	sessionTurnSnapshotFromWails,
 } from '@/apis/sessions/session_projection';
 import {
 	projectSessionRuntimeActivityEnums,
 	projectSessionRuntimeEventStateEnums,
 	projectSessionRuntimeExecutionEnums,
 	projectSessionRuntimeSnapshotEnums,
-	projectUnifiedSessionReadResultEnvelopeEnums,
-	projectUnifiedSessionSnapshotEnvelopeEnums,
-	projectUnifiedTurnSnapshotEnvelopeEnums,
 	projectWorkflowBindingOptionsEnums,
 	projectWorkflowCatalogOptionsEnums,
 	projectWorkflowDestinationOptionsEnums,
@@ -30,7 +25,6 @@ import {
 	projectWorkflowExecutionEnums,
 	projectWorkflowExecutionListEnums,
 	projectWorkflowPreparationSummaryEnvelopeEnums,
-	projectWorkflowProjectionEnums,
 	projectWorkflowSessionEnums,
 	projectWorkflowSessionReceiptEnums,
 	projectWorkflowStateEnums,
@@ -38,7 +32,6 @@ import {
 } from '@/apis/sessions/workflow_enum_projection';
 import { workflowResponseAppToolResultFromWails } from '@/apis/sessions/workflow_response_projection';
 
-import type { ConversationProjection } from '@/appsdk/sessions/base';
 import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
 import type {
 	SessionMessageEditDraft,
@@ -48,13 +41,9 @@ import type {
 } from '@/appsdk/sessions/session_runtime';
 import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
 import type {
-	UnifiedSessionReadResult,
-	UnifiedSessionSnapshot,
-	UnifiedTurnSnapshot,
 	WorkflowEntryDescription,
 	WorkflowExecution,
 	WorkflowPreparationSummary,
-	WorkflowProjection,
 	WorkflowSession,
 	WorkflowSessionCommandReceipt,
 	WorkflowState,
@@ -68,7 +57,33 @@ import type {
 } from '@/appsdk/sessions/workflow_base';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
 import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
-import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
+
+function requireRuntimeRecord(value: unknown, operation: string): Record<string, unknown> {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		throw new Error(`${operation} returned an invalid runtime object.`);
+	}
+	return value as Record<string, unknown>;
+}
+
+function requireRuntimeIdentity(value: unknown, operation: string): void {
+	if (typeof value !== 'string' || !value.trim()) {
+		throw new Error(`${operation} is missing an identity.`);
+	}
+}
+
+function requireRuntimeCursor(value: unknown, operation: string, minimum = 0): void {
+	if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum) {
+		throw new Error(`${operation} is not a valid runtime cursor.`);
+	}
+}
+
+function normalizeRuntimeRecords(parent: Record<string, unknown>, key: string, operation: string): void {
+	const values = compactNullableRecords(parent[key]);
+	if (values === undefined) {
+		throw new Error(`${operation}.${key} is not a runtime object array.`);
+	}
+	parent[key] = values;
+}
 
 function record(value: unknown): Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -108,96 +123,6 @@ function compactNullableRecords(value: unknown): Record<string, unknown>[] | und
 		output.push(item);
 	}
 	return output;
-}
-
-function normalizeTurnRecord(value: Record<string, unknown>): boolean {
-	const transcript = compactNullableRecords(value.transcript);
-	const modelOperations = compactNullableRecords(value.modelOperations);
-	const toolCalls = compactNullableRecords(value.toolCalls);
-	const waits = compactNullableRecords(value.waits);
-	const apps = compactNullableRecords(value.apps);
-
-	if (
-		transcript === undefined ||
-		modelOperations === undefined ||
-		toolCalls === undefined ||
-		waits === undefined ||
-		apps === undefined
-	) {
-		return false;
-	}
-
-	for (const operation of modelOperations) {
-		const history = compactNullableRecords(operation.history);
-		if (history === undefined) {
-			return false;
-		}
-		if (operation.current !== undefined && operation.current !== null && !isWailsRecord(operation.current)) {
-			return false;
-		}
-		operation.history = history;
-	}
-
-	value.transcript = transcript;
-	value.modelOperations = modelOperations;
-	value.toolCalls = toolCalls;
-	value.waits = waits;
-	value.apps = apps;
-	return true;
-}
-
-function normalizeSessionRecord(value: Record<string, unknown>): boolean {
-	const conversation = isWailsRecord(value.conversation) ? value.conversation : undefined;
-	if (!conversation) {
-		return false;
-	}
-
-	const messages = compactNullableRecords(conversation.messages);
-	const turns = compactNullableRecords(value.turns);
-	if (messages === undefined || turns === undefined) {
-		return false;
-	}
-	if (
-		!turns.every(t => {
-			return normalizeTurnRecord(t);
-		})
-	) {
-		return false;
-	}
-
-	conversation.messages = messages;
-	value.turns = turns;
-	return true;
-}
-
-function normalizeUnifiedSnapshot(value: unknown): boolean {
-	if (!isWailsRecord(value) || !isWailsRecord(value.base) || !isWailsRecord(value.workflow)) {
-		return false;
-	}
-
-	const base = value.base;
-	const session = isWailsRecord(base.session) ? base.session : undefined;
-	const baseTurns = compactNullableRecords(base.turns);
-	const executions = compactNullableRecords(value.workflow.executions);
-	if (!session || baseTurns === undefined || executions === undefined) {
-		return false;
-	}
-	if (
-		!normalizeSessionRecord(session) ||
-		!baseTurns.every(t => {
-			return normalizeTurnRecord(t);
-		})
-	) {
-		return false;
-	}
-
-	// BaseSession keeps both Session.Turns and Snapshot.Turns. Normalize both
-	// copies before typed projection. Do not discard the whole snapshot just
-	// because one nullable transport slot was emitted.
-	base.turns = baseTurns;
-	base.session = session;
-	value.workflow.executions = executions;
-	return true;
 }
 
 function projectWorkflowEntryInputSchema(value: unknown, operation: string): void {
@@ -271,15 +196,6 @@ function projectWorkflowStateBytes(value: unknown, operation: string): void {
 	});
 }
 
-export function workflowSessionWorkflowProjectionFromWails(value: unknown, operation: string): WorkflowProjection {
-	const projection = record(value);
-	each(projection.executions, (execution, index) => {
-		projectExecutionBytes(execution, `${operation}.executions[${index}]`);
-	});
-	projectWorkflowProjectionEnums(value, operation);
-	return fromWails<WorkflowProjection>(value);
-}
-
 export function workflowSessionFromWails(value: unknown, operation: string): WorkflowSession {
 	const session = record(value);
 	sessionFromWails(session.base, `${operation}.base`);
@@ -288,63 +204,10 @@ export function workflowSessionFromWails(value: unknown, operation: string): Wor
 	return fromWails<WorkflowSession>(value);
 }
 
-function projectUnifiedSessionPresentationBytes(value: unknown, operation: string): void {
-	const presentation = record(value);
-
-	each(presentation.timeline, (itemValue, index) => {
-		const item = record(itemValue);
-
-		if (item.message !== null && item.message !== undefined) {
-			sessionConversationMessageFromWails(item.message, `${operation}.timeline[${index}].message`);
-		}
-	});
-}
-
 function workflowSessionWorkflowStateFromWails(value: unknown, operation: string): WorkflowState {
 	projectWorkflowStateBytes(value, operation);
 	projectWorkflowStateEnums(value, operation);
 	return fromWails<WorkflowState>(value);
-}
-
-export function workflowSessionUnifiedSessionSnapshotFromWails(
-	value: unknown,
-	operation: string
-): UnifiedSessionSnapshot {
-	const snapshot = record(value);
-	sessionSnapshotFromWails(snapshot.base, `${operation}.base`);
-	workflowSessionWorkflowProjectionFromWails(snapshot.workflow, `${operation}.workflow`);
-
-	if (snapshot.presentation !== null && snapshot.presentation !== undefined) {
-		projectUnifiedSessionPresentationBytes(snapshot.presentation, `${operation}.presentation`);
-	}
-
-	projectUnifiedSessionSnapshotEnvelopeEnums(value, operation);
-	return fromWails<UnifiedSessionSnapshot>(value);
-}
-
-export function workflowSessionUnifiedTurnSnapshotFromWails(value: unknown, operation: string): UnifiedTurnSnapshot {
-	sessionTurnSnapshotFromWails(record(value).base, `${operation}.base`);
-	projectUnifiedTurnSnapshotEnvelopeEnums(value, operation);
-	return fromWails<UnifiedTurnSnapshot>(value);
-}
-
-export function workflowSessionReadResultFromWails(value: unknown, operation: string): UnifiedSessionReadResult {
-	const result = record(value);
-
-	if (result.snapshot !== null && result.snapshot !== undefined) {
-		if (normalizeUnifiedSnapshot(result.snapshot)) {
-			workflowSessionUnifiedSessionSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
-		} else {
-			// This is reserved for a structurally invalid envelope. Nullable
-			// collection slots are normalized above and do not reach here.
-			result.snapshot = undefined;
-			result.state = UnifiedSessionReadState.Initializing;
-			result.message = 'Conversation snapshot is not complete yet.';
-		}
-	}
-
-	projectUnifiedSessionReadResultEnvelopeEnums(value, operation);
-	return fromWails<UnifiedSessionReadResult>(value);
 }
 
 export function workflowSessionTriggerRegistrationPresentationFromWails(
@@ -375,13 +238,6 @@ export function workflowSessionDestinationPreferencesFromWails(
 	const result = fromWails<[WorkflowDestinationPreferenceSet, boolean]>(value);
 	projectWorkflowDestinationPreferenceSetEnums(result[0], `${operation}[0]`);
 	return result;
-}
-
-export function workflowSessionConversationProjectionFromWails(
-	value: unknown,
-	operation: string
-): ConversationProjection {
-	return sessionConversationProjectionFromWails(value, operation);
 }
 
 export function workflowSessionRuntimeCommandReceiptFromWails(
@@ -428,26 +284,30 @@ export function workflowSessionEntryDescriptionFromWails(value: unknown, operati
 
 function normalizeRuntimeResponse(value: unknown): void {
 	if (!isWailsRecord(value)) {
-		return;
+		throw new Error('The runtime response is not an object.');
 	}
 
 	for (const key of ['toolCalls', 'waits'] as const) {
-		if (value[key] === null || value[key] === undefined) {
-			value[key] = [];
-		}
+		normalizeRuntimeRecords(value, key, 'RuntimeResponse');
 	}
+	requireRuntimeRecord(value.continuation, 'RuntimeResponse.continuation');
 }
 
 function normalizeRuntimeExecution(value: unknown): void {
 	if (!isWailsRecord(value)) {
-		return;
+		throw new Error('The runtime execution is not an object.');
 	}
 
 	for (const key of ['workItems', 'waits', 'stepOutcomes', 'publications', 'actions'] as const) {
-		if (value[key] === null || value[key] === undefined) {
-			value[key] = [];
-		}
+		normalizeRuntimeRecords(value, key, 'RuntimeExecution');
 	}
+	each(value.stepOutcomes, projection => {
+		normalizeRuntimeRecords(
+			requireRuntimeRecord(projection, 'RuntimeExecution.stepOutcomes'),
+			'outcomes',
+			'RuntimeExecution.stepOutcomes'
+		);
+	});
 }
 
 function projectRuntimeResponse(value: unknown, operation: string): void {
@@ -462,16 +322,12 @@ function projectRuntimeResponse(value: unknown, operation: string): void {
 function normalizeRuntimeSnapshot(value: Record<string, unknown>): void {
 	const presentation = record(value.presentation);
 
-	for (const key of ['timeline', 'executions', 'responses', 'apps', 'actions', 'waitRelations'] as const) {
-		if (presentation[key] === null || presentation[key] === undefined) {
-			presentation[key] = [];
-		}
+	for (const key of ['timeline', 'executions', 'responses', 'apps', 'actions'] as const) {
+		normalizeRuntimeRecords(presentation, key, 'RuntimeSnapshot.presentation');
 	}
 
 	for (const key of ['destinationPreferences', 'triggers', 'stepOutcomes'] as const) {
-		if (value[key] === null || value[key] === undefined) {
-			value[key] = [];
-		}
+		normalizeRuntimeRecords(value, key, 'RuntimeSnapshot');
 	}
 
 	each(presentation.responses, response => {
@@ -484,15 +340,18 @@ function normalizeRuntimeSnapshot(value: Record<string, unknown>): void {
 	value.presentation = presentation;
 }
 
-export function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: string): SessionRuntimeSnapshot {
-	const snapshot = record(value);
+function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: string): SessionRuntimeSnapshot {
+	const snapshot = requireRuntimeRecord(value, operation);
+	requireRuntimeIdentity(snapshot.sessionID, `${operation}.sessionID`);
+	requireRuntimeIdentity(snapshot.eventStreamID, `${operation}.eventStreamID`);
+	requireRuntimeCursor(snapshot.eventSequence, `${operation}.eventSequence`);
+	const composer = requireRuntimeRecord(snapshot.composerConfiguration, `${operation}.composerConfiguration`);
+	requireRuntimeRecord(composer.configuration, `${operation}.composerConfiguration.configuration`);
 
 	if (!isWailsRecord(snapshot.conversation) || !isWailsRecord(snapshot.presentation)) {
 		throw new Error(`${operation} returned an incomplete runtime Session snapshot.`);
 	}
-	if (snapshot.conversation.messages === null || snapshot.conversation.messages === undefined) {
-		snapshot.conversation.messages = [];
-	}
+	normalizeRuntimeRecords(snapshot.conversation, 'messages', `${operation}.conversation`);
 	sessionConversationProjectionFromWails(snapshot.conversation, `${operation}.conversation`);
 	normalizeRuntimeSnapshot(snapshot);
 	const presentation = record(snapshot.presentation);
@@ -516,20 +375,44 @@ export function workflowSessionRuntimeSnapshotFromWails(value: unknown, operatio
 }
 
 export function workflowSessionRuntimeReadResultFromWails(value: unknown, operation: string): SessionRuntimeReadResult {
-	const result = record(value);
+	const result = requireRuntimeRecord(value, operation);
 	result.state = enumFromWails(result.state, SessionRuntimeReadState, `${operation}.state`);
 
 	if (result.snapshot !== null && result.snapshot !== undefined) {
 		result.snapshot = workflowSessionRuntimeSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
+	}
+	if (result.state === SessionRuntimeReadState.Available && !result.snapshot) {
+		throw new Error(`${operation} returned Available without a runtime snapshot.`);
 	}
 
 	return fromWails<SessionRuntimeReadResult>(value);
 }
 
 export function workflowSessionRuntimeEventFromWails(value: unknown, operation: string): SessionRuntimeEvent {
-	const event = record(value);
+	const event = requireRuntimeRecord(value, operation);
+	requireRuntimeIdentity(event.sessionID, `${operation}.sessionID`);
+	requireRuntimeIdentity(event.eventStreamID, `${operation}.eventStreamID`);
+	requireRuntimeCursor(event.eventSequence, `${operation}.eventSequence`, 1);
+	requireRuntimeCursor(event.sequence, `${operation}.sequence`);
+	const state = requireRuntimeRecord(event.session, `${operation}.session`);
+	for (const key of ['revision', 'workflowRevision', 'conversationRevision', 'conversationEpoch']) {
+		requireRuntimeCursor(state[key], `${operation}.session.${key}`);
+	}
 	event.kind = enumFromWails(event.kind, SessionRuntimeEventKind, `${operation}.kind`);
 	projectSessionRuntimeEventStateEnums(event.session, `${operation}.session`);
+
+	if (
+		event.kind === SessionRuntimeEventKind.ResponseTextDelta ||
+		event.kind === SessionRuntimeEventKind.ResponseThinkingDelta
+	) {
+		requireRuntimeIdentity(event.executionID, `${operation}.executionID`);
+		requireRuntimeIdentity(event.workItemID, `${operation}.workItemID`);
+		const delta = requireRuntimeRecord(event.responseDelta, `${operation}.responseDelta`);
+		requireRuntimeCursor(delta.byteOffset, `${operation}.responseDelta.byteOffset`);
+		if (typeof delta.text !== 'string') {
+			throw new TypeError(`${operation}.responseDelta.text is not text.`);
+		}
+	}
 
 	if (event.message !== null && event.message !== undefined) {
 		sessionConversationMessageFromWails(event.message, `${operation}.message`);

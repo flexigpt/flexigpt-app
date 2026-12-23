@@ -12,7 +12,6 @@ import type {
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowPreparationSummary,
-	WorkflowProjection,
 	WorkflowPublishExecutionResultCommand,
 	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
@@ -119,10 +118,16 @@ export interface IWorkflowAppAPI {
 
 	publishExecutionResult(command: WorkflowPublishExecutionResultCommand): Promise<WorkflowSessionCommandReceipt>;
 
-	readWorkflow(sessionID: SessionID): Promise<WorkflowProjection>;
-
+	/**
+	 * Temporary explicit publication-boundary fallback only.
+	 * Runtime hydration, controls, and event processing must not use this.
+	 */
 	readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession>;
 
+	/**
+	 * Explicit historical-settings read. Runtime rendering uses execution
+	 * presentation from hydration and events instead.
+	 */
 	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution>;
 
 	listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]>;

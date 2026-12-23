@@ -1,248 +1,109 @@
 import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { chatReportError } from '@/lib/chat_trace';
 
-import * as workflowResponseRuntime from '@/apis/sessions/workflow_response_runtime';
-import * as workflowSessionRuntime from '@/apis/sessions/workflowsession_runtime';
+import { subscribeSessionRuntimeEvents } from '@/apis/sessions/session_runtime_events';
+import * as responseRuntime from '@/apis/sessions/workflow_response_runtime';
+import * as runtime from '@/apis/sessions/workflowsession_runtime';
 
 import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
-import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/mcp';
 import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
-import type {
-	CancelTurnCommand,
-	CompleteCallAsErrorCommand,
-	ContinueTurnCommand,
-	ConversationProjection,
-	ExecuteCallsCommand,
-	InstructionSkillPreviewRequest,
-	InstructionSkillPreviewResult,
-	PauseTurnCommand,
-	RenameSessionCommand,
-	ResolveWaitCommand,
-	ResumeTurnCommand,
-	RetryCallCommand,
-	SetAutomationHoldCommand,
-	SkipCallCommand,
-	UpdateContinuationInputCommand,
-	UpdateSessionConfigurationCommand,
-	UserMessageSkillTemplatePreparationRequest,
-	UserMessageSkillTemplateResult,
-} from '@/appsdk/sessions/base';
-import type { SessionArtifactSelection, SessionID, TurnID } from '@/appsdk/sessions/base_core';
-import type {
-	MCPAppExecuteToolCommand,
-	MCPAppOpenViewCommand,
-	MCPAppReadResourceRequest,
-	MCPAppResourceReadResult,
-	MCPAppStageContextCommand,
-} from '@/appsdk/sessions/base_mcp';
-import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/appsdk/sessions/base_tool';
+import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
-import type {
-	SessionAttachmentContentReadRequest,
-	SessionAttachmentContentReadResult,
-} from '@/appsdk/sessions/session_attachment';
-import type {
-	SessionMessageEditDraft,
-	SessionRuntimeEvent,
-	SessionRuntimeReadResult,
-	SessionRuntimeSnapshot,
-} from '@/appsdk/sessions/session_runtime';
-import type {
-	ListWorkflowExecutionsRequest,
-	ListWorkflowSessionsRequest,
-	SearchWorkflowSessionsRequest,
-	SemanticSessionExport,
-	WorkflowExecutionListItem,
-	WorkflowSessionPage,
-} from '@/appsdk/sessions/store';
-import type { UIWorkflowSessionSnapshotObservation } from '@/appsdk/sessions/ui_workflow';
-import type {
-	UnifiedSessionReadResult,
-	UnifiedSessionSnapshot,
-	UnifiedTurnSnapshot,
-	WorkflowAcceptTriggerEventCommand,
-	WorkflowApplySessionPreferencesAndSubmitCommand,
-	WorkflowCancelExecutionCommand,
-	WorkflowEntryDescription,
-	WorkflowEntryDescriptionRequest,
-	WorkflowExecuteWorkItemsCommand,
-	WorkflowExecution,
-	WorkflowExecutionID,
-	WorkflowPauseExecutionCommand,
-	WorkflowPreparationRequest,
-	WorkflowPreparationSummary,
-	WorkflowProjection,
-	WorkflowPublishExecutionResultCommand,
-	WorkflowRemoveTriggerRegistrationCommand,
-	WorkflowResolveWaitCommand,
-	WorkflowResumeExecutionCommand,
-	WorkflowRetryWorkItemCommand,
-	WorkflowSession,
-	WorkflowSessionCommandMeta,
-	WorkflowSessionCommandReceipt,
-	WorkflowSessionCreateCommand,
-	WorkflowSessionDeleteCommand,
-	WorkflowSessionEvent,
-	WorkflowSetTriggerRegistrationStateCommand,
-	WorkflowSetWorkflowDestinationPreferencesCommand,
-	WorkflowSignalExecutionCommand,
-	WorkflowSubmissionCommand,
-	WorkflowTriggerID,
-	WorkflowTriggerRegistrationCommand,
-	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/sessions/workflow';
-import type {
-	WorkflowBindingOption,
-	WorkflowBindingOptionRequest,
-	WorkflowCatalogOption,
-	WorkflowDestinationOptionRequest,
-	WorkflowDestinationPreferenceSet,
-	WorkflowDestinationTargetChoice,
-	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
-import type {
-	ExecuteWorkflowResponseAppToolCommand,
-	OpenWorkflowResponseAppViewCommand,
-	ReadWorkflowResponseAppResourceRequest,
-	ReadWorkflowResponseAppToolResultRequest,
-	StageWorkflowResponseAppContextCommand,
-	WorkflowResponseAppToolResult,
-	WorkflowResponseControlCommand,
-} from '@/appsdk/sessions/workflow_response';
+import type { SessionRuntimeEvent, SessionRuntimeInvalidation } from '@/appsdk/sessions/session_runtime';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
-import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import { UIWorkflowSessionSnapshotObservationKind } from '@/appsdk/sessions/ui_workflow';
-import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/appsdk/sessions/workflow';
 
-type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
-
-const STREAMING_SNAPSHOT_MIN_INTERVAL_MS = 50;
-
-interface WorkflowSessionObserverState {
-	sessionID: SessionID;
-	listeners: Set<WorkflowSessionSnapshotObserver>;
-
-	pendingEvent?: WorkflowSessionEvent;
-	refreshQueued: boolean;
-	refreshRequested: boolean;
-	refreshRunning: boolean;
-	refreshAnimationFrame?: number;
-	refreshTimer?: number;
-	refreshDeferredForStreaming: boolean;
-	lastSnapshot?: UnifiedSessionSnapshot;
+interface RuntimeObserver {
+	listener: (event: SessionRuntimeEvent) => void;
+	onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void;
 }
-
-interface RuntimeSessionObserverState {
-	sessionID: SessionID;
-	listeners: Set<(event: SessionRuntimeEvent) => void>;
-}
-
-function versionVectorRegresses(candidate: number[], current: number[]): boolean {
-	return candidate.some((value, index) => value < current[index]);
-}
-
-function sessionSnapshotRegresses(candidate: UnifiedSessionSnapshot, current: UnifiedSessionSnapshot): boolean {
-	return versionVectorRegresses(
-		[
-			candidate.base.session.revision,
-			candidate.workflow.workflowRevision,
-			candidate.baseEventSequence,
-			candidate.workflowEventSequence,
-		],
-		[
-			current.base.session.revision,
-			current.workflow.workflowRevision,
-			current.baseEventSequence,
-			current.workflowEventSequence,
-		]
-	);
-}
-
-function unreadableSessionMessage(result: UnifiedSessionReadResult): string {
-	if (result.message?.trim()) {
-		return result.message;
-	}
-
-	switch (result.state) {
-		case UnifiedSessionReadState.Initializing:
-			return 'This conversation is still being initialized.';
-		case UnifiedSessionReadState.Closing:
-			return 'This conversation is closing.';
-		case UnifiedSessionReadState.Deleted:
-			return 'This conversation was deleted.';
-		default:
-			return 'This conversation is unavailable.';
-	}
-}
-
-function isStreamingSnapshotEvent(event: WorkflowSessionEvent | undefined): boolean {
-	return (
-		event !== undefined &&
-		event.owner === WorkflowSessionEventOwner.Base &&
-		event.base !== undefined &&
-		event.base.kind === SessionRuntimeEventKind.ResponseChanged
-	);
-}
-
-function hasReadableSessionSnapshot(snapshot: UnifiedSessionSnapshot | undefined): boolean {
-	return Boolean(
-		snapshot?.base?.session?.conversation &&
-		Array.isArray(snapshot.base.session.conversation.messages) &&
-		Array.isArray(snapshot.base.turns) &&
-		Array.isArray(snapshot.workflow?.executions)
-	);
-}
-
-function initializingReadResult(result: UnifiedSessionReadResult): UnifiedSessionReadResult {
-	return {
-		state: UnifiedSessionReadState.Initializing,
-		message: result.message || 'Conversation is being initialized.',
-	};
-}
-
-let activeCandidateRead: Promise<SessionArtifactSelection[]> | undefined;
 
 /**
- * Application-facing WorkflowSession facade.
+ * Application boundary for Workflow Session work.
  *
- * This is the frontend boundary for durable Session work. It delegates all
- * Base-owned controls to the unified backend service and keeps graph controls
- * explicit.
+ * Normal runtime state is hydrated once and then reduced from public events.
+ * This facade contains no event-to-snapshot refresh path.
  */
 export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
-	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
-	private readonly runtimeSessionObservers = new Map<SessionID, RuntimeSessionObserverState>();
-	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
-	private readonly observedTurnReads = new Map<string, Promise<UnifiedTurnSnapshot>>();
-	private readonly sessionReads = new Map<SessionID, Promise<UnifiedSessionReadResult>>();
-	private readonly runtimeSessionReads = new Map<SessionID, Promise<SessionRuntimeReadResult>>();
-	private readonly agents: IAgentAppAPI;
-	private readonly mcps: IMCPAppAPI;
-	private readonly models: IModelAppAPI;
-	private readonly tools: IToolAppAPI;
-	private runtimeEventUnsubscribe: (() => void) | undefined;
+	private readonly sessionObservers = new Map<SessionID, Set<RuntimeObserver>>();
+	private readonly globalObservers = new Set<RuntimeObserver>();
+	private unsubscribeEvents: (() => void) | undefined;
+	private candidateRead: Promise<SessionArtifactSelection[]> | undefined;
 
-	constructor(agents: IAgentAppAPI, mcps: IMCPAppAPI, models: IModelAppAPI, tools: IToolAppAPI) {
-		this.agents = agents;
-		this.mcps = mcps;
-		this.models = models;
-		this.tools = tools;
-	}
+	constructor(
+		private readonly agents: IAgentAppAPI,
+		private readonly mcps: IMCPAppAPI,
+		private readonly models: IModelAppAPI,
+		private readonly tools: IToolAppAPI
+	) {}
+
+	public readonly createSession = runtime.createSession;
+	public readonly getRuntimeSessionReadResult = runtime.getRuntimeSessionReadResult;
+	public readonly prepareMessageEditDraft = runtime.prepareMessageEditDraft;
+	public readonly prepareUserMessageSkillTemplate = runtime.prepareUserMessageSkillTemplate;
+	public readonly previewInstructionSkill = runtime.previewInstructionSkill;
+	public readonly updateSessionConfiguration = runtime.updateSessionConfiguration;
+	public readonly renameSession = runtime.renameSession;
+	public readonly deleteSession = runtime.deleteSession;
+	public readonly listSessions = runtime.listWorkflowSessions;
+	public readonly searchSessions = runtime.searchWorkflowSessions;
+	public readonly exportSemanticSession = runtime.exportSemanticSession;
+
+	public readonly listWorkflowOptions = runtime.listWorkflowOptions;
+	public readonly listWorkflowBindingOptions = runtime.listWorkflowBindingOptions;
+	public readonly listWorkflowDestinationOptions = runtime.listWorkflowDestinationOptions;
+	public readonly getWorkflowEntryDescription = runtime.getWorkflowEntryDescription;
+	public readonly prepareWorkflowSubmission = runtime.prepareWorkflowSubmission;
+	public readonly submit = runtime.submit;
+	public readonly applySessionPreferencesAndSubmit = runtime.applySessionPreferencesAndSubmit;
+	public readonly editAndResend = runtime.editAndResend;
+	public readonly selectWorkflow = runtime.selectWorkflow;
+	public readonly getWorkflowDestinationPreferences = runtime.getWorkflowDestinationPreferences;
+	public readonly setWorkflowDestinationPreferences = runtime.setWorkflowDestinationPreferences;
+	public readonly getTriggerRegistration = runtime.getTriggerRegistration;
+	public readonly listTriggerRegistrations = runtime.listTriggerRegistrations;
+	public readonly registerWorkflowTriggers = runtime.registerWorkflowTriggers;
+	public readonly removeTriggerRegistration = runtime.removeTriggerRegistration;
+	public readonly setTriggerRegistrationState = runtime.setTriggerRegistrationState;
+	public readonly acceptTriggerEvent = runtime.acceptTriggerEvent;
+	public readonly signalExecution = runtime.signalExecution;
+	public readonly executeWorkItems = runtime.executeWorkItems;
+	public readonly retryWorkItem = runtime.retryWorkItem;
+	public readonly pauseExecution = runtime.pauseExecution;
+	public readonly resumeExecution = runtime.resumeExecution;
+	public readonly cancelExecution = runtime.cancelExecution;
+	public readonly resolveWorkflowWait = runtime.resolveWorkflowWait;
+	public readonly publishExecutionResult = runtime.publishExecutionResult;
+	public readonly listWorkflowExecutions = runtime.listWorkflowExecutions;
+	public readonly readExecution = runtime.readWorkflowExecution;
+	public readonly resolveApplicationDefaultModel = runtime.resolveApplicationDefaultModel;
+
+	public readonly executeDirectTool = runtime.executeDirectTool;
+	public readonly resolveDirectToolWait = runtime.resolveDirectToolWait;
+
+	public readonly controlResponse = responseRuntime.controlResponse;
+	public readonly readAttachmentContent = responseRuntime.readAttachmentContent;
+	public readonly openWorkflowResponseAppView = responseRuntime.openWorkflowResponseAppView;
+	public readonly executeWorkflowResponseAppTool = responseRuntime.executeWorkflowResponseAppTool;
+	public readonly stageWorkflowResponseAppContext = responseRuntime.stageWorkflowResponseAppContext;
+	public readonly readWorkflowResponseAppResource = responseRuntime.readWorkflowResponseAppResource;
+	public readonly readWorkflowResponseAppToolResult = responseRuntime.readWorkflowResponseAppToolResult;
 
 	/**
-	 * Supplies catalog identities to WorkflowSession option endpoints.
-	 *
-	 * The frontend presents catalog entries only. WorkflowSession remains the
-	 * authority for target family, compatibility, authorization, and availability.
+	 * Temporary explicit Publish-only fallback. It is not a runtime refresh.
 	 */
-	async listWorkflowTargetCandidates(): Promise<SessionArtifactSelection[]> {
-		if (activeCandidateRead) {
-			return activeCandidateRead;
+	public readonly readWorkflowSession = (sessionID: SessionID) => {
+		countChatDebugEvent('legacyWorkflowSessionReads');
+		return runtime.readWorkflowSession(sessionID);
+	};
+
+	public async listWorkflowTargetCandidates(): Promise<SessionArtifactSelection[]> {
+		if (this.candidateRead) {
+			return this.candidateRead;
 		}
 
-		const read = (async (): Promise<SessionArtifactSelection[]> => {
-			const [agents, models, mcpDeclarations, tools, workflows] = await Promise.all([
+		const request = (async () => {
+			const [agents, models, declarations, tools, workflows] = await Promise.all([
 				this.agents.listAgentCatalogOptions(),
 				this.models.getCatalog().catch(() => ({ options: [] })),
 				this.mcps.listComposerMCPDeclarations(),
@@ -253,763 +114,178 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 			const candidates: SessionArtifactSelection[] = [
 				...agents.map(option => option.ref),
 				...models.options.flatMap(option => (option.model ? [option.model] : [])),
-				...mcpDeclarations.flatMap(declaration => declaration.servers.map(server => server.ref)),
+				...declarations.flatMap(declaration => declaration.servers.map(server => server.ref)),
 				...tools.map(entry => ({
 					rootID: entry.toolDefinition.artifact.rootID,
 					artifactID: entry.toolDefinition.artifact.id,
 				})),
-				...workflows.map(workflow => workflow.workflow),
+				...workflows.map(option => option.workflow),
 			];
-			const unique = new Map<string, SessionArtifactSelection>();
 
+			const unique = new Map<string, SessionArtifactSelection>();
 			for (const candidate of candidates) {
 				unique.set(JSON.stringify([candidate.rootID, candidate.artifactID]), {
 					rootID: candidate.rootID,
 					artifactID: candidate.artifactID,
 				});
 			}
-
 			return [...unique.values()];
 		})().finally(() => {
-			if (activeCandidateRead === read) {
-				activeCandidateRead = undefined;
+			if (this.candidateRead === request) {
+				this.candidateRead = undefined;
 			}
 		});
 
-		activeCandidateRead = read;
-		return read;
+		this.candidateRead = request;
+		return request;
 	}
 
-	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void {
-		this.runtimeEventListeners.add(listener);
-		this.ensureRuntimeEventSubscription();
-
-		let stopped = false;
-
-		return () => {
-			if (stopped) {
-				return;
-			}
-
-			stopped = true;
-			this.runtimeEventListeners.delete(listener);
-			this.stopRuntimeEventSubscriptionWhenUnused();
-		};
+	public subscribeRuntimeEvents(
+		listener: (event: SessionRuntimeEvent) => void,
+		onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void
+	): () => void {
+		return this.addObserver(this.globalObservers, { listener, onInvalidated });
 	}
 
-	observeRuntimeSession(sessionID: SessionID, listener: (event: SessionRuntimeEvent) => void): () => void {
+	public observeRuntimeSession(
+		sessionID: SessionID,
+		listener: (event: SessionRuntimeEvent) => void,
+		onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void
+	): () => void {
 		if (!sessionID.trim()) {
 			throw new Error('Session ID is required.');
 		}
 
-		let state = this.runtimeSessionObservers.get(sessionID);
-		if (!state) {
-			state = {
-				sessionID,
-				listeners: new Set(),
-			};
-			this.runtimeSessionObservers.set(sessionID, state);
+		let observers = this.sessionObservers.get(sessionID);
+		if (!observers) {
+			observers = new Set();
+			this.sessionObservers.set(sessionID, observers);
 		}
 
-		state.listeners.add(listener);
-		setChatDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
-		this.ensureRuntimeEventSubscription();
+		const release = this.addObserver(observers, { listener, onInvalidated });
+		let stopped = false;
+
+		return () => {
+			if (stopped) {
+				return;
+			}
+			stopped = true;
+			release();
+
+			if (observers.size === 0 && this.sessionObservers.get(sessionID) === observers) {
+				this.sessionObservers.delete(sessionID);
+			}
+			this.stopWhenUnused();
+		};
+	}
+
+	public dispose(): void {
+		const unsubscribe = this.unsubscribeEvents;
+		this.unsubscribeEvents = undefined;
+		this.sessionObservers.clear();
+		this.globalObservers.clear();
+		this.candidateRead = undefined;
+		setChatDebugGauge('runtimeSessionObservers', 0);
+		unsubscribe?.();
+	}
+
+	private addObserver(observers: Set<RuntimeObserver>, observer: RuntimeObserver): () => void {
+		observers.add(observer);
+		try {
+			this.ensureSubscription();
+		} catch (error) {
+			observers.delete(observer);
+			this.updateObserverGauge();
+			throw error;
+		}
+		this.updateObserverGauge();
 
 		let stopped = false;
 		return () => {
 			if (stopped) {
 				return;
 			}
-
 			stopped = true;
-			state?.listeners.delete(listener);
-			if (state && state.listeners.size === 0 && this.runtimeSessionObservers.get(sessionID) === state) {
-				this.runtimeSessionObservers.delete(sessionID);
-				setChatDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
-				this.stopRuntimeEventSubscriptionWhenUnused();
-			}
+			observers.delete(observer);
+			this.updateObserverGauge();
+			this.stopWhenUnused();
 		};
 	}
 
-	async getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult> {
-		const existing = this.runtimeSessionReads.get(sessionID);
-		if (existing) {
-			countChatDebugEvent('runtimeSessionHydrationReadCoalesced');
-			return existing;
+	private ensureSubscription(): void {
+		if (this.unsubscribeEvents) {
+			return;
 		}
 
-		const read = workflowSessionRuntime.getRuntimeSessionReadResult(sessionID).finally(() => {
-			if (this.runtimeSessionReads.get(sessionID) === read) {
-				this.runtimeSessionReads.delete(sessionID);
-			}
-		});
-		this.runtimeSessionReads.set(sessionID, read);
-		return read;
-	}
+		this.unsubscribeEvents = subscribeSessionRuntimeEvents(
+			event => {
+				const observers = [...this.globalObservers, ...(this.sessionObservers.get(event.sessionID) ?? [])];
 
-	async getRuntimeSessionSnapshot(sessionID: SessionID): Promise<SessionRuntimeSnapshot> {
-		return workflowSessionRuntime.getRuntimeSessionSnapshot(sessionID);
-	}
-
-	prepareMessageEditDraft(sessionID: SessionID, messageID: string): Promise<SessionMessageEditDraft> {
-		return workflowSessionRuntime.prepareMessageEditDraft(sessionID, messageID);
-	}
-
-	dispose(): void {
-		for (const state of this.sessionObservers.values()) {
-			this.cancelScheduledSnapshot(state);
-		}
-
-		const unsubscribe = this.runtimeEventUnsubscribe;
-		this.runtimeEventUnsubscribe = undefined;
-		this.sessionObservers.clear();
-		this.runtimeSessionObservers.clear();
-		setChatDebugGauge('runtimeSessionObservers', 0);
-		this.runtimeEventListeners.clear();
-		this.observedTurnReads.clear();
-		this.sessionReads.clear();
-		this.runtimeSessionReads.clear();
-		unsubscribe?.();
-	}
-
-	async refreshSession(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
-		chatTrace('management.refresh.requested', { sessionID });
-		const result = await this.getSessionReadResult(sessionID);
-		const snapshot = result.snapshot;
-
-		if (!snapshot) {
-			throw new Error(unreadableSessionMessage(result));
-		}
-
-		const state = this.sessionObservers.get(sessionID);
-		if (state && this.acceptSnapshot(state, snapshot)) {
-			this.emit(state, {
-				kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
-				snapshot,
-			});
-		}
-
-		chatTrace('management.refresh.received', {
-			sessionID,
-			baseRevision: snapshot.base.session.revision,
-			workflowRevision: snapshot.workflow.workflowRevision,
-			messageCount: snapshot.base.session.conversation.messages.length,
-		});
-		return state?.lastSnapshot ?? snapshot;
-	}
-
-	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.createSession(command);
-	}
-
-	listWorkflowOptions(): Promise<WorkflowCatalogOption[]> {
-		return workflowSessionRuntime.listWorkflowOptions();
-	}
-
-	listWorkflowBindingOptions(request: WorkflowBindingOptionRequest): Promise<WorkflowBindingOption[]> {
-		return workflowSessionRuntime.listWorkflowBindingOptions(request);
-	}
-
-	listWorkflowDestinationOptions(
-		request: WorkflowDestinationOptionRequest
-	): Promise<WorkflowDestinationTargetChoice[]> {
-		return workflowSessionRuntime.listWorkflowDestinationOptions(request);
-	}
-
-	getWorkflowEntryDescription(request: WorkflowEntryDescriptionRequest = {}): Promise<WorkflowEntryDescription> {
-		return workflowSessionRuntime.getWorkflowEntryDescription(request);
-	}
-
-	getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
-		const existing = this.sessionReads.get(sessionID);
-		if (existing) {
-			return existing;
-		}
-
-		countChatDebugEvent('sessionSnapshots');
-		const read = workflowSessionRuntime
-			.getSessionReadResult(sessionID)
-			.then(result => {
-				if (result.snapshot && !hasReadableSessionSnapshot(result.snapshot)) {
-					return initializingReadResult(result);
+				for (const observer of observers) {
+					try {
+						observer.listener(event);
+						countChatDebugEvent('runtimeSessionEventsForwarded');
+					} catch (error) {
+						countChatDebugEvent('runtimeSessionListenerFailures');
+						chatReportError('runtime.management.observer.failed', error, {
+							sessionID: event.sessionID,
+							kind: event.kind,
+							eventSequence: event.eventSequence,
+						});
+						this.notifyInvalidation(observer, {
+							sessionID: event.sessionID,
+							reason: 'listener-failure',
+						});
+					}
+				}
+			},
+			invalidation => {
+				for (const observer of this.globalObservers) {
+					this.notifyInvalidation(observer, invalidation);
 				}
 
-				const state = this.sessionObservers.get(sessionID);
-				const current = state?.lastSnapshot;
-				if (result.snapshot && current && sessionSnapshotRegresses(result.snapshot, current)) {
-					return {
-						...result,
-						state: current.closing
-							? UnifiedSessionReadState.Closing
-							: current.ready
-								? UnifiedSessionReadState.Available
-								: UnifiedSessionReadState.Initializing,
-						snapshot: current,
-					};
-				}
-				if (state && result.snapshot) {
-					this.acceptSnapshot(state, result.snapshot);
-				}
-				return result;
-			})
-			.finally(() => {
-				if (this.sessionReads.get(sessionID) === read) {
-					this.sessionReads.delete(sessionID);
-				}
-			});
-		this.sessionReads.set(sessionID, read);
-		return read;
-	}
-
-	getTriggerRegistration(
-		sessionID: SessionID,
-		triggerID: WorkflowTriggerID
-	): Promise<WorkflowTriggerRegistrationPresentation> {
-		return workflowSessionRuntime.getTriggerRegistration(sessionID, triggerID);
-	}
-
-	getWorkflowDestinationPreferences(
-		sessionID: SessionID,
-		selection?: WorkflowSelectionRequest
-	): Promise<[WorkflowDestinationPreferenceSet, boolean]> {
-		return workflowSessionRuntime.getWorkflowDestinationPreferences(sessionID, selection);
-	}
-
-	resolveApplicationDefaultModel(): Promise<SessionArtifactSelection> {
-		return workflowSessionRuntime.resolveApplicationDefaultModel();
-	}
-
-	listTriggerRegistrations(sessionID: SessionID): Promise<WorkflowTriggerRegistrationPresentation[]> {
-		return workflowSessionRuntime.listTriggerRegistrations(sessionID);
-	}
-
-	prepareWorkflowSubmission(request: WorkflowPreparationRequest): Promise<WorkflowPreparationSummary> {
-		return workflowSessionRuntime.prepareWorkflowSubmission(request);
-	}
-
-	submit(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.submit(command);
-	}
-
-	applySessionPreferencesAndSubmit(
-		command: WorkflowApplySessionPreferencesAndSubmitCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		chatTrace('management.submit.requested', {
-			commandID: command.meta.id,
-			sessionID: command.sessionID,
-			hasSessionDefaults: command.sessionDefaults !== undefined,
-			hasDestinationPreferences: Boolean(command.destinationPreferences?.length),
-			hasSharedMessage: command.submission.input.message !== undefined,
-			hasWorkflowData: command.submission.input.data !== undefined,
-			hasWorkflowSelection: command.submission.workflowSelection !== undefined,
-		});
-
-		return workflowSessionRuntime
-			.applySessionPreferencesAndSubmit(command)
-			.then(receipt => {
-				chatTrace('management.submit.receipt', {
-					commandID: command.meta.id,
-					sessionID: receipt.sessionID || command.sessionID,
-					accepted: receipt.accepted,
-					committed: receipt.committed,
-					pending: receipt.pending,
-					turnID: receipt.turnID,
-					executionID: receipt.executionID,
-					message: receipt.message,
-				});
-				return receipt;
-			})
-			.catch((error: unknown) => {
-				chatReportError('management.submit.failed', error, {
-					commandID: command.meta.id,
-					sessionID: command.sessionID,
-				});
-				throw error;
-			});
-	}
-
-	selectWorkflow(
-		meta: WorkflowSessionCommandMeta,
-		sessionID: SessionID,
-		selection: WorkflowSelectionRequest
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.selectWorkflow(meta, sessionID, selection);
-	}
-
-	setWorkflowDestinationPreferences(
-		command: WorkflowSetWorkflowDestinationPreferencesCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.setWorkflowDestinationPreferences(command);
-	}
-
-	registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.registerWorkflowTriggers(command);
-	}
-
-	removeTriggerRegistration(command: WorkflowRemoveTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.removeTriggerRegistration(command);
-	}
-
-	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.updateContinuationInput(command);
-	}
-
-	continueTurn(command: ContinueTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.continueTurn(command);
-	}
-
-	executeCalls(command: ExecuteCallsCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.executeCalls(command);
-	}
-
-	retryCall(command: RetryCallCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.retryCall(command);
-	}
-
-	skipCall(command: SkipCallCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.skipCall(command);
-	}
-
-	completeCallAsError(command: CompleteCallAsErrorCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.completeCallAsError(command);
-	}
-
-	resolveTurnWait(command: ResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.resolveTurnWait(command);
-	}
-
-	setAutomationHold(command: SetAutomationHoldCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.setAutomationHold(command);
-	}
-
-	pauseTurn(command: PauseTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.pauseTurn(command);
-	}
-
-	resumeTurn(command: ResumeTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.resumeTurn(command);
-	}
-
-	cancelTurn(command: CancelTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.cancelTurn(command);
-	}
-
-	updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.updateSessionConfiguration(command);
-	}
-
-	renameSession(command: RenameSessionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.renameSession(command);
-	}
-
-	deleteSession(command: WorkflowSessionDeleteCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.deleteSession(command);
-	}
-
-	pauseExecution(command: WorkflowPauseExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.pauseExecution(command);
-	}
-
-	resumeExecution(command: WorkflowResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.resumeExecution(command);
-	}
-
-	cancelExecution(command: WorkflowCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.cancelExecution(command);
-	}
-
-	executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.executeWorkItems(command);
-	}
-
-	retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.retryWorkItem(command);
-	}
-
-	resolveWorkflowWait(command: WorkflowResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.resolveWorkflowWait(command);
-	}
-
-	signalExecution(command: WorkflowSignalExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.signalExecution(command);
-	}
-
-	setTriggerRegistrationState(
-		command: WorkflowSetTriggerRegistrationStateCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.setTriggerRegistrationState(command);
-	}
-
-	acceptTriggerEvent(command: WorkflowAcceptTriggerEventCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.acceptTriggerEvent(command);
-	}
-
-	publishExecutionResult(command: WorkflowPublishExecutionResultCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.publishExecutionResult(command);
-	}
-
-	executeDirectTool(command: ExecuteDirectToolCommand) {
-		return workflowSessionRuntime.executeDirectTool(command);
-	}
-
-	resolveDirectToolWait(command: ResolveDirectToolWaitCommand) {
-		return workflowSessionRuntime.resolveDirectToolWait(command);
-	}
-
-	prepareUserMessageSkillTemplate(
-		command: UserMessageSkillTemplatePreparationRequest
-	): Promise<UserMessageSkillTemplateResult> {
-		return workflowSessionRuntime.prepareUserMessageSkillTemplate(command);
-	}
-
-	previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult> {
-		return workflowSessionRuntime.previewInstructionSkill(command);
-	}
-
-	controlResponse(command: WorkflowResponseControlCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowResponseRuntime.controlResponse(command);
-	}
-
-	readAttachmentContent(request: SessionAttachmentContentReadRequest): Promise<SessionAttachmentContentReadResult> {
-		return workflowResponseRuntime.readAttachmentContent(request);
-	}
-
-	openWorkflowResponseAppView(command: OpenWorkflowResponseAppViewCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowResponseRuntime.openWorkflowResponseAppView(command);
-	}
-
-	executeWorkflowResponseAppTool(
-		command: ExecuteWorkflowResponseAppToolCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowResponseRuntime.executeWorkflowResponseAppTool(command);
-	}
-
-	stageWorkflowResponseAppContext(
-		command: StageWorkflowResponseAppContextCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowResponseRuntime.stageWorkflowResponseAppContext(command);
-	}
-
-	readWorkflowResponseAppResource(
-		request: ReadWorkflowResponseAppResourceRequest
-	): Promise<MCPReadResourceResponseBody> {
-		return workflowResponseRuntime.readWorkflowResponseAppResource(request);
-	}
-
-	readWorkflowResponseAppToolResult(
-		request: ReadWorkflowResponseAppToolResultRequest
-	): Promise<WorkflowResponseAppToolResult> {
-		return workflowResponseRuntime.readWorkflowResponseAppToolResult(request);
-	}
-
-	openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.openAppView(command);
-	}
-
-	executeAppTool(command: MCPAppExecuteToolCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.executeAppTool(command);
-	}
-
-	stageAppContext(command: MCPAppStageContextCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.stageAppContext(command);
-	}
-
-	editAndResend(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntime.editAndResend(command);
-	}
-
-	readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
-		return workflowSessionRuntime.readAppResource(request);
-	}
-
-	getConversation(sessionID: SessionID): Promise<ConversationProjection> {
-		return workflowSessionRuntime.getConversation(sessionID);
-	}
-
-	async getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
-		const result = await this.getSessionReadResult(sessionID);
-		const snapshot = result.snapshot;
-
-		if (!snapshot) {
-			throw new Error(unreadableSessionMessage(result));
-		}
-
-		return snapshot;
-	}
-
-	async getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
-		countChatDebugEvent('legacyTurnReads');
-		return workflowSessionRuntime.getTurnSnapshot(turnID);
-	}
-
-	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
-		return workflowSessionRuntime.readWorkflowExecution(sessionID, executionID);
-	}
-
-	readWorkflow(sessionID: SessionID): Promise<WorkflowProjection> {
-		return workflowSessionRuntime.readWorkflow(sessionID);
-	}
-
-	readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
-		countChatDebugEvent('legacyWorkflowSessionReads');
-		return workflowSessionRuntime.readWorkflowSession(sessionID);
-	}
-
-	listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]> {
-		return workflowSessionRuntime.listWorkflowExecutions(request);
-	}
-
-	async listSessions(request: ListWorkflowSessionsRequest = {}): Promise<WorkflowSessionPage> {
-		return workflowSessionRuntime.listWorkflowSessions(request);
-	}
-
-	async searchSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return workflowSessionRuntime.searchWorkflowSessions(request);
-	}
-
-	exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport> {
-		return workflowSessionRuntime.exportSemanticSession(sessionID);
-	}
-
-	private ensureRuntimeEventSubscription(): void {
-		if (
-			this.runtimeEventUnsubscribe ||
-			(this.sessionObservers.size === 0 &&
-				this.runtimeSessionObservers.size === 0 &&
-				this.runtimeEventListeners.size === 0)
-		) {
-			return;
-		}
-
-		this.runtimeEventUnsubscribe = workflowSessionRuntime.subscribeRuntimeEvents((event: SessionRuntimeEvent) => {
-			this.handleRuntimeSessionEvent(event);
-
-			// Legacy observers remain only for paths not yet migrated to the
-			// public RuntimeEvent contract.
-			this.handleRuntimeEvent(event as unknown as WorkflowSessionEvent);
-
-			for (const listener of this.runtimeEventListeners) {
-				try {
-					listener(event as unknown as WorkflowSessionEvent);
-				} catch (error) {
-					console.error('WorkflowSession runtime event listener failed:', error);
+				const groups = invalidation.sessionID
+					? [this.sessionObservers.get(invalidation.sessionID)]
+					: [...this.sessionObservers.values()];
+
+				for (const group of groups) {
+					if (group) {
+						for (const observer of group) {
+							this.notifyInvalidation(observer, invalidation);
+						}
+					}
 				}
 			}
-		});
+		);
 	}
 
-	private stopRuntimeEventSubscriptionWhenUnused(): void {
-		if (
-			this.sessionObservers.size > 0 ||
-			this.runtimeSessionObservers.size > 0 ||
-			this.runtimeEventListeners.size > 0
-		) {
-			return;
-		}
-
-		const unsubscribe = this.runtimeEventUnsubscribe;
-		this.runtimeEventUnsubscribe = undefined;
-		unsubscribe?.();
-	}
-
-	private handleRuntimeSessionEvent(event: SessionRuntimeEvent): void {
-		const state = this.runtimeSessionObservers.get(event.sessionID);
-		if (!state) {
-			return;
-		}
-
-		countChatDebugEvent('runtimeSessionEventsForwarded');
-
-		for (const listener of state.listeners) {
-			try {
-				listener(event);
-			} catch (error) {
-				console.error('WorkflowSession runtime Session observer failed:', error);
-			}
-		}
-
-		if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
-			this.runtimeSessionObservers.delete(event.sessionID);
-			setChatDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
-			this.stopRuntimeEventSubscriptionWhenUnused();
-		}
-	}
-
-	private handleRuntimeEvent(event: WorkflowSessionEvent): void {
-		const state = this.sessionObservers.get(event.sessionID);
-
-		if (!state) {
-			return;
-		}
-
-		if (event.owner === WorkflowSessionEventOwner.Base && event.base?.kind === SessionRuntimeEventKind.SessionDeleted) {
-			this.emit(state, {
-				kind: UIWorkflowSessionSnapshotObservationKind.Deleted,
-				event,
-			});
-			this.cancelScheduledSnapshot(state);
-			this.sessionObservers.delete(event.sessionID);
-			this.stopRuntimeEventSubscriptionWhenUnused();
-			return;
-		}
-
-		this.requestSnapshot(state, event);
-	}
-
-	private requestSnapshot(state: WorkflowSessionObserverState, event?: WorkflowSessionEvent): void {
-		if (this.sessionObservers.get(state.sessionID) !== state) {
-			return;
-		}
-
-		if (event) {
-			state.pendingEvent = event;
-		}
-		state.refreshRequested = true;
-
-		this.scheduleSnapshotFlush(state, isStreamingSnapshotEvent(event));
-	}
-
-	private cancelScheduledSnapshot(state: WorkflowSessionObserverState): void {
-		if (state.refreshAnimationFrame !== undefined && typeof window !== 'undefined') {
-			window.cancelAnimationFrame(state.refreshAnimationFrame);
-		}
-
-		state.refreshAnimationFrame = undefined;
-		if (state.refreshTimer !== undefined && typeof window !== 'undefined') {
-			window.clearTimeout(state.refreshTimer);
-		}
-
-		state.refreshTimer = undefined;
-		state.refreshQueued = false;
-		state.refreshDeferredForStreaming = false;
-	}
-
-	private acceptSnapshot(state: WorkflowSessionObserverState, snapshot: UnifiedSessionSnapshot): boolean {
-		if (state.lastSnapshot && sessionSnapshotRegresses(snapshot, state.lastSnapshot)) {
-			return false;
-		}
-
-		state.lastSnapshot = snapshot;
-		return true;
-	}
-
-	private scheduleSnapshotFlush(
-		state: WorkflowSessionObserverState,
-		deferForStreaming = isStreamingSnapshotEvent(state.pendingEvent)
-	): void {
-		if (state.refreshQueued || state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
-			if (state.refreshQueued && !state.refreshRunning && !deferForStreaming && state.refreshDeferredForStreaming) {
-				this.cancelScheduledSnapshot(state);
-			} else {
-				return;
-			}
-		}
-
-		if (state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
-			return;
-		}
-
-		state.refreshQueued = true;
-		state.refreshDeferredForStreaming = deferForStreaming;
-		const run = () => {
-			state.refreshAnimationFrame = undefined;
-			state.refreshTimer = undefined;
-			if (!state.refreshQueued) {
-				return;
-			}
-
-			state.refreshDeferredForStreaming = false;
-			void this.flushSnapshot(state);
-		};
-
-		if (deferForStreaming && typeof window !== 'undefined') {
-			state.refreshTimer = window.setTimeout(run, STREAMING_SNAPSHOT_MIN_INTERVAL_MS);
-			return;
-		}
-
-		queueMicrotask(run);
-	}
-
-	private async flushSnapshot(state: WorkflowSessionObserverState): Promise<void> {
-		state.refreshQueued = false;
-		state.refreshDeferredForStreaming = false;
-
-		if (state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
-			return;
-		}
-
-		state.refreshRunning = true;
-		state.refreshRequested = false;
-		const event = state.pendingEvent;
-		state.pendingEvent = undefined;
-
+	private notifyInvalidation(observer: RuntimeObserver, invalidation: SessionRuntimeInvalidation): void {
 		try {
-			const read = await this.getSessionReadResult(state.sessionID);
-			if (this.sessionObservers.get(state.sessionID) !== state) {
-				return;
-			}
-
-			if (!read.snapshot) {
-				const kind =
-					read.state === UnifiedSessionReadState.Deleted
-						? UIWorkflowSessionSnapshotObservationKind.Deleted
-						: read.state === UnifiedSessionReadState.Initializing
-							? UIWorkflowSessionSnapshotObservationKind.Initializing
-							: read.state === UnifiedSessionReadState.Closing
-								? UIWorkflowSessionSnapshotObservationKind.Closing
-								: UIWorkflowSessionSnapshotObservationKind.Unavailable;
-
-				this.emit(state, {
-					kind,
-					event,
-					readState: read.state,
-					message: read.message,
-				});
-				return;
-			}
-
-			if (this.acceptSnapshot(state, read.snapshot)) {
-				if (!isStreamingSnapshotEvent(event)) {
-					chatTrace('management.snapshot.received', {
-						sessionID: state.sessionID,
-						baseRevision: read.snapshot.base.session.revision,
-						workflowRevision: read.snapshot.workflow.workflowRevision,
-						messageCount: read.snapshot.base.session.conversation.messages.length,
-					});
-				}
-				this.emit(state, {
-					kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
-					snapshot: read.snapshot,
-					event,
-				});
-			}
+			observer.onInvalidated?.(invalidation);
 		} catch (error) {
-			if (this.sessionObservers.get(state.sessionID) === state) {
-				chatReportError('management.snapshot.failed', error, {
-					sessionID: state.sessionID,
-					eventOwner: event?.owner,
-				});
-				this.emit(state, {
-					kind: UIWorkflowSessionSnapshotObservationKind.Error,
-					event,
-					error,
-				});
-			}
-		} finally {
-			state.refreshRunning = false;
-			if (state.refreshRequested && this.sessionObservers.get(state.sessionID) === state) {
-				this.scheduleSnapshotFlush(state, isStreamingSnapshotEvent(state.pendingEvent));
-			}
+			countChatDebugEvent('runtimeSessionListenerFailures');
+			chatReportError('runtime.management.invalidation-observer.failed', error, {
+				sessionID: invalidation.sessionID,
+				reason: invalidation.reason,
+			});
 		}
 	}
 
-	private emit(state: WorkflowSessionObserverState, observation: UIWorkflowSessionSnapshotObservation): void {
-		for (const listener of state.listeners) {
-			try {
-				listener(observation);
-			} catch (error) {
-				console.error('WorkflowSession snapshot observer failed:', error);
-			}
+	private updateObserverGauge(): void {
+		let count = this.globalObservers.size;
+		for (const observers of this.sessionObservers.values()) {
+			count += observers.size;
 		}
+		setChatDebugGauge('runtimeSessionObservers', count);
+	}
+
+	private stopWhenUnused(): void {
+		if (this.globalObservers.size > 0 || [...this.sessionObservers.values()].some(group => group.size > 0)) {
+			return;
+		}
+
+		const unsubscribe = this.unsubscribeEvents;
+		this.unsubscribeEvents = undefined;
+		unsubscribe?.();
 	}
 }

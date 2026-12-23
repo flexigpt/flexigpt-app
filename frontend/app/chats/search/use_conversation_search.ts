@@ -105,32 +105,50 @@ export function useConversationSearch({
 			if (deletionObservers.current.has(sessionID)) {
 				return;
 			}
-			const unsubscribe = workflowSessionAppAPI.observeRuntimeSession(sessionID, event => {
-				if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
-					removeSession(sessionID);
-					closingByID.current.delete(sessionID);
-					const release = deletionObservers.current.get(sessionID);
-					deletionObservers.current.delete(sessionID);
-					release?.();
-					if (deleteTargetRef.current?.id === sessionID) {
-						deleteTargetRef.current = null;
-						setDeleteTarget(null);
-						setDeleteError(undefined);
-						setDeleteClosingMessage(undefined);
+			const unsubscribe = workflowSessionAppAPI.observeRuntimeSession(
+				sessionID,
+				event => {
+					if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
+						removeSession(sessionID);
+						closingByID.current.delete(sessionID);
+						const release = deletionObservers.current.get(sessionID);
+						deletionObservers.current.delete(sessionID);
+						release?.();
+						if (deleteTargetRef.current?.id === sessionID) {
+							deleteTargetRef.current = null;
+							setDeleteTarget(null);
+							setDeleteError(undefined);
+							setDeleteClosingMessage(undefined);
+						}
+						chatTrace('runtime.search-delete.observed', { sessionID });
+						return;
 					}
-					chatTrace('runtime.search-delete.observed', { sessionID });
-					return;
-				}
-				if (event.session.closing) {
-					closingByID.current.set(sessionID, event.session.closing);
+					if (event.session.closing) {
+						closingByID.current.set(sessionID, event.session.closing);
+						if (deleteTargetRef.current?.id === sessionID) {
+							setDeleteError(event.session.closing.failure?.message);
+							setDeleteClosingMessage(
+								event.session.closing.failure ? undefined : runtimeClosingMessage(event.session.closing)
+							);
+						}
+					}
+				},
+				invalidation => {
+					if (invalidation.sessionID && invalidation.sessionID !== sessionID) {
+						return;
+					}
+					chatTrace('runtime.search-delete.delivery-invalidated', {
+						sessionID,
+						reason: invalidation.reason,
+					});
 					if (deleteTargetRef.current?.id === sessionID) {
-						setDeleteError(event.session.closing.failure?.message);
-						setDeleteClosingMessage(
-							event.session.closing.failure ? undefined : runtimeClosingMessage(event.session.closing)
+						setDeleteClosingMessage(undefined);
+						setDeleteError(
+							'Deletion status delivery was interrupted. The deletion may still be running. Open the conversation to inspect its current lifecycle before starting another deletion.'
 						);
 					}
 				}
-			});
+			);
 			deletionObservers.current.set(sessionID, unsubscribe);
 		},
 		[removeSession]
@@ -390,7 +408,7 @@ export function useConversationSearch({
 		query: state.query,
 		results,
 		loading: state.loading,
-		error: state.error,
+		stateError: state.error,
 		hasMore: state.hasMore,
 		searchedMessages: state.searchedMessages,
 		showSearchAllHintShortQuery,

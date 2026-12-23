@@ -1,23 +1,25 @@
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
+import { chatReportError } from '@/lib/chat_trace';
+
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { UTF8DeltaResult } from '@/chats/workflowsession/utf8_delta_buffer';
 import { UTF8DeltaBuffer } from '@/chats/workflowsession/utf8_delta_buffer';
 
-/**
- * One model operation's text and thinking streams.
- *
- * The source publishes at most once per animation frame while visible. It
- * does not publish the parent Session store for each streamed chunk.
- */
 export class ResponseStreamSource implements MessageStreamSource {
 	private version = 0;
 	private readonly text = new UTF8DeltaBuffer();
 	private readonly thinking = new UTF8DeltaBuffer();
 	private readonly listeners = new Set<() => void>();
 	private frame: number | undefined;
+	private timer: ReturnType<typeof setTimeout> | undefined;
 	private scheduled = false;
 	private disposed = false;
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
+		if (this.disposed) {
+			return () => {};
+		}
+
 		this.listeners.add(listener);
 		return () => {
 			this.listeners.delete(listener);
@@ -29,6 +31,9 @@ export class ResponseStreamSource implements MessageStreamSource {
 	public readonly getThinking = (): string => this.thinking.getText();
 
 	public appendText(offset: number, value: string): UTF8DeltaResult {
+		if (this.disposed) {
+			return 'unchanged';
+		}
 		const result = this.text.append(offset, value);
 		if (result === 'changed') {
 			this.schedulePublish();
@@ -37,6 +42,9 @@ export class ResponseStreamSource implements MessageStreamSource {
 	}
 
 	public appendThinking(offset: number, value: string): UTF8DeltaResult {
+		if (this.disposed) {
+			return 'unchanged';
+		}
 		const result = this.thinking.append(offset, value);
 		if (result === 'changed') {
 			this.schedulePublish();
@@ -45,6 +53,10 @@ export class ResponseStreamSource implements MessageStreamSource {
 	}
 
 	public replace(text: string, thinking = ''): void {
+		if (this.disposed) {
+			return;
+		}
+
 		const changed = this.text.getText() !== text || this.thinking.getText() !== thinking;
 		this.text.replace(text);
 		this.thinking.replace(thinking);
@@ -58,11 +70,20 @@ export class ResponseStreamSource implements MessageStreamSource {
 			return;
 		}
 		this.disposed = true;
+		this.cancelScheduledPublish();
+		this.listeners.clear();
+	}
+
+	private cancelScheduledPublish(): void {
 		if (this.frame !== undefined && typeof window !== 'undefined') {
 			window.cancelAnimationFrame(this.frame);
 		}
+		if (this.timer !== undefined) {
+			clearTimeout(this.timer);
+		}
 		this.frame = undefined;
-		this.listeners.clear();
+		this.timer = undefined;
+		this.scheduled = false;
 	}
 
 	private schedulePublish(): void {
@@ -72,14 +93,24 @@ export class ResponseStreamSource implements MessageStreamSource {
 		this.scheduled = true;
 
 		const flush = () => {
-			this.frame = undefined;
-			this.scheduled = false;
+			if (!this.scheduled) {
+				return;
+			}
+			this.cancelScheduledPublish();
+
 			if (this.disposed) {
 				return;
 			}
 			this.version += 1;
+			countChatDebugEvent('runtimeResponseStreamPublishes');
+
 			for (const listener of this.listeners) {
-				listener();
+				try {
+					listener();
+				} catch (error) {
+					countChatDebugEvent('runtimeResponseStreamListenerFailures');
+					chatReportError('runtime.response-stream.listener.failed', error);
+				}
 			}
 		};
 
@@ -89,6 +120,9 @@ export class ResponseStreamSource implements MessageStreamSource {
 			(typeof document === 'undefined' || document.visibilityState === 'visible')
 		) {
 			this.frame = window.requestAnimationFrame(flush);
+			// A visible document can become hidden before its frame runs.
+			// This timer publishes local stream state only. It performs no read.
+			this.timer = setTimeout(flush, 100);
 		} else {
 			queueMicrotask(flush);
 		}

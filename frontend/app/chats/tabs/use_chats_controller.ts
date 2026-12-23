@@ -17,6 +17,7 @@ import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowse
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
+import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/workflow';
 import {
 	createEmptyTab,
 	isScratchTab,
@@ -85,6 +86,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const aliveRef = useRef(true);
 	const connectionsRef = useRef(new Map<string, SessionRuntimeConnection>());
 	const loadsRef = useRef(new Map<string, { sessionID: string; promise: Promise<void> }>());
+	const composerRestoreAttemptsRef = useRef(new Map<string, string>());
 	const lastActivatedRef = useRef(toTimestampMap(initial.lastActivatedAtByTab));
 	const [mountedInputTabIds, setMountedInputTabIds] = useState<ReadonlySet<string>>(
 		() => new Set([initial.selectedTabId])
@@ -123,6 +125,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			connectionsRef.current.get(tabId)?.dispose();
 			connectionsRef.current.delete(tabId);
 			loadsRef.current.delete(tabId);
+			composerRestoreAttemptsRef.current.delete(tabId);
 			lastActivatedRef.current.delete(tabId);
 			conversationAreaRef.current?.disposeTabRuntime(tabId);
 		},
@@ -201,6 +204,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					}
 					if (
 						previous.conversation.title !== view.conversation.title ||
+						previous.sessionLifecycle !== lifecycle(view) ||
 						previous.conversation.messages.at(-1)?.id !== view.conversation.messages.at(-1)?.id
 					) {
 						scheduleSearchRefresh();
@@ -221,16 +225,36 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 								!tab.pendingSubmission.messageIDs?.length);
 						const pendingSubmission = acknowledged ? undefined : tab.pendingSubmission;
 						const pendingTitle = tab.pendingTitle?.title === view.conversation.title ? undefined : tab.pendingTitle;
+						const configurationChanged =
+							tab.composerConfigurationVersion !== undefined &&
+							tab.composerConfigurationVersion !== view.composerConfigurationVersion;
+						const terminalExecution = view.executions.find(
+							execution => execution.executionID === tab.pendingExecutionID && execution.outcome
+						);
+						const failedAdmission =
+							terminalExecution?.outcome?.kind === WorkflowExecutionOutcomeKind.Failed &&
+							pendingSubmission !== undefined;
 						return {
 							...tab,
 							runtimeStore: store,
 							conversation: pendingTitle ? { ...view.conversation, title: pendingTitle.title } : view.conversation,
 							pendingTitle,
-							pendingSubmission,
+							pendingSubmission: failedAdmission ? undefined : pendingSubmission,
 							pendingExecutionID: executionObserved ? undefined : tab.pendingExecutionID,
 							activeExecutionID: view.foregroundExecutionID,
+							isLoaded: view.hydrated ? true : tab.isLoaded,
+							composerConfigurationRestored: configurationChanged ? false : tab.composerConfigurationRestored,
+							composerConfigurationVersion:
+								tab.composerConfigurationRestored && tab.composerConfigurationVersion === undefined && view.hydrated
+									? view.composerConfigurationVersion
+									: tab.composerConfigurationVersion,
+							runtimeError: failedAdmission
+								? terminalExecution?.outcome?.error?.message ||
+									terminalExecution?.outcome?.message ||
+									'The accepted submission failed before its conversation message became available.'
+								: tab.runtimeError,
 							sessionLifecycle: lifecycle(view),
-							isBusy: view.hasLiveWork || pendingSubmission !== undefined,
+							isBusy: view.hasLiveWork || (!failedAdmission && pendingSubmission !== undefined),
 						};
 					});
 				},
@@ -274,6 +298,19 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const registered = connectionsRef.current.get(tabId);
+			const registeredView = registered?.store.getSnapshot();
+			const attemptKey = `${tab.sessionID}:${registeredView?.composerConfigurationVersion ?? 0}`;
+			if (
+				registered?.sessionID === tab.sessionID &&
+				tab.isLoaded &&
+				!tab.isHydrating &&
+				(!registeredView?.hydrated ||
+					tab.composerConfigurationRestored ||
+					composerRestoreAttemptsRef.current.get(tabId) === attemptKey)
+			) {
+				return Promise.resolve();
+			}
+
 			if (
 				registered?.sessionID === tab.sessionID &&
 				registered.store.getSnapshot().hydrated &&
@@ -325,11 +362,20 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						return;
 					}
 					if (restoreComposer) {
+						const restoreVersion = store.getSnapshot().composerConfigurationVersion;
+						composerRestoreAttemptsRef.current.set(tabId, `${sessionID}:${restoreVersion}`);
 						const area = conversationAreaRef.current;
 						if (!area) {
 							throw new Error('The composer is unavailable.');
 						}
 						await area.restoreComposerFromSessionConfiguration(tabId, store.getSnapshot().composerConfiguration);
+						if (current()) {
+							updateTab(tabId, previous => ({
+								...previous,
+								composerConfigurationVersion: restoreVersion,
+								composerConfigurationRestored: store.getSnapshot().composerConfigurationVersion === restoreVersion,
+							}));
+						}
 					}
 					if (current()) {
 						updateTab(tabId, previous => ({
@@ -337,7 +383,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							runtimeStore: store,
 							isLoaded: true,
 							isHydrating: false,
-							composerConfigurationRestored: true,
+							composerConfigurationRestored: restoreComposer ? previous.composerConfigurationRestored : true,
 							isBusy: store.getSnapshot().hasLiveWork || previous.pendingSubmission !== undefined,
 						}));
 					}
@@ -376,6 +422,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 			connections.clear();
 			loads.clear();
+			// oxlint-disable-next-line react-hooks/exhaustive-deps
+			composerRestoreAttemptsRef.current.clear();
 		};
 	}, []);
 
@@ -467,6 +515,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			connectionsRef.current.get(tabId)?.dispose();
 			connectionsRef.current.delete(tabId);
 			loadsRef.current.delete(tabId);
+			composerRestoreAttemptsRef.current.delete(tabId);
 			conversationAreaRef.current?.hideComposer(tabId);
 			conversationAreaRef.current?.resetScrollToTop(tabId);
 			const reset = conversationAreaRef.current?.resetComposerForNewConversation(tabId);
@@ -494,6 +543,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				isHydrating: true,
 				isBusy: false,
 				composerConfigurationRestored: false,
+				composerConfigurationVersion: undefined,
 				editingMessageId: null,
 				manualTitleLocked: false,
 				runtimeError: undefined,
