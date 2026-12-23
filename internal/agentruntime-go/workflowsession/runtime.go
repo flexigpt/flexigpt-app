@@ -47,6 +47,12 @@ type Runtime struct {
 	closedExecutionBindings map[ExecutionID]struct{}
 	resourceWaitSequence    uint64
 
+	publicEventStreamID  string
+	publicEventSequences map[basesession.SessionID]uint64
+	publicEvents         []RuntimeEvent
+	publicEventWake      chan struct{}
+	eventResyncPending   map[basesession.SessionID]struct{}
+
 	baseTurns                 BaseTurnService
 	baseTurnUnsubscribe       func()
 	baseTurnEventsDone        chan struct{}
@@ -97,6 +103,10 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 		baseTurnControlDeliveries: map[baseTurnControlDeliveryKey]struct{}{},
 		lifecycleCtx:              lifecycleCtx,
 		lifecycleCancel:           lifecycleCancel,
+		publicEventStreamID:       uuidutil.NewUUIDv7(),
+		publicEventSequences:      make(map[basesession.SessionID]uint64),
+		publicEventWake:           make(chan struct{}, 1),
+		eventResyncPending:        make(map[basesession.SessionID]struct{}),
 	}
 	for _, interpreter := range dependencies.Interpreters {
 		if interpreter == nil || interpreter.ID() == "" || interpreter.Version() == 0 {
@@ -107,6 +117,9 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 			return nil, fmt.Errorf("duplicate interpreter %q", key)
 		}
 		r.interpreters[key] = interpreter
+	}
+	if dependencies.Events != nil {
+		r.launchAsync("WorkflowSession event delivery", r.runRuntimeEventPublisher, nil)
 	}
 	if dependencies.BaseTurns != nil {
 		if err := r.BindBaseTurns(dependencies.BaseTurns); err != nil {
@@ -3278,6 +3291,7 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	// this checkpoint has committed. Clear the barrier before the common
 	// post-commit dispatcher computes readiness.
 	delete(r.checkpointPending, session.ID)
+	r.wakeRuntimeEventsLocked()
 
 	// All normal command, settlement, retry, wait, resource, timer, trigger,
 	// and port paths pass through persistLocked. This is the only normal
@@ -3317,17 +3331,19 @@ func (r *Runtime) workflowEventLocked(
 			ForegroundExecutionID: session.ForegroundExecutionID,
 		},
 	}
-	if executionID == "" {
+	if kind == RuntimeEventResponseTextDelta ||
+		kind == RuntimeEventResponseThinkingDelta ||
+		kind == RuntimeEventResponseCompleted ||
+		kind == RuntimeEventResponseAppToolResult {
 		return event
 	}
-	if execution := mutableSessionExecution(session, executionID); execution != nil {
-		presentation := BuildExecutionPresentation(*execution, nil)
-		event.Execution = &presentation
+	if executionID != "" {
+		if execution := mutableSessionExecution(session, executionID); execution != nil {
+			presentation := BuildExecutionPresentation(*execution, nil)
+			event.Execution = &presentation
+		}
 	}
-	if kind != RuntimeEventResponseTextDelta &&
-		kind != RuntimeEventResponseThinkingDelta {
-		event.Activity = latestWorkflowEventActivity(*session, executionID)
-	}
+	event.Activity = latestWorkflowEventActivity(*session, executionID)
 	return event
 }
 
@@ -3348,15 +3364,10 @@ func (r *Runtime) workflowEventWithComposerConfigurationLocked(
 }
 
 func (r *Runtime) publishRuntimeEventLocked(
-	ctx context.Context,
+	_ context.Context,
 	event RuntimeEvent,
 ) {
-	if r.deps.Events == nil || r.checkpointPending[event.SessionID] {
-		return
-	}
-	r.launchAsync("workflowsession event publication", func() {
-		_ = r.deps.Events.PublishRuntimeEvent(r.lifecycleCtx, event)
-	}, nil)
+	r.queueRuntimeEventLocked(event)
 }
 
 func (r *Runtime) publishLocked(

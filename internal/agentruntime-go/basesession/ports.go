@@ -328,8 +328,9 @@ type ModelOperationStateEventData struct {
 
 type ModelOutputAppendedEventData struct {
 	// Text is exactly one provider callback delta. It is not accumulated text.
-	Thinking bool   `json:"thinking"`
-	Text     string `json:"text"`
+	Thinking   bool   `json:"thinking"`
+	Text       string `json:"text"`
+	ByteOffset uint64 `json:"byteOffset"`
 }
 
 type ModelOperationFinishedEventData struct {

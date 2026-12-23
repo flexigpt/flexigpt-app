@@ -1539,6 +1539,9 @@ const (
 	RuntimeEventResponseThinkingDelta    RuntimeEventKind = "responseThinkingDelta"
 	RuntimeEventResponseCompleted        RuntimeEventKind = "responseCompleted"
 	RuntimeEventResponseChanged          RuntimeEventKind = "responseChanged"
+	RuntimeEventResponseAppsChanged      RuntimeEventKind = "responseAppsChanged"
+	RuntimeEventResponseAppToolResult    RuntimeEventKind = "responseAppToolResult"
+	RuntimeEventResyncRequired           RuntimeEventKind = "resyncRequired"
 )
 
 // SessionComposerConfigurationPresentation contains safe, durable Composer
@@ -1584,6 +1587,10 @@ type WorkflowSessionEventState struct {
 // thinking.
 type WorkflowResponseDeltaEventData struct {
 	Text string `json:"text"`
+
+	// ByteOffset is the UTF-8 byte offset within this response's text or
+	// thinking stream. Each stream has its own offsets.
+	ByteOffset uint64 `json:"byteOffset"`
 }
 
 // WorkflowResponseContinuationPresentation is the currently staged
@@ -1620,13 +1627,20 @@ type RuntimeEvent struct {
 	ExecutionID ExecutionID           `json:"executionID,omitempty"`
 	WorkItemID  WorkItemID            `json:"workItemID,omitempty"`
 
-	// Sequence is the durable Workflow event sequence. ResponseSequence is
-	// monotonic only within one streamed response WorkItem.
-	Sequence uint64 `json:"sequence"`
-	// Base-derived conversation events.
-	SessionSequence uint64 `json:"sessionEventSequence,omitempty"`
-	// Keyed by executionID + workItemID.
+	// EventStreamID changes when Workflow Runtime restarts. EventSequence is
+	// contiguous per Session for public delivery. A gap or resyncRequired
+	// requires a new public Session snapshot.
+	EventStreamID string `json:"eventStreamID"`
+	EventSequence uint64 `json:"eventSequence"`
+
+	// These are state cursors, not contiguous public delivery counters.
+	Sequence         uint64 `json:"sequence"`
+	SessionSequence  uint64 `json:"sessionEventSequence,omitempty"`
 	ResponseSequence uint64 `json:"responseSequence,omitempty"`
+
+	// ResponseID identifies one model operation within a response WorkItem.
+	// A later model operation or retry has a different ResponseID.
+	ResponseID string `json:"responseID,omitempty"`
 
 	Kind RuntimeEventKind `json:"kind"`
 	At   time.Time        `json:"at"`
@@ -1638,6 +1652,11 @@ type RuntimeEvent struct {
 
 	ResponseDelta     *WorkflowResponseDeltaEventData     `json:"responseDelta,omitempty"`
 	ResponseCompleted *WorkflowResponseCompletedEventData `json:"responseCompleted,omitempty"`
+
+	// Apps are upserts keyed by AppInstanceID. AppToolResult is present for
+	// an originating or App-initiated MCP Tool result.
+	Apps          []WorkflowResponseAppPresentation `json:"apps,omitempty"`
+	AppToolResult *WorkflowResponseAppToolResult    `json:"appToolResult,omitempty"`
 
 	// Response is the current public response state for one Workflow WorkItem.
 	// It is set on responseChanged and can also be supplied with other

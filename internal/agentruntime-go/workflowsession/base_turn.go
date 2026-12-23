@@ -107,7 +107,9 @@ func (r *Runtime) BindBaseTurns(service BaseTurnService) error {
 
 	r.launchAsync("WorkflowSession Base Turn notifications", func() {
 		defer close(done)
-		defer unsubscribe()
+		currentUnsubscribe := unsubscribe
+		//nolint:gocritic // Need the defer reassign.
+		defer func() { currentUnsubscribe() }()
 		ticker := time.NewTicker(baseTurnRetryDelay)
 		defer ticker.Stop()
 		for {
@@ -115,7 +117,24 @@ func (r *Runtime) BindBaseTurns(service BaseTurnService) error {
 			select {
 			case next, open := <-events:
 				if !open {
-					return
+					nextEvents, nextUnsubscribe := service.Subscribe(256)
+					r.mu.Lock()
+					if r.closed || r.baseTurnGeneration != generation {
+						r.mu.Unlock()
+						nextUnsubscribe()
+						return
+					}
+					currentUnsubscribe = nextUnsubscribe
+					r.baseTurnUnsubscribe = nextUnsubscribe
+					events = nextEvents
+					for _, session := range r.sessions {
+						r.publishRuntimeEventLocked(
+							context.Background(),
+							r.workflowEventLocked(session, "", RuntimeEventResyncRequired),
+						)
+					}
+					r.mu.Unlock()
+					continue
 				}
 				event = next
 			case <-ticker.C:
@@ -159,6 +178,7 @@ func (r *Runtime) handleBaseTurnEvent(
 
 	case basesession.RuntimeEventModelOutputAppended:
 		r.forwardBaseTurnOutput(ctx, event)
+		return
 
 	case basesession.RuntimeEventModelOperationFinished:
 		r.forwardBaseTurnCompletion(ctx, event)
@@ -1770,7 +1790,10 @@ func (r *Runtime) forwardBaseTurnOutput(
 			item,
 			event,
 			kind,
-			&WorkflowResponseDeltaEventData{Text: data.Text},
+			&WorkflowResponseDeltaEventData{
+				Text:       data.Text,
+				ByteOffset: data.ByteOffset,
+			},
 			nil,
 		)
 		if data.Thinking {
@@ -1817,7 +1840,7 @@ func (r *Runtime) forwardBaseTurnCompletion(
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for _, location := range r.baseTurnLocationsLocked(event.SessionID, event.TurnID) {
+	for _, location := range r.responseTurnLocationsLocked(event.SessionID, event.TurnID) {
 		session, execution, err := r.executionLocked(
 			location.sessionID,
 			location.executionID,
@@ -1826,7 +1849,7 @@ func (r *Runtime) forwardBaseTurnCompletion(
 			continue
 		}
 		item := mutableWorkItem(execution, location.workItemID)
-		if item == nil || item.State.Terminal() {
+		if item == nil {
 			continue
 		}
 
@@ -1911,6 +1934,7 @@ func (r *Runtime) publishBaseTurnResponseEventLocked(
 	event.At = source.At
 	event.SessionSequence = source.Sequence
 	event.ResponseSequence = source.TurnSequence
+	event.ResponseID = string(source.OperationID)
 	event.ResponseDelta = delta
 	event.ResponseCompleted = completed
 	r.publishRuntimeEventLocked(ctx, event)
@@ -1926,7 +1950,7 @@ func (r *Runtime) forwardBaseTurnState(
 	r.mu.RLock()
 	service := r.baseTurns
 	hasOwner := service != nil &&
-		len(r.baseTurnLocationsLocked(event.SessionID, event.TurnID)) != 0
+		len(r.responseTurnLocationsLocked(event.SessionID, event.TurnID)) != 0
 	r.mu.RUnlock()
 	if !hasOwner {
 		return
@@ -1943,7 +1967,7 @@ func (r *Runtime) forwardBaseTurnState(
 		return
 	}
 
-	for _, location := range r.baseTurnLocationsLocked(
+	for _, location := range r.responseTurnLocationsLocked(
 		event.SessionID,
 		event.TurnID,
 	) {
@@ -1956,33 +1980,69 @@ func (r *Runtime) forwardBaseTurnState(
 		}
 
 		item := mutableWorkItem(execution, location.workItemID)
-		if item == nil ||
-			item.Input.BaseTurn == nil ||
-			item.Input.BaseTurn.Reference == nil ||
-			item.Input.BaseTurn.Reference.TurnID != event.TurnID {
+		if item == nil || item.Input.BaseTurn == nil {
 			continue
 		}
 
-		response := BuildWorkflowResponsePresentation(
-			*session,
+		current := item.Input.BaseTurn.Reference != nil &&
+			item.Input.BaseTurn.Reference.TurnID == event.TurnID
+		if !current &&
+			event.Kind != basesession.RuntimeEventAppViewOpened &&
+			event.Kind != basesession.RuntimeEventAppInstanceCreated &&
+			event.Kind != basesession.RuntimeEventToolResultRecorded &&
+			event.Kind != basesession.RuntimeEventToolCallFailed {
+			continue
+		}
+
+		kind := RuntimeEventResponseAppsChanged
+		if current {
+			kind = RuntimeEventResponseChanged
+		}
+		output := r.workflowEventLocked(
+			session,
+			execution.ID,
+			kind,
+		)
+		output.WorkItemID = item.ID
+		output.ResponseSequence = snapshot.Turn.EventSequence
+		output.SessionSequence = event.Sequence
+		output.Apps = BuildWorkflowResponseAppsForTurn(
 			execution.ID,
 			item.ID,
 			snapshot.Turn,
 		)
-		output := r.workflowEventLocked(
-			session,
-			execution.ID,
-			RuntimeEventResponseChanged,
-		)
-		output.WorkItemID = item.ID
-		output.ResponseSequence = event.TurnSequence
-		output.SessionSequence = event.Sequence
-		output.Response = &response
+		if current {
+			response := BuildWorkflowResponsePresentation(
+				*session,
+				execution.ID,
+				item.ID,
+				snapshot.Turn,
+			)
+			output.Response = &response
+		}
+		if count := len(snapshot.Turn.ModelOperations); count != 0 {
+			output.ResponseID = string(snapshot.Turn.ModelOperations[count-1].ID)
+		}
 		output.At = event.At
 		if output.At.IsZero() {
 			output.At = r.now()
 		}
 		r.publishRuntimeEventLocked(ctx, output)
+
+		for _, result := range responseAppToolResults(snapshot.Turn, event) {
+			resultEvent := r.workflowEventLocked(
+				session,
+				execution.ID,
+				RuntimeEventResponseAppToolResult,
+			)
+			resultEvent.WorkItemID = item.ID
+			resultEvent.ResponseID = string(event.OperationID)
+			resultEvent.ResponseSequence = event.TurnSequence
+			resultEvent.SessionSequence = event.Sequence
+			resultEvent.At = event.At
+			resultEvent.AppToolResult = &result
+			r.publishRuntimeEventLocked(ctx, resultEvent)
+		}
 	}
 }
 

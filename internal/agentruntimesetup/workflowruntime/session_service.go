@@ -227,12 +227,13 @@ type SetWorkflowDestinationPreferencesCommand struct {
 }
 
 type UnifiedSessionPresentation struct {
-	AuthorityBoundary workflowsessionRuntime.WorkflowActionAuthority         `json:"authorityBoundary"`
-	Timeline          []UnifiedTimelineItem                                  `json:"timeline"`
-	Executions        []workflowsessionRuntime.WorkflowExecutionPresentation `json:"executions"`
-	Responses         []workflowsessionRuntime.WorkflowResponsePresentation  `json:"responses"`
-	Actions           []workflowsessionRuntime.WorkflowActionDescriptor      `json:"actions"`
-	WaitRelations     []UnifiedWaitRelation                                  `json:"waitRelations"`
+	AuthorityBoundary workflowsessionRuntime.WorkflowActionAuthority           `json:"authorityBoundary"`
+	Timeline          []UnifiedTimelineItem                                    `json:"timeline"`
+	Executions        []workflowsessionRuntime.WorkflowExecutionPresentation   `json:"executions"`
+	Responses         []workflowsessionRuntime.WorkflowResponsePresentation    `json:"responses"`
+	Apps              []workflowsessionRuntime.WorkflowResponseAppPresentation `json:"apps"`
+	Actions           []workflowsessionRuntime.WorkflowActionDescriptor        `json:"actions"`
+	WaitRelations     []UnifiedWaitRelation                                    `json:"waitRelations"`
 }
 
 type UnifiedWaitRelation struct {
@@ -294,9 +295,11 @@ type SessionCommandReceipt struct {
 	Pending                  bool                                `json:"pending,omitempty"`
 	SessionID                basesession.SessionID               `json:"sessionID,omitempty"`
 	BaseRevision             basesession.Revision                `json:"baseRevision,omitempty"`
+	SessionRevision          basesession.Revision                `json:"sessionRevision,omitempty"`
 	WorkflowRevision         basesession.Revision                `json:"workflowRevision,omitempty"`
 	TurnID                   basesession.TurnID                  `json:"turnID,omitempty"`
 	TurnRevision             basesession.Revision                `json:"turnRevision,omitempty"`
+	ResponseRevision         basesession.Revision                `json:"responseRevision,omitempty"`
 	ExecutionID              workflowsessionRuntime.ExecutionID  `json:"executionID,omitempty"`
 	ExecutionRevision        basesession.Revision                `json:"executionRevision,omitempty"`
 	WorkflowEventSequence    uint64                              `json:"workflowEventSequence,omitempty"`
@@ -331,6 +334,8 @@ type UnifiedSessionSnapshot struct {
 	Ready                  bool                                                            `json:"ready"`
 	ForegroundExecutionID  workflowsessionRuntime.ExecutionID                              `json:"foregroundExecutionID,omitempty"`
 	WorkflowEventSequence  uint64                                                          `json:"workflowEventSequence"`
+	EventStreamID          string                                                          `json:"eventStreamID"`
+	EventSequence          uint64                                                          `json:"eventSequence"`
 	DestinationPreferences []workflowsessionRuntime.WorkflowDestinationPreferenceSet       `json:"destinationPreferences,omitempty"`
 	Triggers               []workflowsessionRuntime.TriggerRegistrationPresentation        `json:"triggers,omitempty"`
 	StepOutcomes           []workflowsessionRuntime.WorkflowStepOutcomeProjection          `json:"stepOutcomes,omitempty"`
@@ -1130,11 +1135,11 @@ func (s *SessionService) GetSessionSnapshot(
 	ctx context.Context,
 	sessionID basesession.SessionID,
 ) (UnifiedSessionSnapshot, error) {
-	baseSnapshot, err := s.base.GetSessionSnapshot(ctx, sessionID)
+	workflowSession, streamID, eventSequence, err := s.workflow.GetSessionWithEventCursor(ctx, sessionID)
 	if err != nil {
 		return UnifiedSessionSnapshot{}, err
 	}
-	workflowSession, err := s.workflow.GetSession(ctx, sessionID)
+	baseSnapshot, err := s.base.GetSessionSnapshot(ctx, sessionID)
 	if err != nil {
 		return UnifiedSessionSnapshot{}, err
 	}
@@ -1147,6 +1152,8 @@ func (s *SessionService) GetSessionSnapshot(
 	}
 	workflowProjection := workflowsessionRuntime.BuildWorkflowProjection(composed)
 	conversation := basesession.BuildConversationProjection(baseSnapshot.Session)
+	presentation := buildUnifiedSessionPresentation(composed)
+	presentation.Apps = workflowsessionRuntime.BuildWorkflowResponseApps(composed)
 
 	return UnifiedSessionSnapshot{
 		SchemaVersion:    basesession.SchemaVersion,
@@ -1170,10 +1177,12 @@ func (s *SessionService) GetSessionSnapshot(
 			composed.Closing == nil,
 		ForegroundExecutionID:  composed.ForegroundExecutionID,
 		WorkflowEventSequence:  composed.WorkflowEventSequence,
+		EventStreamID:          streamID,
+		EventSequence:          eventSequence,
 		DestinationPreferences: workflowProjection.DestinationPreferences,
 		Triggers:               workflowProjection.Triggers,
 		StepOutcomes:           workflowProjection.StepOutcomes,
-		Presentation:           buildUnifiedSessionPresentation(composed),
+		Presentation:           presentation,
 	}, nil
 }
 

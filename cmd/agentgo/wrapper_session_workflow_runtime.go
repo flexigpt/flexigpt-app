@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -527,6 +528,72 @@ func (w *WorkflowSessionWrapper) ReadAppResource(
 		w,
 		func(service *workflowruntime.SessionService) (basesession.AppResourceReadResult, error) {
 			return service.ReadAppResource(context.Background(), request)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ControlResponse(
+	command workflowruntime.WorkflowResponseControlCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			return service.ControlResponse(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) OpenWorkflowResponseAppView(
+	command workflowruntime.OpenWorkflowResponseAppViewCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			return service.OpenWorkflowResponseAppView(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ExecuteWorkflowResponseAppTool(
+	command workflowruntime.ExecuteWorkflowResponseAppToolCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			return service.ExecuteWorkflowResponseAppTool(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) StageWorkflowResponseAppContext(
+	command workflowruntime.StageWorkflowResponseAppContextCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			return service.StageWorkflowResponseAppContext(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ReadWorkflowResponseAppResource(
+	request workflowruntime.ReadWorkflowResponseAppResourceRequest,
+) (mcpServer.MCPReadResourceResponseBody, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (mcpServer.MCPReadResourceResponseBody, error) {
+			return service.ReadWorkflowResponseAppResource(context.Background(), request)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ReadWorkflowResponseAppToolResult(
+	request workflowruntime.ReadWorkflowResponseAppToolResultRequest,
+) (workflowsessionRuntime.WorkflowResponseAppToolResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (workflowsessionRuntime.WorkflowResponseAppToolResult, error) {
+			return service.ReadWorkflowResponseAppToolResult(context.Background(), request)
 		},
 	)
 }

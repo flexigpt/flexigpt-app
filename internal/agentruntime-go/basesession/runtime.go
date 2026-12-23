@@ -950,32 +950,38 @@ func (r *Runtime) flushEffects(ctx context.Context, effects runtimeEffects) erro
 }
 
 func (r *Runtime) publishEvent(ctx context.Context, event RuntimeEvent) {
-	r.mu.RLock()
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
 	if event.TurnID != "" {
 		session := r.sessions[event.SessionID]
 		if session == nil || findTurn(session, event.TurnID) == nil {
-			r.mu.RUnlock()
+			r.mu.Unlock()
 			return
 		}
 	}
 
 	publisher := r.deps.Events
 	droppedSubscribers := 0
-	for _, subscriber := range r.subscribers {
+	for id, subscriber := range r.subscribers {
 		select {
 		case subscriber <- event:
 		default:
+			delete(r.subscribers, id)
+			close(subscriber)
 			droppedSubscribers++
 		}
 	}
-	r.mu.RUnlock()
+	r.mu.Unlock()
 
 	for index := 0; index < droppedSubscribers; index++ {
 		r.reportDiagnostic(ctx, RuntimeDiagnostic{
 			SessionID: event.SessionID,
 			TurnID:    event.TurnID,
 			Operation: "runtime event subscriber",
-			Message:   "runtime event subscriber buffer is full; client must reattach with a snapshot",
+			Message:   "runtime event subscriber buffer is full; subscriber was disconnected",
 			At:        r.now(),
 		})
 	}
@@ -1208,9 +1214,22 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 
 			recoveryApplied := normalizeRecoveredTurn(turn, r.runtime.now())
 			for appIndex := range turn.Apps {
-				if turn.Apps[appIndex].Route == nil {
-					turn.Apps[appIndex].UnavailableReason = "App route is unavailable"
+				app := &turn.Apps[appIndex]
+				if app.Route != nil {
+					continue
 				}
+				origin := findToolCall(turn, app.OriginToolCallID)
+				if origin == nil || origin.Binding.Kind != ToolBindingKindMCP ||
+					len(origin.Binding.Data) == 0 || app.ServerID == "" {
+					app.UnavailableReason = "App route is unavailable"
+					continue
+				}
+				app.Route = &AppRoute{
+					ServerID:    app.ServerID,
+					ResourceURI: app.ResourceURI,
+					Binding:     jsonutil.CloneJSONInValue(origin.Binding),
+				}
+				app.UnavailableReason = ""
 			}
 			if !turn.State.Terminal() {
 				if !turn.Scope.Isolated && activeFound {
