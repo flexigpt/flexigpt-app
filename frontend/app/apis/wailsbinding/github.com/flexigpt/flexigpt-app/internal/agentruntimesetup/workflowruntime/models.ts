@@ -43,11 +43,37 @@ export interface DeleteSessionCommand {
     "reason"?: string;
 }
 
+export interface ExecuteWorkflowResponseAppToolCommand {
+    "meta": WorkflowResponseCommandMeta;
+    "target": WorkflowResponseAppTarget;
+    "viewID": basesession$0.AppViewID;
+    "toolName": string;
+    "arguments"?: jsonutil$0.CanonicalValue;
+}
+
+export interface OpenWorkflowResponseAppViewCommand {
+    "meta": WorkflowResponseCommandMeta;
+    "target": WorkflowResponseAppTarget;
+    "viewID": basesession$0.AppViewID;
+}
+
 export interface PublishExecutionResultCommand {
     "meta": SessionCommandMeta;
     "sessionID": basesession$0.SessionID;
     "executionID": workflowsession$0.ExecutionID;
     "boundary": basesession$0.ConversationBoundary;
+}
+
+export interface ReadWorkflowResponseAppResourceRequest {
+    "target": WorkflowResponseAppTarget;
+    "viewID": basesession$0.AppViewID;
+    "resourceURI"?: string;
+}
+
+export interface ReadWorkflowResponseAppToolResultRequest {
+    "target": WorkflowResponseAppTarget;
+    "viewID": basesession$0.AppViewID;
+    "toolCallID": basesession$0.ToolCallID;
 }
 
 export interface RemoveTriggerRegistrationCommand {
@@ -74,9 +100,11 @@ export interface SessionCommandReceipt {
     "pending"?: boolean;
     "sessionID"?: basesession$0.SessionID;
     "baseRevision"?: basesession$0.Revision;
+    "sessionRevision"?: basesession$0.Revision;
     "workflowRevision"?: basesession$0.Revision;
     "turnID"?: basesession$0.TurnID;
     "turnRevision"?: basesession$0.Revision;
+    "responseRevision"?: basesession$0.Revision;
     "executionID"?: workflowsession$0.ExecutionID;
     "executionRevision"?: basesession$0.Revision;
     "workflowEventSequence"?: number;
@@ -165,6 +193,13 @@ export interface SetWorkflowDestinationPreferencesCommand {
     "overrides": workflowsession$0.WorkflowDestinationOverride[] | null;
 }
 
+export interface StageWorkflowResponseAppContextCommand {
+    "meta": WorkflowResponseCommandMeta;
+    "target": WorkflowResponseAppTarget;
+    "viewID": basesession$0.AppViewID;
+    "update": basesession$0.AppContextUpdate;
+}
+
 export interface SubmitCommand {
     "meta": SessionCommandMeta;
     "sessionID": basesession$0.SessionID;
@@ -210,6 +245,7 @@ export interface UnifiedSessionPresentation {
     "timeline": UnifiedTimelineItem[] | null;
     "executions": workflowsession$0.WorkflowExecutionPresentation[] | null;
     "responses": workflowsession$0.WorkflowResponsePresentation[] | null;
+    "apps": workflowsession$0.WorkflowResponseAppPresentation[] | null;
     "actions": workflowsession$0.WorkflowActionDescriptor[] | null;
     "waitRelations": UnifiedWaitRelation[] | null;
 }
@@ -250,6 +286,8 @@ export interface UnifiedSessionSnapshot {
     "ready": boolean;
     "foregroundExecutionID"?: workflowsession$0.ExecutionID;
     "workflowEventSequence": number;
+    "eventStreamID": string;
+    "eventSequence": number;
     "destinationPreferences"?: workflowsession$0.WorkflowDestinationPreferenceSet[] | null;
     "triggers"?: workflowsession$0.TriggerRegistrationPresentation[] | null;
     "stepOutcomes"?: workflowsession$0.WorkflowStepOutcomeProjection[] | null;
@@ -739,6 +777,81 @@ export interface WorkflowPreparationSummary {
     "destinations": WorkflowPreparationDestination[] | null;
     "attachments": WorkflowPreparationAttachmentEligibility[] | null;
     "diagnostics"?: WorkflowPreparationDiagnostic[] | null;
+}
+
+/**
+ * WorkflowResponseAppTarget identifies an App attached to a current or
+ * historical response attempt.
+ */
+export interface WorkflowResponseAppTarget {
+    "sessionID": basesession$0.SessionID;
+    "executionID": workflowsession$0.ExecutionID;
+    "workItemID": workflowsession$0.WorkItemID;
+    "appInstanceID": basesession$0.AppInstanceID;
+}
+
+/**
+ * WorkflowResponseCommandMeta supplies optional optimistic revisions for
+ * response commands. Use SessionRevision from the Session and Revision from
+ * the response presentation.
+ */
+export interface WorkflowResponseCommandMeta {
+    "id": basesession$0.CommandID;
+    "expectedSessionRevision"?: basesession$0.Revision | null;
+    "expectedResponseRevision"?: basesession$0.Revision | null;
+}
+
+/**
+ * WorkflowResponseControlCommand covers the existing response controls using
+ * Workflow identities. Only fields used by Kind need to be supplied.
+ */
+export interface WorkflowResponseControlCommand {
+    "meta": WorkflowResponseCommandMeta;
+    "target": WorkflowResponseTarget;
+    "kind": WorkflowResponseControlKind;
+    "continuation"?: basesession$0.Continuation | null;
+    "expectedInputRevision"?: basesession$0.Revision | null;
+    "callIDs"?: basesession$0.ToolCallID[] | null;
+    "callID"?: basesession$0.ToolCallID;
+    "continue"?: boolean;
+    "error"?: string;
+    "waitID"?: basesession$0.WaitID;
+    "resolution"?: basesession$0.WaitResolution;
+    "waitInput"?: jsonutil$0.CanonicalValue;
+    "tools"?: boolean;
+    "continuationHold"?: boolean;
+    "enabled"?: boolean;
+    "holdScope"?: basesession$0.AutomationHoldScope;
+    "reason"?: string;
+}
+
+export enum WorkflowResponseControlKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowResponseUpdateContinuation = "updateContinuation",
+    WorkflowResponseContinue = "continue",
+    WorkflowResponseExecuteCalls = "executeCalls",
+    WorkflowResponseRetryCall = "retryCall",
+    WorkflowResponseSkipCall = "skipCall",
+    WorkflowResponseCompleteCallError = "completeCallAsError",
+    WorkflowResponseResolveWait = "resolveWait",
+    WorkflowResponseSetAutomationHold = "setAutomationHold",
+    WorkflowResponsePause = "pause",
+    WorkflowResponseResume = "resume",
+    WorkflowResponseCancel = "cancel",
+};
+
+/**
+ * WorkflowResponseTarget identifies one Workflow-owned response without
+ * exposing its internal Base turn identity.
+ */
+export interface WorkflowResponseTarget {
+    "sessionID": basesession$0.SessionID;
+    "executionID": workflowsession$0.ExecutionID;
+    "workItemID": workflowsession$0.WorkItemID;
 }
 
 export interface WorkflowResultSourceReference {

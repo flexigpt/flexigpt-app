@@ -10,6 +10,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as basesession$0 from "../../internal/agentruntime-go/basesession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as server$0 from "../../internal/agentruntime-go/mcp/server/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as workflowsession$0 from "../../internal/agentruntime-go/workflowsession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -39,6 +42,10 @@ export function ContinueTurn(command: basesession$0.ContinueTurnCommand): $Cance
     return $Call.ByName("main.WorkflowSessionWrapper.ContinueTurn", command);
 }
 
+export function ControlResponse(command: workflowruntime$0.WorkflowResponseControlCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ControlResponse", command);
+}
+
 export function CreateSession(command: workflowruntime$0.CreateSessionCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.CreateSession", command);
 }
@@ -65,6 +72,10 @@ export function ExecuteDirectTool(command: basesession$0.ExecuteDirectToolComman
 
 export function ExecuteWorkItems(command: workflowsession$0.ExecuteWorkItemsCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.ExecuteWorkItems", command);
+}
+
+export function ExecuteWorkflowResponseAppTool(command: workflowruntime$0.ExecuteWorkflowResponseAppToolCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ExecuteWorkflowResponseAppTool", command);
 }
 
 export function GetConversation(sessionID: basesession$0.SessionID): $CancellablePromise<basesession$0.ConversationProjection> {
@@ -115,6 +126,10 @@ export function OpenAppView(command: basesession$0.OpenAppViewCommand): $Cancell
     return $Call.ByName("main.WorkflowSessionWrapper.OpenAppView", command);
 }
 
+export function OpenWorkflowResponseAppView(command: workflowruntime$0.OpenWorkflowResponseAppViewCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.OpenWorkflowResponseAppView", command);
+}
+
 export function PauseExecution(command: workflowsession$0.PauseExecutionCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.PauseExecution", command);
 }
@@ -149,6 +164,14 @@ export function ReadAppResource(request: basesession$0.ReadAppResourceRequest): 
 
 export function ReadAttachmentContent(request: basesession$0.AttachmentContentReadRequest): $CancellablePromise<basesession$0.AttachmentContentReadResult> {
     return $Call.ByName("main.WorkflowSessionWrapper.ReadAttachmentContent", request);
+}
+
+export function ReadWorkflowResponseAppResource(request: workflowruntime$0.ReadWorkflowResponseAppResourceRequest): $CancellablePromise<server$0.MCPReadResourceResponseBody> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ReadWorkflowResponseAppResource", request);
+}
+
+export function ReadWorkflowResponseAppToolResult(request: workflowruntime$0.ReadWorkflowResponseAppToolResultRequest): $CancellablePromise<workflowsession$0.WorkflowResponseAppToolResult> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ReadWorkflowResponseAppToolResult", request);
 }
 
 export function RegisterWorkflowTriggers(command: workflowruntime$0.TriggerRegistrationCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
@@ -227,6 +250,10 @@ export function SkipCall(command: basesession$0.SkipCallCommand): $CancellablePr
 
 export function StageAppContext(command: basesession$0.StageAppContextCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.StageAppContext", command);
+}
+
+export function StageWorkflowResponseAppContext(command: workflowruntime$0.StageWorkflowResponseAppContextCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.StageWorkflowResponseAppContext", command);
 }
 
 export function Submit(command: workflowruntime$0.SubmitCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {

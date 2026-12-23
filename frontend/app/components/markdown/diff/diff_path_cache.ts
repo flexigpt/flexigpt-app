@@ -1,7 +1,6 @@
 // oxlint-disable max-classes-per-file
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { isRecord } from '@/lib/obj_utils';
-
-import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
 
 import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
@@ -1030,7 +1029,7 @@ export class ConversationDiffPathCache {
 		throughMessageID: string,
 		files: readonly DiffPathFileLike[] = []
 	): DiffPathCacheSnapshot {
-		countDiffDebugEvent('pathPrepareCalls');
+		countChatDebugEvent('pathPrepareCalls');
 		const filesKey = reviewFilesKey(files);
 		const prepared = this.prepared;
 		if (
@@ -1039,7 +1038,7 @@ export class ConversationDiffPathCache {
 			prepared.filesKey === filesKey &&
 			prepared.messages.deref() === messages
 		) {
-			countDiffDebugEvent('preparedSnapshotHits');
+			countChatDebugEvent('preparedSnapshotHits');
 			return prepared.snapshot;
 		}
 
@@ -1100,7 +1099,7 @@ export class ConversationDiffPathCache {
 					sources,
 				});
 				this.parsedMessages += 1;
-				countDiffDebugEvent('messageEvidenceParses');
+				countChatDebugEvent('messageEvidenceParses');
 				paths.addSources(sources);
 				while (this.evidence.size > MAX_RETAINED_MESSAGES) {
 					const oldest = this.evidence.entries().next().value;

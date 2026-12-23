@@ -1,8 +1,7 @@
+import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import * as workflowSessionRuntime from '@/apis/sessions/workflowsession_runtime';
-
-import { countDiffDebugEvent, setDiffDebugGauge } from '@/components/markdown/diff/diff_debug';
 
 import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
 import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
@@ -362,7 +361,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		}
 
 		state.listeners.add(listener);
-		setDiffDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
+		setChatDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
 		this.ensureRuntimeEventSubscription();
 
 		let stopped = false;
@@ -375,7 +374,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 			state?.listeners.delete(listener);
 			if (state && state.listeners.size === 0 && this.runtimeSessionObservers.get(sessionID) === state) {
 				this.runtimeSessionObservers.delete(sessionID);
-				setDiffDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
+				setChatDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
 				this.stopRuntimeEventSubscriptionWhenUnused();
 			}
 		};
@@ -384,7 +383,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	async getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult> {
 		const existing = this.runtimeSessionReads.get(sessionID);
 		if (existing) {
-			countDiffDebugEvent('runtimeSessionHydrationReadCoalesced');
+			countChatDebugEvent('runtimeSessionHydrationReadCoalesced');
 			return existing;
 		}
 
@@ -1066,7 +1065,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 			return;
 		}
 
-		countDiffDebugEvent('runtimeSessionEventsForwarded');
+		countChatDebugEvent('runtimeSessionEventsForwarded');
 
 		for (const listener of state.listeners) {
 			try {
@@ -1078,7 +1077,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 
 		if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
 			this.runtimeSessionObservers.delete(event.sessionID);
-			setDiffDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
+			setChatDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
 			this.stopRuntimeEventSubscriptionWhenUnused();
 		}
 	}

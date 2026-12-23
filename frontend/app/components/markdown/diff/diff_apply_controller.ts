@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
+import { changeChatDebugGauge, countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { backendAPI } from '@/apis/backendapi';
@@ -20,7 +21,6 @@ import {
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
 } from '@/components/markdown/diff/diff_apply_model';
-import { changeDiffDebugGauge, countDiffDebugEvent, setDiffDebugGauge } from '@/components/markdown/diff/diff_debug';
 import {
 	EMPTY_DIFF_PATH_CACHE,
 	inferInteractiveDiffTargets,
@@ -249,7 +249,7 @@ export class DiffApplyRuntime {
 		private readonly parsed: ParsedInteractiveDiff,
 		pathCache: DiffPathCacheSnapshot
 	) {
-		countDiffDebugEvent('runtimeCreations');
+		countChatDebugEvent('runtimeCreations');
 		this.pathCache = pathCache;
 		this.suggestions = inferInteractiveDiffTargets(parsed.files, pathCache);
 		this.candidatesPopulated =
@@ -280,12 +280,12 @@ export class DiffApplyRuntime {
 	public subscribe = (listener: () => void): (() => void) => {
 		const previousSize = this.listeners.size;
 		this.listeners.add(listener);
-		changeDiffDebugGauge('runtimeSubscriptions', this.listeners.size - previousSize);
+		changeChatDebugGauge('runtimeSubscriptions', this.listeners.size - previousSize);
 		return () => {
 			if (!this.listeners.delete(listener)) {
 				return;
 			}
-			changeDiffDebugGauge('runtimeSubscriptions', -1);
+			changeChatDebugGauge('runtimeSubscriptions', -1);
 			if (this.listeners.size === 0) {
 				this.cancel();
 				pruneRuntimeCache();
@@ -306,7 +306,7 @@ export class DiffApplyRuntime {
 	};
 
 	private replacePathCache(pathCache: DiffPathCacheSnapshot): void {
-		countDiffDebugEvent('runtimeConfigurations');
+		countChatDebugEvent('runtimeConfigurations');
 		if (sameDiffPathCacheSnapshot(this.pathCache, pathCache)) {
 			return;
 		}
@@ -371,7 +371,7 @@ export class DiffApplyRuntime {
 	}
 
 	private publish(): void {
-		countDiffDebugEvent('runtimePublications');
+		countChatDebugEvent('runtimePublications');
 		const files: DiffApplyFileView[] = this.parsed.files.map(file => {
 			const state = this.state(file.id);
 			const suggestion = this.suggestions.get(file.id);
@@ -557,7 +557,7 @@ export class DiffApplyRuntime {
 			 * remains authoritative for path validation, rename semantics,
 			 * patch applicability, and every resulting status.
 			 */
-			countDiffDebugEvent(phase === 'dry-run' ? 'backendReviews' : 'backendApplies');
+			countChatDebugEvent(phase === 'dry-run' ? 'backendReviews' : 'backendApplies');
 			const output = await backendAPI.applyUnifiedDiff({
 				diffText: buildInteractiveDiffRequest(view.file, hunkIDs),
 				dryRun: phase === 'dry-run',
@@ -935,8 +935,8 @@ function pruneRuntimeCache(): void {
 		runtimeCache.delete(key);
 		bytes -= entry.sourceBytes;
 	}
-	setDiffDebugGauge('runtimeCacheEntries', runtimeCache.size);
-	setDiffDebugGauge('runtimeCacheSourceBytes', bytes);
+	setChatDebugGauge('runtimeCacheEntries', runtimeCache.size);
+	setChatDebugGauge('runtimeCacheSourceBytes', bytes);
 }
 
 export function useDiffApplyController(

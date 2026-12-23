@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { createContext, memo, useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { getErrorMessage } from '@/lib/error_utils';
 
 import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff/diff_apply_controller';
@@ -12,7 +13,6 @@ import type { DiffPathReviewSource } from '@/components/markdown/diff/diff_path_
 import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
 import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
 import {
 	EMPTY_DIFF_PATH_CACHE,
 	normalizeManualDiffTargetPath,
@@ -128,7 +128,7 @@ export class MessageDiffStore {
 	};
 
 	private update(update: Partial<MessageDiffSnapshot>): void {
-		countDiffDebugEvent('storePublications');
+		countChatDebugEvent('storePublications');
 		this.snapshot = { ...this.snapshot, ...update };
 
 		for (const listener of this.listeners) {
@@ -182,7 +182,7 @@ export class MessageDiffStore {
 		}
 
 		this.cancel();
-		countDiffDebugEvent('inventorySourceChanges');
+		countChatDebugEvent('inventorySourceChanges');
 		this.update({
 			blocks: sources.map(source => ({ ...source })),
 			activeBlockIDs: [],

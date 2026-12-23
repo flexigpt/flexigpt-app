@@ -9,6 +9,9 @@ import * as attachment$0 from "../attachment/models.js";
 import * as basesession$0 from "../basesession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as server$0 from "../mcp/server/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as jsonutil$0 from "../../jsonutil/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -1145,20 +1148,25 @@ export interface RuntimeEvent {
     "workItemID"?: WorkItemID;
 
     /**
-     * Sequence is the durable Workflow event sequence. ResponseSequence is
-     * monotonic only within one streamed response WorkItem.
+     * EventStreamID changes when Workflow Runtime restarts. EventSequence is
+     * contiguous per Session for public delivery. A gap or resyncRequired
+     * requires a new public Session snapshot.
+     */
+    "eventStreamID": string;
+    "eventSequence": number;
+
+    /**
+     * These are state cursors, not contiguous public delivery counters.
      */
     "sequence": number;
-
-    /**
-     * Base-derived conversation events.
-     */
     "sessionEventSequence"?: number;
+    "responseSequence"?: number;
 
     /**
-     * Keyed by executionID + workItemID.
+     * ResponseID identifies one model operation within a response WorkItem.
+     * A later model operation or retry has a different ResponseID.
      */
-    "responseSequence"?: number;
+    "responseID"?: string;
     "kind": RuntimeEventKind;
     "at": string;
     "session": WorkflowSessionEventState;
@@ -1167,6 +1175,13 @@ export interface RuntimeEvent {
     "activity"?: Activity | null;
     "responseDelta"?: WorkflowResponseDeltaEventData | null;
     "responseCompleted"?: WorkflowResponseCompletedEventData | null;
+
+    /**
+     * Apps are upserts keyed by AppInstanceID. AppToolResult is present for
+     * an originating or App-initiated MCP Tool result.
+     */
+    "apps"?: WorkflowResponseAppPresentation[] | null;
+    "appToolResult"?: WorkflowResponseAppToolResult | null;
 
     /**
      * Response is the current public response state for one Workflow WorkItem.
@@ -1195,6 +1210,9 @@ export enum RuntimeEventKind {
     RuntimeEventResponseThinkingDelta = "responseThinkingDelta",
     RuntimeEventResponseCompleted = "responseCompleted",
     RuntimeEventResponseChanged = "responseChanged",
+    RuntimeEventResponseAppsChanged = "responseAppsChanged",
+    RuntimeEventResponseAppToolResult = "responseAppToolResult",
+    RuntimeEventResyncRequired = "resyncRequired",
 };
 
 export interface SanitizedError {
@@ -2546,6 +2564,42 @@ export interface WorkflowResourceRate {
 }
 
 /**
+ * WorkflowResponseAppPresentation identifies an MCP App through its owning
+ * Workflow response. It contains no private App route or attachment content.
+ */
+export interface WorkflowResponseAppPresentation {
+    "executionID": ExecutionID;
+    "workItemID": WorkItemID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "originToolCallID": basesession$0.ToolCallID;
+    "serverID": string;
+    "resourceURI"?: string;
+    "views"?: basesession$0.AppViewID[] | null;
+    "createdAt": string;
+    "available": boolean;
+    "unavailableReason"?: string;
+    "allowAppInitiatedToolCalls": boolean;
+    "requireApprovalForOpenLink": boolean;
+    "requireApprovalForContextUpdates": boolean;
+}
+
+/**
+ * WorkflowResponseAppToolResult is an MCP Tool result for an App. Content is
+ * the Tool result supplied by the MCP server, not a materialized Session
+ * attachment. StructuredContent is arbitrary MCP JSON.
+ */
+export interface WorkflowResponseAppToolResult {
+    "appInstanceID": basesession$0.AppInstanceID;
+    "toolCallID": basesession$0.ToolCallID;
+    "resultID"?: basesession$0.ToolResultID;
+    "toolName"?: string;
+    "isError": boolean;
+    "error"?: string;
+    "content": server$0.MCPContent[] | null;
+    "structuredContent"?: any;
+}
+
+/**
  * WorkflowResponseCompletedEventData is the complete user-visible response.
  * Text and Thinking replace any locally accumulated delta buffers. Provider
  * protocol output and attachment representation content are intentionally not
@@ -2583,6 +2637,12 @@ export interface WorkflowResponseContinuationPresentation {
  */
 export interface WorkflowResponseDeltaEventData {
     "text": string;
+
+    /**
+     * ByteOffset is the UTF-8 byte offset within this response's text or
+     * thinking stream. Each stream has its own offsets.
+     */
+    "byteOffset": number;
 }
 
 /**

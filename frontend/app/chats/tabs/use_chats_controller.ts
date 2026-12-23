@@ -5,10 +5,9 @@ import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
-
-import { countDiffDebugEvent } from '@/components/markdown/diff/diff_debug';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SessionRuntimeReadResult } from '@/appsdk/sessions/session_runtime';
@@ -544,7 +543,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				return entry.hydration;
 			}
 
-			countDiffDebugEvent('runtimeSessionHydrationReads');
+			countChatDebugEvent('runtimeSessionHydrationReads');
 			entry.hydration = workflowSessionAppAPI
 				.getRuntimeSessionReadResult(sessionID)
 				.then(read => {

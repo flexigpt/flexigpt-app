@@ -40,17 +40,17 @@ const gauges = {
 
 let enabled = false;
 
-export function countDiffDebugEvent(name: keyof typeof counters): void {
+export function countChatDebugEvent(name: keyof typeof counters): void {
 	if (enabled) {
 		counters[name] += 1;
 	}
 }
 
-export function setDiffDebugGauge(name: keyof typeof gauges, value: number): void {
+export function setChatDebugGauge(name: keyof typeof gauges, value: number): void {
 	gauges[name] = value;
 }
 
-export function changeDiffDebugGauge(name: keyof typeof gauges, delta: number): void {
+export function changeChatDebugGauge(name: keyof typeof gauges, delta: number): void {
 	gauges[name] += delta;
 }
 
@@ -60,7 +60,7 @@ function resetCounters(): void {
 	}
 }
 
-const diffDebug = Object.freeze({
+const chatDebug = Object.freeze({
 	enable(): void {
 		enabled = true;
 		resetCounters();
@@ -79,8 +79,8 @@ const diffDebug = Object.freeze({
 });
 
 if (typeof window !== 'undefined') {
-	Object.defineProperty(window, '__flexigptDiffDebug', {
+	Object.defineProperty(window, '__flexigptChatDebug', {
 		configurable: true,
-		value: diffDebug,
+		value: chatDebug,
 	});
 }

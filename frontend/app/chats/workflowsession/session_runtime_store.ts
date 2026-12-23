@@ -1,9 +1,8 @@
 // oxlint-disable max-classes-per-file
 import { useSyncExternalStore } from 'react';
 
+import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { isRecord } from '@/lib/obj_utils';
-
-import { countDiffDebugEvent, setDiffDebugGauge } from '@/components/markdown/diff/diff_debug';
 
 import type { OutputUnion, ReasoningContent } from '@/appsdk/models/inference';
 import type { ConversationMessage, SessionConfiguration } from '@/appsdk/sessions/base';
@@ -370,7 +369,7 @@ export class SessionRuntimeStore {
 
 	public constructor(public readonly sessionID: SessionID) {
 		this.snapshot = emptyView(sessionID);
-		setDiffDebugGauge('runtimeSessionStores', 1);
+		setChatDebugGauge('runtimeSessionStores', 1);
 	}
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
@@ -479,12 +478,12 @@ export class SessionRuntimeStore {
 			return;
 		}
 
-		countDiffDebugEvent('runtimeSessionEventsReceived');
+		countChatDebugEvent('runtimeSessionEventsReceived');
 
 		if (!this.hydrated) {
 			this.bufferedEvents.push(event);
-			countDiffDebugEvent('runtimeSessionEventsBuffered');
-			setDiffDebugGauge('runtimeSessionBufferedEvents', this.bufferedEvents.length);
+			countChatDebugEvent('runtimeSessionEventsBuffered');
+			setChatDebugGauge('runtimeSessionBufferedEvents', this.bufferedEvents.length);
 			return;
 		}
 
@@ -562,7 +561,7 @@ export class SessionRuntimeStore {
 		if (!stream) {
 			stream = new ResponseStreamSource();
 			this.streams.set(responseKey, stream);
-			setDiffDebugGauge('runtimeSessionStreamSources', this.streams.size);
+			setChatDebugGauge('runtimeSessionStreamSources', this.streams.size);
 		}
 		return stream;
 	}
@@ -585,7 +584,7 @@ export class SessionRuntimeStore {
 
 		if (event.session.composerConfiguration) {
 			this.composerConfiguration = structuredClone(event.session.composerConfiguration.configuration);
-			countDiffDebugEvent('runtimeComposerConfigurationUpdates');
+			countChatDebugEvent('runtimeComposerConfigurationUpdates');
 		}
 
 		if (this.conversation.title !== this.title) {
@@ -611,10 +610,10 @@ export class SessionRuntimeStore {
 		const stream = this.streamFor(key);
 		if (kind === 'text') {
 			stream.appendText(event.responseDelta.text);
-			countDiffDebugEvent('runtimeResponseTextDeltas');
+			countChatDebugEvent('runtimeResponseTextDeltas');
 		} else {
 			stream.appendThinking(event.responseDelta.text);
-			countDiffDebugEvent('runtimeResponseThinkingDeltas');
+			countChatDebugEvent('runtimeResponseThinkingDeltas');
 		}
 
 		this.upsertResponseMessage(key, response, event.at);
@@ -663,7 +662,7 @@ export class SessionRuntimeStore {
 			});
 		}
 
-		countDiffDebugEvent('runtimeResponseCompleted');
+		countChatDebugEvent('runtimeResponseCompleted');
 		this.publish();
 	}
 
@@ -750,7 +749,7 @@ export class SessionRuntimeStore {
 
 			const previous = this.responseCursor.get(key) ?? 0;
 			if (event.responseSequence <= previous) {
-				countDiffDebugEvent('runtimeResponseCursorDuplicates');
+				countChatDebugEvent('runtimeResponseCursorDuplicates');
 				return false;
 			}
 			if (previous > 0 && event.responseSequence > previous + 1) {
@@ -764,7 +763,7 @@ export class SessionRuntimeStore {
 
 		if (event.sessionEventSequence && event.sessionEventSequence > 0) {
 			if (event.sessionEventSequence <= this.sessionCursor) {
-				countDiffDebugEvent('runtimeSessionCursorDuplicates');
+				countChatDebugEvent('runtimeSessionCursorDuplicates');
 				return false;
 			}
 			if (this.sessionCursor > 0 && event.sessionEventSequence > this.sessionCursor + 1) {
@@ -777,7 +776,7 @@ export class SessionRuntimeStore {
 		}
 
 		if (event.sequence <= this.workflowCursor) {
-			countDiffDebugEvent('runtimeWorkflowCursorDuplicates');
+			countChatDebugEvent('runtimeWorkflowCursorDuplicates');
 			return false;
 		}
 		if (this.workflowCursor > 0 && event.sequence > this.workflowCursor + 1) {
@@ -795,7 +794,7 @@ export class SessionRuntimeStore {
 		}
 
 		this.needsResync = reason;
-		countDiffDebugEvent('runtimeSessionCursorGaps');
+		countChatDebugEvent('runtimeSessionCursorGaps');
 		this.publish();
 	}
 
@@ -845,9 +844,9 @@ export class SessionRuntimeStore {
 			...(this.needsResync ? { needsResync: this.needsResync } : {}),
 		};
 
-		countDiffDebugEvent('runtimeSessionStorePublishes');
-		setDiffDebugGauge('runtimeSessionBufferedEvents', this.bufferedEvents.length);
-		setDiffDebugGauge('runtimeSessionStreamSources', this.streams.size);
+		countChatDebugEvent('runtimeSessionStorePublishes');
+		setChatDebugGauge('runtimeSessionBufferedEvents', this.bufferedEvents.length);
+		setChatDebugGauge('runtimeSessionStreamSources', this.streams.size);
 
 		for (const listener of this.listeners) {
 			listener();
