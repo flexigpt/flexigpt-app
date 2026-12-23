@@ -3,6 +3,7 @@ package workflowsession
 import (
 	"context"
 	"errors"
+	"reflect"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
@@ -36,7 +37,11 @@ func (r *Runtime) SynchronizeBaseSession(
 		r.mu.Unlock()
 		return ErrSessionNotFound
 	}
-	if current := r.sessions[base.ID]; current != nil {
+
+	current := r.sessions[base.ID]
+	composerConfigurationChanged := current == nil ||
+		!reflect.DeepEqual(current.Defaults, base.Defaults)
+	if current != nil {
 		switch {
 		case current.Revision > base.Revision:
 			r.mu.Unlock()
@@ -49,7 +54,7 @@ func (r *Runtime) SynchronizeBaseSession(
 	}
 
 	state := State{}
-	if current := r.sessions[base.ID]; current != nil {
+	if current != nil {
 		state = StateFromSession(*current)
 		if messageID := basesession.ConversationReplacementMessageID(
 			current.Session,
@@ -90,6 +95,13 @@ func (r *Runtime) SynchronizeBaseSession(
 	r.sessions[base.ID] = &next
 
 	event := r.workflowEventLocked(&next, "", RuntimeEventSessionChanged)
+	if composerConfigurationChanged {
+		event = r.workflowEventWithComposerConfigurationLocked(
+			&next,
+			"",
+			RuntimeEventSessionChanged,
+		)
+	}
 	event.SessionSequence = base.EventSequence
 	r.publishRuntimeEventLocked(ctx, event)
 	r.mu.Unlock()

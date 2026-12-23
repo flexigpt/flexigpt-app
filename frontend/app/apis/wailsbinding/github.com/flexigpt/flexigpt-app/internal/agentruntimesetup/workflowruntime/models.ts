@@ -242,6 +242,7 @@ export interface UnifiedSessionSnapshot {
     "createdAt": string;
     "updatedAt": string;
     "conversation": basesession$0.ConversationProjection;
+    "composerConfiguration": workflowsession$0.SessionComposerConfigurationPresentation;
     "selection"?: workflowsession$0.WorkflowSelection | null;
     "closing"?: workflowsession$0.SessionClosing | null;
     "sessionEventSequence": number;

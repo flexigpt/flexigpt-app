@@ -3331,6 +3331,22 @@ func (r *Runtime) workflowEventLocked(
 	return event
 }
 
+// workflowEventWithComposerConfigurationLocked creates the sparse Composer
+// configuration event form. Callers use it only for Session creation or a
+// durable Session configuration change.
+func (r *Runtime) workflowEventWithComposerConfigurationLocked(
+	session *Session,
+	executionID ExecutionID,
+	kind RuntimeEventKind,
+) RuntimeEvent {
+	event := r.workflowEventLocked(session, executionID, kind)
+	configuration := BuildSessionComposerConfigurationPresentation(
+		session.Defaults,
+	)
+	event.Session.ComposerConfiguration = &configuration
+	return event
+}
+
 func (r *Runtime) publishRuntimeEventLocked(
 	ctx context.Context,
 	event RuntimeEvent,

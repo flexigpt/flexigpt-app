@@ -1541,19 +1541,42 @@ const (
 	RuntimeEventResponseChanged          RuntimeEventKind = "responseChanged"
 )
 
+// SessionComposerConfigurationPresentation contains safe, durable Composer
+// selection state. It intentionally excludes opaque Session metadata because
+// Composer restoration does not require it and metadata can be application
+// private.
+type SessionComposerConfigurationPresentation struct {
+	Configuration basesession.SessionConfiguration `json:"configuration"`
+}
+
+// BuildSessionComposerConfigurationPresentation creates the only public
+// Composer configuration projection. It does not expose provider replay
+// values, credentials, callbacks, attachment representations, or opaque
+// metadata.
+func BuildSessionComposerConfigurationPresentation(
+	value basesession.SessionConfiguration,
+) SessionComposerConfigurationPresentation {
+	configuration := jsonutil.CloneJSONInValue(value)
+	configuration.Metadata = nil
+	return SessionComposerConfigurationPresentation{
+		Configuration: configuration,
+	}
+}
+
 // WorkflowSessionEventState is lightweight Session state included with each
 // Workflow event. It is not a Session snapshot and contains no attachment
 // representation content.
 type WorkflowSessionEventState struct {
-	Revision              basesession.Revision   `json:"revision"`
-	WorkflowRevision      basesession.Revision   `json:"workflowRevision"`
-	ConversationRevision  basesession.Revision   `json:"conversationRevision"`
-	ConversationEpoch     basesession.Revision   `json:"conversationEpoch"`
-	Title                 string                 `json:"title,omitempty"`
-	Selection             *WorkflowSelection     `json:"selection,omitempty"`
-	Initialization        *SessionInitialization `json:"initialization,omitempty"`
-	Closing               *SessionClosing        `json:"closing,omitempty"`
-	ForegroundExecutionID ExecutionID            `json:"foregroundExecutionID,omitempty"`
+	Revision              basesession.Revision                      `json:"revision"`
+	WorkflowRevision      basesession.Revision                      `json:"workflowRevision"`
+	ConversationRevision  basesession.Revision                      `json:"conversationRevision"`
+	ConversationEpoch     basesession.Revision                      `json:"conversationEpoch"`
+	Title                 string                                    `json:"title,omitempty"`
+	Selection             *WorkflowSelection                        `json:"selection,omitempty"`
+	Initialization        *SessionInitialization                    `json:"initialization,omitempty"`
+	Closing               *SessionClosing                           `json:"closing,omitempty"`
+	ForegroundExecutionID ExecutionID                               `json:"foregroundExecutionID,omitempty"`
+	ComposerConfiguration *SessionComposerConfigurationPresentation `json:"composerConfiguration,omitempty"`
 }
 
 // WorkflowResponseDeltaEventData is one provider stream callback projected

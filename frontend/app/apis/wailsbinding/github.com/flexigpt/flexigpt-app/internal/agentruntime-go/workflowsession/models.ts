@@ -1286,6 +1286,16 @@ export enum SessionClosingPhase {
 };
 
 /**
+ * SessionComposerConfigurationPresentation contains safe, durable Composer
+ * selection state. It intentionally excludes opaque Session metadata because
+ * Composer restoration does not require it and metadata can be application
+ * private.
+ */
+export interface SessionComposerConfigurationPresentation {
+    "configuration": basesession$0.SessionConfiguration;
+}
+
+/**
  * SessionInitialization is the Workflow-owned recovery obligation. It is
  * removed only after the selected Workflow becomes durable.
  */
@@ -2700,6 +2710,7 @@ export interface WorkflowSessionEventState {
     "initialization"?: SessionInitialization | null;
     "closing"?: SessionClosing | null;
     "foregroundExecutionID"?: ExecutionID;
+    "composerConfiguration"?: SessionComposerConfigurationPresentation | null;
 }
 
 export interface WorkflowSet {

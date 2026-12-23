@@ -315,25 +315,26 @@ type SessionCommandReceipt struct {
 }
 
 type UnifiedSessionSnapshot struct {
-	SchemaVersion          string                                                    `json:"schemaVersion"`
-	SessionID              basesession.SessionID                                     `json:"sessionID"`
-	SessionRevision        basesession.Revision                                      `json:"sessionRevision"`
-	WorkflowRevision       basesession.Revision                                      `json:"workflowRevision"`
-	Title                  string                                                    `json:"title,omitempty"`
-	CreatedAt              time.Time                                                 `json:"createdAt"`
-	UpdatedAt              time.Time                                                 `json:"updatedAt"`
-	Conversation           basesession.ConversationProjection                        `json:"conversation"`
-	Selection              *workflowsessionRuntime.WorkflowSelection                 `json:"selection,omitempty"`
-	Closing                *workflowsessionRuntime.SessionClosing                    `json:"closing,omitempty"`
-	SessionEventSequence   uint64                                                    `json:"sessionEventSequence"`
-	Initialization         *workflowsessionRuntime.SessionInitialization             `json:"initialization,omitempty"`
-	Ready                  bool                                                      `json:"ready"`
-	ForegroundExecutionID  workflowsessionRuntime.ExecutionID                        `json:"foregroundExecutionID,omitempty"`
-	WorkflowEventSequence  uint64                                                    `json:"workflowEventSequence"`
-	DestinationPreferences []workflowsessionRuntime.WorkflowDestinationPreferenceSet `json:"destinationPreferences,omitempty"`
-	Triggers               []workflowsessionRuntime.TriggerRegistrationPresentation  `json:"triggers,omitempty"`
-	StepOutcomes           []workflowsessionRuntime.WorkflowStepOutcomeProjection    `json:"stepOutcomes,omitempty"`
-	Presentation           UnifiedSessionPresentation                                `json:"presentation"`
+	SchemaVersion          string                                                          `json:"schemaVersion"`
+	SessionID              basesession.SessionID                                           `json:"sessionID"`
+	SessionRevision        basesession.Revision                                            `json:"sessionRevision"`
+	WorkflowRevision       basesession.Revision                                            `json:"workflowRevision"`
+	Title                  string                                                          `json:"title,omitempty"`
+	CreatedAt              time.Time                                                       `json:"createdAt"`
+	UpdatedAt              time.Time                                                       `json:"updatedAt"`
+	Conversation           basesession.ConversationProjection                              `json:"conversation"`
+	ComposerConfiguration  workflowsessionRuntime.SessionComposerConfigurationPresentation `json:"composerConfiguration"`
+	Selection              *workflowsessionRuntime.WorkflowSelection                       `json:"selection,omitempty"`
+	Closing                *workflowsessionRuntime.SessionClosing                          `json:"closing,omitempty"`
+	SessionEventSequence   uint64                                                          `json:"sessionEventSequence"`
+	Initialization         *workflowsessionRuntime.SessionInitialization                   `json:"initialization,omitempty"`
+	Ready                  bool                                                            `json:"ready"`
+	ForegroundExecutionID  workflowsessionRuntime.ExecutionID                              `json:"foregroundExecutionID,omitempty"`
+	WorkflowEventSequence  uint64                                                          `json:"workflowEventSequence"`
+	DestinationPreferences []workflowsessionRuntime.WorkflowDestinationPreferenceSet       `json:"destinationPreferences,omitempty"`
+	Triggers               []workflowsessionRuntime.TriggerRegistrationPresentation        `json:"triggers,omitempty"`
+	StepOutcomes           []workflowsessionRuntime.WorkflowStepOutcomeProjection          `json:"stepOutcomes,omitempty"`
+	Presentation           UnifiedSessionPresentation                                      `json:"presentation"`
 }
 
 type UnifiedSessionReadState string
@@ -1148,14 +1149,18 @@ func (s *SessionService) GetSessionSnapshot(
 	conversation := basesession.BuildConversationProjection(baseSnapshot.Session)
 
 	return UnifiedSessionSnapshot{
-		SchemaVersion:        basesession.SchemaVersion,
-		SessionID:            baseSnapshot.Session.ID,
-		SessionRevision:      baseSnapshot.Session.Revision,
-		WorkflowRevision:     composed.WorkflowRevision,
-		Title:                baseSnapshot.Session.Title,
-		CreatedAt:            baseSnapshot.Session.CreatedAt,
-		UpdatedAt:            baseSnapshot.Session.UpdatedAt,
-		Conversation:         conversation,
+		SchemaVersion:    basesession.SchemaVersion,
+		SessionID:        baseSnapshot.Session.ID,
+		SessionRevision:  baseSnapshot.Session.Revision,
+		WorkflowRevision: composed.WorkflowRevision,
+		Title:            baseSnapshot.Session.Title,
+		CreatedAt:        baseSnapshot.Session.CreatedAt,
+		UpdatedAt:        baseSnapshot.Session.UpdatedAt,
+		Conversation:     conversation,
+		ComposerConfiguration: workflowsessionRuntime.
+			BuildSessionComposerConfigurationPresentation(
+				baseSnapshot.Session.Defaults,
+			),
 		SessionEventSequence: baseSnapshot.Sequence,
 		Selection:            composed.WorkflowSelection,
 		Closing:              composed.Closing,
