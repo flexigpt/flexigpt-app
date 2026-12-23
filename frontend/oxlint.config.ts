@@ -507,6 +507,7 @@ const unicornRules: DummyRuleMap = {
 	'unicorn/require-module-attributes': 'off',
 	'unicorn/switch-case-braces': 'off',
 	'unicorn/switch-case-break-position': 'off',
+	'unicorn/no-immediate-mutation': 'off',
 
 	// Nursery. Default Off.
 	'unicorn/no-useless-iterator-to-array': 'error',

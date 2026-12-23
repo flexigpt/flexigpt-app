@@ -8,10 +8,7 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 import type { UIModelOption } from '@/appsdk/models/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { TurnID } from '@/appsdk/sessions/base_core';
-import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import type { WorkflowExecution, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
-import type { WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
-import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
+import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
@@ -24,10 +21,7 @@ import {
 import { continuationInputForTurn } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
-import {
-	sessionConfigurationForMessage,
-	sessionTurnHasLiveRuntimeWork,
-} from '@/chats/workflowsession/conversation_projection';
+import { sessionTurnHasLiveRuntimeWork } from '@/chats/workflowsession/conversation_projection';
 import { selectedSessionTurn } from '@/chats/workflowsession/session_commands';
 import {
 	requireAcceptedWorkflowSessionCommand,
@@ -81,75 +75,6 @@ function tabHasActiveWork(tab: ChatTabState): boolean {
 		) ||
 		workflowSessionHasLiveForegroundWork(tab.workflowSessionSnapshot)
 	);
-}
-
-function operationIDsForEditedMessage(tab: ChatTabState, messageID: string): ReadonlySet<string> {
-	const source = tab.conversation.messages.find(message => message.id === messageID);
-	const sourceOperationID = source?.modelOperationID;
-
-	if (!sourceOperationID) {
-		return new Set();
-	}
-
-	const turn = tab.sessionSnapshot?.turns.find(candidate =>
-		candidate.modelOperations?.some(
-			operation => operation.id === sourceOperationID || operation.current.id === messageID
-		)
-	);
-
-	return new Set(turn?.modelOperations?.map(operation => operation.id));
-}
-
-function carryForwardToolOutputsForEdit(
-	messages: UIConversationMessage[],
-	messageID: string,
-	operationIDs: ReadonlySet<string>
-): UIToolOutput[] {
-	const sourceIndex = messages.findIndex(message => message.id === messageID);
-
-	if (sourceIndex < 0 || operationIDs.size === 0) {
-		return [];
-	}
-
-	const outputsByID = new Map<string, UIToolOutput>();
-
-	for (let index = sourceIndex + 1; index < messages.length; index += 1) {
-		const message = messages[index];
-
-		// A later user input begins another conversation branch. It must
-		// never donate Tool results to the edited source message.
-		if (message.role === RoleEnum.User) {
-			break;
-		}
-
-		if (!message.modelOperationID || !operationIDs.has(message.modelOperationID)) {
-			continue;
-		}
-
-		for (const output of message.uiToolOutputs ?? []) {
-			outputsByID.set(output.id, output);
-		}
-	}
-
-	return [...outputsByID.values()];
-}
-
-function workflowSelectionForEditedExecution(
-	execution: WorkflowExecution | undefined
-): WorkflowSelectionRequest | undefined {
-	if (!execution?.origin) {
-		return undefined;
-	}
-
-	return {
-		workflow: {
-			rootID: execution.origin.workflow.rootID,
-			artifactID: execution.origin.workflow.artifactID,
-			expectedRevision: execution.origin.workflow.revision,
-			expectedDigest: execution.origin.workflow.digest,
-		},
-		...(execution.origin.bindings ? { bindings: structuredClone(execution.origin.bindings) } : {}),
-	};
 }
 
 export function useSendMessage({
@@ -494,9 +419,9 @@ export function useSendMessage({
 	);
 
 	const beginEditMessageForTab = useCallback(
-		(tabID: string, messageID: string): boolean => {
+		async (tabID: string, messageID: string): Promise<boolean> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			if (!tab || tab.isHydrating) {
+			if (!tab?.sessionID || tab.isHydrating) {
 				return false;
 			}
 
@@ -505,66 +430,26 @@ export function useSendMessage({
 				return false;
 			}
 
-			const execution = tab.workflowSessionSnapshot?.workflow.executions.find(
-				candidate => candidate.origin?.inputMessageID === messageID
-			);
-			const presentation = execution
-				? tab.workflowSessionSnapshot?.presentation.executions.find(candidate => candidate.executionID === execution.id)
-				: undefined;
-			const sourceConfiguration =
-				presentation?.invocation?.configuration ??
-				(tab.sessionSnapshot ? sessionConfigurationForMessage(tab.sessionSnapshot, messageID) : undefined);
-			const sourceOperationIDs = operationIDsForEditedMessage(tab, messageID);
-			const workflowSelection = workflowSelectionForEditedExecution(execution);
-			const workflowDraft = execution
-				? {
-						selectionExplicit: true,
-						...(workflowSelection ? { selection: workflowSelection } : {}),
-						selectionChanged: workflowSelection !== undefined,
-						...(presentation?.invocation?.input === undefined
-							? {}
-							: { data: structuredClone(presentation.invocation.input) }),
-						rawData: workflowInputJSON(presentation?.invocation?.input),
-						origin:
-							presentation?.invocation?.input === undefined
-								? UIWorkflowInputOrigin.Omitted
-								: UIWorkflowInputOrigin.Edited,
-						destinationOverrides: structuredClone(presentation?.invocation?.destinationOverrides ?? []),
-						...(presentation?.invocation
-							? {
-									limits: {
-										turn: presentation.invocation.turnLimits,
-										execution: presentation.invocation.executionLimits,
-									},
-								}
-							: {}),
-					}
-				: undefined;
+			const draft = await workflowSessionAppAPI.prepareMessageEditDraft(tab.sessionID, messageID);
+			if (draft.sessionID !== tab.sessionID || draft.messageID !== messageID) {
+				throw new Error('The backend edit draft does not belong to this conversation message.');
+			}
 
 			const external: EditorExternalMessage = {
-				text: message.uiContent,
+				text: draft.message.text ?? message.uiContent,
 				isEditing: true,
-				// Workflow invocation configuration is the captured source of
-				// truth. It contains the original MCP, Tool, Skill, Workspace,
-				// model, history, and instruction selections.
-				sessionConfiguration: sourceConfiguration,
-				attachmentHandles: tab.sessionSnapshot?.session.conversation.messages.find(
-					candidate => candidate.id === messageID
-				)?.attachments,
-				toolOutputs: carryForwardToolOutputsForEdit(tab.conversation.messages, messageID, sourceOperationIDs),
-				...(workflowDraft ? { workflowDraft } : {}),
-				// Older non-Workflow messages can lack captured operation
-				// configuration. Retain their projected fallback only then.
-				...(sourceConfiguration
-					? {}
-					: {
-							toolChoices: message.uiToolChoices,
-							toolSelectionIssues: message.uiToolSelectionIssues,
-							mcpContext: message.mcpContext,
-							enabledSkillRefs: message.enabledSkillRefs,
-							activeSkillRefs: message.activeSkillRefs,
-							workspaceSelection: message.workspaceSelection,
-						}),
+				sessionConfiguration: draft.configuration,
+				attachmentHandles: draft.message.attachments,
+				workflowDraft: {
+					selectionExplicit: true,
+					selection: draft.workflow,
+					selectionChanged: true,
+					data: structuredClone(draft.data),
+					rawData: workflowInputJSON(draft.data),
+					origin: UIWorkflowInputOrigin.Edited,
+					destinationOverrides: structuredClone(draft.destinationOverrides ?? []),
+					limits: draft.limits as EditorExternalMessage['workflowLimits'],
+				},
 			};
 
 			if (!loadExternalMessageForTab(tabID, external)) {

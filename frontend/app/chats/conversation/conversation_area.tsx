@@ -121,6 +121,7 @@ import {
 } from '@/chats/workflowsession/manual_action_plan';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/response_composer_state';
 import { selectedSessionTurn } from '@/chats/workflowsession/session_commands';
+import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_runtime_store';
 import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
 import { useSendMessage } from '@/chats/workflowsession/use_session_submission';
 import {
@@ -796,6 +797,7 @@ function ConversationAreaInner(
 	const activeTab = useMemo(() => tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0], [tabs, selectedTabId]);
 	const activeTabId = activeTab?.tabId ?? '';
 	const activeTabIsHydrating = (activeTab?.isHydrating ?? false) || !(activeTab?.isLoaded ?? true);
+	const activeRuntime = useSessionRuntimeSnapshot(activeTab?.runtimeStore);
 	const activeEditingMessageId = activeTab?.editingMessageId ?? null;
 	const activeTurn = activeTab?.sessionSnapshot
 		? selectedSessionTurn(activeTab.sessionSnapshot, activeTab.activeTurnID)
@@ -816,7 +818,7 @@ function ConversationAreaInner(
 		() => activeStreamingMessageIDs(activeTab?.sessionSnapshot),
 		[activeTab?.sessionSnapshot]
 	);
-	const activeTabIsGenerating = activeStreamingIDs.size > 0;
+	const activeTabIsGenerating = activeRuntime.hasLiveWork || activeStreamingIDs.size > 0;
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
 	const [reviewOpen, setReviewOpen] = useState(false);
 	const [reviewFocusKey, setReviewFocusKey] = useState<string>();
@@ -1482,11 +1484,15 @@ function ConversationAreaInner(
 
 	const beginEditMessageAndShowComposer = useCallback(
 		(tabId: string, messageID: string) => {
-			if (!beginEditMessageForTab(tabId, messageID)) {
-				return;
-			}
-
-			focusComposerForTab(tabId);
+			void beginEditMessageForTab(tabId, messageID)
+				.then(opened => {
+					if (opened) {
+						focusComposerForTab(tabId);
+					}
+				})
+				.catch((error: unknown) => {
+					console.error('Failed to prepare the message edit draft:', error);
+				});
 		},
 		[beginEditMessageForTab, focusComposerForTab]
 	);
@@ -2383,7 +2389,6 @@ function ConversationAreaInner(
 				}
 
 				const next = new Map(previous);
-				// oxlint-disable-next-line unicorn/no-immediate-mutation
 				next.set(item.key, plan);
 				return next;
 			});
@@ -3020,10 +3025,16 @@ function ConversationAreaInner(
 				!activeTab.sessionSnapshot?.turns.some(turn =>
 					turn.modelOperations?.some(candidate => candidate.current.id === message.id)
 				);
+			const runtimeResponseBusy =
+				message.role === RoleEnum.Assistant && activeTab?.runtimeStore
+					? activeTab.runtimeStore.isResponseBusyForMessage(message.id)
+					: false;
 			const rowIsBusy =
-				isPendingSubmissionMessage || waitingForOperation || (isAssistant && activeStreamingIDs.has(message.id));
+				isPendingSubmissionMessage ||
+				waitingForOperation ||
+				(isAssistant && (runtimeResponseBusy || activeStreamingIDs.has(message.id)));
 			const responseTiming = isAssistant
-				? responseTimingByMessageID.get(message.id)
+				? (activeRuntime.responseTimingByMessageID.get(message.id) ?? responseTimingByMessageID.get(message.id))
 				: isPendingSubmissionMessage && pendingSubmission
 					? { startedAt: pendingSubmission.createdAt }
 					: waitingForOperation
@@ -3062,6 +3073,11 @@ function ConversationAreaInner(
 					responseTiming={responseTiming}
 					streamingContext={streamingContext}
 					workflowActivity={messageWorkflowActivity}
+					streamSource={
+						isAssistant && activeTab?.runtimeStore
+							? activeTab.runtimeStore.getStreamSourceForMessage(message.id)
+							: undefined
+					}
 					executionID={executionID}
 					onInspectExecution={inspectExecutionForTab}
 				/>
@@ -3087,6 +3103,7 @@ function ConversationAreaInner(
 			setReviewOpen,
 			inspectExecutionForTab,
 			workflowMessageIndex,
+			activeRuntime,
 			composerVisible,
 		]
 	);

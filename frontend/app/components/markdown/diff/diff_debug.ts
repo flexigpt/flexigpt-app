@@ -1,5 +1,19 @@
 const counters = {
 	sessionSnapshots: 0,
+	runtimeSessionHydrationReads: 0,
+	runtimeSessionHydrationReadCoalesced: 0,
+	runtimeSessionEventsReceived: 0,
+	runtimeSessionEventsBuffered: 0,
+	runtimeSessionEventsForwarded: 0,
+	runtimeSessionStorePublishes: 0,
+	runtimeSessionCursorGaps: 0,
+	runtimeSessionCursorDuplicates: 0,
+	runtimeResponseCursorDuplicates: 0,
+	runtimeWorkflowCursorDuplicates: 0,
+	runtimeResponseTextDeltas: 0,
+	runtimeResponseThinkingDeltas: 0,
+	runtimeResponseCompleted: 0,
+	runtimeComposerConfigurationUpdates: 0,
 	markdownInventoryPasses: 0,
 	inventorySourceChanges: 0,
 	patchParses: 0,
@@ -18,6 +32,10 @@ const gauges = {
 	runtimeCacheEntries: 0,
 	runtimeCacheSourceBytes: 0,
 	runtimeSubscriptions: 0,
+	runtimeSessionStores: 0,
+	runtimeSessionObservers: 0,
+	runtimeSessionBufferedEvents: 0,
+	runtimeSessionStreamSources: 0,
 };
 
 let enabled = false;

@@ -916,42 +916,25 @@ export interface PreparedConversationInput {
 	replaceMessageID?: MessageID;
 }
 
+/**
+ * RuntimeEventKind is the incremental public Session event contract.
+ *
+ * The event is not a Session snapshot. It contains only the changed public
+ * presentation facts needed to update an already hydrated Session view.
+ */
 export enum SessionRuntimeEventKind {
-	ConversationInputAdmitted = 'conversationInputAdmitted',
-	ConversationPublished = 'conversationPublished',
 	SessionCreated = 'sessionCreated',
-	SessionRenamed = 'sessionRenamed',
+	SessionChanged = 'sessionChanged',
 	SessionDeleted = 'sessionDeleted',
-	SessionConfigurationChanged = 'sessionConfigurationChanged',
-	TurnAccepted = 'turnAccepted',
-	TurnStateChanged = 'turnStateChanged',
-	ModelOperationQueued = 'modelOperationQueued',
-	ModelOperationStarted = 'modelOperationStarted',
-	ModelOutputAppended = 'modelOutputAppended',
-	ModelOperationFinished = 'modelOperationFinished',
-	ToolCallProposed = 'toolCallProposed',
-	ToolEvaluationStarted = 'toolEvaluationStarted',
-	ToolCallsExecutionRequested = 'toolCallsExecutionRequested',
-	ToolCallRetried = 'toolCallRetried',
-	ToolAttemptStarted = 'toolAttemptStarted',
-	ToolResultRecorded = 'toolResultRecorded',
-	ToolCallFailed = 'toolCallFailed',
-	WaitRequested = 'waitRequested',
-	WaitResolutionRequested = 'waitResolutionRequested',
-	WaitResolved = 'waitResolved',
-	WaitExpired = 'waitExpired',
-	ContinuationUpdated = 'continuationUpdated',
-	ContinuationConsumed = 'continuationConsumed',
-	AutomationChanged = 'automationChanged',
-	SkillSessionChanged = 'skillSessionChanged',
-	TurnCompleted = 'turnCompleted',
-	TurnFailed = 'turnFailed',
-	TurnCancelled = 'turnCancelled',
+	ConversationMessageAdded = 'conversationMessageAdded',
+	ExecutionChanged = 'executionChanged',
+	WorkChanged = 'workChanged',
+	WaitChanged = 'waitChanged',
 	RecoveryApplied = 'recoveryApplied',
-	ModelOperationPrepared = 'modelOperationPrepared',
-	AppInstanceCreated = 'appInstanceCreated',
-	AppViewOpened = 'appViewOpened',
-	AppContextStaged = 'appContextStaged',
+	ResponseTextDelta = 'responseTextDelta',
+	ResponseThinkingDelta = 'responseThinkingDelta',
+	ResponseCompleted = 'responseCompleted',
+	ResponseChanged = 'responseChanged',
 }
 
 export interface SessionRuntimeEvent {

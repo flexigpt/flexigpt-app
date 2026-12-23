@@ -28,6 +28,12 @@ import {
 
 import type { ConversationProjection } from '@/appsdk/sessions/base';
 import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
+import type {
+	SessionMessageEditDraft,
+	SessionRuntimeEvent,
+	SessionRuntimeReadResult,
+	SessionRuntimeSnapshot,
+} from '@/appsdk/sessions/session_runtime';
 import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
 import type {
 	UnifiedSessionReadResult,
@@ -39,7 +45,6 @@ import type {
 	WorkflowProjection,
 	WorkflowSession,
 	WorkflowSessionCommandReceipt,
-	WorkflowSessionEvent,
 	WorkflowState,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/workflow';
@@ -50,11 +55,8 @@ import type {
 	WorkflowDestinationTargetChoice,
 } from '@/appsdk/sessions/workflow_base';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import {
-	UnifiedSessionReadState,
-	WorkflowRuntimeEventKind,
-	WorkflowSessionEventOwner,
-} from '@/appsdk/sessions/workflow';
+import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
+import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
 
 function record(value: unknown): Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -408,24 +410,96 @@ export function workflowSessionEntryDescriptionFromWails(value: unknown, operati
 	return fromWails<WorkflowEntryDescription>(value);
 }
 
-export function workflowSessionEventFromWails(value: unknown, operation: string): WorkflowSessionEvent {
+function normalizeRuntimeResponse(value: unknown): void {
+	if (!isWailsRecord(value)) {
+		return;
+	}
+
+	for (const key of ['toolCalls', 'waits'] as const) {
+		if (value[key] === null || value[key] === undefined) {
+			value[key] = [];
+		}
+	}
+}
+
+function normalizeRuntimeExecution(value: unknown): void {
+	if (!isWailsRecord(value)) {
+		return;
+	}
+
+	for (const key of ['workItems', 'waits', 'stepOutcomes', 'publications', 'actions'] as const) {
+		if (value[key] === null || value[key] === undefined) {
+			value[key] = [];
+		}
+	}
+}
+
+function normalizeRuntimeSnapshot(value: Record<string, unknown>): void {
+	const presentation = record(value.presentation);
+
+	for (const key of ['timeline', 'executions', 'responses', 'actions', 'waitRelations'] as const) {
+		if (presentation[key] === null || presentation[key] === undefined) {
+			presentation[key] = [];
+		}
+	}
+
+	for (const key of ['destinationPreferences', 'triggers', 'stepOutcomes'] as const) {
+		if (value[key] === null || value[key] === undefined) {
+			value[key] = [];
+		}
+	}
+
+	each(presentation.responses, response => {
+		normalizeRuntimeResponse(response);
+	});
+	each(presentation.executions, execution => {
+		normalizeRuntimeExecution(execution);
+	});
+
+	value.presentation = presentation;
+}
+
+export function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: string): SessionRuntimeSnapshot {
+	const snapshot = record(value);
+
+	if (snapshot.conversation !== null && snapshot.conversation !== undefined) {
+		sessionConversationProjectionFromWails(snapshot.conversation, `${operation}.conversation`);
+	}
+
+	normalizeRuntimeSnapshot(snapshot);
+	return fromWails<SessionRuntimeSnapshot>(value);
+}
+
+export function workflowSessionRuntimeReadResultFromWails(value: unknown, operation: string): SessionRuntimeReadResult {
+	const result = record(value);
+	result.state = enumFromWails(result.state, SessionRuntimeReadState, `${operation}.state`);
+
+	if (result.snapshot !== null && result.snapshot !== undefined) {
+		result.snapshot = workflowSessionRuntimeSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
+	}
+
+	return fromWails<SessionRuntimeReadResult>(value);
+}
+
+export function workflowSessionRuntimeEventFromWails(value: unknown, operation: string): SessionRuntimeEvent {
 	const event = record(value);
+	event.kind = enumFromWails(event.kind, SessionRuntimeEventKind, `${operation}.kind`);
 
-	event.owner = enumFromWails(event.owner, WorkflowSessionEventOwner, `${operation}.owner`);
-
-	if (event.base !== null && event.base !== undefined) {
-		record(event.base).kind = enumFromWails(record(event.base).kind, SessionRuntimeEventKind, `${operation}.base.kind`);
+	if (event.message !== null && event.message !== undefined) {
+		sessionConversationMessageFromWails(event.message, `${operation}.message`);
+	}
+	if (event.response !== null && event.response !== undefined) {
+		normalizeRuntimeResponse(event.response);
+	}
+	if (event.execution !== null && event.execution !== undefined) {
+		normalizeRuntimeExecution(event.execution);
 	}
 
-	if (event.workflow !== null && event.workflow !== undefined) {
-		record(event.workflow).kind = enumFromWails(
-			record(event.workflow).kind,
-			WorkflowRuntimeEventKind,
-			`${operation}.workflow.kind`
-		);
-	}
+	return fromWails<SessionRuntimeEvent>(value);
+}
 
-	return fromWails<WorkflowSessionEvent>(value);
+export function workflowSessionMessageEditDraftFromWails(value: unknown, _operation: string): SessionMessageEditDraft {
+	return fromWails<SessionMessageEditDraft>(value);
 }
 
 export function workflowSessionDirectToolResponseFromWails(value: unknown, operation: string): DirectToolResponse {

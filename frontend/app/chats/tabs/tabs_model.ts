@@ -9,6 +9,7 @@ import type {
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
 } from '@/appsdk/sessions/workflow';
+import type { SessionRuntimeStore } from '@/chats/workflowsession/session_runtime_store';
 import { RoleEnum } from '@/appsdk/models/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
@@ -59,7 +60,7 @@ function normalizedPendingSubmissionText(value: string | undefined): string {
  * A local submission row is replaced only by a backend-authored user message.
  * The UI does not infer acceptance from a timer or from local execution state.
  */
-export function acknowledgedPendingChatSubmissionMessage(
+function acknowledgedPendingChatSubmissionMessage(
 	submission: PendingChatSubmission | undefined,
 	messages: readonly UIConversationMessage[]
 ): UIConversationMessage | undefined {
@@ -105,6 +106,13 @@ export interface ChatTabState {
 	pendingExecutionID?: WorkflowExecutionID;
 	sessionSnapshot?: SessionSnapshot;
 	workflowSessionSnapshot?: UnifiedSessionSnapshot;
+	/**
+	 * Public event-reduced runtime state. This is presentation state only.
+	 * It is never serialized into a backend command and is not a synthetic
+	 * BaseSession or WorkflowSession snapshot.
+	 */
+	runtimeStore?: SessionRuntimeStore;
+
 	runtimeError?: string;
 	runtimeNotice?: string;
 	pendingSubmission?: PendingChatSubmission;

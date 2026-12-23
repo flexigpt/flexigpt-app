@@ -22,6 +22,12 @@ import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type { IDirectToolAppAPI } from '@/appsdk/sessions/direct_tool_app_interface';
 import type { IMCPAppSessionAPI } from '@/appsdk/sessions/session_mcp_app_interface';
 import type {
+	SessionMessageEditDraft,
+	SessionRuntimeEvent,
+	SessionRuntimeReadResult,
+	SessionRuntimeSnapshot,
+} from '@/appsdk/sessions/session_runtime';
+import type {
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
 	SemanticSessionExport,
@@ -62,6 +68,30 @@ export interface IBaseSessionAppAPI {
 	searchSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage>;
 
 	getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult>;
+
+	/**
+	 * Reads the public runtime view used only for initial hydration or a
+	 * detected cursor-gap recovery. It must not be called for ordinary events.
+	 */
+	getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult>;
+
+	/**
+	 * Returns the public runtime view when a caller explicitly needs a full
+	 * recovery read. Normal UI updates use observeRuntimeSession instead.
+	 */
+	getRuntimeSessionSnapshot(sessionID: SessionID): Promise<SessionRuntimeSnapshot>;
+
+	/**
+	 * Subscribes to typed incremental Session events. This observer never
+	 * fetches a full Session snapshot.
+	 */
+	observeRuntimeSession(sessionID: SessionID, listener: (event: SessionRuntimeEvent) => void): () => void;
+
+	/**
+	 * Returns the safe backend-authored edit draft without reading a full
+	 * Session snapshot or reconstructing a draft from UI state.
+	 */
+	prepareMessageEditDraft(sessionID: SessionID, messageID: string): Promise<SessionMessageEditDraft>;
 
 	getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot>;
 

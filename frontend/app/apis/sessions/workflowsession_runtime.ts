@@ -11,13 +11,16 @@ import {
 	workflowSessionDestinationTargetChoicesFromWails,
 	workflowSessionDirectToolResponseFromWails,
 	workflowSessionEntryDescriptionFromWails,
-	workflowSessionEventFromWails,
 	workflowSessionExecutionFromWails,
 	workflowSessionExecutionListFromWails,
 	workflowSessionFromWails,
+	workflowSessionMessageEditDraftFromWails,
 	workflowSessionPreparationSummaryFromWails,
 	workflowSessionReadResultFromWails,
 	workflowSessionRuntimeCommandReceiptFromWails,
+	workflowSessionRuntimeEventFromWails,
+	workflowSessionRuntimeReadResultFromWails,
+	workflowSessionRuntimeSnapshotFromWails,
 	workflowSessionSemanticSessionExportFromWails,
 	workflowSessionTriggerRegistrationPresentationFromWails,
 	workflowSessionUnifiedSessionSnapshotFromWails,
@@ -61,6 +64,7 @@ import {
 	OpenAppView,
 	PauseExecution,
 	PauseTurn,
+	PrepareMessageEditDraft,
 	PrepareUserMessageSkillTemplate,
 	PrepareWorkflowSubmission,
 	PreviewInstructionSkill,
@@ -123,6 +127,12 @@ import type {
 	ResolveDirectToolWaitCommand,
 } from '@/appsdk/sessions/base_tool';
 import type {
+	SessionMessageEditDraft,
+	SessionRuntimeEvent,
+	SessionRuntimeReadResult,
+	SessionRuntimeSnapshot,
+} from '@/appsdk/sessions/session_runtime';
+import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
@@ -157,7 +167,6 @@ import type {
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionCreateCommand,
 	WorkflowSessionDeleteCommand,
-	WorkflowSessionEvent,
 	WorkflowSessionSubmissionRequest,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSetWorkflowDestinationPreferencesCommand,
@@ -185,7 +194,7 @@ import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/app
 
 const WORKFLOW_SESSION_RUNTIME_EVENT_NAME = 'workflow-session:event';
 
-type RuntimeEventListener = (event: WorkflowSessionEvent) => void;
+type RuntimeEventListener = (event: SessionRuntimeEvent) => void;
 
 const runtimeEventListeners = new Set<RuntimeEventListener>();
 let runtimeEventBridgeAttached = false;
@@ -231,10 +240,10 @@ function runtimeEventPayload(raw: unknown): unknown {
 }
 
 function dispatchRuntimeEvent(raw: unknown): void {
-	let event: WorkflowSessionEvent;
+	let event: SessionRuntimeEvent;
 
 	try {
-		event = workflowSessionEventFromWails(runtimeEventPayload(raw), WORKFLOW_SESSION_RUNTIME_EVENT_NAME);
+		event = workflowSessionRuntimeEventFromWails(runtimeEventPayload(raw), WORKFLOW_SESSION_RUNTIME_EVENT_NAME);
 	} catch (error) {
 		console.error('Invalid WorkflowSession runtime event payload:', error, raw);
 		return;
@@ -719,6 +728,33 @@ export function subscribeRuntimeEvents(listener: RuntimeEventListener): () => vo
 		runtimeEventListeners.delete(listener);
 		detachRuntimeEventBridgeWhenUnused();
 	};
+}
+
+export async function getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult> {
+	return workflowSessionRuntimeReadResultFromWails(
+		await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
+		'GetSessionReadResult'
+	);
+}
+
+export async function getRuntimeSessionSnapshot(sessionID: SessionID): Promise<SessionRuntimeSnapshot> {
+	return workflowSessionRuntimeSnapshotFromWails(
+		await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
+		'GetSessionSnapshot'
+	);
+}
+
+export async function prepareMessageEditDraft(
+	sessionID: SessionID,
+	messageID: string
+): Promise<SessionMessageEditDraft> {
+	return workflowSessionMessageEditDraftFromWails(
+		await PrepareMessageEditDraft(
+			sessionID as Parameters<typeof PrepareMessageEditDraft>[0],
+			messageID as Parameters<typeof PrepareMessageEditDraft>[1]
+		),
+		'PrepareMessageEditDraft'
+	);
 }
 
 export async function getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {

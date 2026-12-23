@@ -4,13 +4,7 @@ import { redactInternalPresentationFields } from '@/lib/user_facing_presentation
 import type { MCPContent } from '@/appsdk/mcps/mcp';
 import type { UIMCPAppRenderTarget } from '@/appsdk/mcps/ui_mcp';
 import type { InputUnion, OutputUnion, ReasoningContent, ToolOutputItemUnion } from '@/appsdk/models/inference';
-import type {
-	ConversationMessage,
-	ModelOperation,
-	SessionConfiguration,
-	SessionSnapshot,
-	Turn,
-} from '@/appsdk/sessions/base';
+import type { ConversationMessage, ModelOperation, SessionSnapshot, Turn } from '@/appsdk/sessions/base';
 import type { MCPAppInstance } from '@/appsdk/sessions/base_mcp';
 import type { SessionToolCall, SessionToolResult } from '@/appsdk/sessions/base_tool';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
@@ -672,31 +666,6 @@ export function projectSessionTurnToolActivity(
 		}),
 		outputs: results.map(({ call, result }) => toolOutputFromResult(result, call, turn, snapshot, appsByID)),
 	};
-}
-
-/**
- * Session conversation projections intentionally do not resolve Tool Artifacts
- * synchronously. Edit hydration must use the configuration of the original
- * operation, not the current Session defaults or the calls the model
- * happened to make.
- */
-export function sessionConfigurationForMessage(
-	snapshot: SessionSnapshot,
-	messageID: string
-): SessionConfiguration | undefined {
-	const message = safeConversationMessages(snapshot).find(candidate => candidate.id === messageID);
-
-	for (const turn of safeSnapshotTurns(snapshot)) {
-		const operation = turn.modelOperations?.find(candidate =>
-			message?.modelOperationID ? candidate.id === message.modelOperationID : candidate.current.id === messageID
-		);
-
-		if (operation) {
-			return operation.defaults;
-		}
-	}
-
-	return undefined;
 }
 
 function protocolOutputs(message: ConversationMessage): OutputUnion[] {

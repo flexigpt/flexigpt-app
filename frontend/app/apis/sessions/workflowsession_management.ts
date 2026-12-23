@@ -2,6 +2,8 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import * as workflowSessionRuntime from '@/apis/sessions/workflowsession_runtime';
 
+import { countDiffDebugEvent, setDiffDebugGauge } from '@/components/markdown/diff/diff_debug';
+
 import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
 import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
@@ -35,6 +37,12 @@ import type {
 } from '@/appsdk/sessions/base_mcp';
 import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/appsdk/sessions/base_tool';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
+import type {
+	SessionMessageEditDraft,
+	SessionRuntimeEvent,
+	SessionRuntimeReadResult,
+	SessionRuntimeSnapshot,
+} from '@/appsdk/sessions/session_runtime';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
@@ -123,6 +131,11 @@ interface WorkflowSessionObserverState {
 	lastSnapshot?: UnifiedSessionSnapshot;
 }
 
+interface RuntimeSessionObserverState {
+	sessionID: SessionID;
+	listeners: Set<(event: SessionRuntimeEvent) => void>;
+}
+
 function versionVectorRegresses(candidate: number[], current: number[]): boolean {
 	return candidate.some((value, index) => value < current[index]);
 }
@@ -170,7 +183,10 @@ function unreadableSessionMessage(result: UnifiedSessionReadResult): string {
 
 function isStreamingSnapshotEvent(event: WorkflowSessionEvent | undefined): boolean {
 	return (
-		event?.owner === WorkflowSessionEventOwner.Base && event.base?.kind === SessionRuntimeEventKind.ModelOutputAppended
+		event !== undefined &&
+		event.owner === WorkflowSessionEventOwner.Base &&
+		event.base !== undefined &&
+		event.base.kind === SessionRuntimeEventKind.ResponseChanged
 	);
 }
 
@@ -201,9 +217,11 @@ let activeCandidateRead: Promise<SessionArtifactSelection[]> | undefined;
  */
 export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
+	private readonly runtimeSessionObservers = new Map<SessionID, RuntimeSessionObserverState>();
 	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
 	private readonly observedTurnReads = new Map<string, Promise<UnifiedTurnSnapshot>>();
 	private readonly sessionReads = new Map<SessionID, Promise<UnifiedSessionReadResult>>();
+	private readonly runtimeSessionReads = new Map<SessionID, Promise<SessionRuntimeReadResult>>();
 	private readonly agents: IAgentAppAPI;
 	private readonly mcps: IMCPAppAPI;
 	private readonly models: IModelAppAPI;
@@ -327,6 +345,64 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 				this.stopRuntimeEventSubscriptionWhenUnused();
 			}
 		};
+	}
+
+	observeRuntimeSession(sessionID: SessionID, listener: (event: SessionRuntimeEvent) => void): () => void {
+		if (!sessionID.trim()) {
+			throw new Error('Session ID is required.');
+		}
+
+		let state = this.runtimeSessionObservers.get(sessionID);
+		if (!state) {
+			state = {
+				sessionID,
+				listeners: new Set(),
+			};
+			this.runtimeSessionObservers.set(sessionID, state);
+		}
+
+		state.listeners.add(listener);
+		setDiffDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
+		this.ensureRuntimeEventSubscription();
+
+		let stopped = false;
+		return () => {
+			if (stopped) {
+				return;
+			}
+
+			stopped = true;
+			state?.listeners.delete(listener);
+			if (state && state.listeners.size === 0 && this.runtimeSessionObservers.get(sessionID) === state) {
+				this.runtimeSessionObservers.delete(sessionID);
+				setDiffDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
+				this.stopRuntimeEventSubscriptionWhenUnused();
+			}
+		};
+	}
+
+	async getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult> {
+		const existing = this.runtimeSessionReads.get(sessionID);
+		if (existing) {
+			countDiffDebugEvent('runtimeSessionHydrationReadCoalesced');
+			return existing;
+		}
+
+		const read = workflowSessionRuntime.getRuntimeSessionReadResult(sessionID).finally(() => {
+			if (this.runtimeSessionReads.get(sessionID) === read) {
+				this.runtimeSessionReads.delete(sessionID);
+			}
+		});
+		this.runtimeSessionReads.set(sessionID, read);
+		return read;
+	}
+
+	async getRuntimeSessionSnapshot(sessionID: SessionID): Promise<SessionRuntimeSnapshot> {
+		return workflowSessionRuntime.getRuntimeSessionSnapshot(sessionID);
+	}
+
+	prepareMessageEditDraft(sessionID: SessionID, messageID: string): Promise<SessionMessageEditDraft> {
+		return workflowSessionRuntime.prepareMessageEditDraft(sessionID, messageID);
 	}
 
 	observeTurn(sessionID: SessionID, turnID: TurnID, listener: WorkflowTurnObserver): () => void {
@@ -484,7 +560,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 
 			// MCP App views need Turn state transitions and Tool results. They
 			// do not render model text chunks, so avoid a full Turn read per token.
-			if (baseEvent.kind === SessionRuntimeEventKind.ModelOutputAppended) {
+			if (baseEvent.kind === SessionRuntimeEventKind.ResponseChanged) {
 				return;
 			}
 			request(event);
@@ -558,6 +634,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		this.runtimeEventListeners.clear();
 		this.observedTurnReads.clear();
 		this.sessionReads.clear();
+		this.runtimeSessionReads.clear();
 		unsubscribe?.();
 	}
 
@@ -952,12 +1029,16 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 			return;
 		}
 
-		this.runtimeEventUnsubscribe = workflowSessionRuntime.subscribeRuntimeEvents(event => {
-			this.handleRuntimeEvent(event);
+		this.runtimeEventUnsubscribe = workflowSessionRuntime.subscribeRuntimeEvents((event: SessionRuntimeEvent) => {
+			this.handleRuntimeSessionEvent(event);
+
+			// Legacy observers remain only for paths not yet migrated to the
+			// public RuntimeEvent contract.
+			this.handleRuntimeEvent(event as unknown as WorkflowSessionEvent);
 
 			for (const listener of this.runtimeEventListeners) {
 				try {
-					listener(event);
+					listener(event as unknown as WorkflowSessionEvent);
 				} catch (error) {
 					console.error('WorkflowSession runtime event listener failed:', error);
 				}
@@ -966,13 +1047,40 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	}
 
 	private stopRuntimeEventSubscriptionWhenUnused(): void {
-		if (this.sessionObservers.size > 0 || this.runtimeEventListeners.size > 0) {
+		if (
+			this.sessionObservers.size > 0 ||
+			this.runtimeSessionObservers.size > 0 ||
+			this.runtimeEventListeners.size > 0
+		) {
 			return;
 		}
 
 		const unsubscribe = this.runtimeEventUnsubscribe;
 		this.runtimeEventUnsubscribe = undefined;
 		unsubscribe?.();
+	}
+
+	private handleRuntimeSessionEvent(event: SessionRuntimeEvent): void {
+		const state = this.runtimeSessionObservers.get(event.sessionID);
+		if (!state) {
+			return;
+		}
+
+		countDiffDebugEvent('runtimeSessionEventsForwarded');
+
+		for (const listener of state.listeners) {
+			try {
+				listener(event);
+			} catch (error) {
+				console.error('WorkflowSession runtime Session observer failed:', error);
+			}
+		}
+
+		if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
+			this.runtimeSessionObservers.delete(event.sessionID);
+			setDiffDebugGauge('runtimeSessionObservers', this.runtimeSessionObservers.size);
+			this.stopRuntimeEventSubscriptionWhenUnused();
+		}
 	}
 
 	private handleRuntimeEvent(event: WorkflowSessionEvent): void {
