@@ -38,10 +38,6 @@ import type {
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type {
-	UIWorkflowSessionSnapshotObservation,
-	UIWorkflowSessionTurnObservation,
-} from '@/appsdk/sessions/ui_workflow';
-import type {
 	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -56,7 +52,7 @@ import type { IWorkflowAppAPI } from '@/appsdk/sessions/workflow_app_interface';
  * Provides conversation, turn, continuation, Tool-call, and wait operations
  * for a Session.
  */
-export interface IBaseSessionAppAPI {
+interface IBaseSessionAppAPI {
 	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void;
 
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt>;
@@ -108,18 +104,7 @@ export interface IBaseSessionAppAPI {
 
 	exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport>;
 
-	observeSession(
-		sessionID: SessionID,
-		listener: (observation: UIWorkflowSessionSnapshotObservation) => void
-	): () => void;
-
 	getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot>;
-
-	observeTurn(
-		sessionID: SessionID,
-		turnID: TurnID,
-		listener: (observation: UIWorkflowSessionTurnObservation) => void
-	): () => void;
 
 	updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt>;
 

@@ -56,11 +56,7 @@ import type {
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
-import type {
-	UIWorkflowExecutionObservation,
-	UIWorkflowSessionSnapshotObservation,
-	UIWorkflowSessionTurnObservation,
-} from '@/appsdk/sessions/ui_workflow';
+import type { UIWorkflowSessionSnapshotObservation } from '@/appsdk/sessions/ui_workflow';
 import type {
 	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
@@ -116,18 +112,10 @@ import type {
 } from '@/appsdk/sessions/workflow_response';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import {
-	UIWorkflowExecutionObservationKind,
-	UIWorkflowSessionSnapshotObservationKind,
-	UIWorkflowSessionTurnObservationKind,
-} from '@/appsdk/sessions/ui_workflow';
+import { UIWorkflowSessionSnapshotObservationKind } from '@/appsdk/sessions/ui_workflow';
 import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/appsdk/sessions/workflow';
 
 type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
-
-type WorkflowExecutionObserver = (observation: UIWorkflowExecutionObservation) => void;
-
-type WorkflowTurnObserver = (observation: UIWorkflowSessionTurnObservation) => void;
 
 const STREAMING_SNAPSHOT_MIN_INTERVAL_MS = 50;
 
@@ -168,13 +156,6 @@ function sessionSnapshotRegresses(candidate: UnifiedSessionSnapshot, current: Un
 			current.baseEventSequence,
 			current.workflowEventSequence,
 		]
-	);
-}
-
-function turnSnapshotRegresses(candidate: UnifiedTurnSnapshot, current: UnifiedTurnSnapshot): boolean {
-	return versionVectorRegresses(
-		[candidate.base.sessionRevision, candidate.base.turn.revision],
-		[current.base.sessionRevision, current.base.turn.revision]
 	);
 }
 
@@ -316,51 +297,6 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		};
 	}
 
-	observeSession(sessionID: SessionID, listener: WorkflowSessionSnapshotObserver): () => void {
-		if (!sessionID.trim()) {
-			throw new Error('Session ID is required.');
-		}
-
-		let state = this.sessionObservers.get(sessionID);
-
-		if (!state) {
-			state = {
-				sessionID,
-				listeners: new Set<WorkflowSessionSnapshotObserver>(),
-				refreshQueued: false,
-				refreshRequested: false,
-				refreshRunning: false,
-				refreshDeferredForStreaming: false,
-			};
-			this.sessionObservers.set(sessionID, state);
-		}
-
-		state.listeners.add(listener);
-		this.ensureRuntimeEventSubscription();
-		this.requestSnapshot(state);
-		chatTrace('management.observe-session.started', {
-			sessionID,
-			listenerCount: state.listeners.size,
-		});
-
-		let stopped = false;
-
-		return () => {
-			if (stopped) {
-				return;
-			}
-
-			stopped = true;
-			state?.listeners.delete(listener);
-
-			if (state && state.listeners.size === 0 && this.sessionObservers.get(sessionID) === state) {
-				this.cancelScheduledSnapshot(state);
-				this.sessionObservers.delete(sessionID);
-				this.stopRuntimeEventSubscriptionWhenUnused();
-			}
-		};
-	}
-
 	observeRuntimeSession(sessionID: SessionID, listener: (event: SessionRuntimeEvent) => void): () => void {
 		if (!sessionID.trim()) {
 			throw new Error('Session ID is required.');
@@ -417,224 +353,6 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 
 	prepareMessageEditDraft(sessionID: SessionID, messageID: string): Promise<SessionMessageEditDraft> {
 		return workflowSessionRuntime.prepareMessageEditDraft(sessionID, messageID);
-	}
-
-	observeTurn(sessionID: SessionID, turnID: TurnID, listener: WorkflowTurnObserver): () => void {
-		if (!sessionID.trim() || !turnID.trim()) {
-			throw new Error('Conversation and response identities are required.');
-		}
-
-		let stopped = false;
-		let queued = false;
-		let running = false;
-		let requested = false;
-		let pendingEvent: WorkflowSessionEvent | undefined;
-		let lastSnapshot: UnifiedTurnSnapshot | undefined;
-		let unsubscribe: (() => void) | undefined;
-		let animationFrame: number | undefined;
-
-		const cancelQueuedFlush = () => {
-			if (animationFrame !== undefined && typeof window !== 'undefined') {
-				window.cancelAnimationFrame(animationFrame);
-			}
-
-			animationFrame = undefined;
-			queued = false;
-		};
-
-		const stopSubscription = () => {
-			const release = unsubscribe;
-			unsubscribe = undefined;
-			cancelQueuedFlush();
-			release?.();
-		};
-
-		const emit = (observation: UIWorkflowSessionTurnObservation) => {
-			if (stopped) {
-				return;
-			}
-			try {
-				listener(observation);
-			} catch (error) {
-				console.error('WorkflowSession Turn observer failed:', error);
-			}
-		};
-
-		const flush = async (): Promise<void> => {
-			queued = false;
-			if (stopped || running) {
-				return;
-			}
-
-			running = true;
-			requested = false;
-			const event = pendingEvent;
-			pendingEvent = undefined;
-
-			try {
-				const snapshot = await this.getObservedTurnSnapshot(sessionID, turnID);
-				if (stopped) {
-					return;
-				}
-				if (lastSnapshot && turnSnapshotRegresses(snapshot, lastSnapshot)) {
-					return;
-				}
-
-				lastSnapshot = snapshot;
-				emit({
-					kind: UIWorkflowSessionTurnObservationKind.Snapshot,
-					sessionID,
-					turnID,
-					snapshot,
-					event,
-				});
-			} catch (error) {
-				emit({
-					kind: UIWorkflowSessionTurnObservationKind.Error,
-					sessionID,
-					turnID,
-					event,
-					error,
-				});
-			} finally {
-				running = false;
-				if (!stopped && requested) {
-					queueFlush();
-				}
-			}
-		};
-
-		const queueFlush = () => {
-			if (stopped || queued || running) {
-				return;
-			}
-
-			queued = true;
-			const run = () => {
-				animationFrame = undefined;
-				if (!queued) {
-					return;
-				}
-
-				void flush();
-			};
-
-			// Turn observation is runtime work. It must also run when the
-			// webview is not producing animation frames.
-			queueMicrotask(run);
-		};
-
-		const request = (event?: WorkflowSessionEvent) => {
-			if (stopped) {
-				return;
-			}
-			requested = true;
-			if (event) {
-				pendingEvent = event;
-			}
-			queueFlush();
-		};
-
-		unsubscribe = this.subscribeRuntimeEvents(event => {
-			if (event.sessionID !== sessionID) {
-				return;
-			}
-
-			if (
-				event.owner === WorkflowSessionEventOwner.Base &&
-				event.base?.kind === SessionRuntimeEventKind.SessionDeleted
-			) {
-				emit({
-					kind: UIWorkflowSessionTurnObservationKind.Deleted,
-					sessionID,
-					turnID,
-					event,
-				});
-				stopped = true;
-				stopSubscription();
-				return;
-			}
-
-			if (event.owner === WorkflowSessionEventOwner.Workflow) {
-				const executionID = event.workflow?.executionID;
-
-				// MCP App views inspect one Base Turn. Workflow events for
-				// other concurrent Executions cannot change that Turn and must
-				// not cause redundant Turn reads.
-				if (executionID && lastSnapshot?.workflow?.some(provenance => provenance.executionID === executionID)) {
-					request(event);
-				}
-				return;
-			}
-
-			const baseEvent = event.base;
-			if (event.owner !== WorkflowSessionEventOwner.Base || baseEvent?.turnID !== turnID) {
-				return;
-			}
-
-			// MCP App views need Turn state transitions and Tool results. They
-			// do not render model text chunks, so avoid a full Turn read per token.
-			if (baseEvent.kind === SessionRuntimeEventKind.ResponseChanged) {
-				return;
-			}
-			request(event);
-		});
-
-		request();
-		return () => {
-			stopped = true;
-			requested = false;
-			stopSubscription();
-		};
-	}
-
-	observeExecution(
-		sessionID: SessionID,
-		executionID: WorkflowExecutionID,
-		listener: WorkflowExecutionObserver
-	): () => void {
-		return this.observeSession(sessionID, observation => {
-			if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot) {
-				const execution = observation.snapshot?.presentation.executions.find(
-					candidate => candidate.executionID === executionID
-				);
-
-				if (!execution) {
-					listener({
-						kind: UIWorkflowExecutionObservationKind.Unavailable,
-						sessionID,
-						executionID,
-						event: observation.event,
-					} satisfies UIWorkflowExecutionObservation);
-					return;
-				}
-
-				listener({
-					kind: UIWorkflowExecutionObservationKind.Snapshot,
-					snapshot: execution,
-					event: observation.event,
-				} satisfies UIWorkflowExecutionObservation);
-				return;
-			}
-
-			if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Error) {
-				listener({
-					kind: UIWorkflowExecutionObservationKind.Error,
-					sessionID,
-					executionID,
-					event: observation.event,
-					error: observation.error,
-				} satisfies UIWorkflowExecutionObservation);
-				return;
-			}
-
-			listener({
-				kind: UIWorkflowExecutionObservationKind.Unavailable,
-				sessionID,
-				executionID,
-				event: observation.event,
-			} satisfies UIWorkflowExecutionObservation);
-		});
 	}
 
 	dispose(): void {
@@ -708,6 +426,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 			return existing;
 		}
 
+		countChatDebugEvent('sessionSnapshots');
 		const read = workflowSessionRuntime
 			.getSessionReadResult(sessionID)
 			.then(result => {
@@ -1019,33 +738,8 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	}
 
 	async getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
+		countChatDebugEvent('legacyTurnReads');
 		return workflowSessionRuntime.getTurnSnapshot(turnID);
-	}
-
-	private getObservedTurnSnapshot(sessionID: SessionID, turnID: TurnID): Promise<UnifiedTurnSnapshot> {
-		const key = `${sessionID}\u0000${turnID}`;
-		const existing = this.observedTurnReads.get(key);
-
-		if (existing) {
-			return existing;
-		}
-
-		const read = this.getTurnSnapshot(turnID)
-			.then(snapshot => {
-				if (snapshot.base.sessionID !== sessionID || snapshot.base.turn.id !== turnID) {
-					throw new Error('The response snapshot does not belong to the requested conversation.');
-				}
-
-				return snapshot;
-			})
-			.finally(() => {
-				if (this.observedTurnReads.get(key) === read) {
-					this.observedTurnReads.delete(key);
-				}
-			});
-
-		this.observedTurnReads.set(key, read);
-		return read;
 	}
 
 	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
@@ -1057,6 +751,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	}
 
 	readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
+		countChatDebugEvent('legacyWorkflowSessionReads');
 		return workflowSessionRuntime.readWorkflowSession(sessionID);
 	}
 

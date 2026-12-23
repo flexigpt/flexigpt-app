@@ -1,34 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { cleanSearchQuery } from '@/lib/title_utils';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
+import type { WorkflowClosing } from '@/appsdk/sessions/workflow';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { UIWorkflowSessionSnapshotObservationKind } from '@/appsdk/sessions/ui_workflow';
-import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
+import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,
 	sessionsToSearchResults,
 	sortConversationSearchResults,
-	uniqBy,
 	workflowSessionToSearchItem,
 } from '@/chats/search/conversation_search_utils';
-import {
-	cacheWorkflowSessionCommandRetry,
-	executeWorkflowSessionCommandRetry,
-	findWorkflowSessionCommandRetry,
-	removeWorkflowSessionCommandRetriesForSession,
-	removeWorkflowSessionCommandRetry,
-	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/command_dispatch';
 import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
-import {
-	requireAcceptedWorkflowSessionCommand,
-	WorkflowSessionCommandError,
-	workflowSessionCommandMeta,
-} from '@/chats/workflowsession/workflow_commands';
+import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
+import { runtimeClosingMessage } from '@/chats/workflowsession/runtime_presentation';
 
 interface SearchState {
 	query: string;
@@ -40,165 +30,116 @@ interface SearchState {
 	searchedMessages: boolean;
 }
 
-interface SearchCacheEntry {
-	results: SearchResult[];
-	nextToken?: string;
-	timestamp: number;
-}
+const searchCache = new Map<string, { results: SearchResult[]; nextToken?: string; timestamp: number }>();
 
-const searchCache = new Map<string, SearchCacheEntry>();
-
-function rankLocalConversationSessions(sessions: SearchSessionListItem[], rawQuery: string): SearchSessionListItem[] {
-	const query = rawQuery.trim().toLocaleLowerCase();
+function rankLocal(sessions: SearchSessionListItem[], raw: string): SearchSessionListItem[] {
+	const query = raw.trim().toLocaleLowerCase();
 	if (!query) {
 		return sessions;
 	}
-
-	const terms = query.split(/\s+/).filter(Boolean);
-	const scored = sessions.flatMap((session, index) => {
-		const title = workflowSessionTitle(session.title).toLocaleLowerCase();
-		const haystack = `${title}\n${session.id.toLocaleLowerCase()}`;
-		if (!terms.every(term => haystack.includes(term))) {
-			return [];
-		}
-
-		let score = 0;
-		if (title === query) {
-			score += 1000;
-		} else if (title.startsWith(query)) {
-			score += 600;
-		} else if (title.includes(query)) {
-			score += 350;
-		}
-
-		const titleIndex = title.indexOf(query);
-		if (titleIndex >= 0) {
-			score += Math.max(0, 100 - titleIndex);
-		}
-
-		for (const term of terms) {
-			if (title.startsWith(term)) {
-				score += 60;
-			} else if (title.includes(` ${term}`)) {
-				score += 40;
-			} else if (title.includes(term)) {
-				score += 20;
+	const terms = query.split(/\s+/);
+	return sessions
+		.flatMap((session, index) => {
+			const title = workflowSessionTitle(session.title).toLocaleLowerCase();
+			if (!terms.every(term => `${title}\n${session.id.toLocaleLowerCase()}`.includes(term))) {
+				return [];
 			}
-		}
-
-		return [{ session, score, index }];
-	});
-
-	return scored
+			const score = title === query ? 1000 : title.startsWith(query) ? 600 : title.includes(query) ? 350 : 0;
+			return [{ session, index, score }];
+		})
 		.toSorted((left, right) => right.score - left.score || left.index - right.index)
-		.map(entry => entry.session);
+		.map(item => item.session);
 }
 
-interface UseConversationSearchArgs {
+export function useConversationSearch({
+	onSelectSession,
+	refreshKey,
+}: {
 	onSelectSession: (item: SessionListItem) => Promise<void>;
 	refreshKey: number;
-}
-
-export function useConversationSearch({ onSelectSession, refreshKey }: UseConversationSearchArgs) {
-	const [searchState, setSearchState] = useState<SearchState>({
+}) {
+	const [state, setState] = useState<SearchState>({
 		query: '',
 		results: [],
-		loading: false,
 		hasMore: false,
+		loading: false,
 		searchedMessages: false,
 	});
-
-	const [recentSessions, setRecentSessions] = useState<SearchSessionListItem[]>([]);
+	const stateRef = useRef(state);
+	const recentRef = useRef<SearchSessionListItem[]>([]);
+	const recentsTokenRef = useRef<string | undefined>(undefined);
+	const requestSequence = useRef(0);
+	const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const inFlight = useRef(new Set<string>());
+	const deletedIDs = useRef(new Set<string>());
 	const [deleteTarget, setDeleteTarget] = useState<SessionListItem | null>(null);
+	const deleteTargetRef = useRef<SessionListItem | null>(null);
 	const [deleteLoading, setDeleteLoading] = useState(false);
-	const [deleteError, setDeleteError] = useState<string | undefined>();
-	const [deleteClosingMessage, setDeleteClosingMessage] = useState<string | undefined>();
+	const deleteLoadingRef = useRef(false);
+	const [deleteError, setDeleteError] = useState<string>();
+	const [deleteClosingMessage, setDeleteClosingMessage] = useState<string>();
+	const deletionObservers = useRef(new Map<string, () => void>());
+	const closingByID = useRef(new Map<string, WorkflowClosing>());
 
-	const deleteObserverBySessionIDRef = useRef(new Map<string, () => void>());
-	const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const recentsNextTokenRef = useRef<string | undefined>(undefined);
-	const recentsHasMoreRef = useRef(false);
-	const recentSessionsRef = useRef<SearchSessionListItem[]>([]);
-	const searchRequestSeqRef = useRef(0);
-	const searchStateRef = useRef(searchState);
+	useEffect(() => {
+		stateRef.current = state;
+	}, [state]);
 
-	const removeSessionFromSearch = useCallback((sessionID: string) => {
-		const nextRecentSessions = recentSessionsRef.current.filter(session => session.id !== sessionID);
-
-		recentSessionsRef.current = nextRecentSessions;
-		setRecentSessions(nextRecentSessions);
-		setSearchState(previous => ({
+	const removeSession = useCallback((sessionID: string) => {
+		deletedIDs.current.add(sessionID);
+		recentRef.current = recentRef.current.filter(session => session.id !== sessionID);
+		setState(previous => ({
 			...previous,
 			results: previous.results.filter(result => result.searchSession.id !== sessionID),
 		}));
-
-		searchCache.forEach((entry, key) => {
-			const filtered = entry.results.filter(result => result.searchSession.id !== sessionID);
-
-			if (filtered.length === 0) {
-				searchCache.delete(key);
-			} else if (filtered.length !== entry.results.length) {
-				searchCache.set(key, { ...entry, results: filtered });
-			}
-		});
+		for (const [key, cached] of searchCache) {
+			searchCache.set(key, {
+				...cached,
+				results: cached.results.filter(result => result.searchSession.id !== sessionID),
+			});
+		}
 	}, []);
 
-	const invalidatePendingSearches = useCallback(() => {
-		searchRequestSeqRef.current += 1;
-	}, []);
-
-	useEffect(() => {
-		recentSessionsRef.current = recentSessions;
-	}, [recentSessions]);
-
-	useEffect(() => {
-		searchStateRef.current = searchState;
-	}, [searchState]);
-	const observePendingDeletion = useCallback(
+	const observeDeletion = useCallback(
 		(sessionID: string) => {
-			if (deleteObserverBySessionIDRef.current.has(sessionID)) {
+			if (deletionObservers.current.has(sessionID)) {
 				return;
 			}
-
-			const unsubscribe = workflowSessionAppAPI.observeSession(sessionID, observation => {
-				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
-					removeSessionFromSearch(sessionID);
-					removeWorkflowSessionCommandRetriesForSession(sessionID);
-					deleteObserverBySessionIDRef.current.delete(sessionID);
-					setDeleteTarget(current => (current?.id === sessionID ? null : current));
-					setDeleteClosingMessage(undefined);
-					unsubscribe?.();
+			const unsubscribe = workflowSessionAppAPI.observeRuntimeSession(sessionID, event => {
+				if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
+					removeSession(sessionID);
+					closingByID.current.delete(sessionID);
+					const release = deletionObservers.current.get(sessionID);
+					deletionObservers.current.delete(sessionID);
+					release?.();
+					if (deleteTargetRef.current?.id === sessionID) {
+						deleteTargetRef.current = null;
+						setDeleteTarget(null);
+						setDeleteError(undefined);
+						setDeleteClosingMessage(undefined);
+					}
+					chatTrace('runtime.search-delete.observed', { sessionID });
 					return;
 				}
-
-				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Closing) {
-					setDeleteClosingMessage(observation.message ?? 'Deletion is in progress.');
-					return;
-				}
-
-				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Unavailable) {
-					setDeleteClosingMessage(observation.message ?? 'Deletion was accepted and is awaiting observation.');
-					return;
-				}
-
-				if (
-					observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot &&
-					observation.snapshot?.closing?.failure
-				) {
-					setDeleteError(observation.snapshot.closing.failure.message);
-					setDeleteClosingMessage(undefined);
+				if (event.session.closing) {
+					closingByID.current.set(sessionID, event.session.closing);
+					if (deleteTargetRef.current?.id === sessionID) {
+						setDeleteError(event.session.closing.failure?.message);
+						setDeleteClosingMessage(
+							event.session.closing.failure ? undefined : runtimeClosingMessage(event.session.closing)
+						);
+					}
 				}
 			});
-
-			deleteObserverBySessionIDRef.current.set(sessionID, unsubscribe);
+			deletionObservers.current.set(sessionID, unsubscribe);
 		},
-		[removeSessionFromSearch]
+		[removeSession]
 	);
 
 	useEffect(() => {
-		const observers = deleteObserverBySessionIDRef.current;
-
+		const observers = deletionObservers.current;
 		return () => {
+			clearTimeout(debounceRef.current);
 			for (const unsubscribe of observers.values()) {
 				unsubscribe();
 			}
@@ -206,436 +147,252 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		};
 	}, []);
 
-	const loadRecentConversations = useCallback(async (token?: string, append = false) => {
+	const loadRecents = useCallback(async (token?: string, append = false) => {
+		const key = `recent:${token ?? ''}`;
+		if (inFlight.current.has(key)) {
+			return;
+		}
+		inFlight.current.add(key);
+		setState(previous => ({ ...previous, loading: true, error: undefined }));
 		try {
-			if (!append) {
-				setSearchState(prev => ({ ...prev, loading: true, error: undefined }));
-			}
-
-			const page = await workflowSessionAppAPI.listSessions({
-				pageToken: token,
-				pageSize: 20,
-			});
-			const sessions = page.items.map(workflowSessionToSearchItem);
-			const nextToken = page.nextPageToken;
-			const trimmedNext = nextToken?.trim() || '';
-			const nextRecentSessions = append
-				? mergeUniqBy(recentSessionsRef.current, sessions, session => session.id)
-				: [...sessions];
-
-			recentsNextTokenRef.current = trimmedNext || undefined;
-			recentsHasMoreRef.current = !!trimmedNext;
-
-			recentSessionsRef.current = nextRecentSessions;
-			setRecentSessions(nextRecentSessions);
-
-			setSearchState(prev => {
-				const activeQuery = prev.query;
-
-				if (activeQuery.length > 0 && activeQuery.length < 3) {
-					const filtered = rankLocalConversationSessions(nextRecentSessions, activeQuery);
-
-					return {
-						...prev,
-						results: sessionsToSearchResults(filtered),
-						loading: false,
-						nextToken: trimmedNext,
-						hasMore: !!trimmedNext,
-						error: undefined,
-						searchedMessages: false,
-					};
+			const page = await workflowSessionAppAPI.listSessions({ pageToken: token, pageSize: 20 });
+			const sessions = page.items
+				.map(workflowSessionToSearchItem)
+				.filter(session => !deletedIDs.current.has(session.id));
+			recentRef.current = append ? mergeUniqBy(recentRef.current, sessions, session => session.id) : sessions;
+			recentsTokenRef.current = page.nextPageToken?.trim() || undefined;
+			setState(previous => {
+				if (previous.query.length >= 3 || previous.searchedMessages) {
+					return previous;
 				}
-
-				if (activeQuery !== '' && !append) {
-					return {
-						...prev,
-						loading: false,
-						nextToken: trimmedNext,
-						hasMore: !!trimmedNext,
-					};
-				}
-
-				const previousSessions = append ? prev.results.map(result => result.searchSession) : [];
-				const mergedSessions = append
-					? mergeUniqBy(previousSessions, sessions, session => session.id)
-					: nextRecentSessions;
-
 				return {
-					...prev,
-					results: sessionsToSearchResults(mergedSessions),
+					...previous,
+					results: sessionsToSearchResults(rankLocal(recentRef.current, previous.query)),
+					nextToken: recentsTokenRef.current,
+					hasMore: Boolean(recentsTokenRef.current),
 					loading: false,
-					nextToken: trimmedNext,
-					hasMore: !!trimmedNext,
 					error: undefined,
 					searchedMessages: false,
 				};
 			});
 		} catch (error) {
-			console.error(error);
-			setSearchState(prev => ({ ...prev, loading: false, error: 'Failed to load conversations' }));
+			setState(previous => ({
+				...previous,
+				loading: false,
+				error: error instanceof Error ? error.message : 'Conversations could not be loaded.',
+			}));
+		} finally {
+			inFlight.current.delete(key);
 		}
 	}, []);
 
-	const performSearch = useCallback(
-		async (rawQuery: string, token?: string, append = false) => {
-			const query = cleanSearchQuery(rawQuery);
-
-			if (query === '') {
-				invalidatePendingSearches();
-				setSearchState(prev => ({
-					...prev,
-					results: [],
-					loading: false,
-					hasMore: false,
-					nextToken: undefined,
-					error: undefined,
-					searchedMessages: false,
-				}));
-				return;
-			}
-
-			const requestSeq = append ? searchRequestSeqRef.current : searchRequestSeqRef.current + 1;
-			if (!append) {
-				searchRequestSeqRef.current = requestSeq;
-				setSearchState(prev => ({
-					...prev,
-					loading: true,
-					error: undefined,
-					hasMore: false,
-					searchedMessages: false,
-				}));
-			}
-
-			try {
-				const page = await workflowSessionAppAPI.searchSessions({
-					query,
-					pageToken: token,
-					pageSize: 20,
-				});
-				const res = {
-					sessions: page.items.map(workflowSessionToSearchItem),
-					nextToken: page.nextPageToken,
-				};
-				if (requestSeq !== searchRequestSeqRef.current) {
-					return;
-				}
-
-				const nextToken = res.nextToken?.trim() || '';
-				const pageResults = sessionsToSearchResults(res.sessions);
-
-				const uniquePage = uniqBy(pageResults, result => result.searchSession.id);
-
-				setSearchState(prev => {
-					const results = append
-						? mergeUniqBy(prev.results, uniquePage, result => result.searchSession.id)
-						: uniquePage;
-
-					return {
-						...prev,
-						results,
-						nextToken,
-						hasMore: !!nextToken,
-						loading: false,
-						searchedMessages: true,
-					};
-				});
-
-				if (!append) {
-					searchCache.set(query, {
-						results: uniquePage,
-						nextToken,
-						timestamp: Date.now(),
-					});
-
-					while (searchCache.size > 5) {
-						const oldest = [...searchCache.entries()].reduce((a, b) => (a[1].timestamp < b[1].timestamp ? a : b))[0];
-						searchCache.delete(oldest);
-					}
-				}
-			} catch {
-				if (requestSeq !== searchRequestSeqRef.current) {
-					return;
-				}
-
-				setSearchState(prev => ({
-					...prev,
-					loading: false,
-					error: 'Search failed. Please try again.',
-					hasMore: false,
-					searchedMessages: true,
-				}));
-			}
-		},
-		[invalidatePendingSearches]
-	);
-
-	const filterLocalResults = useCallback(
-		(query: string) => {
-			const filtered = rankLocalConversationSessions(recentSessions, query);
-
-			setSearchState(prev => ({
-				...prev,
-				results: sessionsToSearchResults(filtered),
-				loading: false,
-				hasMore: recentsHasMoreRef.current,
-				nextToken: recentsNextTokenRef.current,
-				error: undefined,
-				searchedMessages: false,
-			}));
-		},
-		[recentSessions]
-	);
-
-	const setQuery = useCallback(
-		(value: string) => {
-			invalidatePendingSearches();
-			setSearchState(prev => ({ ...prev, query: value, searchedMessages: false }));
-
-			if (debounceTimeoutRef.current) {
-				clearTimeout(debounceTimeoutRef.current);
-				debounceTimeoutRef.current = null;
-			}
-
-			if (!value.trim()) {
-				invalidatePendingSearches();
-				setSearchState(prev => ({
-					...prev,
-					results: sessionsToSearchResults(recentSessionsRef.current),
-					loading: false,
-					hasMore: recentsHasMoreRef.current,
-					nextToken: recentsNextTokenRef.current,
-					error: undefined,
-					searchedMessages: false,
-				}));
-				return;
-			}
-
-			if (value.length < 3) {
-				invalidatePendingSearches();
-				filterLocalResults(value);
-				return;
-			}
-
-			const cleaned = cleanSearchQuery(value);
-			const cached = searchCache.get(cleaned);
-
-			if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY_TIME) {
-				invalidatePendingSearches();
-				setSearchState(prev => ({
-					...prev,
-					results: cached.results,
-					nextToken: cached.nextToken,
-					hasMore: !!cached.nextToken,
-					searchedMessages: true,
-					loading: false,
-					error: undefined,
-				}));
-				return;
-			}
-
-			debounceTimeoutRef.current = setTimeout(() => {
-				void performSearch(value);
-			}, 300);
-		},
-		[filterLocalResults, invalidatePendingSearches, performSearch]
-	);
-
-	const openSearch = useCallback(async () => {
-		if (recentSessions.length === 0) {
-			await loadRecentConversations();
-			return;
-		}
-
-		if (!searchState.query) {
-			setSearchState(prev => ({
-				...prev,
-				results: sessionsToSearchResults(recentSessions),
-			}));
-		}
-	}, [loadRecentConversations, recentSessions, searchState.query]);
-
-	const searchNow = useCallback(() => {
-		if (debounceTimeoutRef.current) {
-			clearTimeout(debounceTimeoutRef.current);
-			debounceTimeoutRef.current = null;
-		}
-
-		const query = searchState.query.trim();
+	const performSearch = useCallback(async (raw: string, token?: string, append = false) => {
+		const query = cleanSearchQuery(raw);
 		if (!query) {
 			return;
 		}
+		const sequence = append ? requestSequence.current : ++requestSequence.current;
+		const key = `search:${sequence}:${query}:${token ?? ''}`;
+		if (inFlight.current.has(key)) {
+			return;
+		}
+		inFlight.current.add(key);
+		setState(previous => ({ ...previous, loading: true, error: undefined }));
+		try {
+			const page = await workflowSessionAppAPI.searchSessions({ query, pageToken: token, pageSize: 20 });
+			if (sequence !== requestSequence.current) {
+				return;
+			}
+			const results = sessionsToSearchResults(
+				page.items.map(workflowSessionToSearchItem).filter(session => !deletedIDs.current.has(session.id))
+			);
+			const nextToken = page.nextPageToken?.trim() || undefined;
+			setState(previous => ({
+				...previous,
+				results: append ? mergeUniqBy(previous.results, results, result => result.searchSession.id) : results,
+				nextToken,
+				hasMore: Boolean(nextToken),
+				loading: false,
+				error: undefined,
+				searchedMessages: true,
+			}));
+			if (!append) {
+				searchCache.set(query, { results, nextToken, timestamp: Date.now() });
+				while (searchCache.size > 5) {
+					const oldest = [...searchCache].toSorted((left, right) => left[1].timestamp - right[1].timestamp)[0];
+					searchCache.delete(oldest[0]);
+				}
+			}
+		} catch {
+			if (sequence === requestSequence.current) {
+				setState(previous => ({
+					...previous,
+					loading: false,
+					hasMore: false,
+					searchedMessages: true,
+					error: 'Search failed. Please try again.',
+				}));
+			}
+		} finally {
+			inFlight.current.delete(key);
+		}
+	}, []);
 
-		void performSearch(searchState.query);
-	}, [performSearch, searchState.query]);
-
+	const setQuery = useCallback(
+		(query: string) => {
+			requestSequence.current += 1;
+			clearTimeout(debounceRef.current);
+			if (query.length < 3) {
+				setState({
+					query,
+					results: sessionsToSearchResults(rankLocal(recentRef.current, query)),
+					nextToken: recentsTokenRef.current,
+					hasMore: Boolean(recentsTokenRef.current),
+					loading: false,
+					searchedMessages: false,
+				});
+				return;
+			}
+			const cached = searchCache.get(cleanSearchQuery(query));
+			if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY_TIME) {
+				setState({
+					query,
+					results: cached.results.filter(result => !deletedIDs.current.has(result.searchSession.id)),
+					nextToken: cached.nextToken,
+					hasMore: Boolean(cached.nextToken),
+					loading: false,
+					searchedMessages: true,
+				});
+				return;
+			}
+			setState(previous => ({ ...previous, query, loading: true, error: undefined, searchedMessages: false }));
+			debounceRef.current = setTimeout(() => {
+				void performSearch(query);
+			}, 300);
+		},
+		[performSearch]
+	);
+	const openSearch = useCallback(async () => {
+		if (recentRef.current.length === 0) {
+			await loadRecents();
+		}
+	}, [loadRecents]);
+	const searchNow = useCallback(() => {
+		clearTimeout(debounceRef.current);
+		void performSearch(stateRef.current.query);
+	}, [performSearch]);
 	const pickSession = useCallback(
 		async (session: SessionListItem) => {
 			await onSelectSession(session);
-			setSearchState(prev => ({ ...prev, query: '', searchedMessages: false }));
+			setQuery('');
 		},
-		[onSelectSession]
+		[onSelectSession, setQuery]
 	);
-
 	const askDeleteSession = useCallback((session: SessionListItem) => {
+		deleteTargetRef.current = session;
 		setDeleteTarget(session);
-		setDeleteError(undefined);
-		setDeleteClosingMessage(undefined);
+		const closing = closingByID.current.get(session.id);
+		setDeleteError(closing?.failure?.message);
+		setDeleteClosingMessage(closing?.failure ? undefined : runtimeClosingMessage(closing));
 	}, []);
-
 	const cancelDeleteConversation = useCallback(() => {
-		if (!deleteLoading) {
+		if (!deleteLoadingRef.current) {
+			deleteTargetRef.current = null;
 			setDeleteTarget(null);
+			setDeleteError(undefined);
 			setDeleteClosingMessage(undefined);
 		}
-	}, [deleteLoading]);
-
-	const confirmDeleteConversation = useCallback(async () => {
-		if (!deleteTarget) {
-			return;
-		}
-
-		setDeleteLoading(true);
-		setDeleteError(undefined);
-		setDeleteClosingMessage(undefined);
-		let deleted = false;
-		let accepted = false;
-		try {
-			const retry =
-				findWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.DeleteSession,
-					sessionID: deleteTarget.id,
-				}) ??
-				cacheWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.DeleteSession,
-					sessionID: deleteTarget.id,
-					command: {
-						meta: workflowSessionCommandMeta(),
-						sessionID: deleteTarget.id,
-					},
-				});
-			const receipt = await executeWorkflowSessionCommandRetry(workflowSessionAppAPI, retry);
-
-			try {
-				requireAcceptedWorkflowSessionCommand(receipt, 'Delete conversation');
-			} catch (error) {
-				if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
-					removeWorkflowSessionCommandRetry(retry.commandID);
-				}
-				throw error;
-			}
-			accepted = true;
-
-			const read = await workflowSessionAppAPI.getSessionReadResult(deleteTarget.id);
-
-			if (read.state === UnifiedSessionReadState.Deleted) {
-				removeSessionFromSearch(deleteTarget.id);
-				deleted = true;
-				removeWorkflowSessionCommandRetriesForSession(deleteTarget.id);
-			} else if (read.state === UnifiedSessionReadState.Closing) {
-				setDeleteClosingMessage(
-					read.snapshot?.closing?.failure?.message ??
-						read.message ??
-						'Deletion is in progress. Accepted work is being cancelled and settled.'
-				);
-				observePendingDeletion(deleteTarget.id);
-			} else {
-				setDeleteClosingMessage(
-					read.message ?? 'Deletion was accepted. The conversation will disappear after coordinated cleanup completes.'
-				);
-				observePendingDeletion(deleteTarget.id);
-			}
-		} catch (error) {
-			console.error(error);
-			if (accepted) {
-				setDeleteError(undefined);
-				setDeleteClosingMessage(
-					'Deletion was accepted. The latest deletion state could not be read yet. Observation will retry when available.'
-				);
-				observePendingDeletion(deleteTarget.id);
-				return;
-			}
-			setDeleteError(
-				error instanceof Error ? error.message : 'The conversation could not be deleted. Retry the same request.'
-			);
-		} finally {
-			setDeleteLoading(false);
-			if (deleted) {
-				setDeleteTarget(null);
-			}
-			if (deleted && searchState.query.trim() === '') {
-				void loadRecentConversations();
-			}
-		}
-	}, [deleteTarget, loadRecentConversations, observePendingDeletion, removeSessionFromSearch, searchState.query]);
-
-	const retryCurrentMode = useCallback(() => {
-		if (!searchState.query.trim() || (searchState.query.length < 3 && !searchState.searchedMessages)) {
-			void loadRecentConversations();
-			return;
-		}
-
-		void performSearch(searchState.query);
-	}, [loadRecentConversations, performSearch, searchState.query, searchState.searchedMessages]);
-
-	const showSearchAllHintShortQuery =
-		searchState.query.length > 0 &&
-		searchState.query.length < 3 &&
-		!searchState.loading &&
-		!searchState.searchedMessages;
-
-	const isLocalMode = searchState.query.length === 0 || showSearchAllHintShortQuery;
-
-	const loadMore = useCallback(() => {
-		if (searchState.loading || !searchState.hasMore || !searchState.nextToken) {
-			return;
-		}
-
-		if (isLocalMode) {
-			void loadRecentConversations(searchState.nextToken, true);
-		} else {
-			void performSearch(searchState.query, searchState.nextToken, true);
-		}
-	}, [isLocalMode, loadRecentConversations, performSearch, searchState]);
-
-	useEffect(() => {
-		invalidatePendingSearches();
-		searchCache.clear();
-
-		const current = searchStateRef.current;
-		const hasActiveFullTextSearch =
-			current.query.trim().length > 0 && (current.query.length >= 3 || current.searchedMessages);
-
-		if (hasActiveFullTextSearch) {
-			void performSearch(current.query);
-			return;
-		}
-
-		void loadRecentConversations();
-	}, [invalidatePendingSearches, loadRecentConversations, performSearch, refreshKey]);
-
-	useEffect(() => {
-		return () => {
-			if (debounceTimeoutRef.current) {
-				clearTimeout(debounceTimeoutRef.current);
-			}
-		};
 	}, []);
 
-	const orderedResults = useMemo(
-		() =>
-			isLocalMode && !searchState.query.trim()
-				? [...searchState.results].toSorted(sortConversationSearchResults)
-				: searchState.results,
-		[isLocalMode, searchState.query, searchState.results]
+	const confirmDeleteConversation = useCallback(async () => {
+		const target = deleteTargetRef.current;
+		if (!target || deleteLoadingRef.current || deletedIDs.current.has(target.id)) {
+			return;
+		}
+		const closing = closingByID.current.get(target.id);
+		if (closing && !closing.retryable && !closing.failure) {
+			return;
+		}
+
+		// Observe before issuing Delete. Deletion can finish before its receipt.
+		observeDeletion(target.id);
+		deleteLoadingRef.current = true;
+		setDeleteLoading(true);
+		setDeleteError(undefined);
+		countChatDebugEvent('runtimeSearchDeletions');
+		try {
+			const retryID = closing?.retryCommandID;
+			await runRuntimeCommand(
+				target.id,
+				`delete:${retryID ?? 'initial'}`,
+				id => ({ meta: { id: retryID ?? id }, sessionID: target.id }),
+				command => workflowSessionAppAPI.deleteSession(command),
+				'Delete conversation'
+			);
+			if (!deletedIDs.current.has(target.id) && deleteTargetRef.current?.id === target.id) {
+				const observed = closingByID.current.get(target.id);
+				setDeleteError(observed?.failure?.message);
+				setDeleteClosingMessage(
+					observed?.failure
+						? undefined
+						: (runtimeClosingMessage(observed) ?? 'Deletion was accepted. Waiting for coordinated cleanup.')
+				);
+			}
+		} catch (error) {
+			chatReportError('runtime.search-delete.failed', error, { sessionID: target.id });
+			if (deleteTargetRef.current?.id === target.id) {
+				setDeleteError(error instanceof Error ? error.message : 'Deletion failed.');
+				setDeleteClosingMessage(undefined);
+			}
+		} finally {
+			deleteLoadingRef.current = false;
+			setDeleteLoading(false);
+		}
+	}, [observeDeletion]);
+
+	const showSearchAllHintShortQuery =
+		state.query.length > 0 && state.query.length < 3 && !state.loading && !state.searchedMessages;
+	const localMode = state.query.length === 0 || showSearchAllHintShortQuery;
+	const loadMore = useCallback(() => {
+		if (state.loading || !state.hasMore || !state.nextToken) {
+			return;
+		}
+		if (localMode) {
+			void loadRecents(state.nextToken, true);
+		} else {
+			void performSearch(state.query, state.nextToken, true);
+		}
+	}, [loadRecents, localMode, performSearch, state]);
+	const retryCurrentMode = useCallback(() => {
+		if (!state.query || (state.query.length < 3 && !state.searchedMessages)) {
+			void loadRecents();
+		} else {
+			void performSearch(state.query);
+		}
+	}, [loadRecents, performSearch, state.query, state.searchedMessages]);
+
+	useEffect(() => {
+		searchCache.clear();
+		const current = stateRef.current;
+		if (current.query && (current.query.length >= 3 || current.searchedMessages)) {
+			void performSearch(current.query);
+		} else {
+			void loadRecents();
+		}
+	}, [loadRecents, performSearch, refreshKey]);
+
+	const results = useMemo(
+		() => (localMode && !state.query ? state.results.toSorted(sortConversationSearchResults) : state.results),
+		[localMode, state.query, state.results]
 	);
 
 	return {
-		query: searchState.query,
-		results: orderedResults,
-		loading: searchState.loading,
-		error: searchState.error,
-		hasMore: searchState.hasMore,
-		searchedMessages: searchState.searchedMessages,
+		query: state.query,
+		results,
+		loading: state.loading,
+		error: state.error,
+		hasMore: state.hasMore,
+		searchedMessages: state.searchedMessages,
 		showSearchAllHintShortQuery,
 		setQuery,
 		openSearch,

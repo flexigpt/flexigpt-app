@@ -1,116 +1,101 @@
-import type { SessionSnapshot, Turn } from '@/appsdk/sessions/base';
-import type { WorkflowActionDescriptor } from '@/appsdk/sessions/workflow';
+import type { SessionRuntimeResponsePresentation } from '@/appsdk/sessions/session_runtime';
+import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
+import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
-import { WorkflowActionKind, WorkflowActionOwner } from '@/appsdk/sessions/workflow';
+import { SessionTurnState } from '@/appsdk/sessions/base';
 import { ChatMessage } from '@/chats/messages/message';
-import { projectSessionTurnTranscript } from '@/chats/workflowsession/conversation_projection';
-import { getSessionTurnComposerState } from '@/chats/workflowsession/response_composer_state';
+import { getRuntimeResponseComposerState } from '@/chats/workflowsession/runtime_presentation';
 
 interface WorkflowTurnActivityProps {
-	snapshot: SessionSnapshot;
-	turn: Turn;
-	actions?: readonly WorkflowActionDescriptor[];
-	onTogglePause?: () => void;
-	onStop?: () => void;
-	onContinue?: () => void;
+	store: SessionRuntimeStore;
+	runtime: SessionRuntimeView;
+	response: SessionRuntimeResponsePresentation;
+	onTogglePause?: (target: WorkflowResponseTarget) => void;
+	onStop?: (target: WorkflowResponseTarget) => void;
+	onContinue?: (target: WorkflowResponseTarget) => void;
 }
 
 export function WorkflowTurnActivity({
-	snapshot,
-	turn,
-	actions = [],
+	store,
+	runtime,
+	response,
 	onTogglePause,
 	onStop,
 	onContinue,
 }: WorkflowTurnActivityProps) {
-	const messages = projectSessionTurnTranscript(snapshot, turn);
-	const pauseAction = actions.find(
-		action =>
-			action.owner === WorkflowActionOwner.Turn &&
-			action.turnID === turn.id &&
-			action.kind === (turn.controls.paused ? WorkflowActionKind.ResumeTurn : WorkflowActionKind.PauseTurn)
-	);
-	const stopAction = actions.find(
-		action =>
-			action.owner === WorkflowActionOwner.Turn &&
-			action.turnID === turn.id &&
-			action.kind === WorkflowActionKind.CancelTurn
-	);
-	const hasControls = Boolean(pauseAction || stopAction);
-	const composerState = getSessionTurnComposerState(turn, false, actions);
+	const target = {
+		sessionID: runtime.sessionID,
+		executionID: response.executionID,
+		workItemID: response.workItemID,
+	};
+	const state = getRuntimeResponseComposerState(runtime, response);
+	const recorded = store.getMessageForResponse(response.executionID, response.workItemID);
+	const message: UIConversationMessage = recorded ?? {
+		id: response.messageID ?? `response-details:${response.executionID}:${response.workItemID}`,
+		createdAt: '',
+		role: RoleEnum.Assistant,
+		status:
+			response.state === SessionTurnState.Failed
+				? Status.Failed
+				: response.state === SessionTurnState.Cancelled
+					? Status.Cancelled
+					: Status.Completed,
+		uiContent: response.text ?? '',
+		uiReasoningContents: response.thinking
+			? [{ id: 'response-details-thinking', role: RoleEnum.Assistant, thinking: [response.thinking] }]
+			: undefined,
+		error: response.error,
+	};
+	const busy = recorded ? store.isResponseBusyForMessage(recorded.id) : false;
 
 	return (
-		<section className="mt-3 min-w-0" aria-label="Participant response">
-			{turn.scope.isolated ? (
-				<p className="text-base-content/60 mb-2 text-xs">
-					Private participant transcript. Viewing it does not publish it to conversation history.
-				</p>
-			) : null}
-			{hasControls ? (
-				<div className="border-base-content/10 mb-2 flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs">
-					<span className="text-base-content/70">Participant response controls</span>
-					{pauseAction && onTogglePause ? (
+		<section className="mt-3 min-w-0 space-y-2" aria-label="Participant response">
+			{state.isActive ? (
+				<div className="border-base-content/10 flex flex-wrap gap-2 rounded-xl border p-2">
+					{onTogglePause ? (
 						<button
 							type="button"
 							className="btn btn-ghost btn-xs rounded-lg"
-							disabled={!pauseAction.available}
-							title={pauseAction.disabledReason}
-							onClick={onTogglePause}
+							onClick={() => {
+								onTogglePause(target);
+							}}
 						>
-							{turn.controls.paused ? 'Resume response' : 'Pause response'}
+							{response.state === SessionTurnState.Paused ? 'Resume response' : 'Pause response'}
 						</button>
 					) : null}
-					{stopAction && onStop ? (
+					{onStop ? (
 						<button
 							type="button"
 							className="btn btn-ghost btn-xs text-error rounded-lg"
-							disabled={!stopAction.available}
-							title={stopAction.disabledReason}
-							onClick={onStop}
+							onClick={() => {
+								onStop(target);
+							}}
 						>
 							Stop response
 						</button>
 					) : null}
-					{onContinue && composerState.canStageContinuationInput ? (
-						<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onContinue}>
+					{onContinue && state.canStageContinuationInput ? (
+						<button
+							type="button"
+							className="btn btn-ghost btn-xs rounded-lg"
+							onClick={() => {
+								onContinue(target);
+							}}
+						>
 							Continue participant response
 						</button>
 					) : null}
-					{turn.scope.isolated ? <span className="text-base-content/60">Scope: this participant response</span> : null}
 				</div>
 			) : null}
-
-			{messages.length === 0 ? (
-				<output className="text-base-content/60 text-xs">The response has not produced transcript content.</output>
-			) : (
-				messages.map((message, index) => {
-					const recorded = turn.transcript.find(candidate => candidate.id === message.id);
-					const operation = recorded?.modelOperationID
-						? turn.modelOperations?.find(candidate => candidate.id === recorded.modelOperationID)
-						: turn.modelOperations?.find(candidate => message.id === `session-stream:${turn.id}:${candidate.id}`);
-					const key = message.role === RoleEnum.Assistant && operation ? `operation:${operation.id}` : message.id;
-
-					return (
-						<ChatMessage
-							key={key}
-							message={message}
-							isBusy={message.status === Status.InProgress}
-							isEditing={false}
-							deferRichRendering={false}
-							turnContextMessage={messages[index + 1]}
-							responseTiming={
-								operation
-									? {
-											startedAt: operation.current.createdAt || operation.startedAt,
-											finishedAt:
-												operation.finishedAt || (message.status === Status.InProgress ? undefined : turn.updatedAt),
-										}
-									: undefined
-							}
-						/>
-					);
-				})
-			)}
+			<ChatMessage
+				message={message}
+				isBusy={busy}
+				isEditing={false}
+				deferRichRendering={false}
+				streamSource={store.getStreamSourceForMessage(message.id)}
+				responseTiming={runtime.responseTimingByMessageID.get(message.id)}
+			/>
 		</section>
 	);
 }

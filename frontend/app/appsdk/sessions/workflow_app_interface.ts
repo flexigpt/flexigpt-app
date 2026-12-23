@@ -1,6 +1,5 @@
 import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
 import type { ListWorkflowExecutionsRequest, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
-import type { UIWorkflowExecutionObservation } from '@/appsdk/sessions/ui_workflow';
 import type {
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowApplySessionPreferencesAndSubmitCommand,
@@ -127,12 +126,6 @@ export interface IWorkflowAppAPI {
 	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution>;
 
 	listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]>;
-
-	observeExecution(
-		sessionID: SessionID,
-		executionID: WorkflowExecutionID,
-		listener: (observation: UIWorkflowExecutionObservation) => void
-	): () => void;
 
 	/**
 	 * Resolves the durable default Model selection used by Session and

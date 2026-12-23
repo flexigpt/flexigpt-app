@@ -14,9 +14,10 @@ import {
 import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
+import { chatReportError } from '@/lib/chat_trace';
 import { jsonPointerValue } from '@/lib/jsonschema_utils';
 
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { DownloadButton } from '@/components/download_button';
@@ -30,17 +31,16 @@ import {
 import { ConversationDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 
-import type { ModelOperation, SessionConfiguration, Turn } from '@/appsdk/sessions/base';
+import type { ConversationMessage, SessionConfiguration } from '@/appsdk/sessions/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
-	UnifiedSessionSnapshot,
 	WorkflowEntryDescription,
 	WorkflowExecution,
-	WorkflowExecutionPresentation,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
 import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
@@ -50,35 +50,22 @@ import type {
 	WorkflowSessionReviewItem,
 } from '@/chats/conversation/workflow_review_types';
 import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
-import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
-import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
-import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
-import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
+import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { ManualActionPlan } from '@/chats/workflowsession/manual_action_plan';
+import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
-import { ModelDefaultField } from '@/appsdk/models/model';
-import { SessionAutomationHoldScope, SessionOperationState } from '@/appsdk/sessions/base';
+import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/base';
+import { SessionToolCallState } from '@/appsdk/sessions/base_tool';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
-import {
-	WorkflowActionKind,
-	WorkflowCompensationState,
-	WorkflowConversationPublicationState,
-	WorkflowExecutionChildLifetime,
-} from '@/appsdk/sessions/workflow';
+import { WorkflowActionKind, WorkflowExecutionState, WorkflowWorkItemState } from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
-import { UIToolCallStatus } from '@/appsdk/tools/ui_tool';
+import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow_response';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
-import {
-	projectBaseConversationTimeline,
-	projectWorkflowSessionTimeline,
-	workflowExecutionIDForMessage,
-	WorkflowTimelineActivityOrigin,
-} from '@/chats/conversation/conversation_timeline';
+import { projectRuntimeConversationTimeline } from '@/chats/conversation/conversation_timeline';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useScrollRestore } from '@/chats/conversation/use_conversation_scroll';
 import { WorkflowExecutionDetailsModal } from '@/chats/conversation/workflow_execution_details';
@@ -94,537 +81,130 @@ import {
 	WorkflowRuntimeControls,
 } from '@/chats/conversation/workflow_runtime_controls';
 import { WorkflowTriggersModal } from '@/chats/conversation/workflow_triggers_modal';
-import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activity';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
 import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_workflow_activity';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
-import {
-	cacheRetainedWorkflowSessionOperation,
-	cacheWorkflowSessionCommandRetry,
-	executeWorkflowSessionCommandRetry,
-	findWorkflowSessionCommandRetry,
-	removeWorkflowSessionCommandRetry,
-	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/command_dispatch';
-import {
-	formatWorkflowCanonicalValue,
-	workflowSessionActionFailureMessage,
-	workflowSessionLabels,
-} from '@/chats/workflowsession/conversation_labels';
-import { projectSessionTurnToolActivity, sessionTurnIsActive } from '@/chats/workflowsession/conversation_projection';
+import { formatWorkflowCanonicalValue, workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import {
 	approvalResolutionWasAccepted,
 	approveOnceReviewAction,
 	createManualActionPlan,
 	getManualApprovalItems,
 } from '@/chats/workflowsession/manual_action_plan';
-import { getSessionTurnComposerState } from '@/chats/workflowsession/response_composer_state';
-import { selectedSessionTurn } from '@/chats/workflowsession/session_commands';
+import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
+import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
+import {
+	getRuntimeResponseComposerState,
+	manualRuntimeWorkItems,
+	projectRuntimeResponseToolActivity,
+	runtimeClosingMessage,
+	runtimeExecutionIsActive,
+	runtimeResponseActions,
+	runtimeResponseConfiguration,
+	runtimeResponseIsActive,
+	runtimeResponseIsGenerating,
+	runtimeResponseTarget,
+	selectedRuntimeResponse,
+} from '@/chats/workflowsession/runtime_presentation';
 import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';
-import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
 import { useSendMessage } from '@/chats/workflowsession/use_session_submission';
-import {
-	requireAcceptedWorkflowSessionCommand,
-	workflowCommandMeta,
-	workflowExecutionCommandMeta,
-	workflowSessionBaseCommandMeta,
-	WorkflowSessionCommandError,
-	workflowSessionCommandMeta,
-} from '@/chats/workflowsession/workflow_commands';
-import {
-	manualWorkflowWorkItems,
-	workflowExecutionIsActive,
-	workflowManualWorkItemKey,
-	WorkflowManualWorkItemScope,
-	workflowSessionClosingMessage,
-	workflowSessionIsClosing,
-	workItemLabel,
-} from '@/chats/workflowsession/workflow_lifecycle';
+import { workflowManualWorkItemKey, WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflow_lifecycle';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
-const EMPTY_TOOL_CALLS: UIToolCall[] = [];
-const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
-const RICH_RENDER_DEFER_MESSAGE_COUNT = 4;
-const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
-const RICH_RENDER_BATCH_SIZE = 1;
+const EMPTY_IDS: ReadonlySet<string> = new Set();
 
-const RICH_RENDER_IDLE_TIMEOUT_MS = 250;
-const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
-const MANUAL_ACTION_READY_RETRY_COUNT = 8;
-const MANUAL_ACTION_READY_RETRY_DELAY_MS = 75;
-
-function pendingSubmissionMessage(submission: PendingChatSubmission): UIConversationMessage {
-	return {
-		id: submission.id,
-		createdAt: submission.createdAt,
-		role: RoleEnum.User,
-		status: Status.InProgress,
-		uiContent: submission.text,
-	};
-}
-
-function waitForManualActionReadiness(): Promise<void> {
-	return new Promise(resolve => {
-		window.setTimeout(resolve, MANUAL_ACTION_READY_RETRY_DELAY_MS);
-	});
-}
-
-function pendingSubmissionStatusLabel(submission: PendingChatSubmission): string {
-	return submission.stage === 'preparing' ? 'Waiting for response' : 'Sending message';
-}
-
-function workflowTriggerAvailabilityKey(
-	snapshot: UnifiedSessionSnapshot | undefined,
-	sessionID: string | undefined
-): string {
-	if (!snapshot || !sessionID) {
-		return '';
-	}
-
-	return JSON.stringify([sessionID, snapshot.selection?.workflow]);
-}
-
-function resolveActiveTab(tabs: ChatTabState[], selectedTabId: string): ChatTabState | undefined {
-	return tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0];
-}
-
-function turnHasGeneratingModelOperation(turn: Turn | undefined): boolean {
-	if (!turn?.activeModelOperationID) {
-		return false;
-	}
-
-	const operation = turn.modelOperations?.find(candidate => candidate.id === turn.activeModelOperationID);
-
-	return (
-		operation?.state === SessionOperationState.Queued ||
-		operation?.state === SessionOperationState.Preparing ||
-		operation?.state === SessionOperationState.Running
+function admissionClosed(tab: ChatTabState | undefined): boolean {
+	return Boolean(
+		tab &&
+		(tab.runtimeStore?.getSnapshot().closing ||
+			(tab.sessionLifecycle !== UIWorkflowSessionViewLifecycle.Draft &&
+				tab.sessionLifecycle !== UIWorkflowSessionViewLifecycle.Ready))
 	);
 }
 
-function turnHasAutomaticToolDefaults(turn: Turn | undefined): boolean {
-	return (
-		turn?.modelOperations?.some(operation => {
-			const defaults = operation.defaults;
-			const hasAutomaticTool = defaults.tools?.some(override => override.value?.autoExecute === true) ?? false;
-			const hasAutomaticMCPTool =
-				defaults.mcp?.some(override => {
-					return override.value?.selectedTools?.some(tool => tool.executionMode === MCPExecutionMode.Auto) ?? false;
-				}) ?? false;
-
-			return hasAutomaticTool || hasAutomaticMCPTool;
-		}) ?? false
-	);
-}
-
-function sessionActionErrorMessage(error: unknown): string {
-	if (error instanceof Error && error.message.trim()) {
-		return error.message;
-	}
-
-	return workflowSessionActionFailureMessage();
-}
-
-function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: ConversationAreaProps): boolean {
-	if (prev.tabsRef !== next.tabsRef || prev.mountedInputTabIds !== next.mountedInputTabIds) {
-		return false;
-	}
-	if (prev.selectedTabId !== next.selectedTabId) {
-		return false;
-	}
-	if (prev.shortcutConfig !== next.shortcutConfig) {
-		return false;
-	}
-	if (prev.initialScrollTopByTab !== next.initialScrollTopByTab) {
-		return false;
-	}
-	if (prev.updateTab !== next.updateTab) {
-		return false;
-	}
-
-	if (prev.openSessionForMCPAppMessage !== next.openSessionForMCPAppMessage) {
-		return false;
-	}
-
-	if (prev.getConversationForExport !== next.getConversationForExport) {
-		return false;
-	}
-
-	if (resolveActiveTab(prev.tabs, prev.selectedTabId) !== resolveActiveTab(next.tabs, next.selectedTabId)) {
-		return false;
-	}
-
-	// Background streams update their own tab snapshots continuously. The
-	// conversation area renders only the selected tab and mounted composers,
-	// so unrelated tabs must not rerender the active timeline.
-	const renderedTabIDs = new Set([
-		prev.selectedTabId,
-		next.selectedTabId,
-		...prev.mountedInputTabIds,
-		...next.mountedInputTabIds,
-	]);
-
-	for (const tabID of renderedTabIDs) {
-		const previousTab = prev.tabs.find(tab => tab.tabId === tabID);
-		const nextTab = next.tabs.find(tab => tab.tabId === tabID);
-
-		if (previousTab !== nextTab) {
-			return false;
-		}
-	}
-
-	return true;
-}
-
-function shouldDeferInitialRichRendering(messages: UIConversationMessage[]): boolean {
-	if (messages.length >= RICH_RENDER_DEFER_MESSAGE_COUNT) {
-		return true;
-	}
-
-	let textLength = 0;
-	for (const message of messages) {
-		textLength += message.uiContent?.length ?? 0;
-		if (textLength >= RICH_RENDER_DEFER_TEXT_LENGTH) {
-			return true;
-		}
-	}
-
-	return false;
-}
-
-function scheduleDeferredUIWork(work: () => void): () => void {
+function deferWork(work: () => void): () => void {
 	if (typeof window.requestIdleCallback === 'function') {
-		const requestId = window.requestIdleCallback(
-			() => {
-				work();
-			},
-			{ timeout: RICH_RENDER_IDLE_TIMEOUT_MS }
-		);
-
+		const id = window.requestIdleCallback(work, { timeout: 250 });
 		return () => {
-			window.cancelIdleCallback(requestId);
+			window.cancelIdleCallback(id);
 		};
 	}
-
-	const timer = window.setTimeout(work, 16);
+	const id = window.setTimeout(work, 16);
 	return () => {
-		window.clearTimeout(timer);
+		window.clearTimeout(id);
 	};
 }
 
-function activeStreamingMessageIDs(snapshot: ChatTabState['sessionSnapshot']): Set<string> {
-	const ids = new Set<string>();
-
-	if (!snapshot) {
-		return ids;
-	}
-	const activeOperationIDs = new Set<string>();
-
-	for (const turn of snapshot.turns ?? []) {
-		for (const operation of turn.modelOperations ?? []) {
-			if (
-				operation.state !== SessionOperationState.Queued &&
-				operation.state !== SessionOperationState.Preparing &&
-				operation.state !== SessionOperationState.Running
-			) {
-				continue;
-			}
-
-			activeOperationIDs.add(operation.id);
-			ids.add(`session-stream:${turn.id}:${operation.id}`);
-		}
-	}
-
-	if (activeOperationIDs.size === 0) {
-		return ids;
-	}
-
-	for (const message of snapshot.session.conversation.messages ?? []) {
-		if (message.modelOperationID && activeOperationIDs.has(message.modelOperationID)) {
-			ids.add(message.id);
-		}
-	}
-
-	return ids;
-}
-
-type TimelineItemRenderer = (
-	item: WorkflowTimelineItem,
-	index: number,
-	turnContextMessage: UIConversationMessage | undefined,
-	diffPathCache: DiffPathCacheSnapshot | undefined,
-	diffPathCacheReady: boolean,
-	deferRichRendering: boolean
-) => ReactNode;
-
-function assistantResponseTimingByMessageID(
-	snapshot: ChatTabState['sessionSnapshot'],
-	responseStartedAtByMessageID: ChatTabState['responseStartedAtByMessageID']
-): Map<string, AssistantResponseTiming> {
-	const byOperationID = new Map<string, AssistantResponseTiming>();
-	const byMessageID = new Map<string, AssistantResponseTiming>();
-
-	for (const turn of snapshot?.turns ?? []) {
-		for (const operation of turn.modelOperations ?? []) {
-			const live =
-				operation.state === SessionOperationState.Queued ||
-				operation.state === SessionOperationState.Preparing ||
-				operation.state === SessionOperationState.Running;
-
-			const timing: AssistantResponseTiming = {
-				startedAt:
-					responseStartedAtByMessageID?.[operation.current.id] ?? operation.current.createdAt ?? operation.startedAt,
-				finishedAt: operation.finishedAt || (live ? undefined : turn.updatedAt),
-			};
-			byOperationID.set(operation.id, timing);
-			byMessageID.set(`session-stream:${turn.id}:${operation.id}`, timing);
-		}
-	}
-
-	for (const message of snapshot?.session.conversation.messages ?? []) {
-		const timing = byOperationID.get(message.modelOperationID ?? '');
-		if (timing) {
-			byMessageID.set(message.id, timing);
-		}
-	}
-
-	return byMessageID;
-}
-
-function streamingModelSettings(operation: ModelOperation | undefined): string[] {
-	const overrides = operation?.defaults.modelOverrides;
-	if (!overrides) {
-		return [];
-	}
-
-	const settings: string[] = [];
-	if (overrides.clear?.includes(ModelDefaultField.Reasoning)) {
-		settings.push('Reasoning: off');
-	} else if (overrides.reasoning?.tokens !== undefined) {
-		settings.push(`Reasoning: ${overrides.reasoning.tokens.toLocaleString()} tokens`);
-	} else if (overrides.reasoning?.level) {
-		settings.push(`Reasoning: ${overrides.reasoning.level}`);
-	} else if (overrides.reasoning?.type) {
-		settings.push('Reasoning: on');
-	}
-	if (overrides.temperature !== undefined) {
-		settings.push(`Temperature: ${overrides.temperature.toFixed(2)}`);
-	}
-
-	return settings;
-}
-
-interface ConversationMessageRowProps extends Omit<ComponentProps<typeof ChatMessage>, 'onEdit' | 'onInspectWorkflow'> {
+interface MessageRowProps extends Omit<ComponentProps<typeof ChatMessage>, 'onEdit' | 'onInspectWorkflow'> {
 	tabId: string;
-	onEditMessage: (tabId: string, messageID: string) => void;
 	executionID?: string;
-	onInspectExecution?: (tabId: string, executionID: string) => void;
+	onEditMessage: (tabId: string, messageID: string) => void;
+	onInspectExecution: (tabId: string, executionID: string) => void;
 }
 
-const ConversationMessageRow = memo(function ConversationMessageRow({
+const MessageRow = memo(function MessageRow({
 	tabId,
-	onEditMessage,
 	executionID,
+	onEditMessage,
 	onInspectExecution,
-	...messageProps
-}: ConversationMessageRowProps) {
-	const messageID = messageProps.message.id;
-	const onEdit = useCallback(() => {
-		onEditMessage(tabId, messageID);
-	}, [messageID, onEditMessage, tabId]);
-	const onInspectWorkflow = useCallback(() => {
+	...props
+}: MessageRowProps) {
+	const id = props.message.id;
+	const edit = useCallback(() => {
+		onEditMessage(tabId, id);
+	}, [id, onEditMessage, tabId]);
+	const inspect = useCallback(() => {
 		if (executionID) {
-			onInspectExecution?.(tabId, executionID);
+			onInspectExecution(tabId, executionID);
 		}
 	}, [executionID, onInspectExecution, tabId]);
 
-	return (
-		<ChatMessage
-			{...messageProps}
-			onEdit={onEdit}
-			onInspectWorkflow={executionID && onInspectExecution ? onInspectWorkflow : undefined}
-		/>
-	);
+	return <ChatMessage {...props} onEdit={edit} onInspectWorkflow={executionID ? inspect : undefined} />;
 });
 
-interface TimelineRenderItem {
-	item: WorkflowTimelineItem;
-	index: number;
-	turnContextMessage?: UIConversationMessage;
-	diffPathCache?: DiffPathCacheSnapshot;
-	diffPathCacheReady: boolean;
-	deferRichRendering: boolean;
-}
-
-interface WorkflowMessageIndex {
-	executionIDByMessageID: Map<string, string>;
-	operationByID: Map<string, ModelOperation>;
-	presentationByExecutionID: Map<string, WorkflowExecutionPresentation>;
-	workflowNameByOperationID: Map<string, string>;
-}
-
-function createWorkflowMessageIndex(
-	workflowSnapshot: UnifiedSessionSnapshot | undefined,
-	sessionSnapshot: ChatTabState['sessionSnapshot'],
-	messages: readonly UIConversationMessage[]
-): WorkflowMessageIndex {
-	const executionIDByMessageID = new Map<string, string>();
-	const operationByID = new Map<string, ModelOperation>();
-	const presentationByExecutionID = new Map<string, WorkflowExecutionPresentation>();
-	const workflowNameByOperationID = new Map<string, string>();
-	const executionIDByTurnID = new Map<string, string>();
-
-	for (const presentation of workflowSnapshot?.presentation.executions ?? []) {
-		presentationByExecutionID.set(presentation.executionID, presentation);
-		for (const workItem of presentation.workItems) {
-			if (workItem.baseTurnID && !executionIDByTurnID.has(workItem.baseTurnID)) {
-				executionIDByTurnID.set(workItem.baseTurnID, presentation.executionID);
-			}
-		}
-	}
-
-	for (const turn of sessionSnapshot?.turns ?? workflowSnapshot?.base.turns ?? []) {
-		const executionID = executionIDByTurnID.get(turn.id);
-		const workflowName = executionID ? presentationByExecutionID.get(executionID)?.workflow?.workflowName : undefined;
-
-		for (const operation of turn.modelOperations ?? []) {
-			operationByID.set(operation.id, operation);
-			if (workflowName) {
-				workflowNameByOperationID.set(operation.id, workflowName);
-			}
-		}
-	}
-
-	if (workflowSnapshot) {
-		for (const message of messages) {
-			const executionID = workflowExecutionIDForMessage(workflowSnapshot, message);
-			if (executionID) {
-				executionIDByMessageID.set(message.id, executionID);
-			}
-		}
-	}
-
-	return {
-		executionIDByMessageID,
-		operationByID,
-		presentationByExecutionID,
-		workflowNameByOperationID,
-	};
-}
-
-function buildTimelineRenderItems(
-	items: WorkflowTimelineItem[],
-	messages: UIConversationMessage[],
-	diffPathCache: DiffPathCacheSnapshot,
-	deferRichWork: boolean,
-	richReadyCount: number
-): TimelineRenderItem[] {
-	let messageRenderIndex = 0;
-
-	return items.map((item, index) => {
-		if (item.kind === 'activity') {
-			return {
-				item,
-				index,
-				diffPathCacheReady: false,
-				deferRichRendering: deferRichWork,
-			};
-		}
-
-		const currentMessageRenderIndex = messageRenderIndex;
-		messageRenderIndex += 1;
-
-		return {
-			item,
-			index,
-			turnContextMessage: (() => {
-				const next = messages[item.messageIndex + 1];
-				return item.message.role !== RoleEnum.User ||
-					!item.message.modelOperationID ||
-					next?.modelOperationID === item.message.modelOperationID
-					? next
-					: undefined;
-			})(),
-			diffPathCache,
-			diffPathCacheReady: true,
-			deferRichRendering: deferRichWork || currentMessageRenderIndex >= richReadyCount,
-		};
-	});
-}
-
-const ConversationMessageList = memo(function ConversationMessageList(props: {
-	cacheOwnerID: string;
+const ConversationMessageList = memo(function ConversationMessageList({
+	tabId,
+	conversationID,
+	items,
+	messages,
+	renderItem,
+}: {
+	tabId: string;
 	conversationID: string;
 	items: WorkflowTimelineItem[];
 	messages: UIConversationMessage[];
-	renderItem: TimelineItemRenderer;
-	deferRichWork: boolean;
+	renderItem: (item: WorkflowTimelineItem, next: UIConversationMessage | undefined, deferred: boolean) => ReactNode;
 }) {
-	const { cacheOwnerID, conversationID, items, messages, renderItem, deferRichWork } = props;
-	const candidateCache = useMemo(
-		() => getConversationDiffPathCache(cacheOwnerID, conversationID),
-		[cacheOwnerID, conversationID]
+	const cache = useMemo(() => getConversationDiffPathCache(tabId, conversationID), [conversationID, tabId]);
+	const [ready, setReady] = useState(() =>
+		messages.length >= 4 || messages.some(message => message.uiContent.length >= 4000) ? 0 : items.length
 	);
-	const diffPathCache = EMPTY_DIFF_PATH_CACHE;
-	const messageItemCount = useMemo(
-		() => items.reduce((count, item) => count + (item.kind === 'message' ? 1 : 0), 0),
-		[items]
-	);
-
-	const [richReadyCount, setRichReadyCount] = useState(() => {
-		if (deferRichWork || shouldDeferInitialRichRendering(messages)) {
-			return 0;
-		}
-		return messageItemCount;
-	});
-
-	const richRenderTargetCount = deferRichWork ? 0 : messageItemCount;
 
 	useEffect(() => {
-		if (richReadyCount >= richRenderTargetCount) {
+		if (ready >= items.length) {
 			return;
 		}
-
-		return scheduleDeferredUIWork(() => {
+		return deferWork(() => {
 			startTransition(() => {
-				setRichReadyCount(current => Math.min(richRenderTargetCount, current + RICH_RENDER_BATCH_SIZE));
+				setReady(current => Math.min(items.length, current + 1));
 			});
 		});
-	}, [richReadyCount, richRenderTargetCount]);
-
-	const timelineRenderItems = useMemo(
-		() => buildTimelineRenderItems(items, messages, diffPathCache, deferRichWork, richReadyCount),
-		[deferRichWork, diffPathCache, items, messages, richReadyCount]
-	);
+	}, [items.length, ready]);
 
 	return (
-		<ConversationDiffPathProvider cache={candidateCache} messages={messages}>
-			{timelineRenderItems.map(timelineRenderItem => (
+		<ConversationDiffPathProvider cache={cache} messages={messages}>
+			{items.map((item, index) => (
 				<div
-					key={timelineRenderItem.item.id}
-					data-chat-message-index={timelineRenderItem.item.kind === 'message' ? timelineRenderItem.index : undefined}
-					data-workflow-message-id={
-						timelineRenderItem.item.kind === 'message' ? timelineRenderItem.item.message.id : undefined
-					}
-					tabIndex={timelineRenderItem.item.kind === 'message' ? -1 : undefined}
+					key={item.id}
+					data-chat-message-index={item.kind === 'message' ? index : undefined}
+					data-workflow-message-id={item.kind === 'message' ? item.message.id : undefined}
+					tabIndex={item.kind === 'message' ? -1 : undefined}
 					style={
-						timelineRenderItem.item.kind === 'message'
-							? {
-									contentVisibility: 'auto',
-									containIntrinsicSize: 'auto 12rem',
-								}
-							: undefined
+						item.kind === 'message' ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 12rem' } : undefined
 					}
 				>
-					{renderItem(
-						timelineRenderItem.item,
-						timelineRenderItem.index,
-						timelineRenderItem.turnContextMessage,
-						timelineRenderItem.diffPathCache,
-						timelineRenderItem.diffPathCacheReady,
-						timelineRenderItem.deferRichRendering
-					)}
+					{renderItem(item, item.kind === 'message' ? messages[item.messageIndex + 1] : undefined, index >= ready)}
 				</div>
 			))}
 		</ConversationDiffPathProvider>
@@ -636,7 +216,6 @@ export interface ConversationAreaHandle {
 	resetComposerForNewConversation: (tabId: string) => Promise<void>;
 	hideComposer: (tabId: string) => void;
 	restoreComposerFromSessionConfiguration: (tabId: string, configuration: SessionConfiguration) => Promise<void>;
-
 	focusInput: (tabId: string) => void;
 	openTemplateMenu: (tabId: string) => void;
 	openToolMenu: (tabId: string) => void;
@@ -645,9 +224,7 @@ export interface ConversationAreaHandle {
 	openSkillsMenu: (tabId: string) => void;
 	openMCPMenu: (tabId: string) => void;
 	openWorkspaceMenu: (tabId: string) => void;
-
 	requestStopResponse: (tabId: string) => void;
-
 	setScrollTopForTab: (tabId: string, top: number) => void;
 	resetScrollToTop: (tabId: string) => void;
 	getScrollTopByTabSnapshot: () => Record<string, number>;
@@ -664,2775 +241,1322 @@ interface ConversationAreaProps {
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
 	openSessionForMCPAppMessage: (sessionID: string) => Promise<string | null>;
 	getConversationForExport: () => Promise<string>;
+	prepareSessionRuntimeForTab: (tabId: string, sessionID: string) => SessionRuntimeStore;
+	discardPreparedSessionRuntimeForTab: (tabId: string, sessionID: string) => void;
 }
 
-interface SessionActionErrorState {
-	tabId: string;
-	message: string;
-}
-
-interface TurnCancellationConfirmation {
-	tabId: string;
-	turnID: string;
-}
-
-interface ExecutionCancellationConfirmation {
+interface ExecutionTarget {
 	tabId: string;
 	executionID: string;
 }
 
-interface ParticipantContinuationTarget {
+interface HistoricalReuse {
 	tabId: string;
-	turnID: string;
-}
-
-interface HistoricalReuseState {
-	executionID: string;
+	sessionID: string;
+	execution: WorkflowExecution;
 	entry: WorkflowEntryDescription;
-}
-
-function isCurrentTurnCancellationConfirmation(
-	confirmation: TurnCancellationConfirmation | null,
-	tabs: ChatTabState[]
-): boolean {
-	if (!confirmation) {
-		return false;
-	}
-
-	const tab = tabs.find(candidate => candidate.tabId === confirmation.tabId);
-	const snapshot = tab?.sessionSnapshot;
-	const turn = snapshot?.turns.find(candidate => candidate.id === confirmation.turnID);
-
-	return turn?.id === confirmation.turnID && getSessionTurnComposerState(turn).isActive;
-}
-
-function isCurrentExecutionCancellationConfirmation(
-	confirmation: ExecutionCancellationConfirmation | null,
-	tabs: ChatTabState[]
-): boolean {
-	if (!confirmation) {
-		return false;
-	}
-
-	const snapshot = tabs.find(tab => tab.tabId === confirmation.tabId)?.workflowSessionSnapshot;
-	const execution = snapshot?.workflow.executions.find(candidate => candidate.id === confirmation.executionID);
-	return workflowExecutionIsActive(execution);
-}
-
-function executionCancellationMessage(
-	execution: WorkflowExecution | undefined,
-	executions: WorkflowExecution[]
-): string {
-	if (!execution) {
-		return 'This cancels owned workflow work and starts required cleanup. Partial output remains available.';
-	}
-
-	const childIDs = new Set(execution.childExecutionIDs);
-	const childExecutions = executions.filter(candidate => childIDs.has(candidate.id));
-	const attachedChildren = childExecutions.filter(
-		child =>
-			child.cancelWithParent === true ||
-			(child.cancelWithParent === undefined && child.lifetime !== WorkflowExecutionChildLifetime.Independent)
-	);
-	const independentChildren = childExecutions.filter(child => !attachedChildren.includes(child));
-	const activeAttachedChildren = attachedChildren.filter(a => {
-		return workflowExecutionIsActive(a);
-	}).length;
-	const activeIndependentChildren = independentChildren.filter(a => {
-		return workflowExecutionIsActive(a);
-	}).length;
-	const recordedExternalEffects = (execution.effects ?? []).filter(effect => effect.receipt !== undefined).length;
-	const uncertainEffects = (execution.effects ?? []).filter(
-		effect => effect.state === WorkflowCompensationState.Uncertain || effect.state === WorkflowCompensationState.Failed
-	).length;
-
-	const lines = ['This cancels work owned by this execution and starts required cleanup.'];
-
-	if (activeAttachedChildren > 0) {
-		lines.push(
-			`${activeAttachedChildren} active attached child execution${
-				activeAttachedChildren === 1 ? '' : 's'
-			} will also be cancelled.`
-		);
-	} else if (attachedChildren.length > 0) {
-		lines.push('Attached child executions are already settling or settled.');
-	}
-
-	if (activeIndependentChildren > 0) {
-		lines.push(
-			`${activeIndependentChildren} independent child execution${
-				activeIndependentChildren === 1 ? '' : 's'
-			} will remain active.`
-		);
-	}
-
-	if (recordedExternalEffects > 0) {
-		lines.push(
-			`${recordedExternalEffects} recorded external operation${recordedExternalEffects === 1 ? '' : 's'} remain historical facts.`
-		);
-	}
-	if (uncertainEffects > 0) {
-		lines.push(`${uncertainEffects} external outcome${uncertainEffects === 1 ? '' : 's'} still need reconciliation.`);
-	}
-
-	lines.push('Partial output remains available.');
-	return lines.join('\n\n');
+	sourceMessage?: ConversationMessage;
 }
 
 function ConversationAreaInner(
 	{
 		tabs,
 		selectedTabId,
-		tabsRef,
 		mountedInputTabIds,
+		tabsRef,
 		shortcutConfig,
 		initialScrollTopByTab,
 		updateTab,
 		openSessionForMCPAppMessage,
 		getConversationForExport,
+		prepareSessionRuntimeForTab,
+		discardPreparedSessionRuntimeForTab,
 	}: ConversationAreaProps,
 	ref: Ref<ConversationAreaHandle>
 ) {
 	const selectedTabIdRef = useRef(selectedTabId);
-	const activeTab = useMemo(() => tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0], [tabs, selectedTabId]);
-	const activeTabId = activeTab?.tabId ?? '';
-	const activeTabIsHydrating = (activeTab?.isHydrating ?? false) || !(activeTab?.isLoaded ?? true);
-	const activeRuntime = useSessionRuntimeSnapshot(activeTab?.runtimeStore);
-	const activeEditingMessageId = activeTab?.editingMessageId ?? null;
-	const activeTurn = activeTab?.sessionSnapshot
-		? selectedSessionTurn(activeTab.sessionSnapshot, activeTab.activeTurnID)
-		: undefined;
-	const activeWorkflowSnapshot = activeTab?.workflowSessionSnapshot;
-	const activeForegroundExecution = activeWorkflowSnapshot?.foregroundExecutionID
-		? activeWorkflowSnapshot.workflow.executions.find(
-				execution => execution.id === activeWorkflowSnapshot.foregroundExecutionID
-			)
-		: undefined;
-	const activeAdmissionClosed =
-		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
-		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
-		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing ||
-		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
-		workflowSessionIsClosing(activeWorkflowSnapshot);
-	const activeStreamingIDs = useMemo(
-		() => activeStreamingMessageIDs(activeTab?.sessionSnapshot),
-		[activeTab?.sessionSnapshot]
+	const activeTab = tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0];
+	const tabId = activeTab?.tabId ?? '';
+	const store = activeTab?.runtimeStore;
+	const runtime = useSessionRuntimeSnapshot(store);
+	const hydrating = activeTab?.isHydrating || !activeTab?.isLoaded;
+	const closed = admissionClosed(activeTab);
+	const [continuationTarget, setContinuationTarget] = useState<WorkflowResponseTarget>();
+	const activeResponse = selectedRuntimeResponse(
+		runtime,
+		continuationTarget?.sessionID === activeTab?.sessionID ? continuationTarget : undefined
 	);
-	const activeTabIsGenerating = activeRuntime.hasLiveWork || activeStreamingIDs.size > 0;
-	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
-	const [reviewOpen, setReviewOpen] = useState(false);
-	const [reviewFocusKey, setReviewFocusKey] = useState<string>();
-	const [batchApprovalPlan, setBatchApprovalPlan] = useState<ManualActionPlan | null>(null);
-	const [approvalRunPlansByReviewKey, setApprovalRunPlansByReviewKey] = useState<ReadonlyMap<string, ManualActionPlan>>(
-		() => new Map<string, ManualActionPlan>()
+	const foregroundExecution = runtime.executions.find(
+		execution => execution.executionID === runtime.foregroundExecutionID
 	);
-	const fastForwardInFlightRef = useRef(false);
-	const [openTriggersKey, setOpenTriggersKey] = useState<string>();
-	const activeWorkflowTriggerKey = workflowTriggerAvailabilityKey(activeWorkflowSnapshot, activeTab?.sessionID);
-	const [workflowTriggerAvailability, setWorkflowTriggerAvailability] = useState<Record<string, boolean>>({});
-	const declaredTriggerAvailability = workflowTriggerAvailability[activeWorkflowTriggerKey];
-	const hasRegisteredWorkflowTriggers = (activeWorkflowSnapshot?.workflow.triggers.length ?? 0) > 0;
-	const canManageWorkflowTriggers =
-		Boolean(activeWorkflowTriggerKey) && (declaredTriggerAvailability || hasRegisteredWorkflowTriggers);
-	const triggersOpen = canManageWorkflowTriggers && openTriggersKey === activeWorkflowTriggerKey;
-	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
-	const messages = useMemo(() => {
-		const committedMessages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
-		const pendingSubmission = activeTab?.pendingSubmission;
-
-		if (!pendingSubmission || pendingChatSubmissionIsAcknowledged(pendingSubmission, committedMessages)) {
-			return committedMessages;
-		}
-
-		// Edit-and-resend replaces a branch. Showing the old branch until the
-		// observer receives the replacement snapshot creates a visible flash
-		// and can make stale results look like they belong to the new draft.
-		if (pendingSubmission.replacesMessageID) {
-			return [pendingSubmissionMessage(pendingSubmission)];
-		}
-
-		return [...committedMessages, pendingSubmissionMessage(pendingSubmission)];
-	}, [activeTab?.conversation?.messages, activeTab?.pendingSubmission]);
-	useEffect(() => {
-		const sessionID = activeTab?.sessionID;
-
-		if (!activeWorkflowTriggerKey || !sessionID || declaredTriggerAvailability !== undefined) {
-			return;
-		}
-
-		let current = true;
-
-		void workflowSessionAppAPI
-			.getWorkflowEntryDescription({ sessionID })
-			.then(entry => {
-				if (current) {
-					setWorkflowTriggerAvailability(previous => ({
-						...previous,
-						[activeWorkflowTriggerKey]: entry.triggers.length > 0,
-					}));
-				}
-			})
-			.catch((error: unknown) => {
-				// A failed read is not evidence that the workflow has no triggers.
-				// Registered triggers remain accessible from the snapshot.
-				console.error('Failed to read workflow trigger availability:', error);
-			});
-
-		return () => {
-			current = false;
-		};
-	}, [activeTab?.sessionID, activeWorkflowTriggerKey, declaredTriggerAvailability]);
-
-	const timelineItems = useMemo(
-		() =>
-			activeWorkflowSnapshot
-				? projectWorkflowSessionTimeline(activeWorkflowSnapshot, messages)
-				: projectBaseConversationTimeline(messages),
-		[activeWorkflowSnapshot, messages]
-	);
-	const messageCount = timelineItems.length;
-	const messageNavigationCount = useMemo(
-		() => timelineItems.reduce((count, item) => count + (item.kind === 'message' ? 1 : 0), 0),
-		[timelineItems]
-	);
-
-	const responseTimingByMessageID = useMemo(
-		() => assistantResponseTimingByMessageID(activeTab?.sessionSnapshot, activeTab?.responseStartedAtByMessageID),
-		[activeTab?.sessionSnapshot, activeTab?.responseStartedAtByMessageID]
-	);
-	const activeActions = useMemo(
-		() => [
-			...(activeWorkflowSnapshot?.presentation.actions ?? []),
-			...(activeWorkflowSnapshot?.presentation.executions.flatMap(execution => execution.actions) ?? []),
-		],
-		[activeWorkflowSnapshot?.presentation]
-	);
-
-	const workflowMessageIndex = useMemo(
-		() => createWorkflowMessageIndex(activeWorkflowSnapshot, activeTab?.sessionSnapshot, messages),
-		[activeTab?.sessionSnapshot, activeWorkflowSnapshot, messages]
-	);
-
-	const activeSessionToolActivity = useMemo(
-		() =>
-			activeTab?.sessionSnapshot
-				? projectSessionTurnToolActivity(activeTab.sessionSnapshot, activeTurn, activeActions)
-				: undefined,
-		[activeActions, activeTurn, activeTab]
-	);
-
-	const activeTurnComposerState = getSessionTurnComposerState(
-		activeTurn,
-		(activeSessionToolActivity?.outputs.length ?? 0) > 0,
-		activeActions
-	);
-	const { canContinueWithoutDraft } = activeTurnComposerState;
-	const reviewItems = useMemo(
-		() => collectWorkflowSessionReviewItems(activeTab?.sessionSnapshot, activeWorkflowSnapshot),
-		[activeTab?.sessionSnapshot, activeWorkflowSnapshot]
-	);
-	const manualApprovalItems = useMemo(() => getManualApprovalItems(reviewItems), [reviewItems]);
-	const retainedApprovalToolCallIDs = useMemo(() => {
-		const ids = new Set<string>();
-
-		for (const plan of approvalRunPlansByReviewKey.values()) {
-			for (const batch of plan.toolBatches) {
-				for (const callID of batch.callIDs) {
-					ids.add(callID);
-				}
-			}
-		}
-
-		return ids;
-	}, [approvalRunPlansByReviewKey]);
-	const retainedApprovalWorkflowWorkItemKeys = useMemo(() => {
-		const keys = new Set<string>();
-
-		for (const plan of approvalRunPlansByReviewKey.values()) {
-			for (const batch of plan.workflowBatches) {
-				for (const workItemID of batch.workItemIDs) {
-					keys.add(`${batch.executionID}:${workItemID}`);
-				}
-			}
-		}
-
-		return keys;
-	}, [approvalRunPlansByReviewKey]);
-	const workflowManualItems = useMemo(() => {
-		if (!activeWorkflowSnapshot) {
-			return [];
-		}
-
-		const items = activeWorkflowSnapshot.workflow.executions.flatMap(execution => {
-			const presentation = activeWorkflowSnapshot.presentation.executions.find(
-				candidate => candidate.executionID === execution.id
-			);
-
-			return manualWorkflowWorkItems(
-				execution,
-				execution.id === activeWorkflowSnapshot.foregroundExecutionID
-					? WorkflowManualWorkItemScope.Foreground
-					: WorkflowManualWorkItemScope.Background,
-				presentation
-			);
-		});
-		const byKey = new Map(items.map(item => [workflowManualWorkItemKey(item), item] as const));
-
-		for (const [key, reviewItem] of manualApprovalItems.workflowByWorkItemKey) {
-			if (reviewItem.owner !== WorkflowSessionReviewOwner.Workflow) {
-				continue;
-			}
-
-			const execution = activeWorkflowSnapshot.workflow.executions.find(
-				candidate => candidate.id === reviewItem.executionID
-			);
-			const workItem = execution?.workItems.find(candidate => candidate.id === reviewItem.workflowWait.workItemID);
-
-			if (!execution || !workItem || byKey.has(key)) {
-				continue;
-			}
-
-			const presentation = activeWorkflowSnapshot.presentation.executions.find(
-				candidate => candidate.executionID === execution.id
-			);
-			const display = presentation?.workItems.find(candidate => candidate.id === workItem.id);
-
-			byKey.set(key, {
-				executionID: execution.id,
-				workItemID: workItem.id,
-				scope:
-					execution.id === activeWorkflowSnapshot.foregroundExecutionID
-						? WorkflowManualWorkItemScope.Foreground
-						: WorkflowManualWorkItemScope.Background,
-				label: display?.displayName || workItemLabel(workItem),
-				canExecute: false,
-				canRetry: false,
-			});
-		}
-
-		return [...byKey.values()];
-	}, [activeWorkflowSnapshot, manualApprovalItems.workflowByWorkItemKey]);
-	const manualWorkflowActionItems = useMemo(
-		() =>
-			workflowManualItems.filter(
-				item =>
-					item.canExecute ||
-					item.canRetry ||
-					manualApprovalItems.workflowByWorkItemKey.has(workflowManualWorkItemKey(item)) ||
-					retainedApprovalWorkflowWorkItemKeys.has(workflowManualWorkItemKey(item))
-			),
-		[manualApprovalItems.workflowByWorkItemKey, retainedApprovalWorkflowWorkItemKeys, workflowManualItems]
-	);
-
-	const hasSessionAutomationControls =
-		activeTab?.sessionSnapshot?.turns.some(
-			turn =>
-				turnHasAutomaticToolDefaults(turn) ||
-				turn.toolCalls?.some(call => call.automatic === true) ||
-				turn.controls.automaticTools.enabled ||
-				turn.controls.automaticContinuation.enabled
-		) ?? false;
-	const showWorkflowControlGroup = canManageWorkflowTriggers || workflowExecutionIsActive(activeForegroundExecution);
-
-	const automationHoldEnabled =
-		activeTurn?.controls.automaticTools.enabled === true || activeTurn?.controls.automaticContinuation.enabled === true;
-	const activeConversationContentIsHydrating = activeTabIsHydrating && messageCount === 0;
-	const activeSessionToolCalls = activeSessionToolActivity?.calls ?? EMPTY_TOOL_CALLS;
-	const [composerVisibilityByTab, setComposerVisibilityByTab] = useState<Record<string, boolean>>({});
-	const [composerPanelElement, setComposerPanelElement] = useState<HTMLDivElement | null>(null);
-	const [composerPanelHeight, setComposerPanelHeight] = useState(0);
-	const [turnCancellationConfirmation, setTurnCancellationConfirmation] = useState<TurnCancellationConfirmation | null>(
-		null
-	);
-	const [executionCancellationConfirmation, setExecutionCancellationConfirmation] =
-		useState<ExecutionCancellationConfirmation | null>(null);
-	const [executionDetails, setExecutionDetails] = useState<ExecutionCancellationConfirmation | null>(null);
-	const inspectExecutionForTab = useCallback(
-		(tabId: string, executionID: string) => {
-			setExecutionDetails({
-				tabId,
-				executionID,
-			});
-		},
-		[setExecutionDetails]
-	);
-	const [reuseExecutionState, setReuseExecutionState] = useState<HistoricalReuseState | null>(null);
-	const reuseExecution =
-		reuseExecutionState && activeWorkflowSnapshot
-			? activeWorkflowSnapshot.workflow.executions.find(execution => execution.id === reuseExecutionState.executionID)
-			: undefined;
-	const historicalReuse =
-		reuseExecution && reuseExecutionState ? { execution: reuseExecution, entry: reuseExecutionState.entry } : undefined;
-	const historicalReuseSourceMessageID = historicalReuse?.execution.origin?.inputMessageID;
-	const historicalReuseSourceMessage = historicalReuseSourceMessageID
-		? activeWorkflowSnapshot?.base.session.conversation.messages.find(
-				message => message.id === historicalReuseSourceMessageID
-			)
-		: undefined;
-	const [participantContinuationTarget, setParticipantContinuationTarget] =
-		useState<ParticipantContinuationTarget | null>(null);
-	const validParticipantContinuationTarget =
-		participantContinuationTarget &&
-		tabs.some(
-			tab =>
-				tab.tabId === participantContinuationTarget.tabId &&
-				tab.sessionSnapshot?.turns.some(
-					turn => turn.id === participantContinuationTarget.turnID && sessionTurnIsActive(turn)
-				)
-		)
-			? participantContinuationTarget
-			: null;
-	const inspectedExecution =
-		executionDetails?.tabId === activeTabId
-			? activeWorkflowSnapshot?.workflow.executions.find(execution => execution.id === executionDetails.executionID)
-			: undefined;
-	const inspectedExecutionPresentation =
-		inspectedExecution && activeWorkflowSnapshot
-			? activeWorkflowSnapshot.presentation.executions.find(item => item.executionID === inspectedExecution.id)
-			: undefined;
-	const inspectedExecutionTriggerDisplayName =
-		inspectedExecution?.trigger && activeWorkflowSnapshot
-			? activeWorkflowSnapshot.workflow.triggers.find(
-					trigger => trigger.id === inspectedExecution.trigger?.registrationID
-				)?.displayName
-			: undefined;
-	const composerToggleButtonRef = useRef<HTMLButtonElement | null>(null);
-	const turnCancellationConfirmationOpen = isCurrentTurnCancellationConfirmation(turnCancellationConfirmation, tabs);
-	const executionCancellationConfirmationOpen = isCurrentExecutionCancellationConfirmation(
-		executionCancellationConfirmation,
-		tabs
-	);
-	const executionCancellationSnapshot = executionCancellationConfirmation
-		? tabs.find(tab => tab.tabId === executionCancellationConfirmation.tabId)?.workflowSessionSnapshot
-		: undefined;
-	const executionBeingCancelled =
-		executionCancellationConfirmation && executionCancellationSnapshot
-			? executionCancellationSnapshot.workflow.executions.find(
-					execution => execution.id === executionCancellationConfirmation.executionID
-				)
-			: undefined;
-
-	const activeTabStartsInWritingMode =
-		activeTab !== undefined && !activeTab.sessionID && !activeTab.isHydrating && messageCount === 0;
-	const composerVisibilityOverride = activeTabId ? composerVisibilityByTab[activeTabId] : undefined;
-	const defaultComposerVisible = activeTabStartsInWritingMode;
-
-	const hasContinuationAction =
-		!activeTabIsHydrating && !activeEditingMessageId && !activeTabIsGenerating && canContinueWithoutDraft;
-
-	const manualToolActionCalls = useMemo(() => {
-		if (activeTabIsHydrating || activeEditingMessageId || !activeTurnComposerState.isActive) {
-			return EMPTY_TOOL_CALLS;
-		}
-
-		return activeSessionToolCalls.filter(call => {
-			return Boolean(
-				manualApprovalItems.toolByCallID.has(call.id) ||
-				retainedApprovalToolCallIDs.has(call.id) ||
-				call.sessionActions?.canExecute ||
-				call.sessionActions?.canRetry ||
-				call.sessionActions?.canSkip ||
-				call.sessionActions?.canUseError
-			);
-		});
-	}, [
-		activeEditingMessageId,
-		activeTurnComposerState.isActive,
-		activeSessionToolCalls,
-		activeTabIsHydrating,
-		manualApprovalItems.toolByCallID,
-		retainedApprovalToolCallIDs,
-	]);
-	const toolApprovalCallIDs = useMemo(
-		() => new Set([...manualApprovalItems.toolByCallID.keys(), ...retainedApprovalToolCallIDs]),
-		[manualApprovalItems.toolByCallID, retainedApprovalToolCallIDs]
-	);
-	const workflowApprovalWorkItemKeys = useMemo(
-		() => new Set([...manualApprovalItems.workflowByWorkItemKey.keys(), ...retainedApprovalWorkflowWorkItemKeys]),
-		[manualApprovalItems.workflowByWorkItemKey, retainedApprovalWorkflowWorkItemKeys]
-	);
-	const fastForwardPlan = useMemo(
-		() =>
-			createManualActionPlan({
-				tabID: activeTabId,
-				calls: activeSessionToolCalls,
-				workItems: workflowManualItems,
-				approvalItems: manualApprovalItems,
-			}),
-		[activeSessionToolCalls, activeTabId, manualApprovalItems, workflowManualItems]
-	);
-
-	const manualAttentionKeys = useMemo(
-		() =>
-			[
-				...manualToolActionCalls.map(call => `tool:${call.sessionOwner?.turnID ?? ''}:${call.id}`),
-				...reviewItems.map(item => `review:${item.key}`),
-				...manualWorkflowActionItems.map(item => `workflow:${item.executionID}:${item.workItemID}`),
-			].toSorted(),
-		[manualToolActionCalls, manualWorkflowActionItems, reviewItems]
-	);
-	const composerNeedsAttention = manualAttentionKeys.length > 0;
-	const seenAttentionByTabRef = useRef(new Map<string, Set<string>>());
-	const composerAttentionLabel = composerNeedsAttention
-		? `${manualToolActionCalls.length} tool actions, ${reviewItems.length} requests, and ${manualWorkflowActionItems.length} workflow steps need attention.`
-		: undefined;
-
-	const composerVisible =
-		activeTab !== undefined &&
-		(composerVisibilityOverride === true ||
-			(composerVisibilityOverride === undefined && defaultComposerVisible) ||
-			activeAdmissionClosed ||
-			Boolean(activeTab.runtimeError) ||
-			Boolean(activeTab.preparationFailure) ||
-			Boolean(sessionActionError));
+	const [actionError, setActionError] = useState<{ tabId: string; message: string }>();
+	const [visibility, setVisibility] = useState<Record<string, boolean>>({});
+	const [reviewTarget, setReviewTarget] = useState<{ tabId: string; key?: string }>();
+	const [approvalPlans, setApprovalPlans] = useState<ReadonlyMap<string, ManualActionPlan>>(() => new Map());
+	const [batchPlan, setBatchPlan] = useState<ManualActionPlan>();
+	const fastForwardRunning = useRef(false);
+	const [executionDetails, setExecutionDetails] = useState<ExecutionTarget>();
+	const [cancelExecution, setCancelExecution] = useState<ExecutionTarget>();
+	const [cancelResponse, setCancelResponse] = useState<{ tabId: string; target: WorkflowResponseTarget }>();
+	const [historical, setHistorical] = useState<HistoricalReuse>();
+	const [triggersSessionID, setTriggersSessionID] = useState<string>();
+	const [composerElement, setComposerElement] = useState<HTMLDivElement | null>(null);
+	const [composerHeight, setComposerHeight] = useState(0);
+	const toggleRef = useRef<HTMLButtonElement | null>(null);
 
 	useLayoutEffect(() => {
 		selectedTabIdRef.current = selectedTabId;
 	}, [selectedTabId]);
 
 	useLayoutEffect(() => {
-		if (!composerPanelElement || typeof ResizeObserver === 'undefined') {
+		if (!composerElement || typeof ResizeObserver === 'undefined') {
 			return;
 		}
-
 		const observer = new ResizeObserver(() => {
-			const nextHeight = Math.ceil(composerPanelElement.getBoundingClientRect().height);
-			setComposerPanelHeight(current => (current === nextHeight ? current : nextHeight));
+			const height = Math.ceil(composerElement.getBoundingClientRect().height);
+			setComposerHeight(previous => (previous === height ? previous : height));
 		});
-
-		observer.observe(composerPanelElement);
-
+		observer.observe(composerElement);
 		return () => {
 			observer.disconnect();
 		};
-	}, [composerPanelElement]);
+	}, [composerElement]);
 
-	const setComposerVisibleForTab = useCallback((tabId: string, visible: boolean) => {
-		if (!tabId) {
-			return;
-		}
-
-		setComposerVisibilityByTab(previous => {
-			if (previous[tabId] === visible) {
-				return previous;
-			}
-
-			return {
-				...previous,
-				[tabId]: visible,
-			};
-		});
+	const tabExists = useCallback((id: string) => tabsRef.current.some(tab => tab.tabId === id), [tabsRef]);
+	const inputs = useInputRegistry({ tabExists });
+	const setVisible = useCallback((id: string, visible: boolean) => {
+		setVisibility(previous => (previous[id] === visible ? previous : { ...previous, [id]: visible }));
 	}, []);
-
-	useEffect(() => {
-		if (!activeTabId || activeTabIsHydrating || activeAdmissionClosed || activeEditingMessageId) {
-			return;
-		}
-		const previous = seenAttentionByTabRef.current.get(activeTabId) ?? new Set<string>();
-		const next = new Set(manualAttentionKeys);
-		seenAttentionByTabRef.current.set(activeTabId, next);
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent
-		if (manualAttentionKeys.some(key => !previous.has(key))) {
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-			setComposerVisibilityByTab(previousVisibility => {
-				if (previousVisibility[activeTabId]) {
-					return previousVisibility;
-				}
-
-				return {
-					...previousVisibility,
-					[activeTabId]: true,
-				};
-			});
-		}
-	}, [activeAdmissionClosed, activeEditingMessageId, activeTabId, activeTabIsHydrating, manualAttentionKeys]);
-
-	const hideComposerAfterSubmission = useCallback(
-		(tabId: string) => {
-			setComposerVisibleForTab(tabId, false);
-		},
-		[setComposerVisibleForTab]
-	);
-	const showComposerAfterSubmissionFailure = useCallback(
-		(tabId: string) => {
-			setComposerVisibleForTab(tabId, true);
-		},
-		[setComposerVisibleForTab]
-	);
-
-	const activeToolActivityCount = useMemo(
-		() =>
-			activeSessionToolCalls.filter(
-				call =>
-					call.status === UIToolCallStatus.Running ||
-					(call.status === UIToolCallStatus.Pending && call.automatic === true)
-			).length,
-		[activeSessionToolCalls]
-	);
-
-	const hasActiveForegroundExecution = workflowExecutionIsActive(activeForegroundExecution);
-	const showStopRunControl =
-		!activeTabIsHydrating &&
-		!activeEditingMessageId &&
-		(hasActiveForegroundExecution || activeTurnComposerState.isActive);
-	const showAutomationRunControl = hasSessionAutomationControls || automationHoldEnabled;
-	const sideRunStatusIsRunning = !composerVisible && activeToolActivityCount > 0;
-	const sideRunStatus =
-		!composerVisible && (manualToolActionCalls.length > 0 || hasContinuationAction)
-			? manualToolActionCalls.length > 0
-				? 'Tools need attention'
-				: hasContinuationAction
-					? 'Ready to continue'
-					: undefined
-			: sideRunStatusIsRunning
-				? `Running ${activeToolActivityCount} tool${activeToolActivityCount === 1 ? '' : 's'}`
-				: undefined;
-
-	const tabExists = useCallback((tabId: string) => tabsRef.current.some(tab => tab.tabId === tabId), [tabsRef]);
-
-	const {
-		inputRefs,
-		setInputRef,
-		tryApplyDropToTab,
-		queuePendingDrop,
-		flushPendingDrops,
-		loadExternalMessageForTab,
-		resetComposerForNewConversation,
-		restoreSessionConfiguration,
-		disposeInputRuntime,
-		applyWorkflowStarterToComposer,
-	} = useInputRegistry({ tabExists });
-
-	const revealComposerAndInvoke = useCallback(
-		(tabId: string, action: (input: ComposerBoxHandle) => void) => {
-			if (!tabId) {
-				return;
-			}
-
-			setComposerVisibleForTab(tabId, true);
-			const invokeWhenMounted = (remainingFrames: number): void => {
-				if (selectedTabIdRef.current !== tabId) {
+	const reveal = useCallback(
+		(id: string, action: (input: ComposerBoxHandle) => void) => {
+			setVisible(id, true);
+			const attempt = (remaining: number) => {
+				if (selectedTabIdRef.current !== id) {
 					return;
 				}
-
-				const input = inputRefs.current.get(tabId);
+				const input = inputs.inputRefs.current.get(id);
 				if (input) {
 					action(input);
-					return;
-				}
-
-				if (remainingFrames > 0) {
-					window.requestAnimationFrame(() => {
-						invokeWhenMounted(remainingFrames - 1);
+				} else if (remaining > 0) {
+					requestAnimationFrame(() => {
+						attempt(remaining - 1);
 					});
 				}
 			};
-
-			window.requestAnimationFrame(() => {
-				invokeWhenMounted(1);
+			requestAnimationFrame(() => {
+				attempt(2);
 			});
 		},
-		[inputRefs, selectedTabIdRef, setComposerVisibleForTab]
+		[inputs.inputRefs, setVisible]
 	);
-
-	const focusComposerForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
+	const focus = useCallback(
+		(id: string) => {
+			reveal(id, input => {
 				input.focus();
 			});
 		},
-		[revealComposerAndInvoke]
+		[reveal]
 	);
 
-	const openParticipantContinuation = useCallback(
-		(turnID: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID || !tab.sessionSnapshot?.turns.some(turn => turn.id === turnID)) {
-				return;
-			}
+	const messages = useMemo(() => {
+		const committed = store ? runtime.conversation.messages : (activeTab?.conversation.messages ?? EMPTY_MESSAGES);
+		const pending = activeTab?.pendingSubmission;
+		if (!pending || pendingChatSubmissionIsAcknowledged(pending, committed)) {
+			return committed;
+		}
+		const row: UIConversationMessage = {
+			id: pending.id,
+			createdAt: pending.createdAt,
+			role: RoleEnum.User,
+			status: Status.InProgress,
+			uiContent: pending.text,
+		};
+		if (pending.replacesMessageID) {
+			const index = committed.findIndex(message => message.id === pending.replacesMessageID);
+			return [...committed.slice(0, index >= 0 ? index : pending.authoritativeMessageCount), row];
+		}
+		return [...committed, row];
+	}, [activeTab?.conversation.messages, activeTab?.pendingSubmission, runtime.conversation.messages, store]);
 
-			setParticipantContinuationTarget({
-				tabId: activeTabId,
-				turnID,
-			});
-			revealComposerAndInvoke(activeTabId, input => {
-				void workflowSessionAppAPI.getTurnSnapshot(turnID).then(snapshot => {
-					if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== turnID) {
-						return;
-					}
-
-					const configuration = snapshot.base.turn.continuation.defaults ?? snapshot.base.turn.defaults;
-					void input.restoreSessionConfiguration(configuration);
-				});
-			});
-		},
-		[activeTabId, revealComposerAndInvoke, tabsRef]
+	const timeline = useMemo(
+		() => projectRuntimeConversationTimeline(runtime, messages, id => store?.getExecutionIDForMessage(id)),
+		[messages, runtime, store]
 	);
-
-	const tryApplyDropAndRevealComposer = useCallback(
-		(tabId: string, payload: Parameters<typeof tryApplyDropToTab>[1]) => {
-			const applied = tryApplyDropToTab(tabId, payload);
-			if (applied) {
-				setComposerVisibleForTab(tabId, true);
-			}
-			return applied;
-		},
-		[setComposerVisibleForTab, tryApplyDropToTab]
-	);
-
-	useAttachmentsDropTarget({
-		selectedTabIdRef,
-		tabExists,
-		tryApplyDropToTab: tryApplyDropAndRevealComposer,
-		queuePendingDrop,
-		flushPendingDrops,
-	});
-
-	useEffect(() => {
-		const resolveMCPAppTargetTab = async (sessionID: string): Promise<string | null> => {
-			const existing = tabsRef.current.find(tab => tab.sessionID === sessionID);
-			if (existing) {
-				return existing.tabId;
-			}
-
-			return openSessionForMCPAppMessage(sessionID);
-		};
-
-		const handleUIMessage = (event: Event) => {
-			const detail = (event as CustomEvent<MCPAppUIMessageEventDetail>).detail;
-			const text = detail?.message?.text?.trim();
-			const sessionID = detail?.instance?.session?.sessionID;
-
-			if (!text || !sessionID) {
-				return;
-			}
-
-			void resolveMCPAppTargetTab(sessionID)
-				.then(tabId => {
-					if (!tabId || !tabExists(tabId)) {
-						return;
-					}
-
-					loadExternalMessageForTab(tabId, { text });
-
-					if (selectedTabIdRef.current === tabId) {
-						focusComposerForTab(tabId);
-					}
-				})
-				.catch((error: unknown) => {
-					console.error('Failed to route MCP App draft message:', error);
-				});
-		};
-
-		window.addEventListener(MCP_APP_UI_MESSAGE_EVENT, handleUIMessage);
-
-		return () => {
-			window.removeEventListener(MCP_APP_UI_MESSAGE_EVENT, handleUIMessage);
-		};
-	}, [
-		focusComposerForTab,
-		loadExternalMessageForTab,
-		openSessionForMCPAppMessage,
-		selectedTabIdRef,
-		tabExists,
-		tabsRef,
-	]);
-
-	const {
-		setScrollContainerRef,
-		setScrollContentRef,
-		setScrollFooterRef,
-		handleScroll,
-		isAtBottom,
-		isAtTop,
-		canJumpToPreviousMessage,
-		canJumpToNextMessage,
-		scrollActiveToTop,
-		scrollActiveToBottom,
-		scrollActiveToPreviousMessage,
-		scrollActiveToNextMessage,
-		scrollActivePageBy,
-		scrollTabToBottomSoon,
-		clearScrollForReplacement,
-		setScrollTopForTab,
-		resetScrollToTop,
-		getScrollTopByTabSnapshot,
-		disposeScrollRuntime,
-	} = useScrollRestore({
+	const scroll = useScrollRestore({
 		selectedTabId,
 		selectedTabIdRef,
-		activeTabIsHydrating: activeConversationContentIsHydrating,
-		messageCount,
-		messageNavigationCount,
+		activeTabIsHydrating: hydrating && timeline.length === 0,
+		messageCount: timeline.length,
+		messageNavigationCount: timeline.filter(item => item.kind === 'message').length,
 		initialScrollTopByTab,
 	});
-
-	const {
-		sendMessageForTab,
-		stageContinuationForTab,
-		continueAcceptedContinuationForTab,
-		beginEditMessageForTab,
-		cancelEditingForTab,
-	} = useSendMessage({
+	const submission = useSendMessage({
 		tabsRef,
 		updateTab,
-		scrollTabToBottomSoon,
-		clearScrollForReplacement,
+		scrollTabToBottomSoon: scroll.scrollTabToBottomSoon,
+		clearScrollForReplacement: scroll.clearScrollForReplacement,
 		tabExists,
-		loadExternalMessageForTab,
+		loadExternalMessageForTab: inputs.loadExternalMessageForTab,
+		prepareSessionRuntimeForTab,
+		discardPreparedSessionRuntimeForTab,
 	});
 
-	const beginEditMessageAndShowComposer = useCallback(
-		(tabId: string, messageID: string) => {
-			void beginEditMessageForTab(tabId, messageID)
-				.then(opened => {
-					if (opened) {
-						focusComposerForTab(tabId);
+	const run = useCallback(
+		(action: () => Promise<unknown>, ownerTabId = tabId) => {
+			setActionError(undefined);
+			void Promise.resolve()
+				.then(action)
+				.catch((error: unknown) => {
+					chatReportError('runtime.ui-action.failed', error, { tabID: ownerTabId });
+					setActionError({
+						tabId: ownerTabId,
+						message: error instanceof Error ? error.message : 'The action could not be accepted.',
+					});
+				});
+		},
+		[tabId, setActionError]
+	);
+	const requireRuntime = useCallback(
+		(id: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === id);
+			if (!tab?.sessionID || !tab.runtimeStore?.getSnapshot().hydrated) {
+				throw new Error('The owning conversation runtime is unavailable.');
+			}
+			return { tab, store: tab.runtimeStore, sessionID: tab.sessionID };
+		},
+		[tabsRef]
+	);
+	const commandForExecution = useCallback(
+		async (
+			id: string,
+			executionID: string,
+			subject: string,
+			execute: (command: {
+				meta: { id: string; expectedExecutionRevision?: number };
+				sessionID: string;
+				executionID: string;
+			}) => Promise<WorkflowSessionCommandReceipt>,
+			label: string
+		) => {
+			const owner = requireRuntime(id);
+			const execution = owner.store.getExecution(executionID);
+			if (!execution) {
+				throw new Error('The execution is unavailable.');
+			}
+			return runRuntimeCommand(
+				owner.sessionID,
+				`execution:${executionID}:${subject}`,
+				commandID => ({
+					meta: { id: commandID, expectedExecutionRevision: execution.revision },
+					sessionID: owner.sessionID,
+					executionID,
+				}),
+				execute,
+				label
+			);
+		},
+		[requireRuntime]
+	);
+
+	const reviewItems = useMemo(() => collectWorkflowSessionReviewItems(runtime), [runtime]);
+	const approvals = useMemo(() => getManualApprovalItems(reviewItems), [reviewItems]);
+	const allCalls = useMemo(
+		() => runtime.responses.flatMap(response => projectRuntimeResponseToolActivity(runtime, response).calls),
+		[runtime]
+	);
+	const workflowItems = useMemo(() => {
+		const byKey = new Map(manualRuntimeWorkItems(runtime).map(item => [workflowManualWorkItemKey(item), item]));
+		for (const [key, review] of approvals.workflowByWorkItemKey) {
+			if (review.owner !== WorkflowSessionReviewOwner.Workflow || byKey.has(key)) {
+				continue;
+			}
+			const execution = runtime.executions.find(candidate => candidate.executionID === review.executionID);
+			const step = execution?.workItems.find(candidate => candidate.id === review.workflowWait.workItemID);
+			byKey.set(key, {
+				executionID: review.executionID,
+				workItemID: review.workflowWait.workItemID,
+				scope:
+					review.executionID === runtime.foregroundExecutionID
+						? WorkflowManualWorkItemScope.Foreground
+						: WorkflowManualWorkItemScope.Background,
+				label: step?.displayName || 'Workflow step',
+				canExecute: false,
+				canRetry: false,
+			});
+		}
+		return [...byKey.values()];
+	}, [approvals.workflowByWorkItemKey, runtime]);
+	const toolApprovalIDs = useMemo(
+		() =>
+			new Set([
+				...approvals.toolByCallID.keys(),
+				...[...approvalPlans.values()].flatMap(plan => plan.responseBatches.flatMap(batch => batch.callIDs)),
+			]),
+		[approvalPlans, approvals.toolByCallID]
+	);
+	const workflowApprovalKeys = useMemo(
+		() =>
+			new Set([
+				...approvals.workflowByWorkItemKey.keys(),
+				...[...approvalPlans.values()].flatMap(plan =>
+					plan.workflowBatches.flatMap(batch => batch.workItemIDs.map(id => `${batch.executionID}:${id}`))
+				),
+			]),
+		[approvalPlans, approvals.workflowByWorkItemKey]
+	);
+	const fastForwardPlan = useMemo(
+		() => createManualActionPlan({ tabID: tabId, calls: allCalls, workItems: workflowItems, approvalItems: approvals }),
+		[allCalls, approvals, tabId, workflowItems]
+	);
+
+	const executePlan = useCallback(
+		async (plan: ManualActionPlan, waitForApproval = false) => {
+			const owner = requireRuntime(plan.tabID);
+			for (const batch of plan.responseBatches) {
+				const selectCalls = () => {
+					const view = owner.store.getSnapshot();
+					const response = owner.store.getResponse(batch.target.executionID, batch.target.workItemID);
+					if (!response) {
+						return [];
 					}
+					const calls = projectRuntimeResponseToolActivity(view, response).calls;
+					const available = calls
+						.filter(call => batch.callIDs.includes(call.id) && call.sessionActions?.canExecute)
+						.map(call => call.id);
+					const settled = batch.callIDs.every(id => {
+						const call = response.toolCalls?.find(candidate => candidate.id === id);
+						return (
+							!call ||
+							call.consumedByOperationID ||
+							call.state === SessionToolCallState.Resolved ||
+							call.state === SessionToolCallState.Observed ||
+							call.state === SessionToolCallState.Running ||
+							call.state === SessionToolCallState.ExecutionQueued
+						);
+					});
+					return available.length > 0 || settled || !waitForApproval ? available : undefined;
+				};
+				const ids = selectCalls() ?? (await waitForRuntimeValue(owner.store, selectCalls, 'approved Tool actions'));
+				if (ids.length > 0) {
+					await controlRuntimeResponse(
+						owner.store,
+						batch.target,
+						WorkflowResponseControlKind.ExecuteCalls,
+						{ callIDs: ids, continue: true },
+						'Execute Tool calls and continue'
+					);
+				}
+			}
+
+			for (const batch of plan.workflowBatches) {
+				const selectItems = () => {
+					const execution = owner.store.getExecution(batch.executionID);
+					if (!execution) {
+						return [];
+					}
+					const ids = batch.workItemIDs.filter(id =>
+						execution.actions.some(
+							action =>
+								action.kind === WorkflowActionKind.ExecuteWorkItem && action.workItemID === id && action.available
+						)
+					);
+					const settled = batch.workItemIDs.every(id => {
+						const item = execution.workItems.find(candidate => candidate.id === id);
+						return (
+							!item ||
+							[
+								WorkflowWorkItemState.Completed,
+								WorkflowWorkItemState.Cancelled,
+								WorkflowWorkItemState.Dispatched,
+								WorkflowWorkItemState.Binding,
+							].includes(item.state)
+						);
+					});
+					return ids.length > 0 || settled || !waitForApproval ? ids : undefined;
+				};
+				const ids = selectItems() ?? (await waitForRuntimeValue(owner.store, selectItems, 'approved Workflow actions'));
+				if (ids.length > 0) {
+					await commandForExecution(
+						plan.tabID,
+						batch.executionID,
+						`execute:${ids.toSorted().join(',')}`,
+						command => workflowSessionAppAPI.executeWorkItems({ ...command, workItemIDs: ids }),
+						'Execute Workflow steps'
+					);
+				}
+			}
+		},
+		[commandForExecution, requireRuntime]
+	);
+	const resolveReviewCommand = useCallback(
+		async (action: WorkflowSessionReviewAction) => {
+			const tab = tabsRef.current.find(candidate => candidate.sessionID === action.item.sessionID);
+			if (!tab) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+			const owner = requireRuntime(tab.tabId);
+			if (action.owner === WorkflowSessionReviewOwner.Response) {
+				await controlRuntimeResponse(
+					owner.store,
+					action.item.target,
+					WorkflowResponseControlKind.ResolveWait,
+					{ waitID: action.item.waitID, resolution: action.resolution, waitInput: action.input },
+					'Resolve response request'
+				);
+			} else {
+				await commandForExecution(
+					tab.tabId,
+					action.item.executionID,
+					`wait:${action.item.waitID}:${action.resolution}:${JSON.stringify(action.input)}`,
+					command =>
+						workflowSessionAppAPI.resolveWorkflowWait({
+							...command,
+							waitID: action.item.waitID,
+							resolution: action.resolution,
+							response: action.input,
+						}),
+					'Resolve Workflow request'
+				);
+			}
+		},
+		[commandForExecution, requireRuntime, tabsRef]
+	);
+	const removeApprovalPlan = useCallback(
+		(key: string) => {
+			setApprovalPlans(previous => {
+				const next = new Map(previous);
+				next.delete(key);
+				return next;
+			});
+		},
+		[setApprovalPlans]
+	);
+
+	const resolveReview = useCallback(
+		async (action: WorkflowSessionReviewAction) => {
+			await resolveReviewCommand(action);
+			const plan = approvalPlans.get(action.item.key);
+			if (!plan) {
+				return;
+			}
+			if (!approvalResolutionWasAccepted(action)) {
+				removeApprovalPlan(action.item.key);
+				return;
+			}
+			setReviewTarget(undefined);
+			try {
+				await executePlan(plan, true);
+			} finally {
+				removeApprovalPlan(action.item.key);
+			}
+		},
+		[approvalPlans, executePlan, removeApprovalPlan, resolveReviewCommand, setReviewTarget]
+	);
+	const approvalForPlan = useCallback(
+		(item: WorkflowSessionReviewItem, plan: ManualActionPlan) => {
+			setApprovalPlans(previous => new Map([...previous, [item.key, plan]]));
+			setReviewTarget({ tabId: plan.tabID, key: item.key });
+			setVisible(plan.tabID, true);
+		},
+		[setVisible, setApprovalPlans, setReviewTarget]
+	);
+	const requestToolRun = useCallback(
+		(call: UIToolCall) => {
+			if (!call.responseTarget) {
+				return;
+			}
+			const plan: ManualActionPlan = {
+				tabID: tabId,
+				responseBatches: [{ target: call.responseTarget, callIDs: [call.id] }],
+				workflowBatches: [],
+				approvalItems: [],
+				actionCount: 1,
+			};
+			const approval = approvals.toolByCallID.get(call.id);
+			if (approval) {
+				approvalForPlan(approval, { ...plan, approvalItems: [approval] });
+			} else {
+				run(() => executePlan(plan));
+			}
+		},
+		[approvalForPlan, approvals.toolByCallID, executePlan, run, tabId]
+	);
+	const requestWorkflowRun = useCallback(
+		(item: WorkflowManualWorkItem) => {
+			const plan: ManualActionPlan = {
+				tabID: tabId,
+				responseBatches: [],
+				workflowBatches: [{ executionID: item.executionID, workItemIDs: [item.workItemID] }],
+				approvalItems: [],
+				actionCount: 1,
+			};
+			const approval = approvals.workflowByWorkItemKey.get(workflowManualWorkItemKey(item));
+			if (approval) {
+				approvalForPlan(approval, { ...plan, approvalItems: [approval] });
+			} else {
+				run(() => executePlan(plan));
+			}
+		},
+		[approvalForPlan, approvals.workflowByWorkItemKey, executePlan, run, tabId]
+	);
+	const retryWorkflowItem = useCallback(
+		(item: WorkflowManualWorkItem) =>
+			commandForExecution(
+				tabId,
+				item.executionID,
+				`retry:${item.workItemID}`,
+				command => workflowSessionAppAPI.retryWorkItem({ ...command, workItemID: item.workItemID }),
+				'Retry Workflow step'
+			),
+		[commandForExecution, tabId]
+	);
+	const toolControl = useCallback(
+		(call: UIToolCall, kind: WorkflowResponseControlKind) => {
+			const owner = requireRuntime(tabId);
+			if (!call.responseTarget) {
+				throw new Error('The Tool call has no response target.');
+			}
+			return controlRuntimeResponse(
+				owner.store,
+				call.responseTarget,
+				kind,
+				{
+					callID: call.id,
+					...(kind === WorkflowResponseControlKind.CompleteCallAsError
+						? { error: call.errorMessage?.trim() || 'The Tool call failed without a usable result.' }
+						: {}),
+				},
+				'Update Tool call'
+			);
+		},
+		[requireRuntime, tabId]
+	);
+	const toggleResponsePause = useCallback(
+		async (target?: WorkflowResponseTarget) => {
+			const owner = requireRuntime(tabId);
+			const response = selectedRuntimeResponse(owner.store.getSnapshot(), target);
+			if (!response) {
+				throw new Error('The response is unavailable.');
+			}
+			await controlRuntimeResponse(
+				owner.store,
+				runtimeResponseTarget(owner.sessionID, response),
+				response.state === SessionTurnState.Paused
+					? WorkflowResponseControlKind.Resume
+					: WorkflowResponseControlKind.Pause,
+				{},
+				'Change response pause state'
+			);
+		},
+		[requireRuntime, tabId]
+	);
+	const toggleExecutionPause = useCallback(
+		async (executionID?: string) => {
+			const owner = requireRuntime(tabId);
+			const execution = owner.store.getExecution(executionID ?? owner.store.getSnapshot().foregroundExecutionID ?? '');
+			if (!execution) {
+				throw new Error('The execution is unavailable.');
+			}
+			return commandForExecution(
+				tabId,
+				execution.executionID,
+				execution.state === WorkflowExecutionState.Paused ? 'resume' : 'pause',
+				command =>
+					execution.state === WorkflowExecutionState.Paused
+						? workflowSessionAppAPI.resumeExecution(command)
+						: workflowSessionAppAPI.pauseExecution(command),
+				'Change Workflow pause state'
+			);
+		},
+		[commandForExecution, requireRuntime, tabId]
+	);
+	const requestStopForTab = useCallback(
+		(id: string, target?: WorkflowResponseTarget) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === id);
+			const view = tab?.runtimeStore?.getSnapshot();
+			if (!view) {
+				return;
+			}
+			if (!target) {
+				const execution = view.executions.find(candidate => candidate.executionID === view.foregroundExecutionID);
+				if (execution && runtimeExecutionIsActive(execution)) {
+					setCancelExecution({ tabId: id, executionID: execution.executionID });
+					return;
+				}
+			}
+			const response = selectedRuntimeResponse(view, target);
+			if (response && runtimeResponseIsActive(response)) {
+				setCancelResponse({ tabId: id, target: runtimeResponseTarget(view.sessionID, response) });
+			}
+		},
+		[tabsRef, setCancelExecution, setCancelResponse]
+	);
+	const openContinuation = useCallback(
+		(target: WorkflowResponseTarget) => {
+			const owner = requireRuntime(tabId);
+			const response = owner.store.getResponse(target.executionID, target.workItemID);
+			if (target.sessionID !== owner.sessionID || !response) {
+				throw new Error('The participant response is unavailable.');
+			}
+			setContinuationTarget(target);
+			setVisible(tabId, true);
+			void inputs
+				.restoreSessionConfiguration(tabId, runtimeResponseConfiguration(owner.store.getSnapshot(), response))
+				.then(() => {
+					focus(tabId);
 				})
 				.catch((error: unknown) => {
-					console.error('Failed to prepare the message edit draft:', error);
+					chatReportError('runtime.continuation.restore.failed', error);
 				});
 		},
-		[beginEditMessageForTab, focusComposerForTab]
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+		[focus, inputs.restoreSessionConfiguration, requireRuntime, setVisible, tabId]
 	);
-
-	const openComposerForNewRequest = useCallback(
-		(tabId: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			if (tab?.editingMessageId) {
-				cancelEditingForTab(tabId);
-				revealComposerAndInvoke(tabId, input => {
-					input.startNewRequestDraft();
-					input.focus();
-				});
-				return;
+	const setAutomation = useCallback(
+		async (enabled: boolean) => {
+			const owner = requireRuntime(tabId);
+			const response = selectedRuntimeResponse(owner.store.getSnapshot(), continuationTarget);
+			if (!response) {
+				throw new Error('The response is unavailable.');
 			}
-
-			focusComposerForTab(tabId);
-		},
-		[cancelEditingForTab, focusComposerForTab, revealComposerAndInvoke, tabsRef]
-	);
-
-	const openExecutionResultInMessage = useCallback(
-		async (executionID: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
-			}
-
-			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: tab.sessionID });
-			const current = tabsRef.current.find(
-				candidate => candidate.tabId === tab.tabId && candidate.sessionID === tab.sessionID
-			);
-			const presentation = current?.runtimeStore?.getExecution(executionID);
-			const result = presentation?.result;
-
-			if (!presentation || !result?.present || result.value === undefined) {
-				throw new Error('The selected execution has no reusable result.');
-			}
-
-			const messageWorkflow =
-				entry.presentation.messageWorkflow.availability === WorkflowOptionAvailability.Available
-					? {
-							workflow: entry.presentation.messageWorkflow.workflow,
-						}
-					: undefined;
-			const loaded = loadExternalMessageForTab(tab.tabId, {
-				text: formatWorkflowCanonicalValue(result.value),
-				workflowResultSource: {
-					executionID,
-					expectedExecutionRevision: presentation.revision,
+			await controlRuntimeResponse(
+				owner.store,
+				runtimeResponseTarget(owner.sessionID, response),
+				WorkflowResponseControlKind.SetAutomationHold,
+				{
+					tools: true,
+					continuationHold: true,
+					enabled,
+					...(enabled ? { holdScope: SessionAutomationHoldScope.OneBatch } : {}),
 				},
-				...(messageWorkflow ? { workflowSelection: messageWorkflow } : {}),
-			});
+				enabled ? 'Hold automatic follow-up' : 'Resume automatic follow-up'
+			);
+		},
+		[continuationTarget, requireRuntime, tabId]
+	);
+	const discardAppContext = useCallback(async () => {
+		const owner = requireRuntime(tabId);
+		const response = selectedRuntimeResponse(owner.store.getSnapshot(), continuationTarget);
+		if (!response) {
+			throw new Error('The staged context is unavailable.');
+		}
+		await controlRuntimeResponse(
+			owner.store,
+			runtimeResponseTarget(owner.sessionID, response),
+			WorkflowResponseControlKind.UpdateContinuation,
+			{
+				expectedInputRevision: response.continuation.revision,
+				continuation: { ...response.continuation, appContext: [] },
+			},
+			'Discard staged App context'
+		);
+	}, [continuationTarget, requireRuntime, tabId]);
 
-			if (!loaded) {
+	const persistDestinations = useCallback(
+		async (id: string, selection: WorkflowSelectionRequest, overrides: WorkflowDestinationOverride[]) => {
+			try {
+				const owner = requireRuntime(id);
+				countChatDebugEvent('runtimeDestinationCommands');
+				await runRuntimeCommand(
+					owner.sessionID,
+					`destinations:${workflowSelectionKey(selection)}:${JSON.stringify(overrides)}`,
+					commandID => ({
+						meta: {
+							id: commandID,
+							expectedBindingGeneration: owner.store.getCommandState().selection?.generation,
+						},
+						sessionID: owner.sessionID,
+						workflowSelection: selection,
+						overrides,
+					}),
+					command => workflowSessionAppAPI.setWorkflowDestinationPreferences(command),
+					'Save destination preferences'
+				);
+				return true;
+			} catch (error) {
+				setActionError({
+					tabId: id,
+					message: error instanceof Error ? error.message : 'Destination preferences could not be saved.',
+				});
+				return false;
+			}
+		},
+		[requireRuntime, setActionError]
+	);
+
+	const registerTrigger = useCallback(
+		async (triggerName: string, replaceTriggerIDs?: string[]) => {
+			const owner = requireRuntime(tabId);
+			const view = owner.store.getSnapshot();
+			await runRuntimeCommand(
+				owner.sessionID,
+				`trigger-register:${triggerName}:${replaceTriggerIDs?.join(',') ?? ''}`,
+				id => ({
+					meta: { id, expectedBindingGeneration: view.selection?.generation },
+					sessionID: owner.sessionID,
+					workflowSelection: view.selection,
+					bindings: view.selection?.bindings,
+					configuration: view.composerConfiguration,
+					triggerNames: [triggerName],
+					replaceTriggerIDs,
+				}),
+				command => workflowSessionAppAPI.registerWorkflowTriggers(command),
+				'Register Workflow trigger'
+			);
+		},
+		[requireRuntime, tabId]
+	);
+	const setTriggerState = useCallback(
+		async (triggerID: string, state: WorkflowTriggerRegistrationState) => {
+			const owner = requireRuntime(tabId);
+			await runRuntimeCommand(
+				owner.sessionID,
+				`trigger-state:${triggerID}:${state}`,
+				id => ({ meta: { id }, sessionID: owner.sessionID, triggerID, state }),
+				command => workflowSessionAppAPI.setTriggerRegistrationState(command),
+				'Update Workflow trigger'
+			);
+		},
+		[requireRuntime, tabId]
+	);
+	const removeTrigger = useCallback(
+		async (triggerID: string) => {
+			const owner = requireRuntime(tabId);
+			await runRuntimeCommand(
+				owner.sessionID,
+				`trigger-remove:${triggerID}`,
+				id => ({ meta: { id }, sessionID: owner.sessionID, triggerID }),
+				command => workflowSessionAppAPI.removeTriggerRegistration(command),
+				'Remove Workflow trigger'
+			);
+		},
+		[requireRuntime, tabId]
+	);
+
+	const useResult = useCallback(
+		async (executionID: string) => {
+			const owner = requireRuntime(tabId);
+			const execution = owner.store.getExecution(executionID);
+			if (!execution?.result?.present || execution.result.value === undefined) {
+				throw new Error('The execution has no reusable result.');
+			}
+			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: owner.sessionID });
+			const messageWorkflow = entry.presentation.messageWorkflow;
+			if (
+				!inputs.loadExternalMessageForTab(tabId, {
+					text: formatWorkflowCanonicalValue(execution.result.value),
+					workflowResultSource: { executionID, expectedExecutionRevision: execution.revision },
+					...(messageWorkflow.availability === WorkflowOptionAvailability.Available
+						? { workflowSelection: { workflow: messageWorkflow.workflow } }
+						: {}),
+				})
+			) {
 				throw new Error('The result draft could not be opened.');
 			}
-
-			focusComposerForTab(tab.tabId);
+			focus(tabId);
 		},
-		[activeTabId, focusComposerForTab, loadExternalMessageForTab, tabsRef]
+		[focus, inputs, requireRuntime, tabId]
 	);
-
-	const retainWorkflowSessionOperation = useCallback(
-		(
-			kind: Parameters<typeof cacheRetainedWorkflowSessionOperation>[0]['kind'],
-			sessionID: string,
-			subjectKey: string,
-			commandID: string,
-			operation: () => Promise<WorkflowSessionCommandReceipt>
-		) =>
-			findWorkflowSessionCommandRetry({ kind, sessionID, subjectKey }) ??
-			cacheRetainedWorkflowSessionOperation({
-				kind,
-				sessionID,
-				subjectKey,
-				commandID,
-				operation,
-			}),
-		[]
-	);
-
-	const executeCommandRetry = useCallback(async (entry: WorkflowSessionCommandRetry, label: string) => {
-		const receipt = await executeWorkflowSessionCommandRetry(workflowSessionAppAPI, entry);
-
-		try {
-			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
-			removeWorkflowSessionCommandRetry(entry.commandID);
-			return accepted;
-		} catch (error) {
-			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
-				removeWorkflowSessionCommandRetry(entry.commandID);
-			}
-			throw error;
-		}
-	}, []);
-
-	const executeTurnToolCallsForTab = useCallback(
-		async (
-			tabID: string,
-			turnID: string,
-			requestedCallIDs: string[],
-			continueTurn: boolean,
-			waitForApprovalTransition = false
-		) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
-			}
-
-			const requested = new Set(requestedCallIDs);
-			let executable:
-				| {
-						snapshot: Awaited<ReturnType<typeof workflowSessionAppAPI.getTurnSnapshot>>;
-						callIDs: string[];
-				  }
-				| undefined;
-
-			const attempts = waitForApprovalTransition ? MANUAL_ACTION_READY_RETRY_COUNT : 1;
-			for (let attempt = 0; attempt < attempts; attempt += 1) {
-				const snapshot = await workflowSessionAppAPI.getTurnSnapshot(turnID);
-				if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== turnID) {
-					throw new Error('The Tool calls do not belong to the owning conversation.');
-				}
-
-				const callIDs = (snapshot.base.turn.toolCalls ?? [])
-					.filter(call => requested.has(call.id) && sessionToolCallActions(call, snapshot.actions).canExecute)
-					.map(call => call.id);
-
-				if (callIDs.length > 0) {
-					executable = { snapshot, callIDs };
-					break;
-				}
-
-				if (attempt + 1 < attempts) {
-					await waitForManualActionReadiness();
-				}
-			}
-
-			if (!executable) {
-				return;
-			}
-
-			const { snapshot, callIDs: executableCallIDs } = executable;
-			const command = {
-				meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
-				sessionID: tab.sessionID,
-				turnID,
-				callIDs: executableCallIDs,
-				continue: continueTurn,
-			};
-			const retained = retainWorkflowSessionOperation(
-				WorkflowSessionCommandRetryKind.ExecuteToolCalls,
-				tab.sessionID,
-				`turn:${turnID}:calls:${executableCallIDs.toSorted().join(',')}:continue:${continueTurn}`,
-				command.meta.id,
-				() => workflowSessionAppAPI.executeCalls(command)
-			);
-
-			await executeCommandRetry(retained, continueTurn ? 'Execute Tool calls and continue' : 'Execute Tool calls');
-			await workflowSessionAppAPI.refreshSession(tab.sessionID);
-		},
-		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
-	);
-
-	const executeWorkflowWorkItemsForTab = useCallback(
-		async (tabID: string, executionID: string, requestedWorkItemIDs: string[], waitForApprovalTransition = false) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
-			}
-
-			const requested = new Set(requestedWorkItemIDs);
-			let executable:
-				| {
-						snapshot: Awaited<ReturnType<typeof workflowSessionAppAPI.getSessionSnapshot>>;
-						execution: WorkflowExecution;
-						workItemIDs: string[];
-				  }
-				| undefined;
-
-			const attempts = waitForApprovalTransition ? MANUAL_ACTION_READY_RETRY_COUNT : 1;
-			for (let attempt = 0; attempt < attempts; attempt += 1) {
-				const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-				const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
-				const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
-
-				if (!execution || !presentation) {
-					throw new Error('The Workflow execution is unavailable.');
-				}
-
-				const workItemIDs = requestedWorkItemIDs.filter(workItemID =>
-					presentation.actions.some(
-						action =>
-							action.kind === WorkflowActionKind.ExecuteWorkItem &&
-							action.workItemID === workItemID &&
-							action.available &&
-							requested.has(workItemID)
-					)
-				);
-
-				if (workItemIDs.length > 0) {
-					executable = { snapshot, execution, workItemIDs };
-					break;
-				}
-
-				if (attempt + 1 < attempts) {
-					await waitForManualActionReadiness();
-				}
-			}
-
-			if (!executable) {
-				return;
-			}
-
-			const { snapshot, execution, workItemIDs: executableWorkItemIDs } = executable;
-			const command = {
-				meta: workflowExecutionCommandMeta(snapshot, execution),
-				sessionID: tab.sessionID,
-				executionID: execution.id,
-				workItemIDs: executableWorkItemIDs,
-			};
-			const retained = retainWorkflowSessionOperation(
-				WorkflowSessionCommandRetryKind.ExecuteWorkItems,
-				tab.sessionID,
-				`execution:${execution.id}:work-items:${executableWorkItemIDs.toSorted().join(',')}:execute`,
-				command.meta.id,
-				() => workflowSessionAppAPI.executeWorkItems(command)
-			);
-
-			await executeCommandRetry(retained, 'Execute Workflow steps');
-			await workflowSessionAppAPI.refreshSession(tab.sessionID);
-		},
-		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
-	);
-
-	const publishExecutionResult = useCallback(
+	const publishResult = useCallback(
 		async (executionID: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
+			const owner = requireRuntime(tabId);
+			const execution = owner.store.getExecution(executionID);
+			const state = owner.store.getCommandState();
+			if (!execution?.result?.present) {
+				throw new Error('The execution has no publishable result.');
 			}
 
-			const subjectKey = `execution:${executionID}`;
-			const retry = findWorkflowSessionCommandRetry({
-				kind: WorkflowSessionCommandRetryKind.PublishExecutionResult,
-				sessionID: tab.sessionID,
-				subjectKey,
-			});
-			if (retry) {
-				await executeCommandRetry(retry, 'Publish execution result');
-				return;
-			}
-
-			const store = tab.runtimeStore;
-			const presentation = store?.getExecution(executionID);
-
-			if (!store || !presentation?.result?.present) {
-				throw new Error('The selected execution has no publishable result.');
-			}
-
-			const state = store.getCommandState();
-			let baseRevision = state.sessionRevision;
-			let workflowRevision = state.workflowRevision;
-			let executionRevision = presentation.revision;
-			let boundary: { revision: number; epoch: number; messageID?: string } | undefined =
+			let boundary =
 				state.conversationRevision === undefined || state.conversationEpoch === undefined
 					? undefined
 					: {
 							revision: state.conversationRevision,
 							epoch: state.conversationEpoch,
-							...(state.lastMessageID ? { messageID: state.lastMessageID } : {}),
+							messageID: state.lastMessageID,
 						};
 
 			if (!boundary) {
-				// Workaround: the public Session snapshot does not include the
-				// ConversationBoundary. This is one explicit read for Publish,
-				// never a read for events or command receipts. Remove it when
-				// the snapshot exposes the current boundary.
-				const session = await workflowSessionAppAPI.readWorkflowSession(tab.sessionID);
-				if (session.base.id !== tab.sessionID) {
-					throw new Error('The publication boundary belongs to another conversation.');
-				}
-				const conversation = session.base.conversation;
-				const currentMessage = conversation.messages.at(-1);
+				// Remaining migration: the supplied public hydration contract
+				// omits the conversation boundary. This fallback is explicit
+				// Publish-only and is never used for normal events or receipts.
+				countChatDebugEvent('runtimePublicationBoundaryFallbackReads');
+				const session = await workflowSessionAppAPI.readWorkflowSession(owner.sessionID);
 				boundary = {
-					revision: conversation.revision,
-					epoch: conversation.epoch,
-					...(currentMessage ? { messageID: currentMessage.id } : {}),
+					revision: session.base.conversation.revision,
+					epoch: session.base.conversation.epoch,
+					messageID: session.base.conversation.messages.at(-1)?.id,
 				};
-				baseRevision = session.base.revision;
-				workflowRevision = session.workflowRevision;
-				executionRevision =
-					session.executions?.find(candidate => candidate.id === executionID)?.revision ?? executionRevision;
 			}
-			const command = {
-				meta: workflowSessionCommandMeta({
-					expectedBaseRevision: baseRevision,
-					expectedWorkflowRevision: workflowRevision,
-					expectedExecutionRevision: executionRevision,
+
+			const capturedBoundary = boundary;
+			await runRuntimeCommand(
+				owner.sessionID,
+				`publish:${executionID}:${JSON.stringify(capturedBoundary)}`,
+				id => ({
+					meta: { id },
+					sessionID: owner.sessionID,
+					executionID,
+					boundary: capturedBoundary,
 				}),
-				sessionID: tab.sessionID,
-				executionID,
-				boundary,
-			};
-			const retryCommand = cacheWorkflowSessionCommandRetry({
-				kind: WorkflowSessionCommandRetryKind.PublishExecutionResult,
-				sessionID: tab.sessionID,
-				subjectKey,
-				command,
-			});
-			await executeCommandRetry(retryCommand, 'Publish execution result');
-		},
-		[activeTabId, executeCommandRetry, tabsRef]
-	);
-
-	const turnCommand = useCallback(
-		async (
-			action: (sessionID: string, sessionRevision: number, turnID: string, turnRevision: number) => Promise<void>
-		) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			const snapshot = tab?.sessionSnapshot;
-			const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
-
-			if (!snapshot || !turn || !tab?.sessionID) {
-				throw new Error('The active Turn snapshot is unavailable.');
-			}
-
-			await action(tab.sessionID, snapshot.session.revision, turn.id, turn.revision);
-		},
-		[activeTabId, tabsRef]
-	);
-
-	const turnCommandForToolCall = useCallback(
-		async (
-			call: UIToolCall,
-			action: (
-				sessionID: string,
-				sessionRevision: number,
-				turnID: string,
-				turnRevision: number,
-				callID: string
-			) => Promise<void>
-		) => {
-			const owner = call.sessionOwner;
-			if (!owner) {
-				throw new Error('This historical Tool call has no active command target.');
-			}
-
-			const snapshot = await workflowSessionAppAPI.getTurnSnapshot(owner.turnID);
-			if (snapshot.base.sessionID !== owner.sessionID) {
-				throw new Error('The Tool call does not belong to the owning conversation.');
-			}
-
-			const turn = snapshot.base.turn;
-			await action(owner.sessionID, snapshot.base.sessionRevision, turn.id, turn.revision, call.id);
-		},
-		[]
-	);
-
-	const retrySessionToolCall = useCallback(
-		(call: UIToolCall) =>
-			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				const command = {
-					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-					sessionID,
-					turnID,
-					callID,
-				};
-				const retained = retainWorkflowSessionOperation(
-					WorkflowSessionCommandRetryKind.RetryToolCall,
-					sessionID,
-					`turn:${turnID}:tool:${callID}:retry`,
-					command.meta.id,
-					() => workflowSessionAppAPI.retryCall(command)
-				);
-				await executeCommandRetry(retained, 'Retry Tool call');
-				await workflowSessionAppAPI.refreshSession(sessionID);
-			}),
-		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
-	);
-
-	const skipSessionToolCall = useCallback(
-		(call: UIToolCall) =>
-			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				const command = {
-					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-					sessionID,
-					turnID,
-					callID,
-				};
-				const retained = retainWorkflowSessionOperation(
-					WorkflowSessionCommandRetryKind.ResolveToolCall,
-					sessionID,
-					`turn:${turnID}:tool:${callID}:skip`,
-					command.meta.id,
-					() => workflowSessionAppAPI.skipCall(command)
-				);
-				await executeCommandRetry(retained, 'Resolve Tool call');
-				await workflowSessionAppAPI.refreshSession(sessionID);
-			}),
-		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
-	);
-
-	const completeSessionToolCallAsError = useCallback(
-		(call: UIToolCall) =>
-			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				const command = {
-					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-					sessionID,
-					turnID,
-					callID,
-					error: call.errorMessage?.trim() || 'The Tool call failed without a usable result.',
-				};
-				const retained = retainWorkflowSessionOperation(
-					WorkflowSessionCommandRetryKind.ResolveToolCall,
-					sessionID,
-					`turn:${turnID}:tool:${callID}:error`,
-					command.meta.id,
-					() => workflowSessionAppAPI.completeCallAsError(command)
-				);
-				await executeCommandRetry(retained, 'Use Tool failure as error');
-				await workflowSessionAppAPI.refreshSession(sessionID);
-			}),
-		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
-	);
-
-	const stagedAppContextUpdateCount =
-		!activeEditingMessageId && activeTurnComposerState.hasStagedContinuation
-			? (activeTurn?.continuation.appContext?.length ?? 0)
-			: 0;
-
-	const clearStagedAppContext = useCallback(() => {
-		const continuation = activeTurn?.continuation;
-		if (!continuation) {
-			return Promise.reject(new Error('The staged App context is unavailable.'));
-		}
-
-		return turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
-			const command = {
-				meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-				sessionID,
-				turnID,
-				expectedInputRevision: continuation.revision,
-				input: {
-					...continuation,
-					appContext: [],
-				},
-			};
-			const retained = retainWorkflowSessionOperation(
-				WorkflowSessionCommandRetryKind.UpdateContinuationInput,
-				sessionID,
-				`turn:${turnID}:continuation:discard-app-context`,
-				command.meta.id,
-				() => workflowSessionAppAPI.updateContinuationInput(command)
-			);
-			await executeCommandRetry(retained, 'Discard staged App context');
-		});
-	}, [activeTurn?.continuation, executeCommandRetry, retainWorkflowSessionOperation, turnCommand]);
-
-	const toggleAutomationHold = useCallback(
-		() =>
-			turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
-				const enabled = !automationHoldEnabled;
-
-				const command = {
-					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-					sessionID,
-					turnID,
-					tools: true,
-					continuation: true,
-					enabled,
-					...(enabled
-						? {
-								scope: SessionAutomationHoldScope.OneBatch,
-							}
-						: {}),
-				};
-				const retained = retainWorkflowSessionOperation(
-					WorkflowSessionCommandRetryKind.SetAutomationHold,
-					sessionID,
-					`turn:${turnID}:automation`,
-					command.meta.id,
-					() => workflowSessionAppAPI.setAutomationHold(command)
-				);
-				await executeCommandRetry(retained, enabled ? 'Hold automatic Tools' : 'Resume automatic Tools');
-			}),
-		[automationHoldEnabled, executeCommandRetry, retainWorkflowSessionOperation, turnCommand]
-	);
-
-	const runSessionAction = useCallback(
-		(action: () => Promise<void>) => {
-			const tabId = activeTabId;
-			setSessionActionErrorState(null);
-			void Promise.resolve()
-				.then(action)
-				.catch((error: unknown) => {
-					setSessionActionErrorState({
-						tabId,
-						message: sessionActionErrorMessage(error),
-					});
-				});
-		},
-		[activeTabId, setSessionActionErrorState]
-	);
-
-	const persistWorkflowDestinationPreferencesForTab = useCallback(
-		async (
-			tabId: string,
-			selection: WorkflowSelectionRequest,
-			overrides: WorkflowDestinationOverride[]
-		): Promise<boolean> => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			if (!tab?.sessionID) {
-				return false;
-			}
-
-			try {
-				const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-				const subjectKey = `destinations:${workflowSelectionKey(selection)}`;
-				const retained =
-					findWorkflowSessionCommandRetry({
-						kind: WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences,
-						sessionID: tab.sessionID,
-						subjectKey,
-					}) ??
-					cacheWorkflowSessionCommandRetry({
-						kind: WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences,
-						sessionID: tab.sessionID,
-						subjectKey,
-						command: {
-							meta: workflowSessionCommandMeta({
-								expectedBaseRevision: snapshot.base.session.revision,
-								expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-								expectedBindingGeneration: snapshot.selection?.generation,
-							}),
-							sessionID: tab.sessionID,
-							workflowSelection: selection,
-							overrides,
-						},
-					});
-
-				await executeCommandRetry(retained, 'Save execution destinations');
-				await workflowSessionAppAPI.refreshSession(tab.sessionID);
-				return true;
-			} catch (error) {
-				setSessionActionErrorState({
-					tabId,
-					message: sessionActionErrorMessage(error),
-				});
-				return false;
-			}
-		},
-		[executeCommandRetry, setSessionActionErrorState, tabsRef]
-	);
-
-	const cancelTurnForTab = useCallback(
-		async (tabId: string, expectedTurnID?: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			const snapshot = tab?.sessionSnapshot;
-			const selected = snapshot
-				? expectedTurnID === undefined
-					? selectedSessionTurn(snapshot, tab?.activeTurnID)
-					: snapshot.turns.find(candidate => candidate.id === expectedTurnID)
-				: undefined;
-
-			if (
-				!tab?.sessionID ||
-				!snapshot ||
-				!selected ||
-				(expectedTurnID !== undefined && selected.id !== expectedTurnID)
-			) {
-				return;
-			}
-
-			const turnSnapshot = await workflowSessionAppAPI.getTurnSnapshot(selected.id);
-			if (turnSnapshot.base.sessionID !== tab.sessionID || turnSnapshot.base.turn.id !== selected.id) {
-				return;
-			}
-
-			const turn = turnSnapshot.base.turn;
-			const command = {
-				meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
-				sessionID: tab.sessionID,
-				turnID: turn.id,
-			};
-			const retained = retainWorkflowSessionOperation(
-				WorkflowSessionCommandRetryKind.CancelTurn,
-				tab.sessionID,
-				`turn:${turn.id}:cancel`,
-				command.meta.id,
-				() => workflowSessionAppAPI.cancelTurn(command)
-			);
-			await executeCommandRetry(retained, 'Cancel response');
-		},
-		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
-	);
-
-	const cancelExecutionForTab = useCallback(
-		async (tabId: string, expectedExecutionID?: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			const snapshot = tab?.workflowSessionSnapshot;
-			const executionID = expectedExecutionID ?? snapshot?.foregroundExecutionID;
-			const execution = snapshot?.workflow.executions.find(candidate => candidate.id === executionID);
-
-			if (
-				!tab?.sessionID ||
-				!snapshot ||
-				!execution ||
-				!workflowExecutionIsActive(execution) ||
-				(expectedExecutionID !== undefined && execution.id !== expectedExecutionID)
-			) {
-				return;
-			}
-
-			const command = {
-				meta: workflowExecutionCommandMeta(snapshot, execution),
-				sessionID: tab.sessionID,
-				executionID: execution.id,
-			};
-			const retained = retainWorkflowSessionOperation(
-				WorkflowSessionCommandRetryKind.CancelExecution,
-				tab.sessionID,
-				`execution:${execution.id}:cancel`,
-				command.meta.id,
-				() => workflowSessionAppAPI.cancelExecution(command)
-			);
-			await executeCommandRetry(retained, 'Cancel execution');
-		},
-		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
-	);
-
-	const toggleExecutionPause = useCallback(
-		async (executionID?: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			const snapshot = tab?.workflowSessionSnapshot;
-			const targetID = executionID ?? snapshot?.foregroundExecutionID;
-			const execution = targetID
-				? snapshot?.workflow.executions.find(candidate => candidate.id === targetID)
-				: undefined;
-
-			if (!tab?.sessionID || !snapshot || !execution || !workflowExecutionIsActive(execution)) {
-				throw new Error('The active execution is unavailable.');
-			}
-
-			const command = {
-				meta: workflowExecutionCommandMeta(snapshot, execution),
-				sessionID: tab.sessionID,
-				executionID: execution.id,
-			};
-
-			const kind = execution.controls.paused
-				? WorkflowSessionCommandRetryKind.ResumeExecution
-				: WorkflowSessionCommandRetryKind.PauseExecution;
-			const retained = retainWorkflowSessionOperation(
-				kind,
-				tab.sessionID,
-				`execution:${execution.id}:pause`,
-				command.meta.id,
-				() =>
-					execution.controls.paused
-						? workflowSessionAppAPI.resumeExecution(command)
-						: workflowSessionAppAPI.pauseExecution(command)
-			);
-			await executeCommandRetry(
-				retained,
-				execution.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'
+				command => workflowSessionAppAPI.publishExecutionResult(command),
+				'Publish execution result'
 			);
 		},
-		[activeTabId, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
+		[requireRuntime, tabId]
 	);
-
-	const toggleResponsePause = useCallback(
-		async (targetTurnID?: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			const requestedTurnID = targetTurnID ?? activeTurn?.id;
-			if (!tab?.sessionID || !requestedTurnID) {
-				throw new Error('The current response is unavailable.');
+	const prepareReuse = useCallback(
+		async (executionID: string) => {
+			const owner = requireRuntime(tabId);
+			countChatDebugEvent('runtimeHistoricalReuseReads');
+			const [execution, entry] = await Promise.all([
+				workflowSessionAppAPI.readExecution(owner.sessionID, executionID),
+				workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: owner.sessionID }),
+			]);
+			if (execution.sessionID !== owner.sessionID || !execution.origin) {
+				throw new Error('The captured execution settings are unavailable.');
 			}
-
-			const snapshot = await workflowSessionAppAPI.getTurnSnapshot(requestedTurnID);
-			const turnID = snapshot.base.turn.id;
-			if (snapshot.base.sessionID !== tab.sessionID || turnID !== requestedTurnID) {
-				throw new Error('The response does not belong to this conversation.');
-			}
-			const turn = snapshot.base.turn;
-
-			const command = {
-				meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
-				sessionID: tab.sessionID,
-				turnID: turn.id,
-			};
-			const kind = turn.controls.paused
-				? WorkflowSessionCommandRetryKind.ResumeTurn
-				: WorkflowSessionCommandRetryKind.PauseTurn;
-			const retained = retainWorkflowSessionOperation(
-				kind,
-				tab.sessionID,
-				`turn:${turn.id}:pause`,
-				command.meta.id,
-				() =>
-					turn.controls.paused ? workflowSessionAppAPI.resumeTurn(command) : workflowSessionAppAPI.pauseTurn(command)
-			);
-			await executeCommandRetry(retained, turn.controls.paused ? 'Resume response' : 'Pause response');
-			await workflowSessionAppAPI.refreshSession(tab.sessionID);
-		},
-		[activeTabId, activeTurn?.id, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
-	);
-
-	const requestStopTurnForTab = useCallback(
-		(tabId: string, expectedTurnID?: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			const snapshot = tab?.sessionSnapshot;
-			const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
-
-			const target = expectedTurnID ? snapshot?.turns.find(candidate => candidate.id === expectedTurnID) : turn;
-
-			if (!target || !getSessionTurnComposerState(target).isActive) {
-				return;
-			}
-
-			setTurnCancellationConfirmation({
+			setExecutionDetails(undefined);
+			setHistorical({
 				tabId,
-				turnID: target.id,
+				sessionID: owner.sessionID,
+				execution,
+				entry,
+				sourceMessage: execution.origin.inputMessageID
+					? owner.store.getRawConversationMessage(execution.origin.inputMessageID)
+					: undefined,
 			});
 		},
-		[setTurnCancellationConfirmation, tabsRef]
+		[requireRuntime, tabId, setExecutionDetails, setHistorical]
 	);
-
-	const requestStopResponseForTab = useCallback(
-		(tabId: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			const snapshot = tab?.workflowSessionSnapshot;
-			const execution = snapshot?.foregroundExecutionID
-				? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
-				: undefined;
-
-			if (execution && workflowExecutionIsActive(execution)) {
-				setExecutionCancellationConfirmation({
-					tabId,
-					executionID: execution.id,
-				});
-				return;
-			}
-
-			requestStopTurnForTab(tabId);
-		},
-		[requestStopTurnForTab, setExecutionCancellationConfirmation, tabsRef]
-	);
-
-	const confirmCancelTurn = useCallback(() => {
-		const confirmation = turnCancellationConfirmation;
-		setTurnCancellationConfirmation(null);
-
-		if (!confirmation) {
+	const reuseSettings = useCallback(async () => {
+		if (!historical?.execution.origin) {
 			return;
 		}
-
-		void cancelTurnForTab(confirmation.tabId, confirmation.turnID).catch((error: unknown) => {
-			setSessionActionErrorState({
-				tabId: confirmation.tabId,
-				message: sessionActionErrorMessage(error),
-			});
-		});
-	}, [cancelTurnForTab, setSessionActionErrorState, setTurnCancellationConfirmation, turnCancellationConfirmation]);
-
-	const confirmCancelExecution = useCallback(() => {
-		const confirmation = executionCancellationConfirmation;
-		setExecutionCancellationConfirmation(null);
-
-		if (!confirmation) {
-			return;
+		const owner = requireRuntime(historical.tabId);
+		if (owner.sessionID !== historical.sessionID) {
+			throw new Error('The owning conversation changed.');
 		}
-
-		void cancelExecutionForTab(confirmation.tabId, confirmation.executionID).catch((error: unknown) => {
-			setSessionActionErrorState({
-				tabId: confirmation.tabId,
-				message: sessionActionErrorMessage(error),
-			});
-		});
-	}, [
-		cancelExecutionForTab,
-		executionCancellationConfirmation,
-		setExecutionCancellationConfirmation,
-		setSessionActionErrorState,
-	]);
-
-	const resolveReviewItemCommand = useCallback(
-		async (action: WorkflowSessionReviewAction) => {
-			if (action.owner === WorkflowSessionReviewOwner.Turn) {
-				const { item } = action;
-				const snapshot = await workflowSessionAppAPI.getTurnSnapshot(item.turnID);
-				if (snapshot.base.sessionID !== item.sessionID) {
-					throw new Error('The request does not belong to the owning conversation.');
-				}
-
-				const retained = cacheWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.ResolveTurnWait,
-					sessionID: item.sessionID,
-					subjectKey: `turn:${item.turnID}:wait:${item.waitID}`,
-					command: {
-						meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
-						sessionID: item.sessionID,
-						turnID: item.turnID,
-						waitID: item.waitID,
-						resolution: action.resolution,
-						...(action.input === undefined ? {} : { input: action.input }),
-					},
-				});
-
-				return executeCommandRetry(retained, 'Resolve response request');
-			}
-
-			const { item } = action;
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(item.sessionID);
-			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
-			if (!execution) {
-				throw new Error('The Workflow execution is unavailable.');
-			}
-
-			const retained = cacheWorkflowSessionCommandRetry({
-				kind: WorkflowSessionCommandRetryKind.ResolveWorkflowWait,
-				sessionID: item.sessionID,
-				subjectKey: `execution:${item.executionID}:wait:${item.waitID}`,
-				command: {
-					meta: workflowExecutionCommandMeta(snapshot, execution),
-					sessionID: item.sessionID,
-					executionID: item.executionID,
-					waitID: item.waitID,
-					resolution: action.resolution,
-					...(action.input === undefined ? {} : { response: action.input }),
-				},
-			});
-
-			return executeCommandRetry(retained, 'Resolve Workflow request');
-		},
-		[executeCommandRetry]
-	);
-
-	const executeManualActionPlan = useCallback(
-		async (plan: ManualActionPlan, waitForApprovalTransition = false) => {
-			for (const batch of plan.toolBatches) {
-				await executeTurnToolCallsForTab(plan.tabID, batch.turnID, batch.callIDs, true, waitForApprovalTransition);
-			}
-
-			for (const batch of plan.workflowBatches) {
-				await executeWorkflowWorkItemsForTab(
-					plan.tabID,
-					batch.executionID,
-					batch.workItemIDs,
-					waitForApprovalTransition
-				);
-			}
-		},
-		[executeTurnToolCallsForTab, executeWorkflowWorkItemsForTab]
-	);
-
-	const discardApprovalRunPlans = useCallback(() => {
-		setApprovalRunPlansByReviewKey(previous => (previous.size === 0 ? previous : new Map<string, ManualActionPlan>()));
-	}, []);
-
-	const removeApprovalRunPlan = useCallback((reviewKey: string) => {
-		setApprovalRunPlansByReviewKey(previous => {
-			if (!previous.has(reviewKey)) {
-				return previous;
-			}
-
-			const next = new Map(previous);
-			next.delete(reviewKey);
-			return next;
-		});
-	}, []);
-
-	const resolveReviewItem = useCallback(
-		async (action: WorkflowSessionReviewAction) => {
-			await resolveReviewItemCommand(action);
-
-			const plan = approvalRunPlansByReviewKey.get(action.item.key);
-			if (!plan) {
-				return;
-			}
-
-			if (!approvalResolutionWasAccepted(action)) {
-				removeApprovalRunPlan(action.item.key);
-				return;
-			}
-
-			// The approval command is complete. Close the modal immediately,
-			// retain the plan-backed chips, and wait for the backend action to
-			// become executable without asking the user again.
-			setReviewFocusKey(undefined);
-			setReviewOpen(false);
-			void executeManualActionPlan(plan, true)
-				.catch((error: unknown) => {
-					setSessionActionErrorState({
-						tabId: plan.tabID,
-						message: sessionActionErrorMessage(error),
-					});
-				})
-				.finally(() => {
-					removeApprovalRunPlan(action.item.key);
-				});
-		},
-		[
-			approvalRunPlansByReviewKey,
-			executeManualActionPlan,
-			removeApprovalRunPlan,
-			resolveReviewItemCommand,
-			setSessionActionErrorState,
-			setReviewOpen,
-		]
-	);
-
-	const openApprovalForPlan = useCallback(
-		(item: WorkflowSessionReviewItem, plan: ManualActionPlan) => {
-			setApprovalRunPlansByReviewKey(previous => {
-				if (previous.get(item.key) === plan) {
-					return previous;
-				}
-
-				const next = new Map(previous);
-				next.set(item.key, plan);
-				return next;
-			});
-			setComposerVisibleForTab(plan.tabID, true);
-			setReviewFocusKey(item.key);
-			setReviewOpen(true);
-		},
-		[setComposerVisibleForTab, setReviewFocusKey, setReviewOpen]
-	);
-
-	const requestToolRun = useCallback(
-		(call: UIToolCall) => {
-			if (!call.sessionOwner) {
-				return;
-			}
-
-			const plan: ManualActionPlan = {
-				tabID: activeTabId,
-				toolBatches: [{ turnID: call.sessionOwner.turnID, callIDs: [call.id] }],
-				workflowBatches: [],
-				approvalItems: [],
-				actionCount: 1,
-			};
-			const approval = manualApprovalItems.toolByCallID.get(call.id);
-
-			if (approval) {
-				openApprovalForPlan(approval, {
-					...plan,
-					approvalItems: [approval],
-				});
-				return;
-			}
-
-			runSessionAction(() => executeManualActionPlan(plan));
-		},
-		[activeTabId, executeManualActionPlan, manualApprovalItems.toolByCallID, openApprovalForPlan, runSessionAction]
-	);
-
-	const requestWorkflowWorkItemRun = useCallback(
-		(item: WorkflowManualWorkItem) => {
-			const plan: ManualActionPlan = {
-				tabID: activeTabId,
-				toolBatches: [],
-				workflowBatches: [{ executionID: item.executionID, workItemIDs: [item.workItemID] }],
-				approvalItems: [],
-				actionCount: 1,
-			};
-			const approval = manualApprovalItems.workflowByWorkItemKey.get(workflowManualWorkItemKey(item));
-
-			if (approval) {
-				openApprovalForPlan(approval, {
-					...plan,
-					approvalItems: [approval],
-				});
-				return;
-			}
-
-			runSessionAction(() => executeManualActionPlan(plan));
-		},
-		[
-			activeTabId,
-			executeManualActionPlan,
-			manualApprovalItems.workflowByWorkItemKey,
-			openApprovalForPlan,
-			runSessionAction,
-		]
-	);
-
-	const runFastForward = useCallback(() => {
-		if (!fastForwardPlan || fastForwardInFlightRef.current) {
-			return;
+		const origin = historical.execution.origin;
+		const invocation = origin.invocation ?? owner.store.getExecution(historical.execution.id)?.invocation;
+		if (!invocation) {
+			throw new Error('The captured invocation is unavailable.');
 		}
-
-		if (fastForwardPlan.approvalItems.length > 0) {
-			setBatchApprovalPlan(fastForwardPlan);
-			return;
-		}
-
-		fastForwardInFlightRef.current = true;
-		runSessionAction(async () => {
-			try {
-				await executeManualActionPlan(fastForwardPlan);
-			} finally {
-				fastForwardInFlightRef.current = false;
-			}
+		const selection: WorkflowSelectionRequest = {
+			workflow: {
+				rootID: origin.workflow.rootID,
+				artifactID: origin.workflow.artifactID,
+				expectedRevision: origin.workflow.revision,
+				expectedDigest: origin.workflow.digest,
+			},
+			bindings: origin.bindings,
+		};
+		const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
+			sessionID: owner.sessionID,
+			selection,
 		});
-	}, [executeManualActionPlan, fastForwardPlan, runSessionAction, setBatchApprovalPlan]);
-
-	const closeReview = useCallback(() => {
-		discardApprovalRunPlans();
-		setReviewFocusKey(undefined);
-		setReviewOpen(false);
-	}, [discardApprovalRunPlans, setReviewFocusKey, setReviewOpen]);
-
-	const retryReviewItem = useCallback(
-		async (item: WorkflowSessionReviewItem) => {
-			const retained =
-				item.owner === WorkflowSessionReviewOwner.Turn
-					? findWorkflowSessionCommandRetry({
-							kind: WorkflowSessionCommandRetryKind.ResolveTurnWait,
-							sessionID: item.sessionID,
-							subjectKey: `turn:${item.turnID}:wait:${item.waitID}`,
-						})
-					: findWorkflowSessionCommandRetry({
-							kind: WorkflowSessionCommandRetryKind.ResolveWorkflowWait,
-							sessionID: item.sessionID,
-							subjectKey: `execution:${item.executionID}:wait:${item.waitID}`,
-						});
-
-			if (!retained) {
-				throw new Error('There is no retained response command to retry.');
-			}
-
-			await executeCommandRetry(retained, 'Resolve response request');
-			await workflowSessionAppAPI.refreshSession(item.sessionID);
-		},
-		[executeCommandRetry]
-	);
-
-	const retrySessionDeletion = useCallback(async () => {
-		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-		if (!tab?.sessionID) {
-			throw new Error('The owning conversation is unavailable.');
+		const pointer = entry.input?.primaryTextDestination;
+		const primary = pointer === undefined || pointer === null ? undefined : jsonPointerValue(invocation.input, pointer);
+		const loaded = inputs.loadExternalMessageForTab(historical.tabId, {
+			text: historical.sourceMessage?.text ?? (typeof primary === 'string' ? primary : ''),
+			sessionConfiguration: invocation.configuration,
+			attachmentHandles: historical.sourceMessage?.attachments,
+			workflowSelection: selection,
+			workflowData: invocation.input,
+			workflowDestinationOverrides: invocation.destinationOverrides,
+			workflowLimits: { turn: invocation.turnLimits, execution: invocation.executionLimits },
+		});
+		if (!loaded) {
+			throw new Error('The execution settings could not be opened.');
 		}
+		setHistorical(undefined);
+		focus(historical.tabId);
+	}, [focus, historical, inputs, requireRuntime, setHistorical]);
 
-		const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-		const closing = snapshot.closing;
+	const retryDeletion = useCallback(async () => {
+		const owner = requireRuntime(tabId);
+		const closing = owner.store.getSnapshot().closing;
 		if (!closing?.retryable) {
 			throw new Error('Deletion cannot be retried yet.');
 		}
+		await runRuntimeCommand(
+			owner.sessionID,
+			`delete:${closing.retryCommandID ?? closing.commandID}`,
+			id => ({
+				meta: { id: closing.retryCommandID ?? closing.commandID ?? id },
+				sessionID: owner.sessionID,
+			}),
+			command => workflowSessionAppAPI.deleteSession(command),
+			'Retry deletion'
+		);
+	}, [requireRuntime, tabId]);
 
-		const retryCommandID = closing.retryCommandID ?? closing.commandID;
-		const existing = findWorkflowSessionCommandRetry({
-			kind: WorkflowSessionCommandRetryKind.DeleteSession,
-			sessionID: tab.sessionID,
-		});
-		const retained = (() => {
-			if (existing?.commandID === retryCommandID) {
-				return existing;
+	const attentionKey = [
+		...allCalls
+			.filter(
+				call =>
+					toolApprovalIDs.has(call.id) ||
+					call.sessionActions?.canExecute ||
+					call.sessionActions?.canRetry ||
+					call.sessionActions?.canSkip ||
+					call.sessionActions?.canUseError
+			)
+			.map(call => `tool:${call.id}`),
+		...reviewItems.map(item => item.key),
+		...workflowItems
+			.filter(item => item.canExecute || item.canRetry)
+			.map(i => {
+				return workflowManualWorkItemKey(i);
+			}),
+	]
+		.toSorted()
+		.join('\u0000');
+	const seenAttention = useRef(new Map<string, string>());
+	useEffect(() => {
+		const previous = seenAttention.current.get(tabId);
+		seenAttention.current.set(tabId, attentionKey);
+		if (!hydrating && attentionKey && previous !== attentionKey) {
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
+			setVisible(tabId, true);
+		}
+	}, [attentionKey, hydrating, setVisible, tabId]);
+
+	const visible =
+		Boolean(activeTab) &&
+		((visibility[tabId] ?? (!activeTab?.sessionID && messages.length === 0)) ||
+			closed ||
+			Boolean(activeTab?.runtimeError || activeTab?.preparationFailure) ||
+			actionError?.tabId === tabId);
+
+	useAttachmentsDropTarget({
+		selectedTabIdRef,
+		tabExists,
+		tryApplyDropToTab: (id, payload) => {
+			const applied = inputs.tryApplyDropToTab(id, payload);
+			if (applied) {
+				setVisible(id, true);
 			}
-
-			if (existing) {
-				removeWorkflowSessionCommandRetry(existing.commandID);
-			}
-
-			return cacheWorkflowSessionCommandRetry({
-				kind: WorkflowSessionCommandRetryKind.DeleteSession,
-				sessionID: tab.sessionID,
-				command: {
-					meta: workflowSessionCommandMeta({
-						id: retryCommandID,
-						expectedBaseRevision: snapshot.base.session.revision,
-						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-					}),
-					sessionID: tab.sessionID,
-				},
-			});
-		})();
-
-		await executeCommandRetry(retained, 'Retry deletion');
-		await workflowSessionAppAPI.refreshSession(tab.sessionID);
-	}, [activeTabId, executeCommandRetry, tabsRef]);
-
-	const retryWorkflowWorkItem = useCallback(
-		async (item: WorkflowManualWorkItem) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
-			}
-
-			const store = tab.runtimeStore;
-			const state = store?.getCommandState();
-			const execution = store?.getExecution(item.executionID);
-
-			if (!state || !execution) {
-				throw new Error('The Workflow execution is unavailable.');
-			}
-
-			const command = {
-				meta: {
-					...workflowCommandMeta(state.workflowRevision),
-					expectedExecutionRevision: execution.revision,
-				},
-				sessionID: tab.sessionID,
-				executionID: execution.executionID,
-				workItemID: item.workItemID,
-			};
-			const retained = retainWorkflowSessionOperation(
-				WorkflowSessionCommandRetryKind.RetryWorkItem,
-				tab.sessionID,
-				`execution:${execution.executionID}:work-item:${item.workItemID}:retry`,
-				command.meta.id,
-				() => workflowSessionAppAPI.retryWorkItem(command)
-			);
-			await executeCommandRetry(retained, 'Retry Workflow step');
+			return applied;
 		},
-		[activeTabId, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
-	);
+		queuePendingDrop: inputs.queuePendingDrop,
+		flushPendingDrops: inputs.flushPendingDrops,
+	});
 
-	const registerWorkflowTrigger = useCallback(
-		async (triggerName: string, replaceTriggerIDs?: string[]) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
+	useEffect(() => {
+		const listener = (event: Event) => {
+			const detail = (event as CustomEvent<MCPAppUIMessageEventDetail>).detail;
+			const text = detail?.message?.text?.trim();
+			const sessionID = detail?.instance?.session?.sessionID;
+			if (!text || !sessionID) {
+				return;
 			}
-
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-			const selection = snapshot.selection
-				? {
-						workflow: snapshot.selection.workflow,
-						...(snapshot.selection.bindings ? { bindings: snapshot.selection.bindings } : {}),
+			void (async () => {
+				const id =
+					tabsRef.current.find(tab => tab.sessionID === sessionID)?.tabId ??
+					(await openSessionForMCPAppMessage(sessionID));
+				if (id && inputs.loadExternalMessageForTab(id, { text })) {
+					setVisible(id, true);
+					if (selectedTabIdRef.current === id) {
+						focus(id);
 					}
-				: undefined;
+				}
+			})().catch((error: unknown) => {
+				chatReportError('runtime.app-draft.failed', error);
+			});
+		};
+		window.addEventListener(MCP_APP_UI_MESSAGE_EVENT, listener);
+		return () => {
+			window.removeEventListener(MCP_APP_UI_MESSAGE_EVENT, listener);
+		};
+	}, [focus, inputs, openSessionForMCPAppMessage, setVisible, tabsRef]);
 
-			const subjectKey = `register:${triggerName}:${replaceTriggerIDs?.join(',') ?? ''}`;
-			const retained =
-				findWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.RegisterTrigger,
-					sessionID: tab.sessionID,
-					subjectKey,
-				}) ??
-				cacheWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.RegisterTrigger,
-					sessionID: tab.sessionID,
-					subjectKey,
-					command: {
-						meta: workflowSessionCommandMeta({
-							expectedBaseRevision: snapshot.base.session.revision,
-							expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-							expectedBindingGeneration: snapshot.selection?.generation,
-						}),
-						sessionID: tab.sessionID,
-						...(selection ? { workflowSelection: selection } : {}),
-						configuration: snapshot.base.session.defaults,
-						...(selection?.bindings ? { bindings: selection.bindings } : {}),
-						triggerNames: [triggerName],
-						...(replaceTriggerIDs?.length ? { replaceTriggerIDs } : {}),
-					},
-				});
-
-			await executeCommandRetry(retained, 'Register workflow trigger');
-			await workflowSessionAppAPI.refreshSession(tab.sessionID);
-		},
-		[activeTabId, executeCommandRetry, tabsRef]
-	);
-
-	const setWorkflowTriggerState = useCallback(
-		async (triggerID: string, state: WorkflowTriggerRegistrationState) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
+	useEffect(() => {
+		const listener = (event: KeyboardEvent) => {
+			const target = event.target;
+			if (
+				event.defaultPrevented ||
+				event.altKey ||
+				event.ctrlKey ||
+				event.metaKey ||
+				(event.key !== 'PageUp' && event.key !== 'PageDown') ||
+				document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') ||
+				(target instanceof HTMLElement &&
+					(target.isContentEditable || target.closest('input, textarea, select, [data-disable-chat-shortcuts="true"]')))
+			) {
+				return;
 			}
-
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-			const subjectKey = `state:${triggerID}:${state}`;
-			const retained =
-				findWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.SetTriggerState,
-					sessionID: tab.sessionID,
-					subjectKey,
-				}) ??
-				cacheWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.SetTriggerState,
-					sessionID: tab.sessionID,
-					subjectKey,
-					command: {
-						meta: workflowCommandMeta(snapshot.workflow.workflowRevision),
-						sessionID: tab.sessionID,
-						triggerID,
-						state,
-					},
-				});
-
-			await executeCommandRetry(retained, 'Update workflow trigger');
-			await workflowSessionAppAPI.refreshSession(tab.sessionID);
-		},
-		[activeTabId, executeCommandRetry, tabsRef]
-	);
-
-	const removeWorkflowTrigger = useCallback(
-		async (triggerID: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
-			}
-
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-			const subjectKey = `remove:${triggerID}`;
-			const retained =
-				findWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.RemoveTrigger,
-					sessionID: tab.sessionID,
-					subjectKey,
-				}) ??
-				cacheWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.RemoveTrigger,
-					sessionID: tab.sessionID,
-					subjectKey,
-					command: {
-						meta: workflowSessionCommandMeta({
-							expectedBaseRevision: snapshot.base.session.revision,
-							expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-						}),
-						sessionID: tab.sessionID,
-						triggerID,
-					},
-				});
-
-			await executeCommandRetry(retained, 'Remove workflow trigger');
-			await workflowSessionAppAPI.refreshSession(tab.sessionID);
-		},
-		[activeTabId, executeCommandRetry, tabsRef]
-	);
+			event.preventDefault();
+			scroll.scrollActivePageBy(event.key === 'PageDown' ? 1 : -1);
+		};
+		window.addEventListener('keydown', listener);
+		return () => {
+			window.removeEventListener('keydown', listener);
+		};
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+	}, [scroll.scrollActivePageBy]);
 
 	const disposeTabRuntime = useCallback(
-		(tabId: string) => {
-			disposeInputRuntime(tabId);
-			disposeScrollRuntime(tabId);
-			disposeDiffApplyControllerCaches(tabId);
-			disposeConversationDiffPathCaches(tabId);
+		(id: string) => {
+			inputs.disposeInputRuntime(id);
+			scroll.disposeScrollRuntime(id);
+			disposeDiffApplyControllerCaches(id);
+			disposeConversationDiffPathCaches(id);
+			seenAttention.current.delete(id);
 		},
-		[disposeInputRuntime, disposeScrollRuntime]
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+		[inputs.disposeInputRuntime, scroll.disposeScrollRuntime]
 	);
-
-	const openTemplateMenuForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
-				input.openTemplateMenu();
-			});
-		},
-		[revealComposerAndInvoke]
-	);
-	const openToolMenuForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
-				input.openToolMenu();
-			});
-		},
-		[revealComposerAndInvoke]
-	);
-	const openAttachmentMenuForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
-				input.openAttachmentMenu();
-			});
-		},
-		[revealComposerAndInvoke]
-	);
-	const openSystemPromptMenuForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
-				input.openSystemPromptMenu();
-			});
-		},
-		[revealComposerAndInvoke]
-	);
-	const openSkillsMenuForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
-				input.openSkillsMenu();
-			});
-		},
-		[revealComposerAndInvoke]
-	);
-	const openMCPMenuForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
-				input.openMCPMenu();
-			});
-		},
-		[revealComposerAndInvoke]
-	);
-	const openWorkspaceMenuForTab = useCallback(
-		(tabId: string) => {
-			revealComposerAndInvoke(tabId, input => {
-				input.openWorkspaceMenu();
-			});
-		},
-		[revealComposerAndInvoke]
-	);
-
 	useImperativeHandle(
 		ref,
 		() => ({
 			disposeTabRuntime,
-			resetComposerForNewConversation,
-			hideComposer: tabId => {
-				setComposerVisibleForTab(tabId, false);
+			resetComposerForNewConversation: inputs.resetComposerForNewConversation,
+			hideComposer: id => {
+				setVisible(id, false);
 			},
-			restoreComposerFromSessionConfiguration: restoreSessionConfiguration,
-			applyWorkflowStarter: applyWorkflowStarterToComposer,
-			focusInput: focusComposerForTab,
-			openTemplateMenu: openTemplateMenuForTab,
-			openToolMenu: openToolMenuForTab,
-			openAttachmentMenu: openAttachmentMenuForTab,
-			openSystemPromptMenu: openSystemPromptMenuForTab,
-			openSkillsMenu: openSkillsMenuForTab,
-			openMCPMenu: openMCPMenuForTab,
-			openWorkspaceMenu: openWorkspaceMenuForTab,
-			requestStopResponse: requestStopResponseForTab,
-			setScrollTopForTab,
-			resetScrollToTop,
-			getScrollTopByTabSnapshot,
+			restoreComposerFromSessionConfiguration: inputs.restoreSessionConfiguration,
+			applyWorkflowStarter: inputs.applyWorkflowStarterToComposer,
+			focusInput: focus,
+			openTemplateMenu: id => {
+				reveal(id, input => {
+					input.openTemplateMenu();
+				});
+			},
+			openToolMenu: id => {
+				reveal(id, input => {
+					input.openToolMenu();
+				});
+			},
+			openAttachmentMenu: id => {
+				reveal(id, input => {
+					input.openAttachmentMenu();
+				});
+			},
+			openSystemPromptMenu: id => {
+				reveal(id, input => {
+					input.openSystemPromptMenu();
+				});
+			},
+			openSkillsMenu: id => {
+				reveal(id, input => {
+					input.openSkillsMenu();
+				});
+			},
+			openMCPMenu: id => {
+				reveal(id, input => {
+					input.openMCPMenu();
+				});
+			},
+			openWorkspaceMenu: id => {
+				reveal(id, input => {
+					input.openWorkspaceMenu();
+				});
+			},
+			requestStopResponse: id => {
+				requestStopForTab(id);
+			},
+			setScrollTopForTab: scroll.setScrollTopForTab,
+			resetScrollToTop: scroll.resetScrollToTop,
+			getScrollTopByTabSnapshot: scroll.getScrollTopByTabSnapshot,
 		}),
 		[
-			applyWorkflowStarterToComposer,
 			disposeTabRuntime,
-			focusComposerForTab,
-			getScrollTopByTabSnapshot,
-			openAttachmentMenuForTab,
-			openSystemPromptMenuForTab,
-			openSkillsMenuForTab,
-			openMCPMenuForTab,
-			openWorkspaceMenuForTab,
-			openTemplateMenuForTab,
-			openToolMenuForTab,
-			requestStopResponseForTab,
-			restoreSessionConfiguration,
-			resetComposerForNewConversation,
-			resetScrollToTop,
-			setComposerVisibleForTab,
-			setScrollTopForTab,
+			focus,
+			inputs.applyWorkflowStarterToComposer,
+			inputs.resetComposerForNewConversation,
+			inputs.restoreSessionConfiguration,
+			requestStopForTab,
+			reveal,
+			scroll.getScrollTopByTabSnapshot,
+			scroll.resetScrollToTop,
+			scroll.setScrollTopForTab,
+			setVisible,
 		]
 	);
 
-	const revealPublishedMessage = useCallback((messageIDs: readonly string[]) => {
-		for (const messageID of messageIDs) {
-			const element = document.querySelector<HTMLElement>(`[data-workflow-message-id="${CSS.escape(messageID)}"]`);
-			if (element) {
-				element.scrollIntoView({ block: 'center', behavior: 'auto' });
-				element.focus({ preventScroll: true });
-				return;
-			}
-		}
-	}, []);
-
-	const prepareHistoricalExecutionReuse = useCallback(
-		async (executionID: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
-			}
-
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
-			if (!execution?.origin) {
-				throw new Error('The accepted execution settings are unavailable.');
-			}
-
-			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
-				sessionID: tab.sessionID,
-			});
-
-			setExecutionDetails(current =>
-				current?.tabId === activeTabId && current.executionID === executionID ? null : current
-			);
-			setReuseExecutionState({ executionID, entry });
+	const inspect = useCallback(
+		(id: string, executionID: string) => {
+			setExecutionDetails({ tabId: id, executionID });
 		},
-		[activeTabId, tabsRef, setReuseExecutionState, setExecutionDetails]
+		[setExecutionDetails]
 	);
-
-	const reuseExecutionSettings = useCallback(
-		async (executionID: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The owning conversation is unavailable.');
-			}
-
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
-			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
-			if (!execution?.origin || !presentation?.invocation) {
-				throw new Error('The accepted execution settings are unavailable.');
-			}
-
-			const sourceMessage = execution.origin.inputMessageID
-				? snapshot.base.session.conversation.messages.find(message => message.id === execution.origin?.inputMessageID)
-				: undefined;
-			const workflowSelection: WorkflowSelectionRequest = {
-				workflow: {
-					rootID: execution.origin.workflow.rootID,
-					artifactID: execution.origin.workflow.artifactID,
-					expectedRevision: execution.origin.workflow.revision,
-					expectedDigest: execution.origin.workflow.digest,
-				},
-				...(execution.origin.bindings ? { bindings: execution.origin.bindings } : {}),
-			};
-			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
-				sessionID: tab.sessionID,
-				selection: workflowSelection,
-			});
-			const primaryDestination = entry.input?.primaryTextDestination;
-			const primaryText =
-				primaryDestination === undefined || primaryDestination === null
-					? undefined
-					: jsonPointerValue(presentation.invocation.input, primaryDestination);
-
-			const loaded = loadExternalMessageForTab(tab.tabId, {
-				text: sourceMessage?.text ?? (typeof primaryText === 'string' ? primaryText : ''),
-				sessionConfiguration: presentation.invocation.configuration,
-				attachmentHandles: sourceMessage?.attachments,
-				workflowSelection,
-				workflowData: presentation.invocation.input,
-				workflowDestinationOverrides: presentation.invocation.destinationOverrides,
-				workflowLimits: {
-					turn: presentation.invocation.turnLimits,
-					execution: presentation.invocation.executionLimits,
-				},
-			});
-
-			if (!loaded) {
-				throw new Error('The execution settings could not be restored into the composer.');
-			}
-
-			setReuseExecutionState(null);
-			focusComposerForTab(tab.tabId);
+	const edit = useCallback(
+		(id: string, messageID: string) => {
+			run(async () => {
+				if (await submission.beginEditMessageForTab(id, messageID)) {
+					focus(id);
+				}
+			}, id);
 		},
-		[activeTabId, focusComposerForTab, loadExternalMessageForTab, tabsRef, setReuseExecutionState]
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+		[focus, run, submission.beginEditMessageForTab]
 	);
-
-	const itemContent = useCallback(
-		(
-			item: WorkflowTimelineItem,
-			index: number,
-			turnContextMessage: UIConversationMessage | undefined,
-			diffPathCache: DiffPathCacheSnapshot | undefined,
-			diffPathCacheReady: boolean,
-			deferRichRendering: boolean
-		) => {
-			const executionID =
-				item.kind === 'activity'
-					? item.activity.executionID
-					: workflowMessageIndex.executionIDByMessageID.get(item.message.id);
-			const executionPresentation = executionID
-				? workflowMessageIndex.presentationByExecutionID.get(executionID)
-				: undefined;
-			const resultPublished =
-				executionPresentation?.publications?.some(
-					publication => publication.state === WorkflowConversationPublicationState.Delivered
-				) ?? false;
-			const publishedMessageIDs =
-				executionPresentation?.publications?.flatMap(publication =>
-					publication.state === WorkflowConversationPublicationState.Delivered ? (publication.messageIDs ?? []) : []
-				) ?? [];
-			const messageWorkflowActivity =
-				item.kind === 'message' && executionPresentation
-					? messageWorkflowActivityFromExecution(executionPresentation)
-					: undefined;
+	const renderItem = useCallback(
+		(item: WorkflowTimelineItem, next: UIConversationMessage | undefined, deferred: boolean) => {
 			if (item.kind === 'activity') {
-				const turn = activeTab?.sessionSnapshot?.turns.find(
-					candidate => candidate.id === item.activity.turnID && candidate.scope.isolated
-				);
 				return (
 					<WorkflowActivityCard
 						activity={item.activity}
-						resultPublished={resultPublished}
-						onViewPublishedContent={
-							publishedMessageIDs.length > 0
-								? () => {
-										revealPublishedMessage(publishedMessageIDs);
-									}
-								: undefined
-						}
-						onUseResultInMessage={
-							item.activity.origin === WorkflowTimelineActivityOrigin.Result &&
-							executionPresentation?.result?.present &&
-							executionPresentation.result.value !== undefined &&
-							executionID
-								? () => {
-										runSessionAction(() => openExecutionResultInMessage(executionID));
-									}
-								: undefined
-						}
-						onPublishResult={
-							item.activity.origin === WorkflowTimelineActivityOrigin.Result && executionID
-								? () => {
-										runSessionAction(() => publishExecutionResult(executionID));
-									}
-								: undefined
-						}
-						execution={
-							item.activity.origin === WorkflowTimelineActivityOrigin.Execution ? executionPresentation : undefined
-						}
 						onInspectExecution={
-							executionID
+							item.activity.executionID
 								? () => {
-										inspectExecutionForTab(activeTabId, executionID);
+										inspect(tabId, item.activity.executionID ?? '');
 									}
 								: undefined
 						}
-						onToggleExecutionPause={
-							executionID
-								? () => {
-										runSessionAction(() => toggleExecutionPause(executionID));
-									}
-								: undefined
-						}
-						onCancelExecution={
-							executionID
-								? () => {
-										setExecutionCancellationConfirmation({ tabId: activeTabId, executionID });
-									}
-								: undefined
-						}
-						onOpenReview={() => {
-							setReviewOpen(true);
-						}}
-					>
-						{turn && activeTab?.sessionSnapshot ? (
-							<WorkflowTurnActivity
-								snapshot={activeTab.sessionSnapshot}
-								turn={turn}
-								actions={activeActions}
-								onTogglePause={() => {
-									runSessionAction(() => toggleResponsePause(turn.id));
-								}}
-								onStop={() => {
-									requestStopTurnForTab(activeTabId, turn.id);
-								}}
-								onContinue={() => {
-									openParticipantContinuation(turn.id);
-								}}
-							/>
-						) : null}
-					</WorkflowActivityCard>
+					/>
 				);
 			}
-
-			const { message } = item;
-			const isAssistant = message.role === RoleEnum.Assistant;
-			const pendingSubmission = activeTab?.pendingSubmission;
-			const isPendingSubmissionMessage = message.id === pendingSubmission?.id;
-			const submittedAt = activeTab?.responseStartedAtByMessageID?.[message.id];
-			const waitingForOperation =
-				message.role === RoleEnum.User &&
-				submittedAt !== undefined &&
-				activeTab?.isBusy &&
-				!activeTab.sessionSnapshot?.turns.some(turn =>
-					turn.modelOperations?.some(candidate => candidate.current.id === message.id)
-				);
-			const runtimeResponseBusy =
-				message.role === RoleEnum.Assistant && activeTab?.runtimeStore
-					? activeTab.runtimeStore.isResponseBusyForMessage(message.id)
-					: false;
-			const rowIsBusy =
-				isPendingSubmissionMessage ||
-				waitingForOperation ||
-				(isAssistant && (runtimeResponseBusy || activeStreamingIDs.has(message.id)));
-			const responseTiming = isAssistant
-				? (activeRuntime.responseTimingByMessageID.get(message.id) ?? responseTimingByMessageID.get(message.id))
-				: isPendingSubmissionMessage && pendingSubmission
-					? { startedAt: pendingSubmission.createdAt }
-					: waitingForOperation
-						? { startedAt: submittedAt }
-						: undefined;
-			const operation = workflowMessageIndex.operationByID.get(message.modelOperationID ?? '');
-			const modelSettings = streamingModelSettings(operation);
-			const streamingContext: MessageStreamingContext | undefined =
-				isPendingSubmissionMessage && pendingSubmission
-					? {
-							statusLabel: pendingSubmissionStatusLabel(pendingSubmission),
-						}
-					: waitingForOperation
-						? { statusLabel: 'Waiting for response' }
-						: rowIsBusy && !composerVisible
-							? {
-									workflowName: workflowMessageIndex.workflowNameByOperationID.get(message.modelOperationID ?? ''),
-									modelName:
-										message.operationResolution?.model?.used?.displayName ??
-										operation?.preparation.resolution.model?.used?.displayName,
-									...(modelSettings.length > 0 ? { settings: modelSettings } : {}),
-								}
-							: undefined;
-
+			const message = item.message;
+			const executionID = store?.getExecutionIDForMessage(message.id);
+			const execution = runtime.executions.find(candidate => candidate.executionID === executionID);
+			const pending = message.id === activeTab?.pendingSubmission?.id;
+			const busy = pending || (store?.isResponseBusyForMessage(message.id) ?? false);
 			return (
-				<ConversationMessageRow
+				<MessageRow
+					tabId={tabId}
 					message={message}
-					isBusy={rowIsBusy}
-					isEditing={activeEditingMessageId === message.id}
-					turnContextMessage={turnContextMessage}
-					deferRichRendering={deferRichRendering}
-					tabId={activeTabId}
-					onEditMessage={beginEditMessageAndShowComposer}
-					diffPathCache={diffPathCache}
-					diffPathCacheReady={diffPathCacheReady}
-					responseTiming={responseTiming}
-					streamingContext={streamingContext}
-					workflowActivity={messageWorkflowActivity}
-					streamSource={
-						isAssistant && activeTab?.runtimeStore
-							? activeTab.runtimeStore.getStreamSourceForMessage(message.id)
+					isBusy={busy}
+					isEditing={activeTab?.editingMessageId === message.id}
+					deferRichRendering={deferred}
+					diffPathCache={EMPTY_DIFF_PATH_CACHE}
+					diffPathCacheReady
+					onEditMessage={edit}
+					executionID={executionID}
+					onInspectExecution={inspect}
+					turnContextMessage={
+						message.role !== RoleEnum.User ||
+						!message.modelOperationID ||
+						next?.modelOperationID === message.modelOperationID
+							? next
 							: undefined
 					}
-					executionID={executionID}
-					onInspectExecution={inspectExecutionForTab}
+					streamSource={store?.getStreamSourceForMessage(message.id)}
+					responseTiming={
+						runtime.responseTimingByMessageID.get(message.id) ??
+						(pending ? { startedAt: activeTab?.pendingSubmission?.createdAt } : undefined)
+					}
+					streamingContext={
+						pending
+							? {
+									statusLabel:
+										activeTab?.pendingSubmission?.stage === 'sending' ? 'Sending message' : 'Waiting for response',
+								}
+							: busy
+								? {
+										workflowName: execution?.workflow?.workflowName,
+										modelName: message.operationResolution?.model?.used?.displayName,
+									}
+								: undefined
+					}
+					workflowActivity={execution ? messageWorkflowActivityFromExecution(execution) : undefined}
 				/>
 			);
 		},
-		[
-			activeTabId,
-			activeStreamingIDs,
-			responseTimingByMessageID,
-			activeEditingMessageId,
-			beginEditMessageAndShowComposer,
-			activeTab,
-			activeActions,
-			revealPublishedMessage,
-			publishExecutionResult,
-			openExecutionResultInMessage,
-			requestStopTurnForTab,
-			toggleResponsePause,
-			runSessionAction,
-			openParticipantContinuation,
-			toggleExecutionPause,
-			setExecutionCancellationConfirmation,
-			setReviewOpen,
-			inspectExecutionForTab,
-			workflowMessageIndex,
-			activeRuntime,
-			composerVisible,
-		]
+		[activeTab?.editingMessageId, activeTab?.pendingSubmission, edit, inspect, runtime, store, tabId]
 	);
-
-	const mountedInputTabs = useMemo(
-		() => tabs.filter(tab => tab.tabId === selectedTabId || tab.isBusy || mountedInputTabIds.has(tab.tabId)),
-		[mountedInputTabIds, selectedTabId, tabs]
+	const inspected =
+		executionDetails?.tabId === tabId
+			? runtime.executions.find(execution => execution.executionID === executionDetails.executionID)
+			: undefined;
+	const mountedTabs = tabs.filter(
+		tab => tab.tabId === selectedTabId || tab.isBusy || mountedInputTabIds.has(tab.tabId)
 	);
-
-	useEffect(() => {
-		const isEditableTarget = (target: EventTarget | null): boolean => {
-			if (!(target instanceof HTMLElement)) {
-				return false;
+	const runFastForward = () => {
+		if (!fastForwardPlan || fastForwardRunning.current) {
+			return;
+		}
+		if (fastForwardPlan.approvalItems.length > 0) {
+			setBatchPlan(fastForwardPlan);
+			return;
+		}
+		run(async () => {
+			fastForwardRunning.current = true;
+			try {
+				await executePlan(fastForwardPlan);
+			} finally {
+				fastForwardRunning.current = false;
 			}
-			if (target.closest('[data-disable-chat-shortcuts="true"]')) {
-				return true;
+		});
+	};
+	const runtimeControls = {
+		execution: foregroundExecution,
+		response: activeResponse,
+		actions: activeResponse ? runtimeResponseActions(runtime, activeResponse) : runtime.actions,
+		onToggleWorkflowPause: () => {
+			run(() => toggleExecutionPause());
+		},
+		onCancelExecution: () => {
+			requestStopForTab(tabId);
+		},
+		onToggleResponsePause: () => {
+			run(() =>
+				toggleResponsePause(activeResponse ? runtimeResponseTarget(runtime.sessionID, activeResponse) : undefined)
+			);
+		},
+		onStopResponse: () => {
+			if (activeResponse) {
+				requestStopForTab(tabId, runtimeResponseTarget(runtime.sessionID, activeResponse));
 			}
-			if (target.isContentEditable) {
-				return true;
-			}
-			const tag = target.tagName.toLowerCase();
-			return tag === 'input' || tag === 'textarea' || tag === 'select';
-		};
-
-		const hasOpenModal = () => Boolean(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'));
-
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.defaultPrevented) {
-				return;
-			}
-			if (event.altKey || event.ctrlKey || event.metaKey) {
-				return;
-			}
-			if (event.key !== 'PageUp' && event.key !== 'PageDown') {
-				return;
-			}
-			if (hasOpenModal()) {
-				return;
-			}
-			if (isEditableTarget(event.target)) {
-				return;
-			}
-
-			event.preventDefault();
-			scrollActivePageBy(event.key === 'PageDown' ? 1 : -1);
-		};
-
-		window.addEventListener('keydown', onKeyDown);
-		return () => {
-			window.removeEventListener('keydown', onKeyDown);
-		};
-	}, [scrollActivePageBy]);
+		},
+		onHoldAutomation: () => {
+			run(() => setAutomation(true));
+		},
+		onResumeAutomation: () => {
+			run(() => setAutomation(false));
+		},
+	};
 
 	return (
 		<>
 			<div className="relative row-start-2 row-end-3 mt-2 min-h-0">
 				<div
-					ref={setScrollContainerRef}
-					onScroll={handleScroll}
+					ref={scroll.setScrollContainerRef}
+					onScroll={scroll.handleScroll}
 					className="size-full overscroll-contain pt-4 pb-1"
 					style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none', overflowY: 'auto' }}
 				>
 					<div className="mx-auto w-19/20 pb-4">
-						<div ref={setScrollContentRef}>
-							{activeTabIsHydrating && messageCount === 0 ? (
-								<div className="flex min-h-128 items-center justify-center py-8">
+						<div ref={scroll.setScrollContentRef}>
+							{hydrating && timeline.length === 0 ? (
+								<div className="flex min-h-128 items-center justify-center">
 									<span className="loading loading-dots loading-md" aria-label="Loading conversation" />
 								</div>
 							) : (
 								<ConversationMessageList
-									key={`${activeTabId}:${activeTab?.conversation.id ?? ''}`}
-									cacheOwnerID={activeTabId}
-									conversationID={activeTab?.conversation.id ?? activeTab?.sessionID ?? ''}
-									items={timelineItems}
+									key={`${tabId}:${activeTab?.conversation.id ?? ''}`}
+									tabId={tabId}
+									conversationID={activeTab?.conversation.id ?? ''}
+									items={timeline}
 									messages={messages}
-									renderItem={itemContent}
-									deferRichWork={activeTabIsHydrating}
+									renderItem={renderItem}
 								/>
 							)}
 						</div>
-						{composerVisible && composerPanelHeight > 0 ? (
-							<div aria-hidden="true" style={{ height: composerPanelHeight + FLOATING_COMPOSER_SCROLL_CLEARANCE }} />
-						) : null}
-						<div ref={setScrollFooterRef} className="h-px w-full" data-chat-scroll-footer aria-hidden="true" />
+						{visible && composerHeight > 0 ? <div aria-hidden="true" style={{ height: composerHeight + 24 }} /> : null}
+						<div ref={scroll.setScrollFooterRef} className="h-px w-full" aria-hidden="true" />
 					</div>
 				</div>
 
 				<div className="pointer-events-none absolute top-3 right-3 z-30">
-					<fieldset
-						className="bg-base-200/95 pointer-events-auto flex flex-col items-center gap-1 rounded-2xl p-1"
-						aria-label="Chat actions"
-					>
-						<HoverTip content={`${workflowSessionLabels.export} as JSON`} placement="left">
+					<div className="bg-base-200/95 pointer-events-auto flex flex-col items-center gap-1 rounded-2xl p-1">
+						<HoverTip content="Export complete conversation as JSON" placement="left">
 							<DownloadButton
 								language="json"
 								valueFetcher={getConversationForExport}
-								size={18}
 								fileprefix="conversation"
+								size={18}
 								className={conversationUtilityActionButtonClasses}
-								aria-label={workflowSessionLabels.export}
-								title={workflowSessionLabels.export}
-								disabled={!activeTab?.sessionID || activeTabIsHydrating}
+								disabled={!activeTab?.sessionID || hydrating}
+								aria-label="Export complete conversation"
 							/>
 						</HoverTip>
 						<ConversationDetailsMenu
-							key={`details:${activeTabId}:${activeTab?.sessionID ?? ''}`}
-							executions={activeWorkflowSnapshot?.presentation.executions ?? []}
-							onInspectExecution={executionID => {
-								inspectExecutionForTab(activeTabId, executionID);
+							executions={[...runtime.executions]}
+							onInspectExecution={id => {
+								inspect(tabId, id);
 							}}
 						/>
-					</fieldset>
+					</div>
 				</div>
 
 				<div className="pointer-events-none absolute top-14 right-3 bottom-3 z-30 flex flex-col justify-end">
-					<div className="app-scrollbar-thin bg-base-200/95 pointer-events-auto flex max-h-full flex-col items-center gap-2 overflow-y-auto overscroll-contain rounded-2xl p-1">
-						<nav
-							className="border-base-content/15 flex shrink-0 flex-col items-center gap-1 border-b pb-2"
-							aria-label={workflowSessionLabels.navigation}
-						>
-							<HoverTip content="Scroll to top" placement="left">
-								<ButtonScrollToTop
-									onScrollToTop={scrollActiveToTop}
-									iconSize={20}
-									show
-									disabled={isAtTop}
-									className={conversationUtilityActionButtonClasses}
-								/>
-							</HoverTip>
-							<HoverTip content="Previous message" placement="left">
-								<button
-									type="button"
-									disabled={!canJumpToPreviousMessage}
-									className={conversationUtilityActionButtonClasses}
-									onClick={scrollActiveToPreviousMessage}
-									aria-label="Jump to previous message"
-								>
-									<FiChevronUp size={20} />
-								</button>
-							</HoverTip>
-							<HoverTip content="Next message" placement="left">
-								<button
-									type="button"
-									disabled={!canJumpToNextMessage}
-									className={conversationUtilityActionButtonClasses}
-									onClick={scrollActiveToNextMessage}
-									aria-label="Jump to next message"
-								>
-									<FiChevronDown size={20} />
-								</button>
-							</HoverTip>
-							<HoverTip content="Scroll to bottom" placement="left">
-								<ButtonScrollToBottom
-									onScrollToBottom={scrollActiveToBottom}
-									iconSize={20}
-									show
-									disabled={isAtBottom}
-									className={conversationUtilityActionButtonClasses}
-								/>
-							</HoverTip>
-						</nav>
-
-						{showWorkflowControlGroup ? (
-							<section
-								className="border-base-content/15 flex shrink-0 flex-col items-center gap-1 border-b pb-2"
-								aria-label="Workflow controls"
-							>
-								{canManageWorkflowTriggers ? (
-									<ConversationActionButton
-										label="Manage workflow triggers"
-										disabled={activeTabIsHydrating || activeAdmissionClosed}
-										onClick={() => {
-											setOpenTriggersKey(activeWorkflowTriggerKey);
-										}}
-									>
-										<FiClock size={20} />
-									</ConversationActionButton>
-								) : null}
-
-								<WorkflowRuntimeControls
-									group="workflow"
-									disabled={activeTabIsHydrating || activeAdmissionClosed || Boolean(activeEditingMessageId)}
-									execution={activeForegroundExecution}
-									turn={activeTurn}
-									actions={activeActions}
-									showAutomation={false}
-									automationHeld={automationHoldEnabled}
-									onToggleWorkflowPause={() => {
-										runSessionAction(toggleExecutionPause);
-									}}
-									onCancelExecution={() => {
-										requestStopResponseForTab(activeTabId);
-									}}
-									onToggleResponsePause={() => {
-										runSessionAction(toggleResponsePause);
-									}}
-									onStopResponse={() => {
-										requestStopTurnForTab(activeTabId);
-									}}
-									onToggleAutomation={() => {
-										runSessionAction(toggleAutomationHold);
-									}}
-								/>
-							</section>
-						) : null}
-
-						<section className="flex shrink-0 flex-col items-center gap-1" aria-label="Execution controls">
-							<WorkflowRuntimeControls
-								disabled={!showStopRunControl || activeAdmissionClosed}
-								execution={activeForegroundExecution}
-								turn={activeTurn}
-								actions={activeActions}
-								showAutomation={showAutomationRunControl}
-								automationHeld={automationHoldEnabled}
-								onToggleWorkflowPause={() => {
-									runSessionAction(toggleExecutionPause);
-								}}
-								onCancelExecution={() => {
-									requestStopResponseForTab(activeTabId);
-								}}
-								onToggleResponsePause={() => {
-									runSessionAction(toggleResponsePause);
-								}}
-								onStopResponse={() => {
-									requestStopTurnForTab(activeTabId);
-								}}
-								onToggleAutomation={() => {
-									runSessionAction(toggleAutomationHold);
-								}}
+					<div className="app-scrollbar-thin bg-base-200/95 pointer-events-auto flex max-h-full flex-col items-center gap-2 overflow-y-auto rounded-2xl p-1">
+						<nav className="flex flex-col gap-1" aria-label={workflowSessionLabels.navigation}>
+							<ButtonScrollToTop
+								show
+								iconSize={20}
+								onScrollToTop={scroll.scrollActiveToTop}
+								disabled={scroll.isAtTop}
+								className={conversationUtilityActionButtonClasses}
 							/>
-
-							<HoverTip
-								content={
-									composerAttentionLabel ?? sideRunStatus ?? (composerVisible ? 'Hide composer' : 'Open composer')
-								}
-								placement="left"
+							<button
+								type="button"
+								className={conversationUtilityActionButtonClasses}
+								disabled={!scroll.canJumpToPreviousMessage}
+								onClick={scroll.scrollActiveToPreviousMessage}
+								aria-label="Previous message"
 							>
-								<button
-									ref={composerToggleButtonRef}
-									type="button"
-									disabled={!activeTabId || activeAdmissionClosed || activeTabIsHydrating}
-									className={`${conversationActionButtonClasses} ${composerNeedsAttention ? 'border-warning bg-warning/20 text-warning' : ''}`}
-									onClick={() => {
-										if (!activeTabId) {
-											return;
-										}
-
-										if (composerVisible) {
-											setComposerVisibleForTab(activeTabId, false);
-											window.requestAnimationFrame(() => {
-												composerToggleButtonRef.current?.focus({ preventScroll: true });
-											});
-											return;
-										}
-
-										openComposerForNewRequest(activeTabId);
-									}}
-									aria-label={
-										composerAttentionLabel
-											? `${composerAttentionLabel} ${composerVisible ? 'Hide composer' : 'Open composer'}`
-											: composerVisible
-												? 'Hide composer'
-												: 'Open composer'
-									}
-									aria-pressed={composerVisible}
-								>
-									{composerVisible ? <FiMinimize2 size={24} /> : <FiEdit size={24} />}
-								</button>
-							</HoverTip>
-						</section>
+								<FiChevronUp size={20} />
+							</button>
+							<button
+								type="button"
+								className={conversationUtilityActionButtonClasses}
+								disabled={!scroll.canJumpToNextMessage}
+								onClick={scroll.scrollActiveToNextMessage}
+								aria-label="Next message"
+							>
+								<FiChevronDown size={20} />
+							</button>
+							<ButtonScrollToBottom
+								show
+								iconSize={20}
+								onScrollToBottom={scroll.scrollActiveToBottom}
+								disabled={scroll.isAtBottom}
+								className={conversationUtilityActionButtonClasses}
+							/>
+						</nav>
+						{activeTab?.sessionID ? (
+							<ConversationActionButton
+								label="Manage Workflow triggers"
+								disabled={hydrating || closed}
+								onClick={() => {
+									setTriggersSessionID(activeTab.sessionID);
+								}}
+							>
+								<FiClock size={20} />
+							</ConversationActionButton>
+						) : null}
+						<WorkflowRuntimeControls {...runtimeControls} group="workflow" disabled={hydrating || closed} />
+						<WorkflowRuntimeControls
+							{...runtimeControls}
+							disabled={hydrating || closed || Boolean(activeTab?.editingMessageId)}
+						/>
+						<button
+							ref={toggleRef}
+							type="button"
+							className={`${conversationActionButtonClasses} ${attentionKey ? 'border-warning text-warning' : ''}`}
+							disabled={!tabId || hydrating || closed}
+							aria-label={visible ? 'Hide composer' : 'Open composer'}
+							aria-pressed={visible}
+							onClick={() => {
+								if (visible) {
+									setVisible(tabId, false);
+									requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
+								} else {
+									focus(tabId);
+								}
+							}}
+						>
+							{visible ? <FiMinimize2 size={24} /> : <FiEdit size={24} />}
+						</button>
 					</div>
 				</div>
 
 				<div className="pointer-events-none absolute inset-y-3 right-8 left-0 z-20 flex items-end justify-center">
 					<div
-						ref={setComposerPanelElement}
-						role={composerVisible ? 'region' : undefined}
-						aria-label={composerVisible ? 'Message composer' : undefined}
-						aria-hidden={composerVisible ? undefined : true}
-						className={[
-							'pointer-events-auto max-h-full w-11/12 min-w-0 xl:w-5/6',
-							composerVisible
-								? 'app-scrollbar-thin border-base-content/20 bg-base-100 ring-base-100/30 overflow-y-auto rounded-2xl border shadow-none ring-1'
-								: 'overflow-hidden',
-						].join(' ')}
+						ref={setComposerElement}
+						role={visible ? 'region' : undefined}
+						aria-label={visible ? 'Message composer' : undefined}
+						aria-hidden={visible ? undefined : true}
+						className={`pointer-events-auto max-h-full w-11/12 min-w-0 xl:w-5/6 ${
+							visible
+								? 'app-scrollbar-thin border-base-content/20 bg-base-100 overflow-y-auto rounded-2xl border'
+								: 'overflow-hidden'
+						}`}
 					>
-						{activeAdmissionClosed ? (
-							<div className="alert alert-warning mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl text-sm">
-								<span className="min-w-0 flex-1 wrap-break-word">
-									{workflowSessionClosingMessage(activeWorkflowSnapshot) ??
-										(activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing
-											? 'This conversation is still being initialized.'
-											: 'This conversation is unavailable for new messages.')}
+						{closed ? (
+							<div className="alert alert-warning mx-4 mt-3 flex flex-wrap rounded-xl text-sm">
+								<span>
+									{runtimeClosingMessage(runtime.closing) ??
+										activeTab?.runtimeNotice ??
+										'This conversation is unavailable for new messages.'}
 								</span>
-								{activeWorkflowSnapshot?.closing?.retryable ? (
+								{runtime.closing?.retryable ? (
 									<button
 										type="button"
-										className="btn btn-warning btn-xs rounded-lg"
+										className="btn btn-warning btn-xs"
 										onClick={() => {
-											runSessionAction(retrySessionDeletion);
+											run(retryDeletion);
 										}}
 									>
 										Retry deletion
@@ -3440,337 +1564,289 @@ function ConversationAreaInner(
 								) : null}
 							</div>
 						) : null}
-						{mountedInputTabs.map(tab =>
-							(() => {
-								const continuationTargetTurnID =
-									tab.tabId === activeTabId && validParticipantContinuationTarget?.tabId === tab.tabId
-										? validParticipantContinuationTarget.turnID
-										: undefined;
-								const tabTurn = tab.sessionSnapshot
-									? continuationTargetTurnID
-										? tab.sessionSnapshot.turns.find(turn => turn.id === continuationTargetTurnID)
-										: selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID)
-									: undefined;
-								const tabActions = [
-									...(tab.workflowSessionSnapshot?.presentation.actions ?? []),
-									...(tab.workflowSessionSnapshot?.presentation.executions.flatMap(execution => execution.actions) ??
-										[]),
-								];
-								const suppressRuntimeActivity =
-									Boolean(tab.editingMessageId) || tab.isHydrating || !(tab.isLoaded ?? true);
-								const activity = suppressRuntimeActivity
-									? undefined
-									: tab.tabId === activeTabId && continuationTargetTurnID === undefined
-										? activeSessionToolActivity
-										: tab.sessionSnapshot
-											? projectSessionTurnToolActivity(tab.sessionSnapshot, tabTurn, tabActions)
-											: undefined;
-								const composerState = getSessionTurnComposerState(
-									tabTurn,
-									(activity?.outputs.length ?? 0) > 0,
-									tabActions
-								);
-								const allowContinuationInput = !suppressRuntimeActivity && composerState.canStageContinuationInput;
-								const continuationCanContinue = !suppressRuntimeActivity && composerState.canComposeContinuationInput;
-								const acceptedContinuation =
-									!suppressRuntimeActivity && composerState.hasStagedContinuation ? tabTurn?.continuation : undefined;
-								const admissionClosed =
-									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
-									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
-									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing ||
-									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
-									workflowSessionIsClosing(tab.workflowSessionSnapshot);
 
-								return (
-									<TabInputPane
-										key={tab.tabId}
-										tabId={tab.tabId}
-										tabID={tab.tabId}
-										sessionID={tab.isPersisted ? tab.sessionID : undefined}
-										active={tab.tabId === selectedTabId}
-										visible={tab.tabId === selectedTabId && composerVisible}
-										isGenerating={turnHasGeneratingModelOperation(tabTurn)}
-										isHydrating={tab.isHydrating || !(tab.isLoaded ?? true)}
-										conversationError={
-											sessionActionErrorState?.tabId === tab.tabId ? sessionActionErrorState.message : tab.runtimeError
+						{mountedTabs.map(tab => {
+							const view = tab.tabId === tabId ? runtime : tab.runtimeStore?.getSnapshot();
+							const preferred = continuationTarget?.sessionID === tab.sessionID ? continuationTarget : undefined;
+							const response = view ? selectedRuntimeResponse(view, preferred) : undefined;
+							const state = view ? getRuntimeResponseComposerState(view, response) : undefined;
+							const suppressed = Boolean(tab.editingMessageId || tab.isHydrating || !tab.isLoaded);
+							const activity =
+								view && !suppressed ? projectRuntimeResponseToolActivity(view, response) : { calls: [], outputs: [] };
+							const target = response && tab.sessionID ? runtimeResponseTarget(tab.sessionID, response) : undefined;
+							const isActive = tab.tabId === tabId;
+
+							return (
+								<TabInputPane
+									key={tab.tabId}
+									tabId={tab.tabId}
+									tabID={tab.tabId}
+									sessionID={tab.isPersisted ? tab.sessionID : undefined}
+									active={tab.tabId === selectedTabId}
+									visible={tab.tabId === selectedTabId && visible}
+									isGenerating={runtimeResponseIsGenerating(response)}
+									isHydrating={tab.isHydrating || !tab.isLoaded}
+									isAdmissionClosed={admissionClosed(tab)}
+									conversationError={actionError?.tabId === tab.tabId ? actionError.message : tab.runtimeError}
+									conversationNotice={tab.runtimeNotice}
+									preparationFailure={tab.preparationFailure}
+									onDismissConversationError={() => {
+										setActionError(current => (current?.tabId === tab.tabId ? undefined : current));
+										updateTab(tab.tabId, current => ({
+											...current,
+											runtimeError: undefined,
+											preparationFailure: undefined,
+										}));
+									}}
+									allowContinuationInput={!suppressed && state?.canStageContinuationInput === true}
+									continuationCanContinue={!suppressed && state?.canComposeContinuationInput === true}
+									continuationTarget={target}
+									continuationTargetLabel={preferred ? 'participant response' : undefined}
+									acceptedContinuation={
+										!suppressed && state?.hasStagedContinuation ? response?.continuation : undefined
+									}
+									canContinueWithoutDraft={!suppressed && state?.canContinueWithoutDraft === true}
+									editingMessageId={tab.editingMessageId}
+									setInputRef={inputs.setInputRef}
+									shortcutConfig={shortcutConfig}
+									sendMessage={submission.sendMessageForTab}
+									sendContinuation={submission.stageContinuationForTab}
+									cancelEditing={submission.cancelEditingForTab}
+									onSubmissionStarted={id => {
+										setVisible(id, false);
+									}}
+									onSubmissionFailed={id => {
+										setVisible(id, true);
+									}}
+									onContinueAcceptedContinuation={() => {
+										if (isActive) {
+											run(() => submission.continueAcceptedContinuationForTab(tab.tabId, target));
 										}
-										conversationNotice={admissionClosed ? undefined : tab.runtimeNotice}
-										preparationFailure={tab.preparationFailure}
-										onDismissConversationError={() => {
-											setSessionActionErrorState(current => (current?.tabId === tab.tabId ? null : current));
-											updateTab(tab.tabId, current => ({
-												...current,
-												runtimeError: undefined,
-												preparationFailure: undefined,
-											}));
-										}}
-										allowContinuationInput={allowContinuationInput}
-										isAdmissionClosed={admissionClosed}
-										continuationTargetTurnID={continuationTargetTurnID}
-										continuationTargetLabel={continuationTargetTurnID ? 'participant response' : undefined}
-										continuationCanContinue={continuationCanContinue}
-										acceptedContinuation={acceptedContinuation}
-										editingMessageId={tab.editingMessageId}
-										setInputRef={setInputRef}
-										shortcutConfig={shortcutConfig}
-										onContinueAcceptedContinuation={() => {
-											if (tab.tabId !== activeTabId) {
-												return;
-											}
-											runSessionAction(() => continueAcceptedContinuationForTab(tab.tabId, continuationTargetTurnID));
-										}}
-										sendMessage={sendMessageForTab}
-										sendContinuation={stageContinuationForTab}
-										cancelEditing={cancelEditingForTab}
-										onSubmissionStarted={hideComposerAfterSubmission}
-										onSubmissionFailed={showComposerAfterSubmissionFailure}
-										canContinueWithoutDraft={continuationCanContinue && composerState.canContinueWithoutDraft}
-										approvalToolCallIDs={tab.tabId === activeTabId ? toolApprovalCallIDs : EMPTY_STRING_SET}
-										approvalWorkflowWorkItemKeys={
-											tab.tabId === activeTabId ? workflowApprovalWorkItemKeys : EMPTY_STRING_SET
-										}
-										onRequestToolApproval={requestToolRun}
-										onRequestWorkflowApproval={requestWorkflowWorkItemRun}
-										fastForwardActionCount={tab.tabId === activeTabId ? (fastForwardPlan?.actionCount ?? 0) : 0}
-										fastForwardApprovalCount={
-											tab.tabId === activeTabId ? (fastForwardPlan?.approvalItems.length ?? 0) : 0
-										}
-										onFastForward={runFastForward}
-										sessionToolCalls={activity?.calls ?? []}
-										sessionToolOutputs={activity?.outputs ?? []}
-										onRunSessionToolCall={call => {
-											if (tab.tabId !== activeTabId) {
-												return;
-											}
-											requestToolRun(call);
-										}}
-										onRetrySessionToolCall={call => {
-											if (tab.tabId !== activeTabId) {
-												return;
-											}
-											runSessionAction(() => retrySessionToolCall(call));
-										}}
-										onSkipSessionToolCall={call => {
-											if (tab.tabId !== activeTabId) {
-												return;
-											}
-											runSessionAction(() => skipSessionToolCall(call));
-										}}
-										onCompleteSessionToolCallAsError={call => {
-											if (tab.tabId !== activeTabId) {
-												return;
-											}
-											runSessionAction(() => completeSessionToolCallAsError(call));
-										}}
-										stagedAppContextUpdateCount={tab.tabId === activeTabId ? stagedAppContextUpdateCount : 0}
-										onDiscardStagedAppContext={() => {
-											runSessionAction(clearStagedAppContext);
-										}}
-										reviewItemCount={tab.tabId === activeTabId ? reviewItems.length : 0}
-										onOpenReview={() => {
-											setReviewOpen(true);
-										}}
-										workflowManualItems={tab.tabId === activeTabId ? workflowManualItems : []}
-										onExecuteWorkflowWorkItem={item => {
-											requestWorkflowWorkItemRun(item);
-										}}
-										onRetryWorkflowWorkItem={item => {
-											runSessionAction(() => retryWorkflowWorkItem(item));
-										}}
-										workflowSelection={tab.workflowSessionSnapshot?.selection}
-										onPersistWorkflowDestinationPreferences={(selection, overrides) =>
-											persistWorkflowDestinationPreferencesForTab(tab.tabId, selection, overrides)
-										}
-									/>
-								);
-							})()
-						)}
+									}}
+									sessionToolCalls={activity.calls}
+									sessionToolOutputs={activity.outputs}
+									approvalToolCallIDs={isActive ? toolApprovalIDs : EMPTY_IDS}
+									approvalWorkflowWorkItemKeys={isActive ? workflowApprovalKeys : EMPTY_IDS}
+									onRequestToolApproval={requestToolRun}
+									onRequestWorkflowApproval={requestWorkflowRun}
+									onRunSessionToolCall={requestToolRun}
+									onRetrySessionToolCall={call => {
+										run(() => toolControl(call, WorkflowResponseControlKind.RetryCall));
+									}}
+									onSkipSessionToolCall={call => {
+										run(() => toolControl(call, WorkflowResponseControlKind.SkipCall));
+									}}
+									onCompleteSessionToolCallAsError={call => {
+										run(() => toolControl(call, WorkflowResponseControlKind.CompleteCallAsError));
+									}}
+									fastForwardActionCount={isActive ? (fastForwardPlan?.actionCount ?? 0) : 0}
+									fastForwardApprovalCount={isActive ? (fastForwardPlan?.approvalItems.length ?? 0) : 0}
+									onFastForward={runFastForward}
+									stagedAppContextUpdateCount={
+										state?.hasStagedContinuation ? (response?.continuation.appContext?.length ?? 0) : 0
+									}
+									onDiscardStagedAppContext={() => {
+										run(discardAppContext);
+									}}
+									reviewItemCount={isActive ? reviewItems.length : 0}
+									onOpenReview={() => {
+										setReviewTarget({ tabId: tab.tabId });
+									}}
+									workflowManualItems={isActive ? workflowItems : []}
+									onExecuteWorkflowWorkItem={requestWorkflowRun}
+									onRetryWorkflowWorkItem={item => {
+										run(() => retryWorkflowItem(item));
+									}}
+									workflowSelection={view?.selection}
+									onPersistWorkflowDestinationPreferences={(selection, overrides) =>
+										persistDestinations(tab.tabId, selection, overrides)
+									}
+								/>
+							);
+						})}
 					</div>
 				</div>
 			</div>
 
 			<DeleteConfirmationModal
-				isOpen={turnCancellationConfirmationOpen}
-				onClose={() => {
-					setTurnCancellationConfirmation(null);
-				}}
-				onConfirm={confirmCancelTurn}
-				title="Stop current response?"
-				message="Partial output already received remains in the conversation. Stop this response?"
+				isOpen={Boolean(cancelResponse)}
+				title="Stop response?"
+				message="Partial output remains available. Stop this response?"
 				confirmButtonText="Stop response"
+				onClose={() => {
+					setCancelResponse(undefined);
+				}}
+				onConfirm={() => {
+					const target = cancelResponse;
+					setCancelResponse(undefined);
+					if (target) {
+						run(async () => {
+							const owner = requireRuntime(target.tabId);
+							await controlRuntimeResponse(
+								owner.store,
+								target.target,
+								WorkflowResponseControlKind.Cancel,
+								{},
+								'Stop response'
+							);
+						}, target.tabId);
+					}
+				}}
 			/>
 			<DeleteConfirmationModal
-				isOpen={executionCancellationConfirmationOpen}
-				onClose={() => {
-					setExecutionCancellationConfirmation(null);
-				}}
-				onConfirm={confirmCancelExecution}
+				isOpen={Boolean(cancelExecution)}
 				title="Cancel execution?"
-				message={executionCancellationMessage(
-					executionBeingCancelled,
-					executionCancellationSnapshot?.workflow.executions ?? []
-				)}
+				message="This cancels owned Workflow work and starts required cleanup. Partial output remains available. The backend applies child-execution ownership rules."
 				confirmButtonText="Cancel execution"
+				onClose={() => {
+					setCancelExecution(undefined);
+				}}
+				onConfirm={() => {
+					const target = cancelExecution;
+					setCancelExecution(undefined);
+					if (target) {
+						run(
+							() =>
+								commandForExecution(
+									target.tabId,
+									target.executionID,
+									'cancel',
+									command => workflowSessionAppAPI.cancelExecution(command),
+									'Cancel execution'
+								),
+							target.tabId
+						);
+					}
+				}}
 			/>
 
-			{activeTab?.sessionSnapshot && inspectedExecution ? (
+			{inspected && store ? (
 				<WorkflowExecutionDetailsModal
 					isOpen
-					execution={inspectedExecution}
-					executions={activeWorkflowSnapshot?.workflow.executions ?? []}
-					activities={activeWorkflowSnapshot?.workflow.activities ?? []}
-					base={activeTab.sessionSnapshot}
-					presentation={inspectedExecutionPresentation}
-					triggerDisplayName={inspectedExecutionTriggerDisplayName}
-					isForeground={inspectedExecution.id === activeWorkflowSnapshot?.foregroundExecutionID}
-					actions={activeActions}
-					onToggleResponsePause={turnID => {
-						runSessionAction(() => toggleResponsePause(turnID));
-					}}
-					onStopResponse={turnID => {
-						requestStopTurnForTab(activeTabId, turnID);
-					}}
-					onContinueResponse={openParticipantContinuation}
+					execution={inspected}
+					runtime={runtime}
+					store={store}
 					onClose={() => {
-						setExecutionDetails(null);
-					}}
-					onInspectExecution={executionID => {
-						setExecutionDetails({ tabId: activeTabId, executionID });
+						setExecutionDetails(undefined);
 					}}
 					onTogglePause={() => {
-						runSessionAction(() => toggleExecutionPause(inspectedExecution.id));
+						run(() => toggleExecutionPause(inspected.executionID));
 					}}
 					onCancel={() => {
-						setExecutionDetails(null);
-						setExecutionCancellationConfirmation({
-							tabId: activeTabId,
-							executionID: inspectedExecution.id,
-						});
+						setExecutionDetails(undefined);
+						setCancelExecution({ tabId, executionID: inspected.executionID });
 					}}
 					onOpenReview={() => {
-						setExecutionDetails(null);
-						setReviewOpen(true);
+						setExecutionDetails(undefined);
+						setReviewTarget({ tabId });
 					}}
-					onExecute={item => {
-						requestWorkflowWorkItemRun(item);
+					onToggleResponsePause={target => {
+						run(() => toggleResponsePause(target));
 					}}
+					onStopResponse={target => {
+						requestStopForTab(tabId, target);
+					}}
+					onContinueResponse={openContinuation}
+					onExecute={requestWorkflowRun}
 					onRetry={item => {
-						runSessionAction((): Promise<void> => {
-							return retryWorkflowWorkItem(item);
-						});
+						run(() => retryWorkflowItem(item));
 					}}
 					onUseResultInMessage={() => {
-						runSessionAction(() => openExecutionResultInMessage(inspectedExecution.id));
-					}}
-					onReuseExecution={() => {
-						runSessionAction(() => prepareHistoricalExecutionReuse(inspectedExecution.id));
+						// oxlint-disable-next-line react-hooks/rules-of-hooks
+						run(() => useResult(inspected.executionID));
 					}}
 					onPublishResult={() => {
-						runSessionAction(() => publishExecutionResult(inspectedExecution.id));
+						run(() => publishResult(inspected.executionID));
+					}}
+					onReuseExecution={() => {
+						run(() => prepareReuse(inspected.executionID));
 					}}
 				/>
 			) : null}
 
-			{historicalReuse ? (
+			{historical?.tabId === tabId ? (
 				<WorkflowHistoricalSettingsComparisonModal
 					isOpen
-					execution={historicalReuse.execution}
-					entry={historicalReuse.entry}
-					sourceMessage={historicalReuseSourceMessage}
+					execution={historical.execution}
+					entry={historical.entry}
+					sourceMessage={historical.sourceMessage}
 					onClose={() => {
-						setReuseExecutionState(null);
+						setHistorical(undefined);
 					}}
 					onPrepareDraft={() => {
-						runSessionAction(() => reuseExecutionSettings(historicalReuse.execution.id));
+						run(reuseSettings);
 					}}
 				/>
 			) : null}
 
 			<WorkflowSessionReviewModal
-				key={`review:${activeTabId}`}
-				isOpen={reviewOpen}
+				key={`review:${tabId}`}
+				isOpen={reviewTarget?.tabId === tabId}
 				items={reviewItems}
-				focusItemKey={reviewFocusKey}
+				focusItemKey={reviewTarget?.key}
 				onClose={() => {
-					closeReview();
+					setReviewTarget(undefined);
+					setApprovalPlans(new Map());
 				}}
-				onResolve={resolveReviewItem}
-				onRetryRetained={item => {
-					return retryReviewItem(item);
-				}}
+				onResolve={resolveReview}
 			/>
 
 			<ModalConfirmDialog
-				isOpen={batchApprovalPlan !== null}
+				isOpen={batchPlan !== undefined}
 				onClose={() => {
-					setBatchApprovalPlan(null);
+					setBatchPlan(undefined);
 				}}
 				title="Approve once and run pending actions?"
-				description="This approves only the currently captured Tool, MCP Tool, and manual Workflow requests."
+				description="Only the captured Tool and manual Workflow requests are included."
 				message={
-					batchApprovalPlan ? (
+					batchPlan ? (
 						<p>
-							Approve {batchApprovalPlan.approvalItems.length} request
-							{batchApprovalPlan.approvalItems.length === 1 ? '' : 's'} once, then run {batchApprovalPlan.actionCount}{' '}
-							pending action
-							{batchApprovalPlan.actionCount === 1 ? '' : 's'} and continue each affected response.
+							Approve {batchPlan.approvalItems.length} requests and run {batchPlan.actionCount} actions.
 						</p>
 					) : undefined
 				}
 				confirmLabel="Approve once, run all"
 				confirmTone="warning"
 				onConfirm={async () => {
-					const plan = batchApprovalPlan;
-					// Remove the modal before network work starts. The action
-					// rows remain visible until their authoritative state moves.
-					setBatchApprovalPlan(null);
-					if (!plan) {
+					const plan = batchPlan;
+					setBatchPlan(undefined);
+					if (!plan || fastForwardRunning.current) {
 						return;
 					}
-
-					if (fastForwardInFlightRef.current) {
-						return;
-					}
-
-					fastForwardInFlightRef.current = true;
-					setSessionActionErrorState(null);
-
+					fastForwardRunning.current = true;
 					try {
-						// These commands share revision preconditions. Keep
-						// them ordered, then execute only the captured action
-						// IDs after their approval state becomes available.
 						for (const item of plan.approvalItems) {
-							await resolveReviewItemCommand(approveOnceReviewAction(item));
+							await resolveReviewCommand(approveOnceReviewAction(item));
 						}
-						await executeManualActionPlan(plan, plan.approvalItems.length > 0);
+						await executePlan(plan, true);
 					} catch (error) {
-						setSessionActionErrorState({
+						setActionError({
 							tabId: plan.tabID,
-							message: sessionActionErrorMessage(error),
+							message: error instanceof Error ? error.message : 'Pending actions failed.',
 						});
 					} finally {
-						fastForwardInFlightRef.current = false;
+						fastForwardRunning.current = false;
 					}
 				}}
 			/>
 
-			{canManageWorkflowTriggers && activeWorkflowSnapshot && activeTab?.sessionID ? (
+			{store && activeTab?.sessionID ? (
 				<WorkflowTriggersModal
-					key={`triggers:${activeWorkflowTriggerKey}`}
-					isOpen={triggersOpen}
+					key={`triggers:${activeTab.sessionID}:${workflowSelectionKey(runtime.selection)}`}
+					isOpen={triggersSessionID === activeTab.sessionID}
 					sessionID={activeTab.sessionID}
-					snapshot={activeWorkflowSnapshot}
+					store={store}
 					onClose={() => {
-						setOpenTriggersKey(undefined);
+						setTriggersSessionID(undefined);
 					}}
-					onRegister={(triggerName, replaceTriggerIDs) => {
-						runSessionAction(() => registerWorkflowTrigger(triggerName, replaceTriggerIDs));
+					onRegister={(name, replacements) => {
+						run(() => registerTrigger(name, replacements));
 					}}
-					onSetState={(triggerID, state) => {
-						runSessionAction(() => setWorkflowTriggerState(triggerID, state));
+					onSetState={(id, state) => {
+						run(() => setTriggerState(id, state));
 					}}
-					onRemove={triggerID => {
-						runSessionAction(() => removeWorkflowTrigger(triggerID));
+					onRemove={id => {
+						run(() => removeTrigger(id));
 					}}
 				/>
 			) : null}
@@ -3778,7 +1854,28 @@ function ConversationAreaInner(
 	);
 }
 
+function propsEqual(previous: ConversationAreaProps, next: ConversationAreaProps): boolean {
+	if (
+		previous.selectedTabId !== next.selectedTabId ||
+		previous.tabsRef !== next.tabsRef ||
+		previous.mountedInputTabIds !== next.mountedInputTabIds ||
+		previous.shortcutConfig !== next.shortcutConfig ||
+		previous.initialScrollTopByTab !== next.initialScrollTopByTab ||
+		previous.updateTab !== next.updateTab ||
+		previous.openSessionForMCPAppMessage !== next.openSessionForMCPAppMessage ||
+		previous.getConversationForExport !== next.getConversationForExport ||
+		previous.prepareSessionRuntimeForTab !== next.prepareSessionRuntimeForTab ||
+		previous.discardPreparedSessionRuntimeForTab !== next.discardPreparedSessionRuntimeForTab
+	) {
+		return false;
+	}
+	const rendered = new Set([next.selectedTabId, ...next.mountedInputTabIds]);
+	return [...rendered].every(
+		id => previous.tabs.find(tab => tab.tabId === id) === next.tabs.find(tab => tab.tabId === id)
+	);
+}
+
 export const ConversationArea = memo(
 	forwardRef<ConversationAreaHandle, ConversationAreaProps>(ConversationAreaInner),
-	areConversationAreaPropsEqual
+	propsEqual
 );

@@ -2,6 +2,9 @@ const counters = {
 	sessionSnapshots: 0,
 	runtimeSessionHydrationReads: 0,
 	runtimeSessionHydrationReadCoalesced: 0,
+	runtimeSessionHydrations: 0,
+	runtimeSessionResyncReads: 0,
+	runtimeSessionResyncRequests: 0,
 	runtimeSessionEventsReceived: 0,
 	runtimeSessionEventsBuffered: 0,
 	runtimeSessionEventsForwarded: 0,
@@ -13,7 +16,21 @@ const counters = {
 	runtimeResponseTextDeltas: 0,
 	runtimeResponseThinkingDeltas: 0,
 	runtimeResponseCompleted: 0,
+	runtimeResponseStateUpdates: 0,
+	runtimeResponseStateRegressions: 0,
+	runtimeResponseDeltaDuplicates: 0,
+	runtimeResponseDeltaChunksBuffered: 0,
+	runtimeResponseCommands: 0,
+	runtimeExecutionUpdates: 0,
+	runtimeConversationMessageUpserts: 0,
 	runtimeComposerConfigurationUpdates: 0,
+	runtimeHistoricalReuseReads: 0,
+	runtimePublicationBoundaryFallbackReads: 0,
+	runtimeDestinationCommands: 0,
+	runtimeTriggerReads: 0,
+	runtimeSearchDeletions: 0,
+	legacyTurnReads: 0,
+	legacyWorkflowSessionReads: 0,
 	markdownInventoryPasses: 0,
 	inventorySourceChanges: 0,
 	patchParses: 0,
@@ -38,6 +55,15 @@ const gauges = {
 	runtimeSessionStreamSources: 0,
 };
 
+interface DebugEvent {
+	event: string;
+	at: string;
+	fields: Record<string, string | number | boolean | null>;
+}
+
+const MAX_EVENTS = 256;
+const events: DebugEvent[] = [];
+const eventCounts = new Map<string, number>();
 let enabled = false;
 
 export function countChatDebugEvent(name: keyof typeof counters): void {
@@ -54,26 +80,53 @@ export function changeChatDebugGauge(name: keyof typeof gauges, delta: number): 
 	gauges[name] += delta;
 }
 
-function resetCounters(): void {
+/**
+ * Bounded diagnostic metadata only. Callers must not pass message bodies,
+ * prompts, attachment content, credentials, or complete configurations.
+ */
+export function recordChatDebugEvent(event: string, fields: Record<string, unknown>): void {
+	if (!enabled) {
+		return;
+	}
+	const safe: DebugEvent['fields'] = {};
+	for (const [key, value] of Object.entries(fields)) {
+		if (typeof value === 'string') {
+			safe[key] = value.slice(0, 512);
+		} else if (typeof value === 'number' || typeof value === 'boolean' || value === null) {
+			safe[key] = value;
+		}
+	}
+	eventCounts.set(event, (eventCounts.get(event) ?? 0) + 1);
+	events.push({ event, at: new Date().toISOString(), fields: safe });
+	if (events.length > MAX_EVENTS) {
+		events.splice(0, events.length - MAX_EVENTS);
+	}
+}
+
+function reset(): void {
 	for (const name of Object.keys(counters) as Array<keyof typeof counters>) {
 		counters[name] = 0;
 	}
+	events.length = 0;
+	eventCounts.clear();
 }
 
 const chatDebug = Object.freeze({
 	enable(): void {
 		enabled = true;
-		resetCounters();
+		reset();
 	},
 	disable(): void {
 		enabled = false;
 	},
-	reset: resetCounters,
+	reset,
 	snapshot() {
 		return {
 			enabled,
 			counters: { ...counters },
 			gauges: { ...gauges },
+			eventCounts: Object.fromEntries(eventCounts),
+			events: events.map(event => ({ ...event, fields: { ...event.fields } })),
 		};
 	},
 });

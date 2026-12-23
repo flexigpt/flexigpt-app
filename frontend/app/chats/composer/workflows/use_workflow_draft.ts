@@ -9,7 +9,8 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import { workflowAppAPI } from '@/appsdk/app/appapi';
+import { workflowAppAPI, workflowSessionAppAPI } from '@/appsdk/app/appapi';
+import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/workflow';
 import {
@@ -219,6 +220,34 @@ export function useWorkflowSessionDraft(
 			catalogRequestRef.current += 1;
 		};
 	}, [loadOptions]);
+
+	useEffect(() => {
+		if (!sessionID) {
+			return;
+		}
+		let active = true;
+		let queued = false;
+		const unsubscribe = workflowSessionAppAPI.observeRuntimeSession(sessionID, event => {
+			if (
+				queued ||
+				(event.kind !== SessionRuntimeEventKind.SessionChanged &&
+					event.kind !== SessionRuntimeEventKind.RecoveryApplied)
+			) {
+				return;
+			}
+			queued = true;
+			queueMicrotask(() => {
+				queued = false;
+				if (active) {
+					setEntryRefresh(value => value + 1);
+				}
+			});
+		});
+		return () => {
+			active = false;
+			unsubscribe();
+		};
+	}, [sessionID]);
 
 	useEffect(() => {
 		const request = ++entryRequestRef.current;

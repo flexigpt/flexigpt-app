@@ -26,7 +26,7 @@ export function sessionSearchDate(session: SessionListItem): Date {
 	return new Date(Number.isFinite(created) ? created : 0);
 }
 
-export function uniqBy<T>(items: T[], getKey: (item: T) => PropertyKey): T[] {
+function uniqBy<T>(items: T[], getKey: (item: T) => PropertyKey): T[] {
 	const seen = new Set<PropertyKey>();
 	return items.filter(item => {
 		const key = getKey(item);

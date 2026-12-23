@@ -1,13 +1,6 @@
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { CommandID, SessionCommandMeta, SessionRevision } from '@/appsdk/sessions/base_core';
-import type {
-	UnifiedSessionSnapshot,
-	WorkflowCommandMeta,
-	WorkflowExecution,
-	WorkflowSessionCommandMeta,
-	WorkflowSessionCommandReceipt,
-} from '@/appsdk/sessions/workflow';
+import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 
 function commandID(): string {
 	try {
@@ -21,40 +14,6 @@ export function workflowSessionCommandMeta(args: Partial<WorkflowSessionCommandM
 	return {
 		...args,
 		id: args.id ?? commandID(),
-	};
-}
-
-export function workflowCommandMeta(expectedWorkflowRevision?: SessionRevision): WorkflowCommandMeta {
-	return {
-		id: commandID(),
-		...(expectedWorkflowRevision === undefined ? {} : { expectedWorkflowRevision }),
-	};
-}
-
-export function workflowSessionBaseCommandMeta(
-	baseRevision?: SessionRevision,
-	turnRevision?: SessionRevision,
-	id?: CommandID
-): SessionCommandMeta {
-	return {
-		id: id ?? commandID(),
-		...(baseRevision === undefined ? {} : { expectedSessionRevision: baseRevision }),
-		...(turnRevision === undefined ? {} : { expectedTurnRevision: turnRevision }),
-	};
-}
-
-/**
- * Workflow graph commands use the Workflow-owned Session revision.
- * Base streaming revisions are not graph-command preconditions.
- */
-export function workflowExecutionCommandMeta(
-	snapshot: UnifiedSessionSnapshot,
-	execution: WorkflowExecution
-): WorkflowCommandMeta {
-	return {
-		id: commandID(),
-		expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-		expectedExecutionRevision: execution.revision,
 	};
 }
 

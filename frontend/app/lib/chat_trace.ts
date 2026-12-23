@@ -1,3 +1,5 @@
+import { recordChatDebugEvent } from '@/lib/chat_debug_trace';
+
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
 
 /*
@@ -55,6 +57,7 @@ export function chatReportError(event: string, error: unknown, fields: ChatTrace
 		error: traceErrorMessage(error),
 	});
 
+	recordChatDebugEvent(event, { ...fields, error: traceErrorMessage(error) });
 	console.error('### chat error', payload, error, error instanceof Error ? error.stack : '');
 
 	if (CHAT_TRACE_BACKEND_LOG_ENABLED) {
@@ -68,6 +71,10 @@ export function chatReportError(event: string, error: unknown, fields: ChatTrace
  * counts, state transitions, and error messages.
  */
 export function chatTrace(event: string, fields: ChatTraceFields = {}): void {
+	recordChatDebugEvent(event, fields);
+	if (!CHAT_TRACE_FRONTEND_ENABLED && !CHAT_TRACE_BACKEND_LOG_ENABLED) {
+		return;
+	}
 	const payload = tracePayload(event, fields);
 
 	if (CHAT_TRACE_FRONTEND_ENABLED) {

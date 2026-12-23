@@ -1,15 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
 import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trace';
+import { chatTrace } from '@/lib/chat_trace';
 import { isRecord } from '@/lib/obj_utils';
 
 import type { OutputUnion, ReasoningContent } from '@/appsdk/models/inference';
 import type { ConversationMessage, SessionConfiguration } from '@/appsdk/sessions/base';
 import type { SessionID } from '@/appsdk/sessions/base_core';
-import type { SessionToolCall, SessionToolResult } from '@/appsdk/sessions/base_tool';
 import type {
 	SessionRuntimeEvent,
 	SessionRuntimeExecutionPresentation,
+	SessionRuntimeReadResult,
 	SessionRuntimeResponsePresentation,
 	SessionRuntimeSnapshot,
 	SessionRuntimeTimelineItem,
@@ -23,18 +24,23 @@ import type {
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationPreferenceSet } from '@/appsdk/sessions/workflow_base';
 import type { WorkflowResponseAppPresentation } from '@/appsdk/sessions/workflow_response';
-import type { UIToolCall, UIToolOutput, UIToolOutputUnion } from '@/appsdk/tools/ui_tool';
+import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
-import { ContentItemKind, RoleEnum, Status, ToolType } from '@/appsdk/models/inference';
+import { RoleEnum, Status, ToolType } from '@/appsdk/models/inference';
 import { SessionMessageRole, SessionRuntimeEventKind, SessionTurnState } from '@/appsdk/sessions/base';
-import { SessionToolCallState, SessionToolResultKind } from '@/appsdk/sessions/base_tool';
 import { sessionResponseKey, SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
 import { WorkflowExecutionState } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
-import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
 import { deriveUIFieldsFromOutputUnion } from '@/chats/workflowsession/completion_output_projection';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';
+import {
+	projectRuntimeToolCall,
+	projectRuntimeToolResult,
+	runtimeResponseIsActive,
+	runtimeResponseIsGenerating,
+	runtimeResponseTarget,
+} from '@/chats/workflowsession/runtime_presentation';
 
 const MAX_BUFFERED_EVENTS = 4096;
 
@@ -97,6 +103,7 @@ export interface SessionRuntimeView {
 }
 
 interface ResponseOperation {
+	key: string;
 	targetKey: string;
 	executionID: string;
 	workItemID: string;
@@ -106,7 +113,8 @@ interface ResponseOperation {
 	startedAt: string;
 	finishedAt?: string;
 	completed: boolean;
-	fromSnapshot: boolean;
+	provisional: boolean;
+	suppressed: boolean;
 }
 
 function emptyView(sessionID = ''): SessionRuntimeView {
@@ -146,8 +154,9 @@ function emptyView(sessionID = ''): SessionRuntimeView {
 
 const EMPTY_VIEW = emptyView();
 const emptySubscribe = (_listener: () => void) => () => {};
+const emptySnapshot = () => EMPTY_VIEW;
 
-function roleForMessage(role: SessionMessageRole): RoleEnum {
+function messageRole(role: SessionMessageRole): RoleEnum {
 	switch (role) {
 		case SessionMessageRole.System:
 			return RoleEnum.System;
@@ -162,9 +171,10 @@ function roleForMessage(role: SessionMessageRole): RoleEnum {
 	}
 }
 
-function statusFromString(value: string | undefined): Status {
+function messageStatus(value: string | undefined): Status {
 	switch (value) {
 		case Status.InProgress:
+		case Status.Queued:
 			return Status.InProgress;
 		case Status.Failed:
 			return Status.Failed;
@@ -178,16 +188,7 @@ function statusFromString(value: string | undefined): Status {
 	}
 }
 
-function responseIsLive(response: SessionRuntimeResponsePresentation | undefined): boolean {
-	return Boolean(
-		response &&
-		response.state !== SessionTurnState.Completed &&
-		response.state !== SessionTurnState.Failed &&
-		response.state !== SessionTurnState.Cancelled
-	);
-}
-
-function terminalMessageStatus(value: string | undefined): boolean {
+function terminalMessage(value: string | undefined): boolean {
 	return (
 		value === Status.Completed ||
 		value === Status.Failed ||
@@ -197,155 +198,23 @@ function terminalMessageStatus(value: string | undefined): boolean {
 	);
 }
 
-function toolStatus(state: SessionToolCallState): UIToolCallStatus {
-	switch (state) {
-		case SessionToolCallState.Running:
-		case SessionToolCallState.Evaluating:
-		case SessionToolCallState.EvaluationQueued:
-		case SessionToolCallState.ExecutionQueued:
-			return UIToolCallStatus.Running;
-		case SessionToolCallState.Resolved:
-		case SessionToolCallState.Observed:
-			return UIToolCallStatus.Succeeded;
-		case SessionToolCallState.Failed:
-			return UIToolCallStatus.Failed;
-		case SessionToolCallState.Waiting:
-			return UIToolCallStatus.Waiting;
-		case SessionToolCallState.Blocked:
-			return UIToolCallStatus.Blocked;
-		case SessionToolCallState.Uncertain:
-			return UIToolCallStatus.Uncertain;
-		case SessionToolCallState.Cancelled:
-			return UIToolCallStatus.Cancelled;
-		default:
-			return UIToolCallStatus.Pending;
-	}
+function thinkingContents(text: string | undefined, id: string): ReasoningContent[] | undefined {
+	return text?.trim() ? [{ id: `runtime-thinking:${id}`, role: RoleEnum.Assistant, thinking: [text] }] : undefined;
 }
 
-function projectToolCall(call: SessionToolCall): UIToolCall {
-	return {
-		id: call.id,
-		callID: call.providerCallID || call.id,
-		name: call.name,
-		displayName: call.displayName,
-		description: call.description,
-		arguments: typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments ?? {}),
-		choiceID: call.choiceID ?? '',
-		type: toolStoreChoiceTypeFromInference(call.type ?? ToolType.Function),
-		status: toolStatus(call.state),
-		sessionState: call.state,
-		providerManaged: call.providerManaged,
-		source: call.source,
-		automatic: call.automatic,
-		errorMessage: call.lastFailure,
-		waitID: call.waitID,
-	};
-}
-
-function projectToolResult(result: SessionToolResult): UIToolOutput {
-	const contents: UIToolOutputUnion[] = [];
-
-	for (const item of result.contents ?? []) {
-		switch (item.kind) {
-			case ContentItemKind.Text:
-				if (item.textItem?.text !== undefined) {
-					contents.push({ kind: UIToolOutputKind.Text, textItem: { text: item.textItem.text } });
-				}
-				break;
-			case ContentItemKind.Image:
-				if (item.imageItem?.imageData !== undefined || item.imageItem?.imageURL) {
-					contents.push({
-						kind: UIToolOutputKind.Image,
-						imageItem: {
-							detail: item.imageItem.detail ?? 'auto',
-							imageName: item.imageItem.imageName ?? 'image',
-							imageMIME: item.imageItem.imageMIME ?? 'application/octet-stream',
-							imageData: item.imageItem.imageData,
-							imageURL: item.imageItem.imageURL,
-						},
-					});
-				}
-				break;
-			case ContentItemKind.File:
-				if (item.fileItem?.fileData !== undefined || item.fileItem?.fileURL) {
-					contents.push({
-						kind: UIToolOutputKind.File,
-						fileItem: {
-							fileName: item.fileItem.fileName ?? 'file',
-							fileMIME: item.fileItem.fileMIME ?? 'application/octet-stream',
-							fileData: item.fileItem.fileData,
-							fileURL: item.fileItem.fileURL,
-						},
-					});
-				}
-				break;
-			default:
-				break;
-		}
-	}
-
-	if (contents.length === 0 && (result.text || result.error)) {
-		contents.push({
-			kind: UIToolOutputKind.Text,
-			textItem: { text: result.text || result.error || '' },
-		});
-	}
-
-	return {
-		id: result.id,
-		callID: result.callID,
-		name: result.name,
-		displayName: 'Tool',
-		choiceID: result.choiceID ?? '',
-		type: toolStoreChoiceTypeFromInference(result.type ?? ToolType.Function),
-		summary: result.kind === SessionToolResultKind.Success ? 'Tool result' : 'Tool result needs attention',
-		toolOutputs: contents.length > 0 ? contents : undefined,
-		isError: result.kind !== SessionToolResultKind.Success,
-		isSkipped: result.kind === SessionToolResultKind.Skipped,
-		isUncertain: result.kind === SessionToolResultKind.Uncertain,
-		errorMessage: result.error,
-	};
-}
-
-function outputUnions(message: ConversationMessage): OutputUnion[] {
-	const outputs: OutputUnion[] = [];
-	for (const value of message.protocolOutputs ?? []) {
-		const decoded = decodeWorkflowSessionOpaqueJSON(value);
-		if (isRecord(decoded)) {
-			outputs.push(decoded as unknown as OutputUnion);
-		}
-	}
-	return outputs;
-}
-
-function reasoning(thinking: string | undefined, id: string): ReasoningContent[] | undefined {
-	if (!thinking?.trim()) {
-		return undefined;
-	}
-	return [{ id: `runtime-thinking:${id}`, role: RoleEnum.Assistant, thinking: [thinking] }];
+function protocolOutputs(message: ConversationMessage): OutputUnion[] {
+	return (message.protocolOutputs ?? []).flatMap(raw => {
+		const decoded = decodeWorkflowSessionOpaqueJSON(raw);
+		return isRecord(decoded) ? [decoded as unknown as OutputUnion] : [];
+	});
 }
 
 function timelineKey(item: SessionRuntimeTimelineItem): string {
-	if (item.message) {
-		return `message:${item.message.id}`;
-	}
-	if (item.activity) {
-		return `activity:${item.activity.id}`;
-	}
-	return `${item.kind}:${item.tieBreaker}`;
-}
-
-function responseControlsKey(response: SessionRuntimeResponsePresentation): string {
-	return JSON.stringify([
-		response.state,
-		response.messageID,
-		response.status,
-		response.error,
-		response.continuation,
-		response.toolCalls,
-		response.waits,
-		response.outcome,
-	]);
+	return item.message
+		? `message:${item.message.id}`
+		: item.activity
+			? `activity:${item.activity.id}`
+			: `${item.kind}:${item.tieBreaker}`;
 }
 
 export class SessionRuntimeStore {
@@ -361,10 +230,11 @@ export class SessionRuntimeStore {
 	private readonly currentOperation = new Map<string, ResponseOperation>();
 	private readonly operationByMessage = new Map<string, ResponseOperation>();
 	private readonly responseTiming = new Map<string, SessionRuntimeResponseTiming>();
+	private readonly suppressedMessageIDs = new Set<string>();
 
 	private hydrated = false;
 	private destroyed = false;
-	private bufferOverflowed = false;
+	private overflowed = false;
 	private operationSerial = 0;
 	private readState = SessionRuntimeReadState.Initializing;
 	private eventStreamID = '';
@@ -389,7 +259,7 @@ export class SessionRuntimeStore {
 	private needsResync: SessionRuntimeResyncReason | undefined;
 	private snapshot: SessionRuntimeView;
 
-	public constructor(public readonly sessionID: SessionID) {
+	constructor(public readonly sessionID: SessionID) {
 		this.conversation = emptyView(sessionID).conversation;
 		this.snapshot = emptyView(sessionID);
 		changeChatDebugGauge('runtimeSessionStores', 1);
@@ -405,13 +275,12 @@ export class SessionRuntimeStore {
 	public readonly getSnapshot = (): SessionRuntimeView => this.snapshot;
 
 	public getCommandState(): SessionRuntimeCommandState {
-		const messages = [...this.rawMessages.values()];
 		return {
 			sessionRevision: this.sessionRevision,
 			workflowRevision: this.workflowRevision,
 			conversationRevision: this.conversationRevision,
 			conversationEpoch: this.conversationEpoch,
-			lastMessageID: messages.at(-1)?.id,
+			lastMessageID: [...this.rawMessages.keys()].at(-1),
 			selection: this.selection,
 			closing: this.closing,
 		};
@@ -432,7 +301,25 @@ export class SessionRuntimeStore {
 
 	public getResponseForMessage(messageID: string): SessionRuntimeResponsePresentation | undefined {
 		const operation = this.operationByMessage.get(messageID);
-		return operation ? this.responses.get(operation.targetKey) : undefined;
+		return operation
+			? this.responses.get(operation.targetKey)
+			: [...this.responses.values()].find(response => response.messageID === messageID);
+	}
+
+	public getExecutionIDForMessage(messageID: string): string | undefined {
+		return (
+			this.operationByMessage.get(messageID)?.executionID ??
+			this.getResponseForMessage(messageID)?.executionID ??
+			this.conversation.messages
+				.find(message => message.id === messageID)
+				?.uiToolOutputs?.find(output => output.sessionApp)?.sessionApp?.executionID
+		);
+	}
+
+	public getMessageForResponse(executionID: string, workItemID: string): UIConversationMessage | undefined {
+		const key = this.responseKey(executionID, workItemID);
+		const id = this.currentOperation.get(key)?.messageID ?? this.responses.get(key)?.messageID;
+		return id ? this.conversation.messages.find(message => message.id === id) : undefined;
 	}
 
 	public getStreamSourceForMessage(messageID: string): MessageStreamSource | undefined {
@@ -441,37 +328,66 @@ export class SessionRuntimeStore {
 
 	public isResponseBusyForMessage(messageID: string): boolean {
 		const operation = this.operationByMessage.get(messageID);
-		return Boolean(operation && !operation.completed && responseIsLive(this.responses.get(operation.targetKey)));
+		const response = operation ? this.responses.get(operation.targetKey) : undefined;
+		return Boolean(
+			operation &&
+			!operation.completed &&
+			!operation.suppressed &&
+			response?.state !== SessionTurnState.Paused &&
+			this.readState !== SessionRuntimeReadState.Deleted
+		);
 	}
 
-	public requestResync(reason: SessionRuntimeResyncReason): void {
+	/** Authoritative narrow feature read, not a receipt-derived update. */
+	public replaceTriggerRegistrations(values: WorkflowTriggerRegistrationPresentation[]): void {
 		if (this.destroyed) {
 			return;
 		}
-		if (this.needsResync) {
-			if (reason === 'explicit') {
-				this.needsResync = reason;
-				this.publish();
-			}
-			return;
-		}
-		this.needsResync = reason;
-		countChatDebugEvent('runtimeSessionCursorGaps');
+		this.triggers = values;
 		this.publish();
 	}
 
-	public hydrate(snapshot: SessionRuntimeSnapshot): void {
+	public applyReadResult(read: SessionRuntimeReadResult): void {
+		if (read.snapshot) {
+			this.hydrate(read.snapshot, read.state);
+		} else if (!this.destroyed) {
+			this.readState = read.state;
+			this.publish();
+		}
+	}
+
+	public requestResync(reason: SessionRuntimeResyncReason): void {
+		if (this.destroyed || this.needsResync) {
+			return;
+		}
+		this.needsResync = reason;
+		countChatDebugEvent('runtimeSessionResyncRequests');
+		if (reason === 'event-sequence-gap' || reason === 'event-stream-changed') {
+			countChatDebugEvent('runtimeSessionCursorGaps');
+		}
+		chatTrace('runtime.resync.required', {
+			sessionID: this.sessionID,
+			reason,
+			eventStreamID: this.eventStreamID,
+			eventSequence: this.eventSequence,
+		});
+		this.publish();
+	}
+
+	public hydrate(snapshot: SessionRuntimeSnapshot, readState?: SessionRuntimeReadState): void {
 		if (this.destroyed || snapshot.sessionID !== this.sessionID) {
 			return;
 		}
 		if (!snapshot.eventStreamID || !Number.isSafeInteger(snapshot.eventSequence) || snapshot.eventSequence < 0) {
-			throw new Error('The Session snapshot has an invalid event watermark.');
+			throw new Error('The runtime Session read has an invalid event watermark.');
 		}
 
 		const buffered = this.bufferedEvents.splice(0);
-		const overflowed = this.bufferOverflowed;
-		this.bufferOverflowed = false;
+		changeChatDebugGauge('runtimeSessionBufferedEvents', -buffered.length);
+		const overflowed = this.overflowed;
+		this.overflowed = false;
 		this.clearOperations();
+		this.suppressedMessageIDs.clear();
 
 		this.hydrated = true;
 		this.needsResync = undefined;
@@ -484,17 +400,19 @@ export class SessionRuntimeStore {
 		this.conversationRevision = undefined;
 		this.conversationEpoch = undefined;
 		this.title = snapshot.title ?? snapshot.conversation.title ?? '';
-		this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
-		this.composerConfigurationKey = JSON.stringify(this.composerConfiguration);
-		this.composerConfigurationVersion += 1;
 		this.selection = snapshot.selection;
 		this.foregroundExecutionID = snapshot.foregroundExecutionID;
 		this.closing = snapshot.closing;
-		this.readState = snapshot.closing
-			? SessionRuntimeReadState.Closing
-			: snapshot.ready
-				? SessionRuntimeReadState.Available
-				: SessionRuntimeReadState.Initializing;
+		this.readState =
+			readState ??
+			(snapshot.closing
+				? SessionRuntimeReadState.Closing
+				: snapshot.ready
+					? SessionRuntimeReadState.Available
+					: SessionRuntimeReadState.Initializing);
+		this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
+		this.composerConfigurationKey = JSON.stringify(this.composerConfiguration);
+		this.composerConfigurationVersion += 1;
 		this.actions = snapshot.presentation.actions;
 		this.triggers = snapshot.triggers ?? [];
 		this.destinationPreferences = snapshot.destinationPreferences ?? [];
@@ -520,21 +438,13 @@ export class SessionRuntimeStore {
 			this.rawMessages.set(message.id, message);
 		}
 
-		const previousMessages = new Map(this.conversation.messages.map(message => [message.id, message] as const));
-		const responseByMessageID = new Map(
-			[...this.responses.values()].flatMap(response =>
-				response.messageID ? [[response.messageID, response] as const] : []
-			)
-		);
 		this.conversation = {
 			schemaVersion: snapshot.conversation.schemaVersion,
 			id: snapshot.sessionID,
 			title: this.title,
 			createdAt: snapshot.conversation.createdAt || snapshot.createdAt,
 			updatedAt: snapshot.conversation.updatedAt || snapshot.updatedAt,
-			messages: snapshot.conversation.messages.map(message =>
-				this.projectMessage(message, previousMessages.get(message.id), responseByMessageID.get(message.id))
-			),
+			messages: snapshot.conversation.messages.map(message => this.projectMessage(message)),
 		};
 
 		for (const response of this.responses.values()) {
@@ -543,22 +453,19 @@ export class SessionRuntimeStore {
 				response.executionID,
 				response.workItemID,
 				raw?.modelOperationID,
-				snapshot.updatedAt,
+				raw?.createdAt || snapshot.updatedAt,
 				true
 			);
-			operation.source.replace(response.text ?? '', response.thinking ?? '');
+			operation.source.replace(response.text ?? raw?.text ?? '', response.thinking ?? '');
 			operation.completed =
-				terminalMessageStatus(raw?.status ?? response.status) ||
-				!responseIsLive(response) ||
+				terminalMessage(raw?.status ?? response.status) ||
+				!runtimeResponseIsActive(response) ||
 				response.state === SessionTurnState.Waiting;
 			this.currentOperation.set(operation.targetKey, operation);
 
 			if (response.messageID) {
-				operation.messageID = response.messageID;
-				this.operationByMessage.set(response.messageID, operation);
-				if (!this.conversation.messages.some(message => message.id === response.messageID)) {
-					this.ensureOperationRow(operation);
-				}
+				this.bindMessage(operation, response.messageID);
+				this.ensureOperationRow(operation);
 			} else if (!operation.completed) {
 				this.ensureOperationRow(operation);
 			}
@@ -568,6 +475,16 @@ export class SessionRuntimeStore {
 			this.upsertAppRow(app);
 		}
 
+		countChatDebugEvent('runtimeSessionHydrations');
+		chatTrace('runtime.hydrated', {
+			sessionID: this.sessionID,
+			eventStreamID: snapshot.eventStreamID,
+			eventSequence: snapshot.eventSequence,
+			messageCount: this.conversation.messages.length,
+			responseCount: this.responses.size,
+			executionCount: this.executions.size,
+			bufferedEventCount: buffered.length,
+		});
 		this.publish();
 
 		if (overflowed) {
@@ -575,13 +492,16 @@ export class SessionRuntimeStore {
 			return;
 		}
 		if (buffered.length > 0 && buffered.at(-1)?.eventStreamID !== snapshot.eventStreamID) {
+			for (const event of buffered) {
+				this.buffer(event);
+			}
 			this.requestResync('event-stream-changed');
 			return;
 		}
 
 		for (const event of buffered) {
 			if (event.eventStreamID === snapshot.eventStreamID && event.eventSequence > snapshot.eventSequence) {
-				this.receive(event);
+				this.acceptEvent(event);
 			}
 		}
 	}
@@ -590,9 +510,34 @@ export class SessionRuntimeStore {
 		if (this.destroyed || event.sessionID !== this.sessionID) {
 			return;
 		}
-
 		countChatDebugEvent('runtimeSessionEventsReceived');
+		chatTrace(`runtime.event.${event.kind}`, {
+			sessionID: event.sessionID,
+			executionID: event.executionID,
+			workItemID: event.workItemID,
+			responseID: event.responseID,
+			eventStreamID: event.eventStreamID,
+			eventSequence: event.eventSequence,
+			responseSequence: event.responseSequence,
+			byteOffset: event.responseDelta?.byteOffset,
+			deltaCharacters: event.responseDelta?.text.length,
+		});
+		this.acceptEvent(event);
+	}
 
+	public dispose(): void {
+		if (this.destroyed) {
+			return;
+		}
+		this.destroyed = true;
+		this.clearOperations();
+		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
+		this.bufferedEvents.length = 0;
+		this.listeners.clear();
+		changeChatDebugGauge('runtimeSessionStores', -1);
+	}
+
+	private acceptEvent(event: SessionRuntimeEvent): void {
 		if (!this.hydrated || this.needsResync) {
 			this.buffer(event);
 			return;
@@ -634,9 +579,11 @@ export class SessionRuntimeStore {
 
 		if (event.execution) {
 			const previous = this.executions.get(event.execution.executionID);
-			if (!previous || event.execution.revision > previous.revision) {
+			// Equal state cursors do not make a distinct event kind redundant.
+			if (!previous || event.execution.revision >= previous.revision) {
 				this.executions.set(event.execution.executionID, event.execution);
 				changed = true;
+				countChatDebugEvent('runtimeExecutionUpdates');
 			}
 		}
 		if (event.activity) {
@@ -650,9 +597,9 @@ export class SessionRuntimeStore {
 			changed = true;
 		}
 		if (event.response) {
-			changed = this.applyResponse(event.response) || changed;
+			changed = this.applyResponse(event.response, event.at) || changed;
 		}
-		if (event.message) {
+		if (event.message && !this.suppressedMessageIDs.has(event.message.id)) {
 			this.upsertConversationMessage(event.message);
 			changed = true;
 		}
@@ -664,8 +611,11 @@ export class SessionRuntimeStore {
 
 		if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
 			this.readState = SessionRuntimeReadState.Deleted;
-			this.publish();
-			return;
+			for (const operation of this.operations) {
+				if (!operation.completed) {
+					this.finishOperation(operation, event.at);
+				}
+			}
 		}
 
 		if (
@@ -681,24 +631,9 @@ export class SessionRuntimeStore {
 
 		if (event.kind === SessionRuntimeEventKind.ResponseCompleted) {
 			this.applyCompletion(event);
-			this.publish();
-			return;
 		}
 
-		// Non-delta events can change revisions, actions, waits, or lifecycle
-		// state even when their older state cursors are equal.
 		this.publish();
-	}
-
-	public dispose(): void {
-		if (this.destroyed) {
-			return;
-		}
-		this.destroyed = true;
-		this.clearOperations();
-		this.bufferedEvents.length = 0;
-		this.listeners.clear();
-		changeChatDebugGauge('runtimeSessionStores', -1);
 	}
 
 	private responseKey(executionID: string, workItemID: string): string {
@@ -714,22 +649,25 @@ export class SessionRuntimeStore {
 		workItemID: string,
 		responseID: string | undefined,
 		at: string,
-		fromSnapshot: boolean
+		provisional: boolean
 	): ResponseOperation {
+		const targetKey = this.responseKey(executionID, workItemID);
 		const operation: ResponseOperation = {
-			targetKey: this.responseKey(executionID, workItemID),
+			key: JSON.stringify([targetKey, responseID ?? `local-${++this.operationSerial}`]),
+			targetKey,
 			executionID,
 			workItemID,
 			responseID,
 			source: new ResponseStreamSource(),
 			startedAt: at,
 			completed: false,
-			fromSnapshot,
+			provisional,
+			suppressed: false,
 		};
 		this.operations.add(operation);
 		changeChatDebugGauge('runtimeSessionStreamSources', 1);
 		if (responseID) {
-			this.operationByIdentity.set(this.identityKey(operation.targetKey, responseID), operation);
+			this.operationByIdentity.set(this.identityKey(targetKey, responseID), operation);
 		}
 		return operation;
 	}
@@ -740,113 +678,132 @@ export class SessionRuntimeStore {
 			return undefined;
 		}
 
-		const targetKey = this.responseKey(event.executionID, event.workItemID);
-		const current = this.currentOperation.get(targetKey);
-		const responseID = event.responseID;
+		const key = this.responseKey(event.executionID, event.workItemID);
+		const response = this.responses.get(key);
+		const current = this.currentOperation.get(key);
 
-		if (responseID) {
-			const existing = this.operationByIdentity.get(this.identityKey(targetKey, responseID));
+		if (event.responseID) {
+			const existing = this.operationByIdentity.get(this.identityKey(key, event.responseID));
 			if (existing) {
 				return existing;
 			}
 
-			const response = this.responses.get(targetKey);
-			const cursorCanMatch =
-				event.responseSequence === undefined || event.responseSequence >= (response?.responseSequence ?? 0);
-			const delta = event.responseDelta;
-			const snapshotText =
+			const streamText =
 				event.kind === SessionRuntimeEventKind.ResponseThinkingDelta
 					? current?.source.getThinking()
 					: current?.source.getText();
-			const prefixCanMatch = !delta || delta.byteOffset !== 0 || !snapshotText || snapshotText.startsWith(delta.text);
-			const completionCanMatch =
+			const prefixMatches =
+				!event.responseDelta ||
+				event.responseDelta.byteOffset !== 0 ||
+				!streamText ||
+				streamText.startsWith(event.responseDelta.text);
+			const completionMatches =
 				!event.responseCompleted?.messageID ||
 				!current?.messageID ||
 				event.responseCompleted.messageID === current.messageID;
+			const representedCompletion =
+				current?.completed === true &&
+				event.responseSequence !== undefined &&
+				event.responseSequence <= (response?.responseSequence ?? 0);
 
 			if (
-				current &&
-				current.fromSnapshot &&
+				current?.provisional &&
 				!current.responseID &&
-				!current.completed &&
-				cursorCanMatch &&
-				prefixCanMatch &&
-				completionCanMatch
+				(!current.completed || representedCompletion) &&
+				prefixMatches &&
+				completionMatches
 			) {
-				current.responseID = responseID;
-				current.fromSnapshot = false;
-				this.operationByIdentity.set(this.identityKey(targetKey, responseID), current);
+				current.responseID = event.responseID;
+				current.provisional = false;
+				this.operationByIdentity.set(this.identityKey(key, event.responseID), current);
 				return current;
 			}
 		} else if (current && !current.completed) {
 			return current;
 		}
 
-		const operation = this.createOperation(event.executionID, event.workItemID, responseID, event.at, false);
-		const response = this.responses.get(targetKey);
-		const isCurrent =
-			event.responseSequence === undefined || event.responseSequence >= (response?.responseSequence ?? 0);
-
-		if (isCurrent) {
+		const operation = this.createOperation(event.executionID, event.workItemID, event.responseID, event.at, false);
+		if (event.responseSequence === undefined || event.responseSequence >= (response?.responseSequence ?? 0)) {
 			if (current && !current.completed) {
-				this.finishUncompletedOperation(current);
+				this.finishOperation(current, event.at);
 			}
-			this.currentOperation.set(targetKey, operation);
+			this.currentOperation.set(key, operation);
 		}
 		return operation;
 	}
 
+	private bindMessage(operation: ResponseOperation, messageID: string): void {
+		const previousID = operation.messageID;
+		if (previousID && previousID !== messageID) {
+			this.operationByMessage.delete(previousID);
+			this.responseTiming.delete(previousID);
+			this.conversation = {
+				...this.conversation,
+				messages: this.conversation.messages.filter(message => message.id !== previousID),
+			};
+		}
+		operation.messageID = messageID;
+		this.operationByMessage.set(messageID, operation);
+		this.responseTiming.set(messageID, {
+			startedAt: operation.startedAt,
+			finishedAt: operation.finishedAt,
+		});
+	}
+
+	private actionsForResponse(response: SessionRuntimeResponsePresentation): WorkflowActionDescriptor[] {
+		return [...this.actions, ...(this.executions.get(response.executionID)?.actions ?? [])].filter(
+			action =>
+				(!action.executionID || action.executionID === response.executionID) &&
+				(!action.workItemID || action.workItemID === response.workItemID)
+		);
+	}
+
 	private ensureOperationRow(operation: ResponseOperation): boolean {
+		if (operation.suppressed) {
+			return false;
+		}
 		if (operation.messageID && this.conversation.messages.some(message => message.id === operation.messageID)) {
 			return false;
 		}
 
-		const messageID =
-			operation.messageID ??
-			`runtime-response:${JSON.stringify([
-				this.sessionID,
-				operation.executionID,
-				operation.workItemID,
-				operation.responseID ?? `local-${++this.operationSerial}`,
-			])}`;
-		operation.messageID = messageID;
-		this.operationByMessage.set(messageID, operation);
-		this.responseTiming.set(messageID, { startedAt: operation.startedAt, finishedAt: operation.finishedAt });
-
+		const id = operation.messageID ?? `runtime-response:${operation.key}`;
+		this.bindMessage(operation, id);
+		const response = this.responses.get(operation.targetKey);
 		this.upsertUIMessage({
-			id: messageID,
+			id,
 			createdAt: operation.startedAt,
 			role: RoleEnum.Assistant,
-			status: operation.completed ? Status.Completed : Status.InProgress,
-			/**
-			 * The public snapshot does not identify its current model
-			 * operation. The Session ID is a provisional UI identity while
-			 * only one operation is in progress for this Workflow. Replace
-			 * this fallback with the snapshot responseID when the backend
-			 * exposes that field.
-			 */
-			modelOperationID: this.sessionID,
+			status: operation.completed ? messageStatus(response?.status) : Status.InProgress,
+			modelOperationID: operation.responseID ?? operation.key,
 			uiContent: operation.source.getText(),
-			uiReasoningContents: reasoning(operation.source.getThinking(), messageID),
+			uiReasoningContents: thinkingContents(operation.source.getThinking(), id),
+			uiToolCalls: response?.toolCalls?.map(call =>
+				projectRuntimeToolCall(call, runtimeResponseTarget(this.sessionID, response), this.actionsForResponse(response))
+			),
+			error: response?.error,
 		});
 		return true;
 	}
 
-	private finishUncompletedOperation(operation: ResponseOperation): void {
+	private finishOperation(operation: ResponseOperation, at: string): void {
 		operation.completed = true;
-		if (!operation.messageID) {
+		operation.finishedAt ??= at;
+		if (!operation.messageID || operation.suppressed) {
 			return;
 		}
 		const previous = this.conversation.messages.find(message => message.id === operation.messageID);
-		if (!previous) {
-			return;
+		if (previous) {
+			this.upsertUIMessage({
+				...previous,
+				status: Status.Incomplete,
+				uiContent: operation.source.getText(),
+				uiReasoningContents: thinkingContents(operation.source.getThinking(), previous.id),
+			});
+			this.responseTiming.set(previous.id, {
+				startedAt: operation.startedAt,
+				finishedAt: operation.finishedAt,
+			});
 		}
-		this.upsertUIMessage({
-			...previous,
-			status: Status.Incomplete,
-			uiContent: operation.source.getText(),
-			uiReasoningContents: reasoning(operation.source.getThinking(), previous.id) ?? previous.uiReasoningContents,
-		});
 	}
 
 	private applyDelta(event: SessionRuntimeEvent): boolean {
@@ -860,9 +817,9 @@ export class SessionRuntimeStore {
 			return false;
 		}
 
-		const targetKey = this.responseKey(event.executionID, event.workItemID);
-		if (!this.responses.has(targetKey)) {
-			this.responses.set(targetKey, {
+		const key = this.responseKey(event.executionID, event.workItemID);
+		if (!this.responses.has(key)) {
+			this.responses.set(key, {
 				executionID: event.executionID,
 				workItemID: event.workItemID,
 				revision: 0,
@@ -871,8 +828,9 @@ export class SessionRuntimeStore {
 				continuation: { revision: 0 },
 			});
 		}
+
 		const operation = this.operationForEvent(event);
-		if (!operation || operation.completed) {
+		if (!operation || operation.completed || operation.suppressed) {
 			return false;
 		}
 
@@ -880,18 +838,22 @@ export class SessionRuntimeStore {
 			event.kind === SessionRuntimeEventKind.ResponseTextDelta
 				? operation.source.appendText(delta.byteOffset, delta.text)
 				: operation.source.appendThinking(delta.byteOffset, delta.text);
+
 		if (result === 'invalid') {
 			this.requestResync('invalid-response-delta');
-			return false;
+		} else if (result === 'unchanged') {
+			countChatDebugEvent('runtimeResponseDeltaDuplicates');
+		} else if (result === 'buffered') {
+			countChatDebugEvent('runtimeResponseDeltaChunksBuffered');
 		}
 
-		if (event.kind === SessionRuntimeEventKind.ResponseTextDelta) {
-			countChatDebugEvent('runtimeResponseTextDeltas');
-		} else {
-			countChatDebugEvent('runtimeResponseThinkingDeltas');
-		}
+		countChatDebugEvent(
+			event.kind === SessionRuntimeEventKind.ResponseTextDelta
+				? 'runtimeResponseTextDeltas'
+				: 'runtimeResponseThinkingDeltas'
+		);
 
-		return this.currentOperation.get(operation.targetKey) === operation ? this.ensureOperationRow(operation) : false;
+		return this.currentOperation.get(key) === operation ? this.ensureOperationRow(operation) : false;
 	}
 
 	private applyCompletion(event: SessionRuntimeEvent): void {
@@ -901,102 +863,120 @@ export class SessionRuntimeStore {
 			this.requestResync('invalid-event');
 			return;
 		}
+		if (operation.suppressed || (completed.messageID && this.suppressedMessageIDs.has(completed.messageID))) {
+			return;
+		}
 
-		const previousID = operation.messageID;
-		const messageID =
-			completed.messageID ??
-			previousID ??
-			`runtime-response:${JSON.stringify([
-				this.sessionID,
-				operation.executionID,
-				operation.workItemID,
-				operation.responseID ?? `local-${++this.operationSerial}`,
-			])}`;
-		const previous = previousID ? this.conversation.messages.find(message => message.id === previousID) : undefined;
-		const durable = this.conversation.messages.find(message => message.id === messageID);
+		const previous = operation.messageID
+			? this.conversation.messages.find(message => message.id === operation.messageID)
+			: undefined;
+		const id = completed.messageID ?? operation.messageID ?? `runtime-response:${operation.key}`;
+		const durable = this.conversation.messages.find(message => message.id === id);
+		const status = completed.messageStatus
+			? messageStatus(completed.messageStatus)
+			: completed.error
+				? Status.Failed
+				: completed.usable
+					? Status.Completed
+					: Status.Incomplete;
 
 		operation.source.replace(completed.text, completed.thinking ?? '');
 		operation.completed = true;
 		operation.finishedAt = event.at;
-		operation.messageID = messageID;
+		this.bindMessage(operation, id);
 
-		if (previousID && previousID !== messageID) {
-			this.operationByMessage.delete(previousID);
-			this.responseTiming.delete(previousID);
-			this.conversation = {
-				...this.conversation,
-				messages: this.conversation.messages.filter(message => message.id !== previousID),
-			};
-		}
-		this.operationByMessage.set(messageID, operation);
-		this.responseTiming.set(messageID, { startedAt: operation.startedAt, finishedAt: event.at });
-
-		this.upsertUIMessage({
-			...(previous ??
-				durable ?? {
-					id: messageID,
-					createdAt: operation.startedAt,
-					role: RoleEnum.Assistant,
-					status: Status.Completed,
-					uiContent: '',
-				}),
-			...durable,
-			id: messageID,
-			role: RoleEnum.Assistant,
-			status: completed.messageStatus
-				? statusFromString(completed.messageStatus)
-				: completed.error
-					? Status.Failed
-					: completed.usable
-						? Status.Completed
-						: Status.Incomplete,
+		const raw: ConversationMessage = {
+			...this.rawMessages.get(id),
+			id,
+			createdAt: durable?.createdAt ?? previous?.createdAt ?? operation.startedAt,
+			role: SessionMessageRole.Assistant,
+			status,
+			text: completed.text,
 			modelOperationID: operation.responseID ?? durable?.modelOperationID,
+			error: completed.error,
+		};
+		this.rawMessages.set(id, raw);
+		this.putMessageTimeline(raw);
+		this.upsertUIMessage({
+			...(previous ?? durable),
+			id,
+			createdAt: raw.createdAt,
+			role: RoleEnum.Assistant,
+			status,
+			modelOperationID: operation.responseID ?? durable?.modelOperationID ?? operation.key,
 			uiContent: completed.text,
-			uiReasoningContents:
-				reasoning(completed.thinking, messageID) ?? durable?.uiReasoningContents ?? previous?.uiReasoningContents,
-			error: completed.error ?? durable?.error,
+			// Completion replaces both streams, including an explicitly empty stream.
+			uiReasoningContents: thinkingContents(completed.thinking, id),
+			error: completed.error,
 		});
 		countChatDebugEvent('runtimeResponseCompleted');
 	}
 
-	private applyResponse(response: SessionRuntimeResponsePresentation): boolean {
+	private applyResponse(response: SessionRuntimeResponsePresentation, at: string): boolean {
 		const key = this.responseKey(response.executionID, response.workItemID);
 		const previous = this.responses.get(key);
 		if (previous && (response.revision < previous.revision || response.responseSequence < previous.responseSequence)) {
+			countChatDebugEvent('runtimeResponseStateRegressions');
 			return false;
 		}
 
-		const changed = !previous || responseControlsKey(previous) !== responseControlsKey(response);
 		this.responses.set(key, response);
+		countChatDebugEvent('runtimeResponseStateUpdates');
 
-		if (changed && response.messageID) {
-			const message = this.rawMessages.get(response.messageID);
-			if (message) {
-				const previousMessage = this.conversation.messages.find(candidate => candidate.id === message.id);
-				this.upsertUIMessage(this.projectMessage(message, previousMessage, response));
+		let operation = response.messageID ? this.operationByMessage.get(response.messageID) : undefined;
+		operation ??= this.currentOperation.get(key);
+
+		if (!operation && (response.messageID || runtimeResponseIsGenerating(response))) {
+			operation = this.createOperation(response.executionID, response.workItemID, undefined, at, true);
+			operation.source.replace(response.text ?? '', response.thinking ?? '');
+			this.currentOperation.set(key, operation);
+		}
+
+		if (operation) {
+			if (response.messageID && (!operation.messageID || operation.messageID.startsWith('runtime-response:'))) {
+				this.bindMessage(operation, response.messageID);
+			}
+			if (!runtimeResponseIsGenerating(response)) {
+				if (response.text !== undefined) {
+					operation.source.replace(response.text, response.thinking ?? '');
+				}
+				if (!runtimeResponseIsActive(response) || response.state === SessionTurnState.Waiting) {
+					operation.completed = true;
+				}
+			}
+			this.ensureOperationRow(operation);
+
+			const id = operation.messageID;
+			const raw = id ? this.rawMessages.get(id) : undefined;
+			const row = id ? this.conversation.messages.find(message => message.id === id) : undefined;
+			if (raw) {
+				this.upsertUIMessage(this.projectMessage(raw, row, response));
+			} else if (row) {
+				this.upsertUIMessage({
+					...row,
+					...(runtimeResponseIsGenerating(response)
+						? {}
+						: {
+								uiContent: operation.source.getText(),
+								uiReasoningContents: thinkingContents(operation.source.getThinking(), row.id),
+							}),
+					uiToolCalls: response.toolCalls?.map(call =>
+						projectRuntimeToolCall(
+							call,
+							runtimeResponseTarget(this.sessionID, response),
+							this.actionsForResponse(response)
+						)
+					),
+					error: response.error,
+				});
 			}
 		}
-		return changed;
+		return true;
 	}
 
 	private applyConversationEpoch(event: SessionRuntimeEvent): boolean {
-		const nextEpoch = event.session.conversationEpoch;
-		if (this.conversationEpoch !== undefined && nextEpoch <= this.conversationEpoch) {
-			return true;
-		}
-
-		// When the first event after hydration carries a replacement target,
-		// the snapshot can precede that replacement. Apply the cut if the old
-		// message is still present. If it is absent, the snapshot already
-		// reflects the replacement.
-		if (this.conversationEpoch === undefined) {
-			const firstReplacementID = event.execution?.replacementMessageID;
-			const firstIndex = firstReplacementID
-				? this.conversation.messages.findIndex(message => message.id === firstReplacementID)
-				: -1;
-			if (firstIndex >= 0) {
-				this.removeConversationSuffix(firstIndex);
-			}
+		const next = event.session.conversationEpoch;
+		if (this.conversationEpoch !== undefined && next <= this.conversationEpoch) {
 			return true;
 		}
 
@@ -1005,75 +985,67 @@ export class SessionRuntimeStore {
 			(event.session.foregroundExecutionID
 				? this.executions.get(event.session.foregroundExecutionID)?.replacementMessageID
 				: undefined);
+
 		if (!replacementID) {
-			return false;
+			return this.conversationEpoch === undefined;
 		}
 
 		const index = this.conversation.messages.findIndex(message => message.id === replacementID);
 		if (index >= 0) {
-			this.removeConversationSuffix(index);
+			const removed = this.conversation.messages.slice(index);
+			for (const message of removed) {
+				this.suppressedMessageIDs.add(message.id);
+				this.rawMessages.delete(message.id);
+				this.timeline.delete(`message:${message.id}`);
+				const operation = this.operationByMessage.get(message.id);
+				if (operation) {
+					operation.suppressed = true;
+					operation.completed = true;
+				}
+				this.operationByMessage.delete(message.id);
+				this.responseTiming.delete(message.id);
+			}
+			this.conversation = {
+				...this.conversation,
+				messages: this.conversation.messages.slice(0, index),
+			};
 		}
 		return true;
 	}
 
-	private removeConversationSuffix(index: number): void {
-		const removed = this.conversation.messages.slice(index);
-		for (const message of removed) {
-			this.rawMessages.delete(message.id);
-			this.operationByMessage.delete(message.id);
-		}
-		this.conversation = {
-			...this.conversation,
-			messages: this.conversation.messages.slice(0, index),
-		};
-	}
-
 	private applySessionState(event: SessionRuntimeEvent): boolean {
-		let changed = false;
 		const state = event.session;
+		let changed = false;
 
 		if (state.revision >= this.sessionRevision) {
 			this.sessionRevision = state.revision;
-			const title = state.title ?? '';
-			if (title !== this.title) {
-				this.title = title;
-				this.conversation = { ...this.conversation, title };
+			if (state.title !== undefined && state.title !== this.title) {
+				this.title = state.title;
+				this.conversation = { ...this.conversation, title: this.title };
 				changed = true;
 			}
 			if (state.composerConfiguration) {
 				const key = JSON.stringify(state.composerConfiguration.configuration);
 				if (key !== this.composerConfigurationKey) {
-					this.composerConfiguration = structuredClone(state.composerConfiguration.configuration);
 					this.composerConfigurationKey = key;
+					this.composerConfiguration = structuredClone(state.composerConfiguration.configuration);
 					this.composerConfigurationVersion += 1;
 					countChatDebugEvent('runtimeComposerConfigurationUpdates');
 					changed = true;
 				}
 			}
 		}
+
 		if (state.workflowRevision >= this.workflowRevision) {
 			this.workflowRevision = state.workflowRevision;
-			const previousSelection = this.selection;
-			const nextSelection = state.selection;
-			const selectionChanged =
-				previousSelection?.generation !== nextSelection?.generation ||
-				previousSelection?.updatedAt !== nextSelection?.updatedAt ||
-				previousSelection?.workflow.rootID !== nextSelection?.workflow.rootID ||
-				previousSelection?.workflow.artifactID !== nextSelection?.workflow.artifactID;
-			const previousClosing = this.closing;
-			const nextClosing = state.closing;
-			const closingChanged =
-				previousClosing?.commandID !== nextClosing?.commandID ||
-				previousClosing?.updatedAt !== nextClosing?.updatedAt ||
-				previousClosing?.phase !== nextClosing?.phase ||
-				previousClosing?.retryable !== nextClosing?.retryable ||
-				previousClosing?.failure?.message !== nextClosing?.failure?.message;
-			if (this.foregroundExecutionID !== state.foregroundExecutionID || closingChanged || selectionChanged) {
-				changed = true;
-			}
+			changed ||=
+				this.foregroundExecutionID !== state.foregroundExecutionID ||
+				this.selection?.generation !== state.selection?.generation ||
+				this.selection?.updatedAt !== state.selection?.updatedAt ||
+				this.closing?.updatedAt !== state.closing?.updatedAt;
+			this.selection = state.selection;
 			this.foregroundExecutionID = state.foregroundExecutionID;
 			this.closing = state.closing;
-			this.selection = state.selection;
 			this.readState = state.closing
 				? SessionRuntimeReadState.Closing
 				: state.initialization
@@ -1096,58 +1068,58 @@ export class SessionRuntimeStore {
 	private projectMessage(
 		message: ConversationMessage,
 		previous?: UIConversationMessage,
-		response?: SessionRuntimeResponsePresentation
+		response = [...this.responses.values()].find(candidate => candidate.messageID === message.id)
 	): UIConversationMessage {
-		const outputs = outputUnions(message);
+		const outputs = protocolOutputs(message);
 		const derived = outputs.length > 0 ? deriveUIFieldsFromOutputUnion(outputs, new Map()) : { uiContent: '' };
-		const toolOutputs = (message.toolResults ?? []).map(t => {
-			return projectToolResult(t);
+		const operation = this.operationByMessage.get(message.id);
+		const finalStream = operation?.completed === true;
+		const toolOutputs = (message.toolResults ?? []).map(result => {
+			const call = response?.toolCalls?.find(candidate => candidate.id === result.callID);
+			return projectRuntimeToolResult(result, call);
 		});
 
 		return {
+			...previous,
 			id: message.id,
 			createdAt: message.createdAt,
-			role: roleForMessage(message.role),
-			status: message.status
-				? statusFromString(message.status)
-				: response && responseIsLive(response)
-					? Status.InProgress
-					: Status.Completed,
-			modelOperationID: message.modelOperationID ?? previous?.modelOperationID,
+			role: messageRole(message.role),
+			status: finalStream
+				? previous?.status === Status.InProgress || previous?.status === undefined
+					? messageStatus(message.status ?? response?.status)
+					: previous.status
+				: message.status
+					? messageStatus(message.status)
+					: response && runtimeResponseIsGenerating(response)
+						? Status.InProgress
+						: Status.Completed,
+			modelOperationID: operation?.responseID ?? message.modelOperationID ?? previous?.modelOperationID,
 			attachmentHandles: message.attachments,
 			appContextUpdates: message.appContext,
-			outputs: outputs.length > 0 ? outputs : undefined,
+			outputs: outputs.length > 0 ? outputs : previous?.outputs,
 			error: message.error ?? response?.error,
-			uiContent: message.text ?? previous?.uiContent ?? derived.uiContent,
-			uiReasoningContents:
-				derived.uiReasoningContents ?? previous?.uiReasoningContents ?? reasoning(response?.thinking, message.id),
-			uiToolCalls: response?.toolCalls?.map(projectToolCall) ?? derived.uiToolCalls,
-			uiToolOutputs: toolOutputs.length > 0 ? toolOutputs : derived.uiToolOutputs,
-			uiCitations: derived.uiCitations,
+			uiContent: finalStream ? operation.source.getText() : (message.text ?? previous?.uiContent ?? derived.uiContent),
+			uiReasoningContents: finalStream
+				? thinkingContents(operation.source.getThinking(), message.id)
+				: (derived.uiReasoningContents ??
+					thinkingContents(response?.thinking, message.id) ??
+					previous?.uiReasoningContents),
+			uiToolCalls:
+				response?.toolCalls?.map(call =>
+					projectRuntimeToolCall(
+						call,
+						runtimeResponseTarget(this.sessionID, response),
+						this.actionsForResponse(response)
+					)
+				) ??
+				derived.uiToolCalls ??
+				previous?.uiToolCalls,
+			uiToolOutputs: toolOutputs.length > 0 ? toolOutputs : (derived.uiToolOutputs ?? previous?.uiToolOutputs),
+			uiCitations: derived.uiCitations ?? previous?.uiCitations,
 		};
 	}
 
-	private upsertConversationMessage(message: ConversationMessage): void {
-		this.rawMessages.set(message.id, message);
-		const operation = message.modelOperationID
-			? [...this.operations].find(candidate => candidate.responseID === message.modelOperationID)
-			: undefined;
-		const previous = operation?.messageID
-			? this.conversation.messages.find(candidate => candidate.id === operation.messageID)
-			: this.conversation.messages.find(candidate => candidate.id === message.id);
-		const response = [...this.responses.values()].find(candidate => candidate.messageID === message.id);
-
-		if (operation && operation.messageID && operation.messageID !== message.id) {
-			const previousID = operation.messageID;
-			this.conversation = {
-				...this.conversation,
-				messages: this.conversation.messages.filter(candidate => candidate.id !== previousID),
-			};
-			this.operationByMessage.delete(previousID);
-			operation.messageID = message.id;
-			this.operationByMessage.set(message.id, operation);
-		}
-		this.upsertUIMessage(this.projectMessage(message, previous, response));
+	private putMessageTimeline(message: ConversationMessage): void {
 		const item: SessionRuntimeTimelineItem = {
 			kind: 'message',
 			occurredAtUnixMilli: Date.parse(message.createdAt) || 0,
@@ -1157,8 +1129,28 @@ export class SessionRuntimeStore {
 		this.timeline.set(timelineKey(item), item);
 	}
 
+	private upsertConversationMessage(message: ConversationMessage): void {
+		this.rawMessages.set(message.id, message);
+		let operation = this.operationByMessage.get(message.id);
+		operation ??= message.modelOperationID
+			? [...this.operations].find(candidate => candidate.responseID === message.modelOperationID)
+			: undefined;
+
+		if (operation && !operation.suppressed) {
+			if (terminalMessage(message.status) && !operation.completed) {
+				operation.source.replace(message.text ?? operation.source.getText(), operation.source.getThinking());
+				operation.completed = true;
+			}
+			this.bindMessage(operation, message.id);
+		}
+		const previous = this.conversation.messages.find(candidate => candidate.id === message.id);
+		this.upsertUIMessage(this.projectMessage(message, previous));
+		this.putMessageTimeline(message);
+		countChatDebugEvent('runtimeConversationMessageUpserts');
+	}
+
 	private upsertAppRow(app: WorkflowResponseAppPresentation): void {
-		const response = this.responses.get(this.responseKey(app.executionID, app.workItemID));
+		const response = this.getResponse(app.executionID, app.workItemID);
 		const call = response?.toolCalls?.find(candidate => candidate.id === app.originToolCallID);
 		const output: UIToolOutput = {
 			id: `runtime-app-output:${app.appInstanceID}`,
@@ -1169,6 +1161,11 @@ export class SessionRuntimeStore {
 			type: toolStoreChoiceTypeFromInference(call?.type ?? ToolType.Function),
 			choiceID: call?.choiceID ?? '',
 			summary: 'MCP App',
+			arguments: call
+				? typeof call.arguments === 'string'
+					? call.arguments
+					: JSON.stringify(call.arguments ?? {})
+				: undefined,
 			mcpApp: {
 				resourceUri: app.resourceURI,
 				allowAppInitiatedToolCalls: app.allowAppInitiatedToolCalls,
@@ -1209,10 +1206,12 @@ export class SessionRuntimeStore {
 
 	private buffer(event: SessionRuntimeEvent): void {
 		if (this.bufferedEvents.length >= MAX_BUFFERED_EVENTS) {
+			changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 			this.bufferedEvents.length = 0;
-			this.bufferOverflowed = true;
+			this.overflowed = true;
 		}
 		this.bufferedEvents.push(event);
+		changeChatDebugGauge('runtimeSessionBufferedEvents', 1);
 		countChatDebugEvent('runtimeSessionEventsBuffered');
 	}
 
@@ -1231,21 +1230,23 @@ export class SessionRuntimeStore {
 	private publish(): void {
 		const streamingMessageIDs = new Set<string>();
 		for (const operation of this.operations) {
-			if (operation.messageID && !operation.completed && responseIsLive(this.responses.get(operation.targetKey))) {
+			if (operation.messageID && this.isResponseBusyForMessage(operation.messageID)) {
 				streamingMessageIDs.add(operation.messageID);
 			}
 		}
 
 		const hasLiveWork =
-			[...this.responses.values()].some(r => {
-				return responseIsLive(r);
-			}) ||
-			[...this.executions.values()].some(
-				execution =>
-					execution.state !== WorkflowExecutionState.Completed &&
-					execution.state !== WorkflowExecutionState.Failed &&
-					execution.state !== WorkflowExecutionState.Cancelled
-			);
+			this.readState !== SessionRuntimeReadState.Deleted &&
+			(streamingMessageIDs.size > 0 ||
+				[...this.responses.values()].some(r => {
+					return runtimeResponseIsGenerating(r);
+				}) ||
+				[...this.executions.values()].some(
+					execution =>
+						execution.state === WorkflowExecutionState.Queued ||
+						execution.state === WorkflowExecutionState.Cancelling ||
+						execution.progress.runningWorkItems > 0
+				));
 
 		this.snapshot = {
 			sessionID: this.sessionID,
@@ -1286,9 +1287,5 @@ export class SessionRuntimeStore {
 }
 
 export function useSessionRuntimeSnapshot(store: SessionRuntimeStore | undefined): SessionRuntimeView {
-	return useSyncExternalStore(
-		store?.subscribe ?? emptySubscribe,
-		store?.getSnapshot ?? (() => EMPTY_VIEW),
-		() => EMPTY_VIEW
-	);
+	return useSyncExternalStore(store?.subscribe ?? emptySubscribe, store?.getSnapshot ?? emptySnapshot, emptySnapshot);
 }

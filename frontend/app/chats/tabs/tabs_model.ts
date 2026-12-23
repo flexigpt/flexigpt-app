@@ -1,14 +1,9 @@
 import { generateTitle } from '@/lib/title_utils';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { SessionSnapshot } from '@/appsdk/sessions/base';
-import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
+import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import type {
-	UnifiedSessionSnapshot,
-	WorkflowExecutionID,
-	WorkflowSessionPreparationFailure,
-} from '@/appsdk/sessions/workflow';
+import type { WorkflowExecutionID, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { RoleEnum } from '@/appsdk/models/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
@@ -100,12 +95,8 @@ export interface ChatTabState {
 	conversation: UIConversation;
 
 	sessionID?: SessionID;
-	activeTurnID?: TurnID;
-	pendingTurnID?: TurnID;
 	activeExecutionID?: WorkflowExecutionID;
 	pendingExecutionID?: WorkflowExecutionID;
-	sessionSnapshot?: SessionSnapshot;
-	workflowSessionSnapshot?: UnifiedSessionSnapshot;
 	/**
 	 * Public event-reduced runtime state. This is presentation state only.
 	 * It is never serialized into a backend command and is not a synthetic

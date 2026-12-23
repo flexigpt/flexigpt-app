@@ -1,20 +1,20 @@
-import type { SessionID, SessionOpaqueJSON, TurnID, WaitID } from '@/appsdk/sessions/base_core';
+import type { SessionID, SessionOpaqueJSON, WaitID } from '@/appsdk/sessions/base_core';
 import type { SessionWaitKind, SessionWaitResolution, TurnWait } from '@/appsdk/sessions/base_tool';
 import type {
 	WorkflowActionDescriptor,
 	WorkflowExecutionID,
-	WorkflowWait,
 	WorkflowWaitKind,
+	WorkflowWaitPresentation,
 	WorkflowWaitResolution,
 } from '@/appsdk/sessions/workflow';
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
 
 export enum WorkflowSessionReviewOwner {
-	Turn = 'turn',
+	Response = 'response',
 	Workflow = 'workflow',
 }
 
-/** @public */
-export interface WorkflowSessionReviewItemBase {
+interface WorkflowSessionReviewItemBase {
 	key: string;
 	sessionID: SessionID;
 	title: string;
@@ -30,36 +30,30 @@ export interface WorkflowSessionReviewItemBase {
 	actions?: WorkflowActionDescriptor[];
 }
 
-/** @public */
-export interface WorkflowSessionTurnReviewItem extends WorkflowSessionReviewItemBase {
-	owner: WorkflowSessionReviewOwner.Turn;
-	turnID: TurnID;
+interface WorkflowSessionResponseReviewItem extends WorkflowSessionReviewItemBase {
+	owner: WorkflowSessionReviewOwner.Response;
+	target: WorkflowResponseTarget;
 	baseWait: TurnWait;
 }
 
-/** @public */
-export interface WorkflowSessionExecutionReviewItem extends WorkflowSessionReviewItemBase {
+interface WorkflowSessionExecutionReviewItem extends WorkflowSessionReviewItemBase {
 	owner: WorkflowSessionReviewOwner.Workflow;
 	executionID: WorkflowExecutionID;
-	workflowWait: WorkflowWait;
+	workflowWait: WorkflowWaitPresentation;
 }
 
-export type WorkflowSessionReviewItem = WorkflowSessionTurnReviewItem | WorkflowSessionExecutionReviewItem;
+export type WorkflowSessionReviewItem = WorkflowSessionResponseReviewItem | WorkflowSessionExecutionReviewItem;
 
-/** @public */
-export interface WorkflowSessionTurnReviewAction {
-	owner: WorkflowSessionReviewOwner.Turn;
-	item: WorkflowSessionTurnReviewItem;
-	resolution: SessionWaitResolution;
-	input?: SessionOpaqueJSON;
-}
-
-/** @public */
-export interface WorkflowSessionExecutionReviewAction {
-	owner: WorkflowSessionReviewOwner.Workflow;
-	item: WorkflowSessionExecutionReviewItem;
-	resolution: WorkflowWaitResolution;
-	input?: SessionOpaqueJSON;
-}
-
-export type WorkflowSessionReviewAction = WorkflowSessionTurnReviewAction | WorkflowSessionExecutionReviewAction;
+export type WorkflowSessionReviewAction =
+	| {
+			owner: WorkflowSessionReviewOwner.Response;
+			item: WorkflowSessionResponseReviewItem;
+			resolution: SessionWaitResolution;
+			input?: SessionOpaqueJSON;
+	  }
+	| {
+			owner: WorkflowSessionReviewOwner.Workflow;
+			item: WorkflowSessionExecutionReviewItem;
+			resolution: WorkflowWaitResolution;
+			input?: SessionOpaqueJSON;
+	  };

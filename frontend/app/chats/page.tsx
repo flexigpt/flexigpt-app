@@ -53,6 +53,8 @@ export default function ChatsPage() {
 		searchRefreshKey,
 		maxTabs,
 		preloadWorkflowStarter,
+		prepareSessionRuntimeForTab,
+		discardPreparedSessionRuntimeForTab,
 	} = useChatsController({
 		conversationAreaRef,
 		searchRef,
@@ -153,6 +155,8 @@ export default function ChatsPage() {
 					updateTab={updateTab}
 					openSessionForMCPAppMessage={openSessionForMCPAppMessage}
 					getConversationForExport={getConversationForExport}
+					prepareSessionRuntimeForTab={prepareSessionRuntimeForTab}
+					discardPreparedSessionRuntimeForTab={discardPreparedSessionRuntimeForTab}
 				/>
 			</div>
 		</PageFrame>

@@ -6,7 +6,7 @@ import type { ILogger } from '@/appsdk/logs/log_app_interface';
 import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
 import type { IDirectToolAppAPI } from '@/appsdk/sessions/direct_tool_app_interface';
-import type { IBaseSessionAppAPI, IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
+import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
 import type { IMCPAppSessionAPI } from '@/appsdk/sessions/session_mcp_app_interface';
 import type { IWorkflowAppAPI } from '@/appsdk/sessions/workflow_app_interface';
 import type { ISkillAppAPI } from '@/appsdk/skills/skill_app_interface';
@@ -53,7 +53,6 @@ export class AppAPI {
 	readonly host: IHostAppAPI;
 
 	readonly sessions: IWorkflowSessionAppAPI;
-	readonly baseSessions: IBaseSessionAppAPI;
 	readonly workflows: IWorkflowAppAPI;
 	readonly mcpSessionApps: IMCPAppSessionAPI;
 	readonly directTools: IDirectToolAppAPI;
@@ -74,7 +73,6 @@ export class AppAPI {
 		this.host = dependencies.host;
 
 		this.sessions = dependencies.sessions;
-		this.baseSessions = dependencies.sessions;
 		this.workflows = dependencies.sessions;
 		this.mcpSessionApps = dependencies.sessions;
 		this.directTools = dependencies.sessions;
@@ -114,7 +112,6 @@ export let attachmentsDropAppAPI = uninitializedAPI<IAttachmentsDropAppAPI>('att
 
 export let hostAppAPI = uninitializedAPI<IHostAppAPI>('hostAppAPI');
 export let workflowSessionAppAPI = uninitializedAPI<IWorkflowSessionAppAPI>('workflowSessionAppAPI');
-export let baseSessionAppAPI = uninitializedAPI<IBaseSessionAppAPI>('baseSessionAppAPI');
 export let workflowAppAPI = uninitializedAPI<IWorkflowAppAPI>('workflowAppAPI');
 export let mcpSessionAppAPI = uninitializedAPI<IMCPAppSessionAPI>('mcpSessionAppAPI');
 export let directToolAppAPI = uninitializedAPI<IDirectToolAppAPI>('directToolAppAPI');
@@ -143,7 +140,6 @@ export function setAppAPI(api: AppAPI): void {
 	hostAppAPI = api.host;
 
 	workflowSessionAppAPI = api.sessions;
-	baseSessionAppAPI = api.baseSessions;
 	workflowAppAPI = api.workflows;
 	mcpSessionAppAPI = api.mcpSessionApps;
 	directToolAppAPI = api.directTools;
