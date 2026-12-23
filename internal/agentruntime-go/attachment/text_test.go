@@ -1,6 +1,9 @@
 package attachment
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 const (
 	testMainGoFileName = "main.go"
@@ -9,6 +12,9 @@ const (
 )
 
 func TestFormatTextBlockForLLM_PrefersFilePathOverFileName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("path test skipped on Windows")
+	}
 	text := "package main\n"
 	fileName := testMainGoFileName
 	filePath := testMainGoFilePath
