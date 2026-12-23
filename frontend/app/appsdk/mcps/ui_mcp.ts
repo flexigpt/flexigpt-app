@@ -12,15 +12,9 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
 } from '@/appsdk/mcps/mcp';
-import type {
-	AppInstanceID,
-	SessionArtifactSelection,
-	SessionID,
-	SessionOpaqueJSON,
-	SessionRevision,
-	TurnID,
-} from '@/appsdk/sessions/base_core';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
 import type { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
+import type { WorkflowResponseAppTarget } from '@/appsdk/sessions/workflow_response';
 
 /**
  * Frontend-only known values for UI validation. This is not the Wails DTO
@@ -74,14 +68,11 @@ export interface UIMCPToolAppRenderInfo {
 /**
  * Frontend route identity for a Session-owned MCP App.
  */
-export interface UIMCPAppRenderTarget {
-	sessionID: SessionID;
-	turnID: TurnID;
-	appInstanceID: AppInstanceID;
+export interface UIMCPAppRenderTarget extends WorkflowResponseAppTarget {
 	serverID: MCPRuntimeServerID;
 	resourceURI?: string;
-	sessionRevision: SessionRevision;
-	turnRevision: SessionRevision;
+	available: boolean;
+	unavailableReason?: string;
 }
 
 /**

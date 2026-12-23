@@ -1,5 +1,11 @@
 import { enumFromWails, fromWails, jsonSchemaFromWails } from '@/apis/apiutils/transport';
 import {
+	projectSessionConfigurationEnums,
+	projectSessionRuntimeResponseEnums,
+	projectSessionRuntimeUserInputEnums,
+} from '@/apis/sessions/session_enum_projection';
+import {
+	appContextUpdateFromWails,
 	sessionConversationMessageFromWails,
 	sessionConversationProjectionFromWails,
 	sessionFromWails,
@@ -7,12 +13,17 @@ import {
 	sessionTurnSnapshotFromWails,
 } from '@/apis/sessions/session_projection';
 import {
+	projectSessionRuntimeActivityEnums,
+	projectSessionRuntimeEventStateEnums,
+	projectSessionRuntimeExecutionEnums,
+	projectSessionRuntimeSnapshotEnums,
 	projectUnifiedSessionReadResultEnvelopeEnums,
 	projectUnifiedSessionSnapshotEnvelopeEnums,
 	projectUnifiedTurnSnapshotEnvelopeEnums,
 	projectWorkflowBindingOptionsEnums,
 	projectWorkflowCatalogOptionsEnums,
 	projectWorkflowDestinationOptionsEnums,
+	projectWorkflowDestinationOverridesEnums,
 	projectWorkflowDestinationPreferenceSetEnums,
 	projectWorkflowDirectToolResponseEnums,
 	projectWorkflowEntryDescriptionEnums,
@@ -25,6 +36,7 @@ import {
 	projectWorkflowStateEnums,
 	projectWorkflowTriggerRegistrationPresentationEnums,
 } from '@/apis/sessions/workflow_enum_projection';
+import { workflowResponseAppToolResultFromWails } from '@/apis/sessions/workflow_response_projection';
 
 import type { ConversationProjection } from '@/appsdk/sessions/base';
 import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
@@ -376,6 +388,10 @@ export function workflowSessionRuntimeCommandReceiptFromWails(
 	value: unknown,
 	operation: string
 ): WorkflowSessionCommandReceipt {
+	if (value === null || value === undefined) {
+		throw new Error(`${operation} returned no command receipt.`);
+	}
+
 	projectWorkflowSessionReceiptEnums(value, operation);
 	return fromWails<WorkflowSessionCommandReceipt>(value);
 }
@@ -434,10 +450,19 @@ function normalizeRuntimeExecution(value: unknown): void {
 	}
 }
 
+function projectRuntimeResponse(value: unknown, operation: string): void {
+	normalizeRuntimeResponse(value);
+	const continuation = record(record(value).continuation);
+	each(continuation.appContext, (context, index) => {
+		appContextUpdateFromWails(context, `${operation}.continuation.appContext[${index}]`);
+	});
+	projectSessionRuntimeResponseEnums(value, operation);
+}
+
 function normalizeRuntimeSnapshot(value: Record<string, unknown>): void {
 	const presentation = record(value.presentation);
 
-	for (const key of ['timeline', 'executions', 'responses', 'actions', 'waitRelations'] as const) {
+	for (const key of ['timeline', 'executions', 'responses', 'apps', 'actions', 'waitRelations'] as const) {
 		if (presentation[key] === null || presentation[key] === undefined) {
 			presentation[key] = [];
 		}
@@ -462,11 +487,31 @@ function normalizeRuntimeSnapshot(value: Record<string, unknown>): void {
 export function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: string): SessionRuntimeSnapshot {
 	const snapshot = record(value);
 
-	if (snapshot.conversation !== null && snapshot.conversation !== undefined) {
-		sessionConversationProjectionFromWails(snapshot.conversation, `${operation}.conversation`);
+	if (!isWailsRecord(snapshot.conversation) || !isWailsRecord(snapshot.presentation)) {
+		throw new Error(`${operation} returned an incomplete runtime Session snapshot.`);
 	}
-
+	if (snapshot.conversation.messages === null || snapshot.conversation.messages === undefined) {
+		snapshot.conversation.messages = [];
+	}
+	sessionConversationProjectionFromWails(snapshot.conversation, `${operation}.conversation`);
 	normalizeRuntimeSnapshot(snapshot);
+	const presentation = record(snapshot.presentation);
+	each(presentation.timeline, (itemValue, index) => {
+		const item = record(itemValue);
+		if (item.message !== null && item.message !== undefined) {
+			sessionConversationMessageFromWails(item.message, `${operation}.presentation.timeline[${index}].message`);
+		}
+		if (item.activity !== null && item.activity !== undefined) {
+			projectSessionRuntimeActivityEnums(item.activity, `${operation}.presentation.timeline[${index}].activity`);
+		}
+	});
+	each(presentation.executions, (execution, index) => {
+		projectSessionRuntimeExecutionEnums(execution, `${operation}.presentation.executions[${index}]`);
+	});
+	each(presentation.responses, (response, index) => {
+		projectRuntimeResponse(response, `${operation}.presentation.responses[${index}]`);
+	});
+	projectSessionRuntimeSnapshotEnums(snapshot, operation);
 	return fromWails<SessionRuntimeSnapshot>(value);
 }
 
@@ -484,21 +529,39 @@ export function workflowSessionRuntimeReadResultFromWails(value: unknown, operat
 export function workflowSessionRuntimeEventFromWails(value: unknown, operation: string): SessionRuntimeEvent {
 	const event = record(value);
 	event.kind = enumFromWails(event.kind, SessionRuntimeEventKind, `${operation}.kind`);
+	projectSessionRuntimeEventStateEnums(event.session, `${operation}.session`);
 
 	if (event.message !== null && event.message !== undefined) {
 		sessionConversationMessageFromWails(event.message, `${operation}.message`);
 	}
 	if (event.response !== null && event.response !== undefined) {
-		normalizeRuntimeResponse(event.response);
+		projectRuntimeResponse(event.response, `${operation}.response`);
 	}
 	if (event.execution !== null && event.execution !== undefined) {
 		normalizeRuntimeExecution(event.execution);
+		projectSessionRuntimeExecutionEnums(event.execution, `${operation}.execution`);
+	}
+	if (event.activity !== null && event.activity !== undefined) {
+		projectSessionRuntimeActivityEnums(event.activity, `${operation}.activity`);
+	}
+	if (event.appToolResult !== null && event.appToolResult !== undefined) {
+		event.appToolResult = workflowResponseAppToolResultFromWails(event.appToolResult, `${operation}.appToolResult`);
 	}
 
 	return fromWails<SessionRuntimeEvent>(value);
 }
 
-export function workflowSessionMessageEditDraftFromWails(value: unknown, _operation: string): SessionMessageEditDraft {
+export function workflowSessionMessageEditDraftFromWails(value: unknown, operation: string): SessionMessageEditDraft {
+	const draft = record(value);
+	const message = record(draft.message);
+	each(message.appContext, (context, index) => {
+		appContextUpdateFromWails(context, `${operation}.message.appContext[${index}]`);
+	});
+	projectSessionRuntimeUserInputEnums(draft.message, `${operation}.message`);
+	projectSessionConfigurationEnums(draft.configuration, `${operation}.configuration`);
+	if (Array.isArray(draft.destinationOverrides)) {
+		projectWorkflowDestinationOverridesEnums(draft.destinationOverrides, `${operation}.destinationOverrides`);
+	}
 	return fromWails<SessionMessageEditDraft>(value);
 }
 

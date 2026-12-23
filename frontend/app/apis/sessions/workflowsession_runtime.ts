@@ -400,7 +400,7 @@ function createSessionCommandToWails(command: WorkflowSessionCreateCommand): Wai
 	});
 }
 
-function appContextUpdateToWails(update: MCPAppContextUpdate, operation: string): Record<string, unknown> {
+export function appContextUpdateToWails(update: MCPAppContextUpdate, operation: string): Record<string, unknown> {
 	const { content, ...rest } = update;
 
 	return {
@@ -424,7 +424,7 @@ function appContextUpdateToWails(update: MCPAppContextUpdate, operation: string)
 	};
 }
 
-function withWailsAppContext(
+export function withWailsAppContext(
 	value: { appContext?: MCPAppContextUpdate[] },
 	operation: string
 ): Record<string, unknown> {

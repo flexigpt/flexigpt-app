@@ -649,7 +649,7 @@ interface TurnUsage {
 	toolAttempts: number;
 }
 
-interface TurnOutcome {
+export interface TurnOutcome {
 	kind: SessionTurnOutcomeKind;
 	code?: string;
 	message?: string;
@@ -935,6 +935,9 @@ export enum SessionRuntimeEventKind {
 	ResponseThinkingDelta = 'responseThinkingDelta',
 	ResponseCompleted = 'responseCompleted',
 	ResponseChanged = 'responseChanged',
+	ResponseAppsChanged = 'responseAppsChanged',
+	ResponseAppToolResult = 'responseAppToolResult',
+	ResyncRequired = 'resyncRequired',
 }
 
 export interface SessionRuntimeEvent {

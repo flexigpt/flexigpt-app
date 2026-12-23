@@ -198,7 +198,11 @@ export enum AttachmentContentBlockKind {
 	file = 'file',
 }
 
-interface ContentBlock {
+/**
+ * ContentBlock represents a provider-agnostic chunk of content derived from
+ * an Attachment. Providers adapt it into their own message or part formats.
+ */
+export interface ContentBlock {
 	kind: AttachmentContentBlockKind;
 	text?: string;
 

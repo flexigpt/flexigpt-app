@@ -9,7 +9,7 @@ import type {
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
 } from '@/appsdk/sessions/workflow';
-import type { SessionRuntimeStore } from '@/chats/workflowsession/session_runtime_store';
+import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { RoleEnum } from '@/appsdk/models/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';

@@ -1,9 +1,11 @@
 import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
+import * as workflowResponseRuntime from '@/apis/sessions/workflow_response_runtime';
 import * as workflowSessionRuntime from '@/apis/sessions/workflowsession_runtime';
 
 import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
+import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/mcp';
 import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
 import type {
@@ -36,6 +38,10 @@ import type {
 } from '@/appsdk/sessions/base_mcp';
 import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/appsdk/sessions/base_tool';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
+import type {
+	SessionAttachmentContentReadRequest,
+	SessionAttachmentContentReadResult,
+} from '@/appsdk/sessions/session_attachment';
 import type {
 	SessionMessageEditDraft,
 	SessionRuntimeEvent,
@@ -99,6 +105,15 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
+import type {
+	ExecuteWorkflowResponseAppToolCommand,
+	OpenWorkflowResponseAppViewCommand,
+	ReadWorkflowResponseAppResourceRequest,
+	ReadWorkflowResponseAppToolResultRequest,
+	StageWorkflowResponseAppContextCommand,
+	WorkflowResponseAppToolResult,
+	WorkflowResponseControlCommand,
+} from '@/appsdk/sessions/workflow_response';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
 import {
@@ -630,6 +645,8 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		const unsubscribe = this.runtimeEventUnsubscribe;
 		this.runtimeEventUnsubscribe = undefined;
 		this.sessionObservers.clear();
+		this.runtimeSessionObservers.clear();
+		setChatDebugGauge('runtimeSessionObservers', 0);
 		this.runtimeEventListeners.clear();
 		this.observedTurnReads.clear();
 		this.sessionReads.clear();
@@ -930,6 +947,42 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		return workflowSessionRuntime.previewInstructionSkill(command);
 	}
 
+	controlResponse(command: WorkflowResponseControlCommand): Promise<WorkflowSessionCommandReceipt> {
+		return workflowResponseRuntime.controlResponse(command);
+	}
+
+	readAttachmentContent(request: SessionAttachmentContentReadRequest): Promise<SessionAttachmentContentReadResult> {
+		return workflowResponseRuntime.readAttachmentContent(request);
+	}
+
+	openWorkflowResponseAppView(command: OpenWorkflowResponseAppViewCommand): Promise<WorkflowSessionCommandReceipt> {
+		return workflowResponseRuntime.openWorkflowResponseAppView(command);
+	}
+
+	executeWorkflowResponseAppTool(
+		command: ExecuteWorkflowResponseAppToolCommand
+	): Promise<WorkflowSessionCommandReceipt> {
+		return workflowResponseRuntime.executeWorkflowResponseAppTool(command);
+	}
+
+	stageWorkflowResponseAppContext(
+		command: StageWorkflowResponseAppContextCommand
+	): Promise<WorkflowSessionCommandReceipt> {
+		return workflowResponseRuntime.stageWorkflowResponseAppContext(command);
+	}
+
+	readWorkflowResponseAppResource(
+		request: ReadWorkflowResponseAppResourceRequest
+	): Promise<MCPReadResourceResponseBody> {
+		return workflowResponseRuntime.readWorkflowResponseAppResource(request);
+	}
+
+	readWorkflowResponseAppToolResult(
+		request: ReadWorkflowResponseAppToolResultRequest
+	): Promise<WorkflowResponseAppToolResult> {
+		return workflowResponseRuntime.readWorkflowResponseAppToolResult(request);
+	}
+
 	openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntime.openAppView(command);
 	}
@@ -1024,7 +1077,12 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	}
 
 	private ensureRuntimeEventSubscription(): void {
-		if (this.runtimeEventUnsubscribe || (this.sessionObservers.size === 0 && this.runtimeEventListeners.size === 0)) {
+		if (
+			this.runtimeEventUnsubscribe ||
+			(this.sessionObservers.size === 0 &&
+				this.runtimeSessionObservers.size === 0 &&
+				this.runtimeEventListeners.size === 0)
+		) {
 			return;
 		}
 

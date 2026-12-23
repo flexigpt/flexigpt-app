@@ -653,3 +653,62 @@ export function projectUnifiedTurnSnapshotEnvelopeEnums(value: unknown, operatio
 export function projectUnifiedSessionReadResultEnvelopeEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, unifiedSessionReadResultEnvelopeEnumSchema, operation);
 }
+
+const runtimeWaitPresentationEnumSchema = objectField({
+	status: enumField(WorkflowWaitStatus),
+	kind: enumField(WorkflowWaitKind),
+	allowedResolutions: arrayField(enumField(WorkflowWaitResolution)),
+	resolution: optionalEnumField(WorkflowWaitResolution),
+	error: sanitizedErrorEnumSchema,
+});
+
+const runtimeStepOutcomeProjectionEnumSchema = objectField({
+	outcomes: arrayField(workflowStepOutcomeEnumSchema),
+});
+
+const runtimeExecutionExtensionEnumSchema = objectField({
+	waits: arrayField(runtimeWaitPresentationEnumSchema),
+	stepOutcomes: arrayField(runtimeStepOutcomeProjectionEnumSchema),
+});
+
+const runtimeComposerConfigurationEnumSchema = objectField({
+	configuration: sessionConfigurationEnumSchema,
+});
+
+const runtimeEventStateEnumSchema = objectField({
+	closing: workflowClosingEnumSchema,
+	composerConfiguration: runtimeComposerConfigurationEnumSchema,
+});
+
+const runtimeSnapshotEnumSchema = objectField({
+	closing: workflowClosingEnumSchema,
+	composerConfiguration: runtimeComposerConfigurationEnumSchema,
+	presentation: objectField({
+		authorityBoundary: enumField(WorkflowActionAuthority),
+		actions: arrayField(workflowActionDescriptorEnumSchema),
+	}),
+	destinationPreferences: arrayField(workflowDestinationPreferenceSetEnumSchema),
+	triggers: arrayField(workflowTriggerRegistrationPresentationEnumSchema),
+	stepOutcomes: arrayField(runtimeStepOutcomeProjectionEnumSchema),
+});
+
+export function projectSessionRuntimeExecutionEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, workflowExecutionPresentationEnumSchema, operation);
+	projectWailsEnumSchema(value, runtimeExecutionExtensionEnumSchema, operation);
+}
+
+export function projectSessionRuntimeActivityEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, workflowActivityEnumSchema, operation);
+}
+
+export function projectSessionRuntimeEventStateEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, runtimeEventStateEnumSchema, operation);
+}
+
+export function projectSessionRuntimeSnapshotEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, runtimeSnapshotEnumSchema, operation);
+}
+
+export function projectWorkflowDestinationOverridesEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, arrayField(workflowDestinationOverrideEnumSchema), operation);
+}

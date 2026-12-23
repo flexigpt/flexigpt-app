@@ -3,8 +3,21 @@ import type { PluginView } from '@/appsdk/artifacts/plugin';
 import type { JSONObject } from '@/appsdk/jsonschema/json';
 import { ToolType } from '@/appsdk/models/inference';
 
-export type ToolArgsTarget =
-	{ kind: 'attached'; selectionID: string } | { kind: 'conversation'; key: string } | { kind: 'webSearch' };
+export interface AttachedToolArgsTarget {
+	kind: 'attached';
+	selectionID: string;
+}
+
+export interface ConversationToolArgsTarget {
+	kind: 'conversation';
+	key: string;
+}
+
+export interface WebSearchToolArgsTarget {
+	kind: 'webSearch';
+}
+
+export type ToolArgsTarget = AttachedToolArgsTarget | ConversationToolArgsTarget | WebSearchToolArgsTarget;
 
 export enum ToolImplType {
 	Go = 'go',

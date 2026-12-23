@@ -17,7 +17,7 @@ import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
-import type { SessionRuntimeView } from '@/chats/workflowsession/session_runtime_store';
+import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
@@ -38,7 +38,7 @@ import {
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
 import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
-import { SessionRuntimeStore } from '@/chats/workflowsession/session_runtime_store';
+import { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflow_commands';
 
 interface UseChatsControllerArgs {
@@ -482,7 +482,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				resyncing: false,
 			};
 
-			entry.unsubscribe = store.subscribe(() => {
+			const unsubscribeStore = store.subscribe(() => {
 				syncRuntimeView(tabId, sessionID, store);
 			});
 
@@ -497,7 +497,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					: previous
 			);
 
-			entry.unsubscribe = workflowSessionAppAPI.observeRuntimeSession(sessionID, event => {
+			const unsubscribeEvents = workflowSessionAppAPI.observeRuntimeSession(sessionID, event => {
 				store.receive(event);
 
 				if (!store.getSnapshot().needsResync || entry.resyncing) {
@@ -526,6 +526,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						entry.resyncing = false;
 					});
 			});
+
+			entry.unsubscribe = () => {
+				unsubscribeEvents();
+				unsubscribeStore();
+			};
 
 			return store;
 		},
@@ -603,7 +608,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			if (!tab?.sessionID || !tab.isPersisted) {
 				return Promise.resolve();
 			}
-			if (tab.isLoaded && tab.composerConfigurationRestored) {
+			if (tab.isLoaded && tab.composerConfigurationRestored && tab.runtimeStore) {
 				return Promise.resolve();
 			}
 
@@ -618,6 +623,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}));
 
 			const sessionID = tab.sessionID;
+			const restoreComposer = !tab.composerConfigurationRestored;
 			const loadVersion = beginTabLoad(tabId);
 			const load = (async () => {
 				try {
@@ -636,11 +642,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					const snapshot = read.snapshot;
 
 					const area = conversationAreaRef.current;
-					if (!area) {
-						return;
+					if (restoreComposer) {
+						if (!area) {
+							throw new Error('The Composer is unavailable.');
+						}
+						const configuration =
+							tabsRef.current.find(current => current.tabId === tabId)?.runtimeStore?.getSnapshot()
+								.composerConfiguration ?? snapshot.composerConfiguration.configuration;
+						await area.restoreComposerFromSessionConfiguration(tabId, configuration);
 					}
-
-					await area.restoreComposerFromSessionConfiguration(tabId, snapshot.composerConfiguration.configuration);
 
 					if (!isTabLoadCurrent(tabId, loadVersion)) {
 						return;
@@ -708,6 +718,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			);
 			const sessionIDByTabID = new Map(observedTabs.map(tab => [tab.tabID, tab.sessionID] as const));
 
+			for (const tab of observedTabs) {
+				const runtime = runtimeByTabRef.current.get(tab.tabID);
+				if (!runtime || runtime.sessionID !== tab.sessionID) {
+					void ensureTabLoaded(tab.tabID);
+				}
+			}
+
 			for (const [tabID, observer] of sessionObserverByTabRef.current.entries()) {
 				if (sessionIDByTabID.get(tabID) === observer.sessionID) {
 					continue;
@@ -721,7 +738,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		return () => {
 			active = false;
 		};
-	}, [sessionObserverBindingsKey]);
+	}, [ensureTabLoaded, sessionObserverBindingsKey]);
 
 	useEffect(() => {
 		const sessionObservers = sessionObserverByTabRef.current;
@@ -1060,6 +1077,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				},
 				sessionSnapshot: undefined,
 				workflowSessionSnapshot: undefined,
+				runtimeStore: undefined,
 				activeTurnID: undefined,
 				activeExecutionID: undefined,
 				pendingTurnID: undefined,

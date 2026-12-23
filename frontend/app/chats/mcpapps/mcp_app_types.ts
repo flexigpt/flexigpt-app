@@ -113,7 +113,7 @@ export function buildAppInstanceFromToolOutput(output: UIToolOutput): MCPAppInst
 	const app = output.mcpApp;
 	const session = output.sessionApp;
 
-	if (!app?.resourceUri || !session || !output.appToolName) {
+	if (!app || !session) {
 		return undefined;
 	}
 
@@ -121,9 +121,9 @@ export function buildAppInstanceFromToolOutput(output: UIToolOutput): MCPAppInst
 		instanceID: session.appInstanceID,
 		session,
 		server: session.serverID,
-		resourceUri: app.resourceUri,
+		resourceUri: session.resourceURI ?? app.resourceUri ?? '',
 		mimeType: app.mimeType,
-		toolName: output.appToolName,
+		toolName: output.appToolName || output.name,
 		toolUseID: output.callID || output.id,
 		callID: output.callID || output.id,
 		displayName: output.displayName?.trim() || 'MCP App',

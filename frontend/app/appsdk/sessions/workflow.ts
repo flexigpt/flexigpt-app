@@ -384,7 +384,7 @@ export enum WorkflowSessionEventOwner {
 	Workflow = 'workflow',
 }
 
-interface WorkflowSanitizedError {
+export interface WorkflowSanitizedError {
 	code: string;
 	category?: WorkflowErrorCategory;
 	message: string;
@@ -572,7 +572,7 @@ interface WorkflowTimerWait {
 	fireAt: string;
 }
 
-interface WorkflowWaitAssignees {
+export interface WorkflowWaitAssignees {
 	users?: string[];
 	roles?: string[];
 }
@@ -605,7 +605,7 @@ interface WorkflowWaitRequest {
 	request?: SessionOpaqueJSON;
 }
 
-interface WorkflowHumanActor {
+export interface WorkflowHumanActor {
 	id: string;
 	roles?: string[];
 }
@@ -634,6 +634,25 @@ export interface WorkflowWait {
 	resolvedBy?: WorkflowHumanActor;
 	error?: WorkflowSanitizedError;
 	resolutionIntent?: WorkflowWaitResolutionIntent;
+}
+
+/**
+ * WorkflowWaitPresentation is the public review contract for a Workflow wait.
+ * It excludes runtime-private wait bindings and accepted response payloads.
+ */
+export interface WorkflowWaitPresentation {
+	id: WaitID;
+	workItemID: WorkflowWorkItemID;
+	status: WorkflowWaitStatus;
+	kind: WorkflowWaitKind;
+	summary?: SessionOpaqueJSON;
+	inputSchema?: SessionOpaqueJSON;
+	allowedResolutions?: WorkflowWaitResolution[];
+	deadline?: string;
+	assignees?: WorkflowWaitAssignees;
+	resolution?: WorkflowWaitResolution;
+	resolvedBy?: WorkflowHumanActor;
+	error?: WorkflowSanitizedError;
 }
 
 interface WorkflowAttempt {
@@ -1397,6 +1416,8 @@ export interface WorkflowExecutionPresentation {
 	replacementMessageID?: MessageID;
 	progress: WorkflowExecutionProgress;
 	workItems: WorkflowWorkItemPresentation[];
+	waits?: WorkflowWaitPresentation[];
+	stepOutcomes?: WorkflowStepOutcomeProjection[];
 	result?: WorkflowExecutionResultPresentation;
 	publications?: WorkflowConversationPublicationProjection[];
 	actions: WorkflowActionDescriptor[];
@@ -1612,7 +1633,7 @@ export interface WorkflowStepOutcome {
 	declarationPath?: string;
 }
 
-interface WorkflowStepOutcomeProjection {
+export interface WorkflowStepOutcomeProjection {
 	executionID: WorkflowExecutionID;
 	frameID: WorkflowProgramFrameID;
 	outcomes: WorkflowStepOutcome[];
@@ -1747,9 +1768,11 @@ export interface WorkflowSessionCommandReceipt {
 	pending?: boolean;
 	sessionID?: SessionID;
 	baseRevision?: SessionRevision;
+	sessionRevision?: SessionRevision;
 	workflowRevision?: SessionRevision;
 	turnID?: TurnID;
 	turnRevision?: SessionRevision;
+	responseRevision?: SessionRevision;
 	executionID?: WorkflowExecutionID;
 	executionRevision?: SessionRevision;
 	workflowEventSequence?: number;

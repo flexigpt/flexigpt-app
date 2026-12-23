@@ -17,6 +17,12 @@ import type {
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
 
+export interface ComposerSkillCatalogPlugin {
+	ref: ArtifactRef;
+	name: string;
+	displayName: string;
+}
+
 /**
  * Skill data used by Composer controls.
  */
@@ -38,11 +44,7 @@ export interface ComposerSkillCatalogItem {
 	location?: string;
 	resources?: SkillResourceInfo;
 	sourceID?: string;
-	plugins: Array<{
-		ref: ArtifactRef;
-		name: string;
-		displayName: string;
-	}>;
+	plugins: ComposerSkillCatalogPlugin[];
 	runtimeWarnings?: string[];
 	metadataError?: string;
 	hasArguments: boolean;
@@ -58,6 +60,11 @@ export interface PreparedInstructionSkillSource {
 	skillRef: ArtifactRef;
 	displayName: string;
 	text: string;
+}
+
+export interface PreparedInstructionSource {
+	text: string;
+	tags?: string[];
 }
 
 /**
@@ -123,8 +130,5 @@ export interface ISkillAppAPI {
 	/**
 	 * Renders one simple instruction Skill into a reusable instruction source.
 	 */
-	prepareInstructionSource(skill: StoreSkillListItem): Promise<{
-		text: string;
-		tags?: string[];
-	}>;
+	prepareInstructionSource(skill: StoreSkillListItem): Promise<PreparedInstructionSource>;
 }

@@ -2,7 +2,6 @@ import { isRecord } from '@/lib/obj_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import type { MCPContent } from '@/appsdk/mcps/mcp';
-import type { UIMCPAppRenderTarget } from '@/appsdk/mcps/ui_mcp';
 import type { InputUnion, OutputUnion, ReasoningContent, ToolOutputItemUnion } from '@/appsdk/models/inference';
 import type { ConversationMessage, ModelOperation, SessionSnapshot, Turn } from '@/appsdk/sessions/base';
 import type { MCPAppInstance } from '@/appsdk/sessions/base_mcp';
@@ -494,31 +493,11 @@ function uiToolOutputsFromSessionResult(
 	return outputs;
 }
 
-function appRenderTarget(
-	app: MCPAppInstance | undefined,
-	sessionSnapshot: SessionSnapshot,
-	turn: Turn | undefined
-): UIMCPAppRenderTarget | undefined {
-	if (!app || !turn) {
-		return undefined;
-	}
-
-	return {
-		sessionID: app.sessionID,
-		turnID: app.turnID,
-		appInstanceID: app.id,
-		serverID: app.serverID,
-		resourceURI: app.resourceURI,
-		sessionRevision: sessionSnapshot.session.revision,
-		turnRevision: turn.revision,
-	};
-}
-
 function toolOutputFromResult(
 	result: SessionToolResult,
 	call: SessionToolCall | undefined,
-	turn: Turn | undefined,
-	sessionSnapshot: SessionSnapshot,
+	_turn: Turn | undefined,
+	_sessionSnapshot: SessionSnapshot,
 	appsByID: Map<string, MCPAppInstance> | undefined
 ): UIToolOutput {
 	const app = result.appInstanceID ? appsByID?.get(result.appInstanceID) : undefined;
@@ -583,7 +562,6 @@ function toolOutputFromResult(
 						requireApprovalForContextUpdates: appPayload?.requireApprovalForContextUpdates,
 					}
 				: undefined,
-		sessionApp: appRenderTarget(app, sessionSnapshot, turn),
 	};
 }
 

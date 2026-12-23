@@ -16,7 +16,7 @@ import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
-import { MCPAppView } from '@/chats/mcpapps/mcp_app_view';
+import { MCPAppView } from '@/chats/mcpapps/workflow_mcp_app_view';
 import {
 	getMCPAppToolResultContent,
 	getMCPAppToolResultStructuredContent,
@@ -340,7 +340,7 @@ export const ChatMessage = memo(function ChatMessage({
 			: selectionSource?.appContextUpdates
 		: undefined;
 
-	const toolOutputs = isUser ? message.uiToolOutputs : undefined;
+	const toolOutputs = message.uiToolOutputs;
 
 	const hasMCPContext = (operationResolution?.mcp?.length ?? 0) > 0;
 	const hasWorkspaceContext = Boolean(operationResolution?.workspace);

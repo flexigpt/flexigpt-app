@@ -397,3 +397,30 @@ export function projectSessionEnvelopeEnums(value: unknown, operation: string): 
 export function projectTurnEnvelopeEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, turnEnvelopeEnumSchema, operation);
 }
+
+const runtimeResponseEnumSchema = objectField({
+	state: enumField(SessionTurnState),
+	continuation: continuationEnumSchema,
+	toolCalls: arrayField(sessionToolCallEnumSchema),
+	waits: arrayField(turnWaitEnumSchema),
+	outcome: objectField({
+		kind: enumField(SessionTurnOutcomeKind),
+	}),
+});
+
+const runtimeUserInputEnumSchema = objectField({
+	attachments: arrayField(attachmentHandleEnumSchema),
+	attachmentReferences: arrayField(attachmentReferenceEnumSchema),
+});
+
+export function projectSessionRuntimeResponseEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, runtimeResponseEnumSchema, operation);
+}
+
+export function projectSessionRuntimeUserInputEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, runtimeUserInputEnumSchema, operation);
+}
+
+export function projectSessionConfigurationEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, sessionConfigurationEnumSchema, operation);
+}

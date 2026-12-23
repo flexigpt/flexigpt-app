@@ -4,25 +4,36 @@ import type {
 	SessionConfiguration,
 	SessionRuntimeEventKind,
 	SessionTurnState,
+	TurnOutcome,
 	UserInput,
 } from '@/appsdk/sessions/base';
 import type { MessageID, SessionID, SessionOpaqueJSON, SessionRevision } from '@/appsdk/sessions/base_core';
 import type { SessionToolCall, TurnWait } from '@/appsdk/sessions/base_tool';
 import type {
+	UnifiedWaitRelation,
 	WorkflowActionAuthority,
 	WorkflowActionDescriptor,
+	WorkflowActivity,
 	WorkflowClosing,
-	WorkflowExecutionState,
+	WorkflowExecutionPresentation,
 	WorkflowSelection,
-	WorkflowStepOutcomeStatus,
+	WorkflowSessionInitialization,
+	WorkflowStepOutcome,
+	WorkflowStepOutcomeProjection,
+	WorkflowSubmissionLimits,
 	WorkflowTriggerRegistrationPresentation,
-	WorkflowWaitKind,
-	WorkflowWaitResolution,
-	WorkflowWaitStatus,
-	WorkflowWorkItemState,
-	WorkflowWorkItemType,
+	WorkflowWaitPresentation,
+	WorkflowWorkItemPresentation,
 } from '@/appsdk/sessions/workflow';
-import type { WorkflowDestinationOverride, WorkflowDestinationPreferenceSet } from '@/appsdk/sessions/workflow_base';
+import type {
+	WorkflowDestinationOverride,
+	WorkflowDestinationPreferenceSet,
+	WorkflowSelectionRequest,
+} from '@/appsdk/sessions/workflow_base';
+import type {
+	WorkflowResponseAppPresentation,
+	WorkflowResponseAppToolResult,
+} from '@/appsdk/sessions/workflow_response';
 
 export type SessionRuntimeExecutionID = string;
 export type SessionRuntimeWorkItemID = string;
@@ -65,6 +76,11 @@ export interface SessionRuntimeOperationError {
  */
 export interface SessionRuntimeResponseDeltaEventData {
 	text: string;
+	/**
+	 * ByteOffset is the UTF-8 byte offset within this response's text or
+	 * thinking stream. Each stream has its own offsets.
+	 */
+	byteOffset: number;
 }
 
 /**
@@ -121,140 +137,30 @@ export interface SessionRuntimeResponsePresentation {
 	continuation: SessionRuntimeResponseContinuationPresentation;
 	toolCalls?: SessionToolCall[];
 	waits?: TurnWait[];
-	outcome?: {
-		kind: string;
-		code?: string;
-		message?: string;
-	};
+	outcome?: TurnOutcome;
 }
 
 /**
  * SessionRuntimeWorkflowWaitPresentation is the safe review projection for a
  * Workflow wait. It excludes private wait bindings and accepted payloads.
  */
-export interface SessionRuntimeWorkflowWaitPresentation {
-	id: string;
-	workItemID: SessionRuntimeWorkItemID;
-	status: WorkflowWaitStatus;
-	kind: WorkflowWaitKind;
-	summary?: SessionOpaqueJSON;
-	inputSchema?: SessionOpaqueJSON;
-	allowedResolutions?: WorkflowWaitResolution[];
-	deadline?: string;
-	assignees?: {
-		users?: string[];
-		roles?: string[];
-	};
-	resolution?: WorkflowWaitResolution;
-	resolvedBy?: {
-		id: string;
-		roles?: string[];
-	};
-	error?: SessionRuntimeOperationError;
-}
-
-export interface SessionRuntimeWorkItemPresentation {
-	id: SessionRuntimeWorkItemID;
-	frameID: string;
-	type: WorkflowWorkItemType;
-	state: WorkflowWorkItemState;
-	displayName: string;
-	attemptIDs?: string[];
-	baseTurnID?: string;
-	error?: SessionRuntimeOperationError;
-	createdAt: string;
-	updatedAt: string;
-}
-
-export interface SessionRuntimeStepOutcome {
-	id: string;
-	status: WorkflowStepOutcomeStatus;
-	output?: SessionOpaqueJSON;
-	target?: string;
-	error?: SessionRuntimeOperationError;
-}
-
-export interface SessionRuntimeStepOutcomeProjection {
-	executionID: SessionRuntimeExecutionID;
-	frameID: string;
-	outcomes: SessionRuntimeStepOutcome[];
-}
+export type SessionRuntimeWorkflowWaitPresentation = WorkflowWaitPresentation;
+export type SessionRuntimeWorkItemPresentation = WorkflowWorkItemPresentation;
+export type SessionRuntimeStepOutcome = WorkflowStepOutcome;
+export type SessionRuntimeStepOutcomeProjection = WorkflowStepOutcomeProjection;
 
 /**
  * SessionRuntimeExecutionPresentation is the public incremental execution
  * view. It contains presentation state, not a raw Workflow Execution graph.
  */
-export interface SessionRuntimeExecutionPresentation {
-	executionID: SessionRuntimeExecutionID;
-	revision: SessionRevision;
-	state: WorkflowExecutionState;
-	workflow?: {
-		workflowName: string;
-		workflowDescription?: string;
-	};
-	invocation?: {
-		input: SessionOpaqueJSON;
-		configuration: SessionConfiguration;
-	};
-	foreground: boolean;
-	conversationScope: string;
-	replacementMessageID?: MessageID;
-	progress: {
-		totalWorkItems: number;
-		completedWorkItems: number;
-		failedWorkItems: number;
-		waitingWorkItems: number;
-		runningWorkItems: number;
-		pendingWaits: number;
-		attemptCount: number;
-	};
-	workItems: SessionRuntimeWorkItemPresentation[];
-	waits?: SessionRuntimeWorkflowWaitPresentation[];
-	stepOutcomes?: SessionRuntimeStepOutcomeProjection[];
-	result?: {
-		present: boolean;
-		value?: SessionOpaqueJSON;
-		sourceFrameID?: string;
-	};
-	publications?: Array<{
-		commandID: string;
-		executionID?: SessionRuntimeExecutionID;
-		state: string;
-		messageIDs?: MessageID[];
-		updatedAtUnixMilli: number;
-	}>;
-	actions: WorkflowActionDescriptor[];
-	outcome?: {
-		kind: string;
-		code?: string;
-		message?: string;
-		error?: SessionRuntimeOperationError;
-		completedAt: string;
-	};
-	createdAt: string;
-	updatedAt: string;
-}
+export type SessionRuntimeExecutionPresentation = WorkflowExecutionPresentation;
 
 export interface SessionRuntimeTimelineItem {
 	kind: string;
 	occurredAtUnixMilli: number;
 	tieBreaker: string;
 	message?: ConversationMessage;
-	activity?: {
-		id: string;
-		kind: string;
-		visibility: string;
-		createdAt: string;
-		executionID?: SessionRuntimeExecutionID;
-		workItemID?: SessionRuntimeWorkItemID;
-		action?: {
-			title: string;
-			summary?: string;
-			outcome?: string;
-			output?: SessionOpaqueJSON;
-			error?: SessionRuntimeOperationError;
-		};
-	};
+	activity?: WorkflowActivity;
 }
 
 export interface SessionRuntimePresentation {
@@ -262,14 +168,10 @@ export interface SessionRuntimePresentation {
 	timeline: SessionRuntimeTimelineItem[];
 	executions: SessionRuntimeExecutionPresentation[];
 	responses: SessionRuntimeResponsePresentation[];
+	apps: WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
-	waitRelations: Array<{
-		baseTurnID: string;
-		baseWaitID: string;
-		executionID: SessionRuntimeExecutionID;
-		workItemID: SessionRuntimeWorkItemID;
-		workflowWaitID?: string;
-	}>;
+	/** @deprecated Use the waits on each Workflow response. */
+	waitRelations: UnifiedWaitRelation[];
 }
 
 /**
@@ -284,13 +186,7 @@ export interface SessionRuntimeEventState {
 	conversationEpoch: SessionRevision;
 	title?: string;
 	selection?: WorkflowSelection;
-	initialization?: {
-		commandID: string;
-		completionCommandID: string;
-		selection: WorkflowSelection;
-		requestedAt: string;
-		updatedAt: string;
-	};
+	initialization?: WorkflowSessionInitialization;
 	closing?: WorkflowClosing;
 	foregroundExecutionID?: SessionRuntimeExecutionID;
 	composerConfiguration?: SessionComposerConfigurationPresentation;
@@ -300,24 +196,40 @@ export interface SessionRuntimeEventState {
  * SessionRuntimeEvent is the typed Wails event emitted by
  * `workflow-session:event`.
  *
- * `sequence` is the Workflow event sequence. `responseSequence` is monotonic
- * only inside one response identified by executionID and workItemID.
+ * `eventStreamID` changes when Workflow Runtime restarts. `eventSequence` is
+ * contiguous per Session for public delivery. A gap or resyncRequired
+ * requires a new public Session snapshot.
+ *
+ * `sequence`, `sessionEventSequence`, and `responseSequence` are state
+ * cursors, not contiguous public delivery counters.
  */
 export interface SessionRuntimeEvent {
 	sessionID: SessionID;
 	executionID?: SessionRuntimeExecutionID;
 	workItemID?: SessionRuntimeWorkItemID;
+	/** Changes when Workflow Runtime restarts. */
+	eventStreamID: string;
+	/** Contiguous per Session public delivery sequence. */
+	eventSequence: number;
 	sequence: number;
 	sessionEventSequence?: number;
 	responseSequence?: number;
+	/** Identifies one model operation or retry inside the response. */
+	responseID?: string;
 	kind: SessionRuntimeEventKind;
 	at: string;
 	session: SessionRuntimeEventState;
 	execution?: SessionRuntimeExecutionPresentation;
 	message?: ConversationMessage;
-	activity?: SessionRuntimeTimelineItem['activity'];
+	activity?: WorkflowActivity;
 	responseDelta?: SessionRuntimeResponseDeltaEventData;
 	responseCompleted?: SessionRuntimeResponseCompletedEventData;
+	/**
+	 * Apps are upserts keyed by AppInstanceID. AppToolResult is present for
+	 * an originating or App-initiated MCP Tool result.
+	 */
+	apps?: WorkflowResponseAppPresentation[];
+	appToolResult?: WorkflowResponseAppToolResult;
 	response?: SessionRuntimeResponsePresentation;
 }
 
@@ -341,10 +253,14 @@ export interface SessionRuntimeSnapshot {
 	selection?: WorkflowSelection;
 	closing?: WorkflowClosing;
 	sessionEventSequence: number;
-	initialization?: SessionRuntimeEventState['initialization'];
+	initialization?: WorkflowSessionInitialization;
 	ready: boolean;
 	foregroundExecutionID?: SessionRuntimeExecutionID;
 	workflowEventSequence: number;
+	/** Public event stream identity at the snapshot watermark. */
+	eventStreamID: string;
+	/** Public event sequence represented by the snapshot watermark. */
+	eventSequence: number;
 	destinationPreferences: WorkflowDestinationPreferenceSet[];
 	triggers: WorkflowTriggerRegistrationPresentation[];
 	stepOutcomes: SessionRuntimeStepOutcomeProjection[];
@@ -370,30 +286,8 @@ export interface SessionMessageEditDraft {
 	message: UserInput;
 	data: SessionOpaqueJSON;
 	configuration: SessionConfiguration;
-	workflow: {
-		workflow: {
-			rootID: string;
-			artifactID: string;
-			expectedRevision?: SessionRevision;
-			expectedDigest?: string;
-		};
-		bindings?: Record<
-			string,
-			{
-				rootID: string;
-				artifactID: string;
-				expectedRevision?: SessionRevision;
-				expectedDigest?: string;
-			}
-		>;
-	};
-	limits?: {
-		turn?: {
-			maxModelOperations?: number;
-			maxToolAttempts?: number;
-		};
-		execution?: SessionOpaqueJSON;
-	};
+	workflow: WorkflowSelectionRequest;
+	limits?: WorkflowSubmissionLimits;
 	destinationOverrides?: WorkflowDestinationOverride[];
 }
 

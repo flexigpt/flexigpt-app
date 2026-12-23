@@ -19,7 +19,7 @@ import type {
 } from '@/appsdk/sessions/base';
 import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 
-function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
+export function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
 	const update = value as Record<string, unknown>;
 
 	if (Array.isArray(update.content)) {

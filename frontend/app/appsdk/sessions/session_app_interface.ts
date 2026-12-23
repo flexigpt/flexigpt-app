@@ -20,6 +20,10 @@ import type {
 } from '@/appsdk/sessions/base';
 import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type { IDirectToolAppAPI } from '@/appsdk/sessions/direct_tool_app_interface';
+import type {
+	SessionAttachmentContentReadRequest,
+	SessionAttachmentContentReadResult,
+} from '@/appsdk/sessions/session_attachment';
 import type { IMCPAppSessionAPI } from '@/appsdk/sessions/session_mcp_app_interface';
 import type {
 	SessionMessageEditDraft,
@@ -92,6 +96,9 @@ export interface IBaseSessionAppAPI {
 	 * Session snapshot or reconstructing a draft from UI state.
 	 */
 	prepareMessageEditDraft(sessionID: SessionID, messageID: string): Promise<SessionMessageEditDraft>;
+
+	/** Reads the immutable representation of an explicitly selected attachment. */
+	readAttachmentContent(request: SessionAttachmentContentReadRequest): Promise<SessionAttachmentContentReadResult>;
 
 	getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot>;
 

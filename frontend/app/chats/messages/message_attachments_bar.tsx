@@ -673,7 +673,7 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 }: MessageAttachmentsBarProps) {
 	const choices = isUser ? (toolChoices ?? []) : [];
 	const calls = isUser ? [] : (toolCalls ?? []);
-	const outputs = isUser ? (toolOutputs ?? []) : [];
+	const outputs = toolOutputs ?? [];
 	const unavailableSelections = isUser ? (toolSelectionIssues ?? []) : [];
 
 	const normalToolChoices = choices.filter(c => c.toolType !== ToolStoreChoiceType.WebSearch);

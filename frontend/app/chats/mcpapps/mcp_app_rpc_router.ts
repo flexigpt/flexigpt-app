@@ -10,6 +10,7 @@ import {
 	JSONRPC_ERR_INVALID_PARAMS,
 	JSONRPC_ERR_METHOD_NOT_FOUND,
 } from '@/chats/mcpapps/mcp_app_types';
+import { mcpContentToProtocol } from '@/chats/mcpapps/mcp_protocol_content';
 
 export interface MCPAppModelContextUpdatePayload {
 	content?: MCPContent[];
@@ -31,6 +32,15 @@ function optionalNonNegativeNumber(value: Record<string, unknown>, key: string):
 }
 
 function byteArray(value: unknown): number[] | undefined {
+	if (typeof value === 'string') {
+		try {
+			const binary = atob(value);
+			return Array.from(binary, character => character.charCodeAt(0));
+		} catch {
+			return undefined;
+		}
+	}
+
 	if (!Array.isArray(value)) {
 		return undefined;
 	}
@@ -128,7 +138,7 @@ function parseMCPContentList(value: unknown): MCPContent[] | undefined {
 export interface MCPAppToolCallResult {
 	accepted?: boolean;
 	content?: MCPContent[];
-	structuredContent?: Record<string, unknown>;
+	structuredContent?: unknown;
 	isError?: boolean;
 }
 
@@ -242,7 +252,14 @@ export class MCPAppRPCRouter {
 				return errorResp(req.id, JSONRPC_ERR_INVALID_PARAMS, 'tools/call arguments must be an object');
 			}
 			const result = await this.deps.executeAppTool(req.id, name, args);
-			return { jsonrpc: '2.0', id: req.id, result };
+			return {
+				jsonrpc: '2.0',
+				id: req.id,
+				result: {
+					...result,
+					...(result.content === undefined ? {} : { content: result.content.map(mcpContentToProtocol) }),
+				},
+			};
 		} catch (err) {
 			return errorResp(
 				req.id,

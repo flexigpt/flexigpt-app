@@ -121,7 +121,7 @@ import {
 } from '@/chats/workflowsession/manual_action_plan';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/response_composer_state';
 import { selectedSessionTurn } from '@/chats/workflowsession/session_commands';
-import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_runtime_store';
+import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';
 import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
 import { useSendMessage } from '@/chats/workflowsession/use_session_submission';
 import {
@@ -1521,11 +1521,11 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const [snapshot, entry] = await Promise.all([
-				workflowSessionAppAPI.getSessionSnapshot(tab.sessionID),
-				workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: tab.sessionID }),
-			]);
-			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
+			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: tab.sessionID });
+			const current = tabsRef.current.find(
+				candidate => candidate.tabId === tab.tabId && candidate.sessionID === tab.sessionID
+			);
+			const presentation = current?.runtimeStore?.getExecution(executionID);
 			const result = presentation?.result;
 
 			if (!presentation || !result?.present || result.value === undefined) {
@@ -1744,33 +1744,59 @@ function ConversationAreaInner(
 			});
 			if (retry) {
 				await executeCommandRetry(retry, 'Publish execution result');
-				await workflowSessionAppAPI.refreshSession(tab.sessionID);
 				return;
 			}
 
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
-			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
+			const store = tab.runtimeStore;
+			const presentation = store?.getExecution(executionID);
 
-			if (!presentation?.result?.present || !execution) {
+			if (!store || !presentation?.result?.present) {
 				throw new Error('The selected execution has no publishable result.');
 			}
 
-			const conversation = snapshot.base.session.conversation;
-			const currentMessage = conversation.messages.at(-1);
-			const command = {
-				meta: workflowSessionCommandMeta({
-					expectedBaseRevision: snapshot.base.session.revision,
-					expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-					expectedExecutionRevision: execution.revision,
-				}),
-				sessionID: tab.sessionID,
-				executionID,
-				boundary: {
+			const state = store.getCommandState();
+			let baseRevision = state.sessionRevision;
+			let workflowRevision = state.workflowRevision;
+			let executionRevision = presentation.revision;
+			let boundary: { revision: number; epoch: number; messageID?: string } | undefined =
+				state.conversationRevision === undefined || state.conversationEpoch === undefined
+					? undefined
+					: {
+							revision: state.conversationRevision,
+							epoch: state.conversationEpoch,
+							...(state.lastMessageID ? { messageID: state.lastMessageID } : {}),
+						};
+
+			if (!boundary) {
+				// Workaround: the public Session snapshot does not include the
+				// ConversationBoundary. This is one explicit read for Publish,
+				// never a read for events or command receipts. Remove it when
+				// the snapshot exposes the current boundary.
+				const session = await workflowSessionAppAPI.readWorkflowSession(tab.sessionID);
+				if (session.base.id !== tab.sessionID) {
+					throw new Error('The publication boundary belongs to another conversation.');
+				}
+				const conversation = session.base.conversation;
+				const currentMessage = conversation.messages.at(-1);
+				boundary = {
 					revision: conversation.revision,
 					epoch: conversation.epoch,
 					...(currentMessage ? { messageID: currentMessage.id } : {}),
-				},
+				};
+				baseRevision = session.base.revision;
+				workflowRevision = session.workflowRevision;
+				executionRevision =
+					session.executions?.find(candidate => candidate.id === executionID)?.revision ?? executionRevision;
+			}
+			const command = {
+				meta: workflowSessionCommandMeta({
+					expectedBaseRevision: baseRevision,
+					expectedWorkflowRevision: workflowRevision,
+					expectedExecutionRevision: executionRevision,
+				}),
+				sessionID: tab.sessionID,
+				executionID,
+				boundary,
 			};
 			const retryCommand = cacheWorkflowSessionCommandRetry({
 				kind: WorkflowSessionCommandRetryKind.PublishExecutionResult,
@@ -1779,7 +1805,6 @@ function ConversationAreaInner(
 				command,
 			});
 			await executeCommandRetry(retryCommand, 'Publish execution result');
-			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[activeTabId, executeCommandRetry, tabsRef]
 	);
@@ -2559,23 +2584,27 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
-			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
+			const store = tab.runtimeStore;
+			const state = store?.getCommandState();
+			const execution = store?.getExecution(item.executionID);
 
-			if (!execution) {
+			if (!state || !execution) {
 				throw new Error('The Workflow execution is unavailable.');
 			}
 
 			const command = {
-				meta: workflowExecutionCommandMeta(snapshot, execution),
+				meta: {
+					...workflowCommandMeta(state.workflowRevision),
+					expectedExecutionRevision: execution.revision,
+				},
 				sessionID: tab.sessionID,
-				executionID: execution.id,
+				executionID: execution.executionID,
 				workItemID: item.workItemID,
 			};
 			const retained = retainWorkflowSessionOperation(
 				WorkflowSessionCommandRetryKind.RetryWorkItem,
 				tab.sessionID,
-				`execution:${execution.id}:work-item:${item.workItemID}:retry`,
+				`execution:${execution.executionID}:work-item:${item.workItemID}:retry`,
 				command.meta.id,
 				() => workflowSessionAppAPI.retryWorkItem(command)
 			);

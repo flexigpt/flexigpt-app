@@ -39,6 +39,7 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
+import type { WorkflowResponseControlCommand } from '@/appsdk/sessions/workflow_response';
 
 /**
  * Provides Workflow catalog, submission, execution, trigger, and result
@@ -112,6 +113,8 @@ export interface IWorkflowAppAPI {
 	resumeExecution(command: WorkflowResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt>;
 
 	cancelExecution(command: WorkflowCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt>;
+
+	controlResponse(command: WorkflowResponseControlCommand): Promise<WorkflowSessionCommandReceipt>;
 
 	resolveWorkflowWait(command: WorkflowResolveWaitCommand): Promise<WorkflowSessionCommandReceipt>;
 
