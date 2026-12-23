@@ -31,7 +31,7 @@ type Attachment struct {
 type buildContentBlockOptions struct {
 	OverrideOriginal bool
 	OnlyIfTextKind   bool
-	ForceFetch       bool
+	RefreshContent   bool
 }
 
 type ContentBlockOption func(*buildContentBlockOptions)
@@ -54,12 +54,13 @@ func WithOnlyTextKindContentBlock(textOnly bool) ContentBlockOption {
 	}
 }
 
-// WithForceFetchContentBlock. Default False.
-// False = Dont fetch the content block if already present in attachment.
-// True = Override content block even if present.
-func WithForceFetchContentBlock(forceFetch bool) ContentBlockOption {
+// WithRefreshContentBlock controls internal source re-materialization.
+//
+// It is used while a new immutable attachment representation is captured.
+// It is not a public attachment-content retrieval option.
+func WithRefreshContentBlock(refresh bool) ContentBlockOption {
 	return func(o *buildContentBlockOptions) {
-		o.ForceFetch = forceFetch
+		o.RefreshContent = refresh
 	}
 }
 
@@ -75,7 +76,7 @@ func (att *Attachment) BuildContentBlock(ctx context.Context, opts ...ContentBlo
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !buildContentOptions.ForceFetch && att.ContentBlock != nil {
+	if !buildContentOptions.RefreshContent && att.ContentBlock != nil {
 		return nil, ErrExistingContentBlock
 	}
 
@@ -369,7 +370,7 @@ func getBuildContentBlockOptions(opts ...ContentBlockOption) *buildContentBlockO
 	options := &buildContentBlockOptions{
 		OverrideOriginal: false,
 		OnlyIfTextKind:   false,
-		ForceFetch:       false,
+		RefreshContent:   false,
 	}
 
 	// Apply user-specified options.

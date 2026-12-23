@@ -1,25 +1,72 @@
 package basesession
 
-func BuildConversationProjection(value Session) ConversationProjection {
-	cloned := CloneSession(value)
-	turnIDs := make([]TurnID, len(cloned.Turns))
-	for index := range cloned.Turns {
-		turnIDs[index] = cloned.Turns[index].ID
+// snapshotConversationMessage strips provider replay data. Provider inputs
+// can contain materialized attachment text or bytes and are not UI state.
+func snapshotConversationMessage(value ConversationMessage) ConversationMessage {
+	output := cloneConversationMessage(value)
+	output.AttachmentReferences = nil
+	output.ProtocolInputs = nil
+	output.ProtocolOutputs = nil
+	output.RuntimeMetadata = nil
+	return output
+}
+
+func snapshotTurn(value Turn) Turn {
+	output := CloneTurn(value)
+	output.Continuation.AttachmentReferences = nil
+
+	for index := range output.Transcript {
+		output.Transcript[index] = snapshotConversationMessage(
+			output.Transcript[index],
+		)
 	}
+	for index := range output.ModelOperations {
+		operation := &output.ModelOperations[index]
+		for messageIndex := range operation.History {
+			operation.History[messageIndex] = snapshotConversationMessage(
+				operation.History[messageIndex],
+			)
+		}
+		operation.Current = snapshotConversationMessage(operation.Current)
+
+		operation.ProtocolOutputs = nil
+		operation.DebugDetails = nil
+		operation.RuntimeMetadata = nil
+		operation.Preparation.RuntimeConfiguration = nil
+		operation.Preparation.ProviderInputs = nil
+		operation.Preparation.CurrentProviderInputs = nil
+	}
+	return output
+}
+
+func snapshotSession(value Session) Session {
+	output := CloneSession(value)
+	for index := range output.Conversation.Messages {
+		output.Conversation.Messages[index] = snapshotConversationMessage(
+			output.Conversation.Messages[index],
+		)
+	}
+	for index := range output.Turns {
+		output.Turns[index] = snapshotTurn(output.Turns[index])
+	}
+	return output
+}
+
+func BuildConversationProjection(value Session) ConversationProjection {
+	cloned := snapshotSession(value)
 	return ConversationProjection{
-		SchemaVersion:     SchemaVersion,
-		SessionID:         cloned.ID,
-		SessionRevision:   cloned.Revision,
-		Title:             cloned.Title,
-		CreatedAt:         cloned.CreatedAt,
-		UpdatedAt:         cloned.UpdatedAt,
-		Messages:          cloned.Conversation.Messages,
-		AssociatedTurnIDs: turnIDs,
+		SchemaVersion:   SchemaVersion,
+		SessionID:       cloned.ID,
+		SessionRevision: cloned.Revision,
+		Title:           cloned.Title,
+		CreatedAt:       cloned.CreatedAt,
+		UpdatedAt:       cloned.UpdatedAt,
+		Messages:        cloned.Conversation.Messages,
 	}
 }
 
 func BuildSessionSnapshot(value Session) SessionSnapshot {
-	cloned := CloneSession(value)
+	cloned := snapshotSession(value)
 	return SessionSnapshot{
 		Session:  cloned,
 		Turns:    cloned.Turns,
@@ -30,10 +77,11 @@ func BuildSessionSnapshot(value Session) SessionSnapshot {
 func BuildTurnSnapshot(value Session, turnID TurnID) (TurnSnapshot, error) {
 	for index := range value.Turns {
 		if value.Turns[index].ID == turnID {
+			turn := snapshotTurn(value.Turns[index])
 			return TurnSnapshot{
 				SessionID:       value.ID,
 				SessionRevision: value.Revision,
-				Turn:            CloneTurn(value.Turns[index]),
+				Turn:            turn,
 			}, nil
 		}
 	}

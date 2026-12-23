@@ -6,12 +6,16 @@ import (
 )
 
 type WorkflowProjection struct {
-	SchemaVersion          string                              `json:"schemaVersion"`
-	SessionID              basesession.SessionID               `json:"sessionID"`
-	SessionRevision        basesession.Revision                `json:"workflowRevision"`
-	Activities             []Activity                          `json:"activities"`
-	Executions             []Execution                         `json:"executions"`
-	Presentations          []WorkflowExecutionPresentation     `json:"presentations"`
+	SchemaVersion   string                          `json:"schemaVersion"`
+	SessionID       basesession.SessionID           `json:"sessionID"`
+	SessionRevision basesession.Revision            `json:"workflowRevision"`
+	Activities      []Activity                      `json:"activities"`
+	Presentations   []WorkflowExecutionPresentation `json:"presentations"`
+
+	// Executions was a raw Workflow runtime document projection. It is no
+	// longer populated or serialized. Consumers use Presentations instead.
+	Executions []Execution `json:"-"`
+
 	Publications           []ConversationPublicationProjection `json:"publications"`
 	DestinationPreferences []WorkflowDestinationPreferenceSet  `json:"destinationPreferences"`
 	Triggers               []TriggerRegistrationPresentation   `json:"triggers"`
@@ -98,7 +102,6 @@ func BuildWorkflowProjection(
 			)
 		}
 		if workflowExecution {
-			output.Executions = append(output.Executions, execution)
 			presentation := BuildExecutionPresentation(
 				execution,
 				output.Publications,

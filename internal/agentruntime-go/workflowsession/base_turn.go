@@ -149,13 +149,22 @@ func (r *Runtime) handleBaseTurnEvent(
 	ctx context.Context,
 	event basesession.RuntimeEvent,
 ) {
-	if event.TurnID == "" {
-		return
+	switch event.Kind {
+	case basesession.RuntimeEventConversationInputAdmitted,
+		basesession.RuntimeEventConversationPublished:
+		r.forwardBaseConversationMessage(ctx, event)
+
+	case basesession.RuntimeEventModelOutputAppended:
+		r.forwardBaseTurnOutput(ctx, event)
+
+	case basesession.RuntimeEventModelOperationFinished:
+		r.forwardBaseTurnCompletion(ctx, event)
+	default:
 	}
-	if event.Kind == basesession.RuntimeEventModelOutputAppended {
-		r.forwardBaseTurnText(ctx, event)
+
+	if event.TurnID != "" {
+		r.reconcileReferencedBaseTurns(ctx, event.SessionID, event.TurnID)
 	}
-	r.reconcileReferencedBaseTurns(ctx, event.SessionID, event.TurnID)
 }
 
 func (r *Runtime) reconcileReferencedBaseTurns(
@@ -1720,15 +1729,22 @@ func (r *Runtime) forgetBaseTurnDispatchesLocked(
 	}
 }
 
-func (r *Runtime) forwardBaseTurnText(
+func (r *Runtime) forwardBaseTurnOutput(
 	ctx context.Context,
 	event basesession.RuntimeEvent,
 ) {
 	var data basesession.ModelOutputAppendedEventData
-	if event.Data == nil || jsonutil.DecodeCanonicalInto(event.Data, &data) != nil ||
-		data.Thinking || data.Text == "" {
+	if event.Data == nil ||
+		jsonutil.DecodeCanonicalInto(event.Data, &data) != nil ||
+		data.Text == "" {
 		return
 	}
+
+	kind := RuntimeEventResponseTextDelta
+	if data.Thinking {
+		kind = RuntimeEventResponseThinkingDelta
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, location := range r.baseTurnLocationsLocked(event.SessionID, event.TurnID) {
@@ -1740,6 +1756,21 @@ func (r *Runtime) forwardBaseTurnText(
 		if item == nil || item.State.Terminal() {
 			continue
 		}
+
+		r.publishBaseTurnResponseEventLocked(
+			ctx,
+			session,
+			execution,
+			item,
+			event,
+			kind,
+			&WorkflowResponseDeltaEventData{Text: data.Text},
+			nil,
+		)
+		if data.Thinking {
+			continue
+		}
+
 		changed := false
 		for _, plan := range item.Ports {
 			if plan.Direction != WorkflowPortDirectionOutput || !plan.Stream {
@@ -1766,6 +1797,115 @@ func (r *Runtime) forwardBaseTurnText(
 			r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
 		}
 	}
+}
+
+func (r *Runtime) forwardBaseTurnCompletion(
+	ctx context.Context,
+	event basesession.RuntimeEvent,
+) {
+	var data basesession.ModelOperationFinishedEventData
+	if event.Data == nil ||
+		jsonutil.DecodeCanonicalInto(event.Data, &data) != nil {
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, location := range r.baseTurnLocationsLocked(event.SessionID, event.TurnID) {
+		session, execution, err := r.executionLocked(
+			location.sessionID,
+			location.executionID,
+		)
+		if err != nil {
+			continue
+		}
+		item := mutableWorkItem(execution, location.workItemID)
+		if item == nil || item.State.Terminal() {
+			continue
+		}
+
+		completed := &WorkflowResponseCompletedEventData{
+			MessageID:     data.AssistantMessageID,
+			MessageStatus: data.AssistantMessageStatus,
+			Text:          data.ResponseText,
+			Thinking:      data.ResponseThinking,
+			Usable:        data.Usable,
+			ToolCallIDs:   append([]basesession.ToolCallID(nil), data.ToolCallIDs...),
+		}
+		if data.Error != nil {
+			value := *data.Error
+			completed.Error = &value
+		}
+
+		r.publishBaseTurnResponseEventLocked(
+			ctx,
+			session,
+			execution,
+			item,
+			event,
+			RuntimeEventResponseCompleted,
+			nil,
+			completed,
+		)
+	}
+}
+
+func (r *Runtime) forwardBaseConversationMessage(
+	ctx context.Context,
+	event basesession.RuntimeEvent,
+) {
+	var message basesession.ConversationMessage
+	if event.Data == nil ||
+		jsonutil.DecodeCanonicalInto(event.Data, &message) != nil {
+		return
+	}
+
+	// Conversation admission occurs before attachment hydration. Clear these
+	// fields defensively so this public Workflow event can never carry
+	// provider replay data.
+	message.AttachmentReferences = nil
+	message.ProtocolInputs = nil
+	message.ProtocolOutputs = nil
+	message.RuntimeMetadata = nil
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	session := r.sessions[event.SessionID]
+	if session == nil || r.closed {
+		return
+	}
+
+	output := r.workflowEventLocked(
+		session,
+		"",
+		RuntimeEventConversationMessageAdded,
+	)
+	output.At = event.At
+	output.Message = &message
+	r.publishRuntimeEventLocked(ctx, output)
+}
+
+func (r *Runtime) publishBaseTurnResponseEventLocked(
+	ctx context.Context,
+	session *Session,
+	execution *Execution,
+	item *WorkItem,
+	source basesession.RuntimeEvent,
+	kind RuntimeEventKind,
+	delta *WorkflowResponseDeltaEventData,
+	completed *WorkflowResponseCompletedEventData,
+) {
+	if session == nil || execution == nil || item == nil {
+		return
+	}
+
+	event := r.workflowEventLocked(session, execution.ID, kind)
+	event.WorkItemID = item.ID
+	event.At = source.At
+	event.ResponseSequence = source.TurnSequence
+	event.ResponseDelta = delta
+	event.ResponseCompleted = completed
+	r.publishRuntimeEventLocked(ctx, event)
 }
 
 func (r *Runtime) applyBaseTurnHandoffLocked(

@@ -15,6 +15,8 @@ const (
 func buildUnifiedSessionPresentation(
 	session workflowsessionRuntime.Session,
 ) UnifiedSessionPresentation {
+	baseSnapshot := basesession.BuildSessionSnapshot(session.Session)
+
 	workflow := workflowsessionRuntime.BuildWorkflowProjection(session)
 	output := UnifiedSessionPresentation{
 		AuthorityBoundary: workflowsessionRuntime.WorkflowActionAuthorityLocalOnly,
@@ -29,14 +31,14 @@ func buildUnifiedSessionPresentation(
 	}
 	output.WaitRelations = workflowBaseWaitRelations(session)
 
-	for _, turn := range session.Turns {
+	for _, turn := range baseSnapshot.Turns {
 		output.Actions = append(
 			output.Actions,
 			baseTurnActionDescriptors(session.ID, session.Revision, turn)...,
 		)
 	}
-	for index := range session.Conversation.Messages {
-		message := session.Conversation.Messages[index]
+	for index := range baseSnapshot.Session.Conversation.Messages {
+		message := baseSnapshot.Session.Conversation.Messages[index]
 		output.Timeline = append(output.Timeline, UnifiedTimelineItem{
 			Kind:       "message",
 			OccurredAt: message.CreatedAt.UnixMilli(),

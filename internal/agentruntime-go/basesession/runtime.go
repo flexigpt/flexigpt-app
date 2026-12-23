@@ -285,6 +285,38 @@ func (r *Runtime) PrepareWorkflowAttachmentHandles(
 	return output, nil
 }
 
+// ReadAttachmentContent returns content from the immutable attachment snapshot
+// store. It does not refresh mutable source content and does not publish an
+// event or modify Session state.
+func (r *Runtime) ReadAttachmentContent(
+	ctx context.Context,
+	request AttachmentContentReadRequest,
+) (AttachmentContentReadResult, error) {
+	if r == nil {
+		return AttachmentContentReadResult{}, ErrRuntimeClosed
+	}
+
+	r.mu.RLock()
+	if r.closed {
+		r.mu.RUnlock()
+		return AttachmentContentReadResult{}, ErrRuntimeClosed
+	}
+	attachments := r.deps.Attachments
+	r.mu.RUnlock()
+
+	content, err := attachments.ReadAttachmentContent(
+		ctx,
+		request.Handle,
+	)
+	if err != nil {
+		return AttachmentContentReadResult{}, err
+	}
+	return AttachmentContentReadResult{
+		Handle:  request.Handle,
+		Content: content,
+	}, nil
+}
+
 func (r *Runtime) PrepareUserMessageSkillTemplate(
 	ctx context.Context,
 	request UserMessageSkillTemplatePreparationRequest,

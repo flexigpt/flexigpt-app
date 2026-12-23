@@ -548,6 +548,8 @@ func (r *Runtime) finishModelExecution(
 		}
 	}
 
+	assistantMessageID := MessageID("")
+	assistantMessageStatus := ""
 	if len(result.ProtocolOutputs) != 0 ||
 		strings.TrimSpace(result.Text) != "" ||
 		result.Error != nil ||
@@ -566,28 +568,29 @@ func (r *Runtime) finishModelExecution(
 			}
 		}
 
-		appendTurnConversationMessage(
-			sessionValue,
-			turn,
-			ConversationMessage{
-				ID:               MessageID(r.newID()),
-				CreatedAt:        r.now(),
-				Role:             MessageRoleAssistant,
-				Status:           status,
-				Text:             result.Text,
-				ProtocolOutputs:  jsonutil.CloneJSONInValue(result.ProtocolOutputs),
-				ModelOperationID: operation.ID,
-				Error:            cloneOperationError(result.Error),
-				Metadata:         jsonutil.CloneRaw(result.Metadata),
-				RuntimeMetadata:  jsonutil.CloneRaw(result.RuntimeMetadata),
-			},
-		)
+		message := ConversationMessage{
+			ID:               MessageID(r.newID()),
+			CreatedAt:        r.now(),
+			Role:             MessageRoleAssistant,
+			Status:           status,
+			Text:             result.Text,
+			ProtocolOutputs:  jsonutil.CloneJSONInValue(result.ProtocolOutputs),
+			ModelOperationID: operation.ID,
+			Error:            cloneOperationError(result.Error),
+			Metadata:         jsonutil.CloneRaw(result.Metadata),
+			RuntimeMetadata:  jsonutil.CloneRaw(result.RuntimeMetadata),
+		}
+		assistantMessageID = message.ID
+		assistantMessageStatus = message.Status
+		appendTurnConversationMessage(sessionValue, turn, message)
 	}
 
 	effects := runtimeEffects{}
+	toolCallIDs := make([]ToolCallID, 0, len(result.ToolCalls))
 	for _, proposal := range result.ToolCalls {
 		call := r.registerToolCallLocked(sessionValue, turn, operation, proposal, &effects)
 		operation.ToolCallIDs = append(operation.ToolCallIDs, call.ID)
+		toolCallIDs = append(toolCallIDs, call.ID)
 	}
 
 	r.touchTurnLocked(sessionValue, turn)
@@ -602,9 +605,14 @@ func (r *Runtime) finishModelExecution(
 		"",
 		"",
 		ModelOperationFinishedEventData{
-			State:  operation.State,
-			Usable: result.Usable,
-			Error:  cloneOperationError(result.Error),
+			State:                  operation.State,
+			Usable:                 result.Usable,
+			Error:                  cloneOperationError(result.Error),
+			ResponseText:           result.Text,
+			ResponseThinking:       result.Thinking,
+			AssistantMessageID:     assistantMessageID,
+			AssistantMessageStatus: assistantMessageStatus,
+			ToolCallIDs:            toolCallIDs,
 		},
 	)
 

@@ -8,7 +8,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
-	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -29,15 +28,12 @@ var (
 )
 
 type WorkflowSessionWrapper struct {
-	mu                   sync.RWMutex
-	runtime              *workflowsessionRuntime.Runtime
-	base                 *basesession.Runtime
-	bridge               *baseWorkflowSessionBridge
-	baseEventUnsubscribe func()
-	baseEventDone        chan struct{}
-	service              *workflowruntime.SessionService
-	desktop              *application.App
-	closed               bool
+	mu      sync.RWMutex
+	runtime *workflowsessionRuntime.Runtime
+	bridge  *baseWorkflowSessionBridge
+	service *workflowruntime.SessionService
+	desktop *application.App
+	closed  bool
 }
 
 type WorkflowTriggerRegistrationCommand struct {
@@ -561,6 +557,17 @@ func (w *WorkflowSessionWrapper) ResolveDirectToolWait(
 	)
 }
 
+func (w *WorkflowSessionWrapper) ReadAttachmentContent(
+	request basesession.AttachmentContentReadRequest,
+) (basesession.AttachmentContentReadResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (basesession.AttachmentContentReadResult, error) {
+			return service.ReadAttachmentContent(context.Background(), request)
+		},
+	)
+}
+
 func (w *WorkflowSessionWrapper) RegisterWorkflowTriggers(
 	command workflowruntime.TriggerRegistrationCommand,
 ) (*workflowruntime.SessionCommandReceipt, error) {
@@ -847,11 +854,7 @@ func (w *WorkflowSessionWrapper) publishRuntimeEvent(
 
 	desktop.Event.Emit(
 		unifiedSessionRuntimeEventName,
-		workflowruntime.UnifiedSessionEvent{
-			Owner:     workflowruntime.UnifiedSessionEventOwnerWorkflow,
-			SessionID: event.SessionID,
-			Workflow:  &event,
-		},
+		event,
 	)
 	return nil
 }
@@ -977,7 +980,6 @@ func (w *WorkflowSessionWrapper) setBaseSessionBridge(
 	}
 	previousBridge := w.bridge
 	previousRuntime := w.runtime
-	w.base = base
 	w.bridge = bridge
 	w.mu.Unlock()
 
@@ -994,57 +996,8 @@ func (w *WorkflowSessionWrapper) setApplication(desktop *application.App) {
 	}
 
 	w.mu.Lock()
-	previousUnsubscribe := w.baseEventUnsubscribe
-	previousDone := w.baseEventDone
-	w.baseEventUnsubscribe = nil
-	w.baseEventDone = nil
 	w.desktop = desktop
-	base := w.base
-	closed := w.closed
 	w.mu.Unlock()
-
-	if previousUnsubscribe != nil {
-		previousUnsubscribe()
-	}
-	if previousDone != nil {
-		<-previousDone
-	}
-	if closed || desktop == nil || base == nil {
-		return
-	}
-
-	events, unsubscribe := base.Subscribe(256)
-	done := make(chan struct{})
-
-	w.mu.Lock()
-	if w.closed || w.base != base || w.desktop != desktop {
-		w.mu.Unlock()
-		unsubscribe()
-		return
-	}
-	w.baseEventUnsubscribe = unsubscribe
-	w.baseEventDone = done
-	w.mu.Unlock()
-
-	backgroundutil.Launch(
-		nil,
-		"Wails unified BaseSession event forwarding",
-		func() {
-			defer close(done)
-			defer unsubscribe()
-			for event := range events {
-				desktop.Event.Emit(
-					unifiedSessionRuntimeEventName,
-					workflowruntime.UnifiedSessionEvent{
-						Owner:     workflowruntime.UnifiedSessionEventOwnerBase,
-						SessionID: event.SessionID,
-						Base:      &event,
-					},
-				)
-			}
-		},
-		nil,
-	)
 }
 
 func (w *WorkflowSessionWrapper) close() {
@@ -1055,24 +1008,13 @@ func (w *WorkflowSessionWrapper) close() {
 	w.mu.Lock()
 	runtimeValue := w.runtime
 	bridge := w.bridge
-	unsubscribe := w.baseEventUnsubscribe
-	done := w.baseEventDone
 	w.runtime = nil
-	w.base = nil
 	w.bridge = nil
-	w.baseEventUnsubscribe = nil
-	w.baseEventDone = nil
 	w.service = nil
 	w.desktop = nil
 	w.closed = true
 	w.mu.Unlock()
 
-	if unsubscribe != nil {
-		unsubscribe()
-	}
-	if done != nil {
-		<-done
-	}
 	if bridge != nil {
 		bridge.UnbindWorkflowRuntime(runtimeValue)
 	}

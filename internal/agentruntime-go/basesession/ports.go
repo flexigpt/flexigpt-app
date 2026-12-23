@@ -233,6 +233,13 @@ type AttachmentPreparer interface {
 		owner attachmentRuntime.AttachmentStorageOwner,
 		refs []attachmentRuntime.AttachmentReference,
 	) ([]attachmentRuntime.AttachmentReference, error)
+
+	// ReadAttachmentContent returns only the immutable representation stored
+	// for handle. It must not read the current file, URL, or other source.
+	ReadAttachmentContent(
+		ctx context.Context,
+		handle attachmentRuntime.AttachmentHandle,
+	) (attachmentRuntime.ContentBlock, error)
 }
 
 type RuntimeEventKind string
@@ -316,14 +323,28 @@ type ModelOperationStateEventData struct {
 }
 
 type ModelOutputAppendedEventData struct {
+	// Text is exactly one provider callback delta. It is not accumulated text.
 	Thinking bool   `json:"thinking"`
 	Text     string `json:"text"`
 }
 
 type ModelOperationFinishedEventData struct {
+	// State and Usable describe the terminal provider operation state.
 	State  ModelOperationState `json:"state"`
 	Usable bool                `json:"usable"`
 	Error  *OperationError     `json:"error,omitempty"`
+
+	// ResponseText and ResponseThinking are the authoritative complete values.
+	// A consumer must replace any locally accumulated stream buffers with these
+	// values when it receives the completion event.
+	ResponseText     string `json:"responseText"`
+	ResponseThinking string `json:"responseThinking,omitempty"`
+
+	// AssistantMessageID identifies the semantic assistant message created for
+	// this response. No provider protocol payload is included in this event.
+	AssistantMessageID     MessageID    `json:"assistantMessageID,omitempty"`
+	AssistantMessageStatus string       `json:"assistantMessageStatus,omitempty"`
+	ToolCallIDs            []ToolCallID `json:"toolCallIDs,omitempty"`
 }
 
 type ToolEvaluationStartedEventData struct {

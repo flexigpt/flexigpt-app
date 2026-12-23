@@ -373,7 +373,7 @@ func (r *Runtime) captureRegular(
 		block, blockErr := current.BuildContentBlock(
 			ctx,
 			WithOverrideOriginalContentBlock(true),
-			WithForceFetchContentBlock(true),
+			WithRefreshContentBlock(true),
 		)
 		if blockErr != nil || block == nil {
 			if blockErr == nil {

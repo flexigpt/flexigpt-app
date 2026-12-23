@@ -1526,20 +1526,70 @@ type RecoverySource interface {
 type RuntimeEventKind string
 
 const (
-	RuntimeEventSessionCreated   RuntimeEventKind = "sessionCreated"
-	RuntimeEventSessionChanged   RuntimeEventKind = "sessionChanged"
-	RuntimeEventExecutionChanged RuntimeEventKind = "executionChanged"
-	RuntimeEventWorkChanged      RuntimeEventKind = "workChanged"
-	RuntimeEventWaitChanged      RuntimeEventKind = "waitChanged"
-	RuntimeEventRecoveryApplied  RuntimeEventKind = "recoveryApplied"
+	RuntimeEventSessionCreated           RuntimeEventKind = "sessionCreated"
+	RuntimeEventSessionChanged           RuntimeEventKind = "sessionChanged"
+	RuntimeEventConversationMessageAdded RuntimeEventKind = "conversationMessageAdded"
+	RuntimeEventExecutionChanged         RuntimeEventKind = "executionChanged"
+	RuntimeEventWorkChanged              RuntimeEventKind = "workChanged"
+	RuntimeEventWaitChanged              RuntimeEventKind = "waitChanged"
+	RuntimeEventRecoveryApplied          RuntimeEventKind = "recoveryApplied"
+	RuntimeEventResponseTextDelta        RuntimeEventKind = "responseTextDelta"
+	RuntimeEventResponseThinkingDelta    RuntimeEventKind = "responseThinkingDelta"
+	RuntimeEventResponseCompleted        RuntimeEventKind = "responseCompleted"
 )
 
+// WorkflowSessionEventState is lightweight Session state included with each
+// Workflow event. It is not a Session snapshot and contains no attachment
+// representation content.
+type WorkflowSessionEventState struct {
+	Revision             basesession.Revision `json:"revision"`
+	WorkflowRevision     basesession.Revision `json:"workflowRevision"`
+	ConversationRevision basesession.Revision `json:"conversationRevision"`
+	ConversationEpoch    basesession.Revision `json:"conversationEpoch"`
+	Title                string               `json:"title,omitempty"`
+}
+
+// WorkflowResponseDeltaEventData is one provider stream callback projected
+// through the owning Workflow WorkItem. Event kind identifies text versus
+// thinking.
+type WorkflowResponseDeltaEventData struct {
+	Text string `json:"text"`
+}
+
+// WorkflowResponseCompletedEventData is the complete user-visible response.
+// Text and Thinking replace any locally accumulated delta buffers. Provider
+// protocol output and attachment representation content are intentionally not
+// included.
+type WorkflowResponseCompletedEventData struct {
+	MessageID     basesession.MessageID       `json:"messageID,omitempty"`
+	MessageStatus string                      `json:"messageStatus,omitempty"`
+	Text          string                      `json:"text"`
+	Thinking      string                      `json:"thinking,omitempty"`
+	Usable        bool                        `json:"usable"`
+	Error         *basesession.OperationError `json:"error,omitempty"`
+	ToolCallIDs   []basesession.ToolCallID    `json:"toolCallIDs,omitempty"`
+}
+
 type RuntimeEvent struct {
+	// SessionID, ExecutionID, and WorkItemID identify Workflow-owned state.
+	// Turn and BaseSession event identities are intentionally not exposed.
 	SessionID   basesession.SessionID `json:"sessionID"`
 	ExecutionID ExecutionID           `json:"executionID,omitempty"`
-	Sequence    uint64                `json:"sequence"`
-	Kind        RuntimeEventKind      `json:"kind"`
-	At          time.Time             `json:"at"`
+	WorkItemID  WorkItemID            `json:"workItemID,omitempty"`
+
+	// Sequence is the durable Workflow event sequence. ResponseSequence is
+	// monotonic only within one streamed response WorkItem.
+	Sequence         uint64           `json:"sequence"`
+	ResponseSequence uint64           `json:"responseSequence,omitempty"`
+	Kind             RuntimeEventKind `json:"kind"`
+	At               time.Time        `json:"at"`
+
+	Session   WorkflowSessionEventState        `json:"session"`
+	Execution *WorkflowExecutionPresentation   `json:"execution,omitempty"`
+	Message   *basesession.ConversationMessage `json:"message,omitempty"`
+
+	ResponseDelta     *WorkflowResponseDeltaEventData     `json:"responseDelta,omitempty"`
+	ResponseCompleted *WorkflowResponseCompletedEventData `json:"responseCompleted,omitempty"`
 }
 
 type EventPublisher interface {

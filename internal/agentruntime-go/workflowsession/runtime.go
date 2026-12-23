@@ -3294,20 +3294,60 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	return nil
 }
 
-func (r *Runtime) publishLocked(ctx context.Context, session *Session, executionID ExecutionID, kind RuntimeEventKind) {
-	if r.deps.Events == nil || r.checkpointPending[session.ID] {
-		return
-	}
+func (r *Runtime) workflowEventLocked(
+	session *Session,
+	executionID ExecutionID,
+	kind RuntimeEventKind,
+) RuntimeEvent {
 	event := RuntimeEvent{
 		SessionID:   session.ID,
 		ExecutionID: executionID,
 		Sequence:    session.WorkflowEventSequence,
 		Kind:        kind,
 		At:          r.now(),
+		Session: WorkflowSessionEventState{
+			Revision:             session.Revision,
+			WorkflowRevision:     session.WorkflowRevision,
+			ConversationRevision: session.Conversation.Revision,
+			ConversationEpoch:    session.Conversation.Epoch,
+			Title:                session.Title,
+		},
+	}
+	if executionID == "" {
+		return event
+	}
+	if execution := mutableSessionExecution(session, executionID); execution != nil {
+		presentation := BuildExecutionPresentation(*execution, nil)
+		event.Execution = &presentation
+	}
+	return event
+}
+
+func (r *Runtime) publishRuntimeEventLocked(
+	ctx context.Context,
+	event RuntimeEvent,
+) {
+	if r.deps.Events == nil || r.checkpointPending[event.SessionID] {
+		return
 	}
 	r.launchAsync("workflowsession event publication", func() {
 		_ = r.deps.Events.PublishRuntimeEvent(r.lifecycleCtx, event)
 	}, nil)
+}
+
+func (r *Runtime) publishLocked(
+	ctx context.Context,
+	session *Session,
+	executionID ExecutionID,
+	kind RuntimeEventKind,
+) {
+	if session == nil {
+		return
+	}
+	r.publishRuntimeEventLocked(
+		ctx,
+		r.workflowEventLocked(session, executionID, kind),
+	)
 }
 
 func (r *Runtime) touchSessionLocked(session *Session) {

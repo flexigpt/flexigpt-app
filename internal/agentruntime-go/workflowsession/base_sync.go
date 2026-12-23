@@ -88,6 +88,9 @@ func (r *Runtime) SynchronizeBaseSession(
 		r.sessions = make(map[basesession.SessionID]*Session)
 	}
 	r.sessions[base.ID] = &next
+
+	event := r.workflowEventLocked(&next, "", RuntimeEventSessionChanged)
+	r.publishRuntimeEventLocked(ctx, event)
 	r.mu.Unlock()
 
 	// Base events are notifications only. Reconciliation reads authoritative

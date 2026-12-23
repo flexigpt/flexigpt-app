@@ -27,31 +27,6 @@ func InitSessionStoreWrapper(
 	return nil
 }
 
-func (w *SessionStoreWrapper) ReadSession(
-	sessionID basesession.SessionID,
-) (basesession.Session, error) {
-	return withSessionStore(
-		w,
-		func(store *sessionstore.Store) (basesession.Session, error) {
-			return store.ReadBaseSession(sessionID)
-		},
-	)
-}
-
-func (w *SessionStoreWrapper) ReadConversation(
-	sessionID basesession.SessionID,
-) (basesession.ConversationProjection, error) {
-	return withSessionStore(
-		w,
-		func(store *sessionstore.Store) (
-			basesession.ConversationProjection,
-			error,
-		) {
-			return store.ReadBaseConversation(sessionID)
-		},
-	)
-}
-
 func (w *SessionStoreWrapper) ListSessions(
 	request sessionstore.BaseListSessionsRequest,
 ) (sessionstore.BaseSessionPage, error) {
@@ -80,21 +55,6 @@ func (w *SessionStoreWrapper) SearchSessions(
 	)
 }
 
-func (w *SessionStoreWrapper) ReadTurn(
-	sessionID basesession.SessionID,
-	turnID basesession.TurnID,
-) (basesession.TurnSnapshot, error) {
-	return withSessionStore(
-		w,
-		func(store *sessionstore.Store) (
-			basesession.TurnSnapshot,
-			error,
-		) {
-			return store.ReadBaseTurnSnapshot(sessionID, turnID)
-		},
-	)
-}
-
 func (w *SessionStoreWrapper) ListTurns(
 	request sessionstore.BaseListTurnsRequest,
 ) ([]basesession.TurnListItem, error) {
@@ -105,17 +65,6 @@ func (w *SessionStoreWrapper) ListTurns(
 			error,
 		) {
 			return store.ListBaseTurns(request)
-		},
-	)
-}
-
-func (w *SessionStoreWrapper) ExportSession(
-	sessionID basesession.SessionID,
-) (basesession.Session, error) {
-	return withSessionStore(
-		w,
-		func(store *sessionstore.Store) (basesession.Session, error) {
-			return store.ExportBaseSession(sessionID)
 		},
 	)
 }

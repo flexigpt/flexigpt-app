@@ -93,6 +93,32 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 	return references, nil
 }
 
+// ReadAttachmentContent returns the representation captured at admission.
+//
+// Attachment Runtime loads AttachmentSnapshot from SnapshotStore and returns
+// the stored representation selected by the immutable handle. It does not
+// inspect the current local path or refetch a URL.
+func (m *ReferenceMaterializer) ReadAttachmentContent(
+	ctx context.Context,
+	handle attachmentRuntime.AttachmentHandle,
+) (attachmentRuntime.ContentBlock, error) {
+	if m == nil || m.runtime == nil {
+		return attachmentRuntime.ContentBlock{}, errors.New(
+			"attachment snapshot runtime is unavailable",
+		)
+	}
+
+	block, err := m.runtime.Materialize(
+		ctx,
+		handle,
+		attachmentRuntime.MaterializeOptions{},
+	)
+	if err != nil {
+		return attachmentRuntime.ContentBlock{}, err
+	}
+	return *block, nil
+}
+
 // ContentBlocksForHandles materializes canonical BaseSession attachment
 // handles. It does not inspect mutable attachment source references.
 func (m *ReferenceMaterializer) ContentBlocksForHandles(

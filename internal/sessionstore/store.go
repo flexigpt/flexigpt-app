@@ -16,7 +16,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
-	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/mapstore-go"
 	"github.com/flexigpt/mapstore-go/dirpartition"
 	"github.com/flexigpt/mapstore-go/ftsengine"
@@ -529,16 +528,6 @@ func (s *Store) ExportSemanticSession(
 		exported.Workflow = &state
 	}
 	return exported, nil
-}
-
-// ExportSession keeps the byte-oriented Store capability while sourcing its
-// value from the Store-owned semantic export operation.
-func (s *Store) ExportSession(id basesession.SessionID) ([]byte, error) {
-	exported, err := s.ExportSemanticSession(id)
-	if err != nil {
-		return nil, err
-	}
-	return jsonutil.EncodeCanonical(exported)
 }
 
 func (s *Store) RebuildDerived(ctx context.Context) error {

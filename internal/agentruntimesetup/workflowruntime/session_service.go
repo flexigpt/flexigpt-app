@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
@@ -296,16 +297,24 @@ type SessionCommandReceipt struct {
 }
 
 type UnifiedSessionSnapshot struct {
-	Base                  basesession.SessionSnapshot                   `json:"base"`
-	Workflow              workflowsessionRuntime.WorkflowProjection     `json:"workflow"`
-	Selection             *workflowsessionRuntime.WorkflowSelection     `json:"selection,omitempty"`
-	Closing               *workflowsessionRuntime.SessionClosing        `json:"closing,omitempty"`
-	Initialization        *workflowsessionRuntime.SessionInitialization `json:"initialization,omitempty"`
-	Ready                 bool                                          `json:"ready"`
-	ForegroundExecutionID workflowsessionRuntime.ExecutionID            `json:"foregroundExecutionID,omitempty"`
-	BaseEventSequence     uint64                                        `json:"baseEventSequence"`
-	WorkflowEventSequence uint64                                        `json:"workflowEventSequence"`
-	Presentation          UnifiedSessionPresentation                    `json:"presentation"`
+	SchemaVersion          string                                                    `json:"schemaVersion"`
+	SessionID              basesession.SessionID                                     `json:"sessionID"`
+	SessionRevision        basesession.Revision                                      `json:"sessionRevision"`
+	WorkflowRevision       basesession.Revision                                      `json:"workflowRevision"`
+	Title                  string                                                    `json:"title,omitempty"`
+	CreatedAt              time.Time                                                 `json:"createdAt"`
+	UpdatedAt              time.Time                                                 `json:"updatedAt"`
+	Conversation           basesession.ConversationProjection                        `json:"conversation"`
+	Selection              *workflowsessionRuntime.WorkflowSelection                 `json:"selection,omitempty"`
+	Closing                *workflowsessionRuntime.SessionClosing                    `json:"closing,omitempty"`
+	Initialization         *workflowsessionRuntime.SessionInitialization             `json:"initialization,omitempty"`
+	Ready                  bool                                                      `json:"ready"`
+	ForegroundExecutionID  workflowsessionRuntime.ExecutionID                        `json:"foregroundExecutionID,omitempty"`
+	WorkflowEventSequence  uint64                                                    `json:"workflowEventSequence"`
+	DestinationPreferences []workflowsessionRuntime.WorkflowDestinationPreferenceSet `json:"destinationPreferences,omitempty"`
+	Triggers               []workflowsessionRuntime.TriggerRegistrationPresentation  `json:"triggers,omitempty"`
+	StepOutcomes           []workflowsessionRuntime.WorkflowStepOutcomeProjection    `json:"stepOutcomes,omitempty"`
+	Presentation           UnifiedSessionPresentation                                `json:"presentation"`
 }
 
 type UnifiedSessionReadState string
@@ -340,22 +349,6 @@ type UnifiedTurnSnapshot struct {
 	Base     basesession.TurnSnapshot                          `json:"base"`
 	Workflow []WorkflowTurnProvenance                          `json:"workflow,omitempty"`
 	Actions  []workflowsessionRuntime.WorkflowActionDescriptor `json:"actions"`
-}
-
-type UnifiedSessionEventOwner string
-
-const (
-	UnifiedSessionEventOwnerBase     UnifiedSessionEventOwner = "base"
-	UnifiedSessionEventOwnerWorkflow UnifiedSessionEventOwner = "workflow"
-)
-
-// UnifiedSessionEvent is the application event envelope. Base and Workflow
-// event sequences remain independent and snapshots remain authoritative.
-type UnifiedSessionEvent struct {
-	Owner     UnifiedSessionEventOwner             `json:"owner"`
-	SessionID basesession.SessionID                `json:"sessionID"`
-	Base      *basesession.RuntimeEvent            `json:"base,omitempty"`
-	Workflow  *workflowsessionRuntime.RuntimeEvent `json:"workflow,omitempty"`
 }
 
 type SessionService struct {
@@ -1132,19 +1125,30 @@ func (s *SessionService) GetSessionSnapshot(
 	if err != nil {
 		return UnifiedSessionSnapshot{}, err
 	}
+	workflowProjection := workflowsessionRuntime.BuildWorkflowProjection(composed)
+	conversation := basesession.BuildConversationProjection(baseSnapshot.Session)
+
 	return UnifiedSessionSnapshot{
-		Base:           baseSnapshot,
-		Workflow:       workflowsessionRuntime.BuildWorkflowProjection(composed),
-		Selection:      composed.WorkflowSelection,
-		Closing:        composed.Closing,
-		Initialization: composed.WorkflowInitialization,
+		SchemaVersion:    basesession.SchemaVersion,
+		SessionID:        baseSnapshot.Session.ID,
+		SessionRevision:  baseSnapshot.Session.Revision,
+		WorkflowRevision: composed.WorkflowRevision,
+		Title:            baseSnapshot.Session.Title,
+		CreatedAt:        baseSnapshot.Session.CreatedAt,
+		UpdatedAt:        baseSnapshot.Session.UpdatedAt,
+		Conversation:     conversation,
+		Selection:        composed.WorkflowSelection,
+		Closing:          composed.Closing,
+		Initialization:   composed.WorkflowInitialization,
 		Ready: composed.WorkflowInitialized && composed.WorkflowSelection != nil &&
 			composed.WorkflowInitialization == nil &&
 			composed.Closing == nil,
-		ForegroundExecutionID: composed.ForegroundExecutionID,
-		BaseEventSequence:     baseSnapshot.Sequence,
-		WorkflowEventSequence: composed.WorkflowEventSequence,
-		Presentation:          buildUnifiedSessionPresentation(composed),
+		ForegroundExecutionID:  composed.ForegroundExecutionID,
+		WorkflowEventSequence:  composed.WorkflowEventSequence,
+		DestinationPreferences: workflowProjection.DestinationPreferences,
+		Triggers:               workflowProjection.Triggers,
+		StepOutcomes:           workflowProjection.StepOutcomes,
+		Presentation:           buildUnifiedSessionPresentation(composed),
 	}, nil
 }
 
@@ -1388,6 +1392,15 @@ func (s *SessionService) ResolveDirectToolWait(
 	command basesession.ResolveDirectToolWaitCommand,
 ) (basesession.DirectToolResponse, error) {
 	return s.base.ResolveDirectToolWait(ctx, command)
+}
+
+// ReadAttachmentContent is intentionally explicit. It returns only a saved
+// immutable attachment representation and never refreshes the source.
+func (s *SessionService) ReadAttachmentContent(
+	ctx context.Context,
+	request basesession.AttachmentContentReadRequest,
+) (basesession.AttachmentContentReadResult, error) {
+	return s.base.ReadAttachmentContent(ctx, request)
 }
 
 func (s *SessionService) PauseExecution(

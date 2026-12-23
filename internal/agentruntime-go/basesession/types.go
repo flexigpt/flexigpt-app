@@ -260,6 +260,18 @@ type AttachmentAdmission interface {
 	) ([]attachmentRuntime.AttachmentHandle, error)
 }
 
+// AttachmentContentReadRequest is an explicit content-bearing request.
+// Normal Session snapshots and runtime events return AttachmentHandle values
+// only. This request reads the immutable representation captured at admission.
+type AttachmentContentReadRequest struct {
+	Handle attachmentRuntime.AttachmentHandle `json:"handle"`
+}
+
+type AttachmentContentReadResult struct {
+	Handle  attachmentRuntime.AttachmentHandle `json:"handle"`
+	Content attachmentRuntime.ContentBlock     `json:"content"`
+}
+
 type HistorySelection struct {
 	All                      bool `json:"all,omitempty"`
 	IncludePreviousUserTurns int  `json:"includePreviousUserTurns,omitempty"`
