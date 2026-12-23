@@ -19,10 +19,6 @@ export function ExportSemanticSession(sessionID: basesession$0.SessionID): $Canc
     return $Call.ByName("main.SessionStoreWrapper.ExportSemanticSession", sessionID);
 }
 
-export function ExportSession(sessionID: basesession$0.SessionID): $CancellablePromise<basesession$0.Session> {
-    return $Call.ByName("main.SessionStoreWrapper.ExportSession", sessionID);
-}
-
 export function ListSessions(request: sessionstore$0.BaseListSessionsRequest): $CancellablePromise<sessionstore$0.BaseSessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.ListSessions", request);
 }
@@ -37,18 +33,6 @@ export function ListWorkflowExecutions(request: sessionstore$0.ListExecutionsReq
 
 export function ListWorkflowSessions(request: sessionstore$0.ListSessionsRequest): $CancellablePromise<sessionstore$0.SessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.ListWorkflowSessions", request);
-}
-
-export function ReadConversation(sessionID: basesession$0.SessionID): $CancellablePromise<basesession$0.ConversationProjection> {
-    return $Call.ByName("main.SessionStoreWrapper.ReadConversation", sessionID);
-}
-
-export function ReadSession(sessionID: basesession$0.SessionID): $CancellablePromise<basesession$0.Session> {
-    return $Call.ByName("main.SessionStoreWrapper.ReadSession", sessionID);
-}
-
-export function ReadTurn(sessionID: basesession$0.SessionID, turnID: basesession$0.TurnID): $CancellablePromise<basesession$0.TurnSnapshot> {
-    return $Call.ByName("main.SessionStoreWrapper.ReadTurn", sessionID, turnID);
 }
 
 export function ReadWorkflow(sessionID: basesession$0.SessionID): $CancellablePromise<workflowsession$0.WorkflowProjection> {

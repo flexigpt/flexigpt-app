@@ -143,6 +143,10 @@ export function ReadAppResource(request: basesession$0.ReadAppResourceRequest): 
     return $Call.ByName("main.WorkflowSessionWrapper.ReadAppResource", request);
 }
 
+export function ReadAttachmentContent(request: basesession$0.AttachmentContentReadRequest): $CancellablePromise<basesession$0.AttachmentContentReadResult> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ReadAttachmentContent", request);
+}
+
 export function RegisterWorkflowTriggers(command: workflowruntime$0.TriggerRegistrationCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.RegisterWorkflowTriggers", command);
 }

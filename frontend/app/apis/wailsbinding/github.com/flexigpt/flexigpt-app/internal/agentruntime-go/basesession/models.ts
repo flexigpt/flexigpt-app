@@ -99,6 +99,20 @@ export interface ArtifactSelection {
     "expectedDigest"?: string;
 }
 
+/**
+ * AttachmentContentReadRequest is an explicit content-bearing request.
+ * Normal Session snapshots and runtime events return AttachmentHandle values
+ * only. This request reads the immutable representation captured at admission.
+ */
+export interface AttachmentContentReadRequest {
+    "handle": attachment$0.AttachmentHandle;
+}
+
+export interface AttachmentContentReadResult {
+    "handle": attachment$0.AttachmentHandle;
+    "content": attachment$0.ContentBlock;
+}
+
 export interface AutomationControls {
     "automaticTools": AutomationHold;
     "automaticContinuation": AutomationHold;
@@ -289,19 +303,6 @@ export interface ConversationProjection {
     "associatedTurnIDs"?: TurnID[] | null;
 }
 
-export interface CreateSessionCommand {
-    "meta": CommandMeta;
-    "sessionID"?: SessionID;
-    "title"?: string;
-    "defaults"?: SessionConfiguration;
-    "initialization"?: SessionInitializationIntent | null;
-}
-
-export interface DeleteSessionCommand {
-    "meta": CommandMeta;
-    "sessionID": SessionID;
-}
-
 export enum DiagnosticSeverity {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -380,16 +381,6 @@ export interface DriverState {
     "kind": string;
     "version": number;
     "data"?: jsonutil$0.CanonicalValue;
-}
-
-export interface EditAndResendCommand {
-    "meta": CommandMeta;
-    "sessionID": SessionID;
-    "replaceMessageID": MessageID;
-    "turnID"?: TurnID;
-    "input": UserInput;
-    "defaults"?: SessionConfiguration | null;
-    "limits"?: TurnLimits | null;
 }
 
 export interface ExecuteAppToolCommand {
@@ -1129,12 +1120,6 @@ export interface SessionListItem {
     "activeTurns"?: TurnID[] | null;
 }
 
-export interface SessionSnapshot {
-    "session": Session;
-    "turns": Turn[] | null;
-    "sequence": number;
-}
-
 export interface SetAutomationHoldCommand {
     "meta": CommandMeta;
     "sessionID": SessionID;
@@ -1173,15 +1158,6 @@ export interface StageAppContextCommand {
     "appInstanceID": AppInstanceID;
     "viewID": AppViewID;
     "update": AppContextUpdate;
-}
-
-export interface StartTurnCommand {
-    "meta": CommandMeta;
-    "sessionID": SessionID;
-    "turnID"?: TurnID;
-    "input": UserInput;
-    "defaults"?: SessionConfiguration | null;
-    "limits"?: TurnLimits | null;
 }
 
 export interface ToolAttempt {

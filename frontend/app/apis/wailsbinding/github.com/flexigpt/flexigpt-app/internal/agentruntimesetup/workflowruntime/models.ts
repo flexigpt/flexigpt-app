@@ -233,15 +233,23 @@ export enum UnifiedSessionReadState {
 };
 
 export interface UnifiedSessionSnapshot {
-    "base": basesession$0.SessionSnapshot;
-    "workflow": workflowsession$0.WorkflowProjection;
+    "schemaVersion": string;
+    "sessionID": basesession$0.SessionID;
+    "sessionRevision": basesession$0.Revision;
+    "workflowRevision": basesession$0.Revision;
+    "title"?: string;
+    "createdAt": string;
+    "updatedAt": string;
+    "conversation": basesession$0.ConversationProjection;
     "selection"?: workflowsession$0.WorkflowSelection | null;
     "closing"?: workflowsession$0.SessionClosing | null;
     "initialization"?: workflowsession$0.SessionInitialization | null;
     "ready": boolean;
     "foregroundExecutionID"?: workflowsession$0.ExecutionID;
-    "baseEventSequence": number;
     "workflowEventSequence": number;
+    "destinationPreferences"?: workflowsession$0.WorkflowDestinationPreferenceSet[] | null;
+    "triggers"?: workflowsession$0.TriggerRegistrationPresentation[] | null;
+    "stepOutcomes"?: workflowsession$0.WorkflowStepOutcomeProjection[] | null;
     "presentation": UnifiedSessionPresentation;
 }
 

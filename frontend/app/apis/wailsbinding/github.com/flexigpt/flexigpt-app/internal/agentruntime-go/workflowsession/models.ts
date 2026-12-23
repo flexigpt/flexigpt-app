@@ -2389,7 +2389,6 @@ export interface WorkflowProjection {
     "sessionID": basesession$0.SessionID;
     "workflowRevision": basesession$0.Revision;
     "activities": Activity[] | null;
-    "executions": Execution[] | null;
     "presentations": WorkflowExecutionPresentation[] | null;
     "publications": ConversationPublicationProjection[] | null;
     "destinationPreferences": WorkflowDestinationPreferenceSet[] | null;
