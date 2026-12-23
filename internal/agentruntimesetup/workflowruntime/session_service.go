@@ -96,6 +96,22 @@ type WorkflowResultSourceReference struct {
 	ExpectedExecutionRevision *basesession.Revision              `json:"expectedExecutionRevision,omitempty"`
 }
 
+// WorkflowMessageEditDraft is the complete safe input required to open an
+// edit-and-resend UI. It contains no provider replay data, attachment source
+// reference, Base turn identity, private Tool binding, or credential.
+type WorkflowMessageEditDraft struct {
+	SessionID            basesession.SessionID                                `json:"sessionID"`
+	MessageID            basesession.MessageID                                `json:"messageID"`
+	ExecutionID          workflowsessionRuntime.ExecutionID                   `json:"executionID"`
+	ExecutionRevision    basesession.Revision                                 `json:"executionRevision"`
+	Message              basesession.UserInput                                `json:"message"`
+	Data                 jsonutil.CanonicalValue                              `json:"data"`
+	Configuration        basesession.SessionConfiguration                     `json:"configuration"`
+	Workflow             WorkflowSelectionRequest                             `json:"workflow"`
+	Limits               *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+}
+
 type SubmitCommand struct {
 	Meta                 SessionCommandMeta                                   `json:"meta"`
 	SessionID            basesession.SessionID                                `json:"sessionID"`
@@ -214,11 +230,13 @@ type UnifiedSessionPresentation struct {
 	AuthorityBoundary workflowsessionRuntime.WorkflowActionAuthority         `json:"authorityBoundary"`
 	Timeline          []UnifiedTimelineItem                                  `json:"timeline"`
 	Executions        []workflowsessionRuntime.WorkflowExecutionPresentation `json:"executions"`
+	Responses         []workflowsessionRuntime.WorkflowResponsePresentation  `json:"responses"`
 	Actions           []workflowsessionRuntime.WorkflowActionDescriptor      `json:"actions"`
 	WaitRelations     []UnifiedWaitRelation                                  `json:"waitRelations"`
 }
 
 type UnifiedWaitRelation struct {
+	// Deprecated: callers should use WorkflowResponsePresentation.Waits.
 	BaseTurnID     basesession.TurnID                 `json:"baseTurnID"`
 	BaseWaitID     basesession.WaitID                 `json:"baseWaitID"`
 	ExecutionID    workflowsessionRuntime.ExecutionID `json:"executionID"`
@@ -307,6 +325,7 @@ type UnifiedSessionSnapshot struct {
 	Conversation           basesession.ConversationProjection                        `json:"conversation"`
 	Selection              *workflowsessionRuntime.WorkflowSelection                 `json:"selection,omitempty"`
 	Closing                *workflowsessionRuntime.SessionClosing                    `json:"closing,omitempty"`
+	SessionEventSequence   uint64                                                    `json:"sessionEventSequence"`
 	Initialization         *workflowsessionRuntime.SessionInitialization             `json:"initialization,omitempty"`
 	Ready                  bool                                                      `json:"ready"`
 	ForegroundExecutionID  workflowsessionRuntime.ExecutionID                        `json:"foregroundExecutionID,omitempty"`
@@ -1129,17 +1148,18 @@ func (s *SessionService) GetSessionSnapshot(
 	conversation := basesession.BuildConversationProjection(baseSnapshot.Session)
 
 	return UnifiedSessionSnapshot{
-		SchemaVersion:    basesession.SchemaVersion,
-		SessionID:        baseSnapshot.Session.ID,
-		SessionRevision:  baseSnapshot.Session.Revision,
-		WorkflowRevision: composed.WorkflowRevision,
-		Title:            baseSnapshot.Session.Title,
-		CreatedAt:        baseSnapshot.Session.CreatedAt,
-		UpdatedAt:        baseSnapshot.Session.UpdatedAt,
-		Conversation:     conversation,
-		Selection:        composed.WorkflowSelection,
-		Closing:          composed.Closing,
-		Initialization:   composed.WorkflowInitialization,
+		SchemaVersion:        basesession.SchemaVersion,
+		SessionID:            baseSnapshot.Session.ID,
+		SessionRevision:      baseSnapshot.Session.Revision,
+		WorkflowRevision:     composed.WorkflowRevision,
+		Title:                baseSnapshot.Session.Title,
+		CreatedAt:            baseSnapshot.Session.CreatedAt,
+		UpdatedAt:            baseSnapshot.Session.UpdatedAt,
+		Conversation:         conversation,
+		SessionEventSequence: baseSnapshot.Sequence,
+		Selection:            composed.WorkflowSelection,
+		Closing:              composed.Closing,
+		Initialization:       composed.WorkflowInitialization,
 		Ready: composed.WorkflowInitialized && composed.WorkflowSelection != nil &&
 			composed.WorkflowInitialization == nil &&
 			composed.Closing == nil,
@@ -1229,6 +1249,95 @@ func (s *SessionService) GetConversation(
 		return basesession.ConversationProjection{}, err
 	}
 	return basesession.BuildConversationProjection(session), nil
+}
+
+// PrepareMessageEditDraft returns only caller-editable facts from the
+// Workflow invocation that admitted messageID. The frontend uses it before
+// opening an edit UI and must not read a raw Session document.
+func (s *SessionService) PrepareMessageEditDraft(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	messageID basesession.MessageID,
+) (WorkflowMessageEditDraft, error) {
+	if err := basesession.ValidateID("message id", string(messageID)); err != nil {
+		return WorkflowMessageEditDraft{}, err
+	}
+
+	session, err := s.workflow.GetSession(ctx, sessionID)
+	if err != nil {
+		return WorkflowMessageEditDraft{}, err
+	}
+
+	var message *basesession.ConversationMessage
+	for index := range session.Conversation.Messages {
+		if session.Conversation.Messages[index].ID == messageID {
+			value := session.Conversation.Messages[index]
+			message = &value
+			break
+		}
+	}
+	if message == nil || message.Role != basesession.MessageRoleUser {
+		return WorkflowMessageEditDraft{}, errors.New(
+			"editable user message is unavailable",
+		)
+	}
+
+	var execution *workflowsessionRuntime.Execution
+	for index := range session.Executions {
+		current := &session.Executions[index]
+		if current.Origin == nil ||
+			current.Origin.InputMessageID != messageID ||
+			current.Origin.Invocation == nil {
+			continue
+		}
+		value := *current
+		execution = &value
+		break
+	}
+	if execution == nil || execution.Origin == nil ||
+		execution.Origin.Invocation == nil {
+		return WorkflowMessageEditDraft{}, errors.New(
+			"workflow invocation for editable message is unavailable",
+		)
+	}
+
+	input := basesession.UserInput{
+		Text:        message.Text,
+		Attachments: append([]attachmentRuntime.AttachmentHandle(nil), message.Attachments...),
+		AppContext:  jsonutil.CloneJSONInValue(message.AppContext),
+		Metadata:    message.Metadata.Clone(),
+	}
+	if message.Source != nil {
+		value := *message.Source
+		input.Source = &value
+	}
+
+	invocation := execution.Origin.Invocation
+	var limits *SubmitLimits
+	if invocation.TurnLimits != nil || invocation.ExecutionLimits != nil {
+		limits = &SubmitLimits{
+			Turn:      jsonutil.CloneJSONInValue(invocation.TurnLimits),
+			Execution: jsonutil.CloneJSONInValue(invocation.ExecutionLimits),
+		}
+	}
+
+	return WorkflowMessageEditDraft{
+		SessionID:         sessionID,
+		MessageID:         messageID,
+		ExecutionID:       execution.ID,
+		ExecutionRevision: execution.Revision,
+		Message:           input,
+		Data:              invocation.Input.Clone(),
+		Configuration:     jsonutil.CloneJSONInValue(invocation.Configuration),
+		Workflow: WorkflowSelectionRequest{
+			Workflow: execution.Origin.Workflow.Selection(),
+			Bindings: jsonutil.CloneJSONInValue(execution.Origin.Bindings),
+		},
+		Limits: limits,
+		DestinationOverrides: jsonutil.CloneJSONInValue(
+			invocation.DestinationOverrides,
+		),
+	}, nil
 }
 
 func (s *SessionService) RenameSession(

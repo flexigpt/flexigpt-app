@@ -36,6 +36,9 @@ func baseTurnAdmissionKeyFor(
 	return baseTurnAdmissionKey{sessionID, executionID, workItemID}
 }
 
+// BaseTurnService is an internal Workflow-to-Base adapter. Its subscription
+// is not a UI event source. Workflow Runtime translates relevant Base events
+// into its own public RuntimeEvent contract.
 type BaseTurnService interface {
 	StartExternalTurn(
 		ctx context.Context,
@@ -163,6 +166,9 @@ func (r *Runtime) handleBaseTurnEvent(
 	}
 
 	if event.TurnID != "" {
+		if event.Kind != basesession.RuntimeEventModelOutputAppended {
+			r.forwardBaseTurnState(ctx, event)
+		}
 		r.reconcileReferencedBaseTurns(ctx, event.SessionID, event.TurnID)
 	}
 }
@@ -1881,6 +1887,7 @@ func (r *Runtime) forwardBaseConversationMessage(
 		RuntimeEventConversationMessageAdded,
 	)
 	output.At = event.At
+	output.SessionSequence = event.Sequence
 	output.Message = &message
 	r.publishRuntimeEventLocked(ctx, output)
 }
@@ -1902,10 +1909,81 @@ func (r *Runtime) publishBaseTurnResponseEventLocked(
 	event := r.workflowEventLocked(session, execution.ID, kind)
 	event.WorkItemID = item.ID
 	event.At = source.At
+	event.SessionSequence = source.Sequence
 	event.ResponseSequence = source.TurnSequence
 	event.ResponseDelta = delta
 	event.ResponseCompleted = completed
 	r.publishRuntimeEventLocked(ctx, event)
+}
+
+// forwardBaseTurnState converts all non-stream Base lifecycle changes into
+// one Workflow response projection. It intentionally does not expose the
+// Base event kind or Base turn identity to public consumers.
+func (r *Runtime) forwardBaseTurnState(
+	ctx context.Context,
+	event basesession.RuntimeEvent,
+) {
+	r.mu.RLock()
+	service := r.baseTurns
+	hasOwner := service != nil &&
+		len(r.baseTurnLocationsLocked(event.SessionID, event.TurnID)) != 0
+	r.mu.RUnlock()
+	if !hasOwner {
+		return
+	}
+
+	snapshot, err := service.GetTurnSnapshot(ctx, event.TurnID)
+	if err != nil {
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+
+	for _, location := range r.baseTurnLocationsLocked(
+		event.SessionID,
+		event.TurnID,
+	) {
+		session, execution, lookupErr := r.executionLocked(
+			location.sessionID,
+			location.executionID,
+		)
+		if lookupErr != nil || snapshot.SessionID != session.ID {
+			continue
+		}
+
+		item := mutableWorkItem(execution, location.workItemID)
+		if item == nil ||
+			item.Input.BaseTurn == nil ||
+			item.Input.BaseTurn.Reference == nil ||
+			item.Input.BaseTurn.Reference.TurnID != event.TurnID {
+			continue
+		}
+
+		response := BuildWorkflowResponsePresentation(
+			*session,
+			execution.ID,
+			item.ID,
+			snapshot.Turn,
+		)
+		output := r.workflowEventLocked(
+			session,
+			execution.ID,
+			RuntimeEventResponseChanged,
+		)
+		output.WorkItemID = item.ID
+		output.ResponseSequence = event.TurnSequence
+		output.SessionSequence = event.Sequence
+		output.Response = &response
+		output.At = event.At
+		if output.At.IsZero() {
+			output.At = r.now()
+		}
+		r.publishRuntimeEventLocked(ctx, output)
+	}
 }
 
 func (r *Runtime) applyBaseTurnHandoffLocked(

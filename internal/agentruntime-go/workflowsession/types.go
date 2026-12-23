@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -1528,6 +1529,7 @@ type RuntimeEventKind string
 const (
 	RuntimeEventSessionCreated           RuntimeEventKind = "sessionCreated"
 	RuntimeEventSessionChanged           RuntimeEventKind = "sessionChanged"
+	RuntimeEventSessionDeleted           RuntimeEventKind = "sessionDeleted"
 	RuntimeEventConversationMessageAdded RuntimeEventKind = "conversationMessageAdded"
 	RuntimeEventExecutionChanged         RuntimeEventKind = "executionChanged"
 	RuntimeEventWorkChanged              RuntimeEventKind = "workChanged"
@@ -1536,17 +1538,22 @@ const (
 	RuntimeEventResponseTextDelta        RuntimeEventKind = "responseTextDelta"
 	RuntimeEventResponseThinkingDelta    RuntimeEventKind = "responseThinkingDelta"
 	RuntimeEventResponseCompleted        RuntimeEventKind = "responseCompleted"
+	RuntimeEventResponseChanged          RuntimeEventKind = "responseChanged"
 )
 
 // WorkflowSessionEventState is lightweight Session state included with each
 // Workflow event. It is not a Session snapshot and contains no attachment
 // representation content.
 type WorkflowSessionEventState struct {
-	Revision             basesession.Revision `json:"revision"`
-	WorkflowRevision     basesession.Revision `json:"workflowRevision"`
-	ConversationRevision basesession.Revision `json:"conversationRevision"`
-	ConversationEpoch    basesession.Revision `json:"conversationEpoch"`
-	Title                string               `json:"title,omitempty"`
+	Revision              basesession.Revision   `json:"revision"`
+	WorkflowRevision      basesession.Revision   `json:"workflowRevision"`
+	ConversationRevision  basesession.Revision   `json:"conversationRevision"`
+	ConversationEpoch     basesession.Revision   `json:"conversationEpoch"`
+	Title                 string                 `json:"title,omitempty"`
+	Selection             *WorkflowSelection     `json:"selection,omitempty"`
+	Initialization        *SessionInitialization `json:"initialization,omitempty"`
+	Closing               *SessionClosing        `json:"closing,omitempty"`
+	ForegroundExecutionID ExecutionID            `json:"foregroundExecutionID,omitempty"`
 }
 
 // WorkflowResponseDeltaEventData is one provider stream callback projected
@@ -1554,6 +1561,19 @@ type WorkflowSessionEventState struct {
 // thinking.
 type WorkflowResponseDeltaEventData struct {
 	Text string `json:"text"`
+}
+
+// WorkflowResponseContinuationPresentation is the currently staged
+// continuation input for one response. Attachment handles are preserved, but
+// command-only attachment references and provider replay data are excluded.
+type WorkflowResponseContinuationPresentation struct {
+	Revision         basesession.Revision                 `json:"revision"`
+	ConsumedRevision basesession.Revision                 `json:"consumedRevision,omitempty"`
+	Text             string                               `json:"text,omitempty"`
+	Attachments      []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
+	AppContext       []basesession.AppContextUpdate       `json:"appContext,omitempty"`
+	Defaults         *basesession.SessionConfiguration    `json:"defaults,omitempty"`
+	UpdatedAt        *time.Time                           `json:"updatedAt,omitempty"`
 }
 
 // WorkflowResponseCompletedEventData is the complete user-visible response.
@@ -1579,17 +1599,28 @@ type RuntimeEvent struct {
 
 	// Sequence is the durable Workflow event sequence. ResponseSequence is
 	// monotonic only within one streamed response WorkItem.
-	Sequence         uint64           `json:"sequence"`
-	ResponseSequence uint64           `json:"responseSequence,omitempty"`
-	Kind             RuntimeEventKind `json:"kind"`
-	At               time.Time        `json:"at"`
+	Sequence uint64 `json:"sequence"`
+	// Base-derived conversation events.
+	SessionSequence uint64 `json:"sessionEventSequence,omitempty"`
+	// Keyed by executionID + workItemID.
+	ResponseSequence uint64 `json:"responseSequence,omitempty"`
+
+	Kind RuntimeEventKind `json:"kind"`
+	At   time.Time        `json:"at"`
 
 	Session   WorkflowSessionEventState        `json:"session"`
 	Execution *WorkflowExecutionPresentation   `json:"execution,omitempty"`
 	Message   *basesession.ConversationMessage `json:"message,omitempty"`
+	Activity  *Activity                        `json:"activity,omitempty"`
 
 	ResponseDelta     *WorkflowResponseDeltaEventData     `json:"responseDelta,omitempty"`
 	ResponseCompleted *WorkflowResponseCompletedEventData `json:"responseCompleted,omitempty"`
+
+	// Response is the current public response state for one Workflow WorkItem.
+	// It is set on responseChanged and can also be supplied with other
+	// response events when a caller needs current response controls, Tool
+	// calls, waits, and terminal state.
+	Response *WorkflowResponsePresentation `json:"response,omitempty"`
 }
 
 type EventPublisher interface {

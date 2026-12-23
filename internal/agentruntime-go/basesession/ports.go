@@ -282,6 +282,10 @@ const (
 	RuntimeEventAppContextStaged            RuntimeEventKind = "appContextStaged"
 )
 
+// RuntimeEvent is the internal BaseSession event contract.
+//
+// It is consumed by BaseSession integrations such as WorkflowSession. Wails
+// and UI consumers receive only workflowsession.RuntimeEvent values.
 type RuntimeEvent struct {
 	SessionID     SessionID               `json:"sessionID"`
 	TurnID        TurnID                  `json:"turnID,omitempty"`

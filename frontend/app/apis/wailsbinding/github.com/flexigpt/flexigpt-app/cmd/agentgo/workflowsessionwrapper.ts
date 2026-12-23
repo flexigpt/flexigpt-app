@@ -123,6 +123,10 @@ export function PauseTurn(command: basesession$0.PauseTurnCommand): $Cancellable
     return $Call.ByName("main.WorkflowSessionWrapper.PauseTurn", command);
 }
 
+export function PrepareMessageEditDraft(sessionID: basesession$0.SessionID, messageID: basesession$0.MessageID): $CancellablePromise<workflowruntime$0.WorkflowMessageEditDraft> {
+    return $Call.ByName("main.WorkflowSessionWrapper.PrepareMessageEditDraft", sessionID, messageID);
+}
+
 export function PrepareUserMessageSkillTemplate(request: basesession$0.UserMessageSkillTemplatePreparationRequest): $CancellablePromise<basesession$0.UserMessageSkillTemplateResult> {
     return $Call.ByName("main.WorkflowSessionWrapper.PrepareUserMessageSkillTemplate", request);
 }

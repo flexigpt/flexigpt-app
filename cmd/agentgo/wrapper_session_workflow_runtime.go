@@ -232,6 +232,24 @@ func (w *WorkflowSessionWrapper) GetConversation(
 	return service.GetConversation(context.Background(), sessionID)
 }
 
+func (w *WorkflowSessionWrapper) PrepareMessageEditDraft(
+	sessionID basesession.SessionID,
+	messageID basesession.MessageID,
+) (workflowruntime.WorkflowMessageEditDraft, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.WorkflowMessageEditDraft, error) {
+			return service.PrepareMessageEditDraft(
+				context.Background(),
+				sessionID,
+				messageID,
+			)
+		},
+	)
+}
+
 func (w *WorkflowSessionWrapper) ListWorkflowOptions() (
 	[]workflowruntime.WorkflowCatalogOption,
 	error,

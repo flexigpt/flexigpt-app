@@ -16,12 +16,13 @@ func buildUnifiedSessionPresentation(
 	session workflowsessionRuntime.Session,
 ) UnifiedSessionPresentation {
 	baseSnapshot := basesession.BuildSessionSnapshot(session.Session)
-
 	workflow := workflowsessionRuntime.BuildWorkflowProjection(session)
+
 	output := UnifiedSessionPresentation{
 		AuthorityBoundary: workflowsessionRuntime.WorkflowActionAuthorityLocalOnly,
 		Timeline:          []UnifiedTimelineItem{},
 		Executions:        workflow.Presentations,
+		Responses:         workflow.Responses,
 		Actions:           []workflowsessionRuntime.WorkflowActionDescriptor{},
 		WaitRelations:     []UnifiedWaitRelation{},
 	}

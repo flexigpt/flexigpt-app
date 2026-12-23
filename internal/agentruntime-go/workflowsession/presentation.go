@@ -1,12 +1,14 @@
 package workflowsession
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -92,6 +94,88 @@ type WorkflowExecutionProgress struct {
 	AttemptCount       int `json:"attemptCount"`
 }
 
+// WorkflowResponsePresentation is the public state of one response WorkItem.
+//
+// A response is internally executed by BaseSession, but callers use only the
+// Workflow Execution and WorkItem identities. It deliberately excludes Base
+// turn IDs, provider protocol values, attachment content, Tool binding data,
+// and rich binary Tool output.
+type WorkflowResponsePresentation struct {
+	ExecutionID      ExecutionID                              `json:"executionID"`
+	WorkItemID       WorkItemID                               `json:"workItemID"`
+	Revision         basesession.Revision                     `json:"revision"`
+	ResponseSequence uint64                                   `json:"responseSequence"`
+	State            basesession.TurnState                    `json:"state"`
+	MessageID        basesession.MessageID                    `json:"messageID,omitempty"`
+	Status           string                                   `json:"status,omitempty"`
+	Text             string                                   `json:"text,omitempty"`
+	Thinking         string                                   `json:"thinking,omitempty"`
+	Error            *basesession.OperationError              `json:"error,omitempty"`
+	Continuation     WorkflowResponseContinuationPresentation `json:"continuation"`
+	ToolCalls        []basesession.ToolCall                   `json:"toolCalls,omitempty"`
+	Waits            []basesession.Wait                       `json:"waits,omitempty"`
+	Outcome          *basesession.TurnOutcome                 `json:"outcome,omitempty"`
+}
+
+func workflowResponseContinuation(
+	value basesession.Continuation,
+) WorkflowResponseContinuationPresentation {
+	output := WorkflowResponseContinuationPresentation{
+		Revision:         value.Revision,
+		ConsumedRevision: value.ConsumedRevision,
+		Text:             value.Text,
+		Attachments:      append([]attachmentRuntime.AttachmentHandle(nil), value.Attachments...),
+		AppContext:       jsonutil.CloneJSONInValue(value.AppContext),
+		Defaults:         jsonutil.CloneJSONInValue(value.Defaults),
+		UpdatedAt:        new(value.UpdatedAt),
+	}
+	return output
+}
+
+// WorkflowWaitPresentation is the public review contract for a Workflow wait.
+// It excludes runtime-private wait bindings and accepted response payloads.
+type WorkflowWaitPresentation struct {
+	ID                 basesession.WaitID      `json:"id"`
+	WorkItemID         WorkItemID              `json:"workItemID"`
+	Status             WaitStatus              `json:"status"`
+	Kind               WaitKind                `json:"kind"`
+	Summary            jsonutil.CanonicalValue `json:"summary,omitempty"`
+	InputSchema        jsonutil.CanonicalValue `json:"inputSchema,omitempty"`
+	AllowedResolutions []WaitResolution        `json:"allowedResolutions,omitempty"`
+	Deadline           *time.Time              `json:"deadline,omitempty"`
+	Assignees          *WaitAssignees          `json:"assignees,omitempty"`
+	Resolution         WaitResolution          `json:"resolution,omitempty"`
+	ResolvedBy         *HumanActor             `json:"resolvedBy,omitempty"`
+	Error              *SanitizedError         `json:"error,omitempty"`
+}
+
+func workflowWaitPresentations(values []Wait) []WorkflowWaitPresentation {
+	output := make([]WorkflowWaitPresentation, 0, len(values))
+	for _, value := range values {
+		item := WorkflowWaitPresentation{
+			ID:                 value.ID,
+			WorkItemID:         value.WorkItemID,
+			Status:             value.Status,
+			Kind:               value.Request.Kind,
+			Summary:            value.Request.Summary.Clone(),
+			InputSchema:        value.Request.InputSchema.Clone(),
+			AllowedResolutions: append([]WaitResolution(nil), value.Request.AllowedResolutions...),
+			Deadline:           cloneTime(value.Request.Deadline),
+			Resolution:         value.Resolution,
+			ResolvedBy:         cloneHumanActor(value.ResolvedBy),
+			Error:              cloneWorkflowSanitizedError(value.Error),
+		}
+		if value.Request.Assignees != nil {
+			assignees := *value.Request.Assignees
+			assignees.Users = append([]string(nil), value.Request.Assignees.Users...)
+			assignees.Roles = append([]string(nil), value.Request.Assignees.Roles...)
+			item.Assignees = &assignees
+		}
+		output = append(output, item)
+	}
+	return output
+}
+
 type WorkflowWorkItemPresentation struct {
 	ID          WorkItemID         `json:"id"`
 	FrameID     ProgramFrameID     `json:"frameID"`
@@ -129,6 +213,8 @@ type WorkflowExecutionPresentation struct {
 	ReplacementMessageID basesession.MessageID                `json:"replacementMessageID,omitempty"`
 	Progress             WorkflowExecutionProgress            `json:"progress"`
 	WorkItems            []WorkflowWorkItemPresentation       `json:"workItems"`
+	Waits                []WorkflowWaitPresentation           `json:"waits,omitempty"`
+	StepOutcomes         []WorkflowStepOutcomeProjection      `json:"stepOutcomes,omitempty"`
 	Result               *WorkflowExecutionResultPresentation `json:"result,omitempty"`
 	Publications         []ConversationPublicationProjection  `json:"publications,omitempty"`
 	Actions              []WorkflowActionDescriptor           `json:"actions"`
@@ -165,6 +251,110 @@ type TriggerRegistrationPresentation struct {
 	ReplacedBy  TriggerID                    `json:"replacedBy,omitempty"`
 	CreatedAt   time.Time                    `json:"createdAt"`
 	UpdatedAt   time.Time                    `json:"updatedAt"`
+}
+
+// WorkItemIDPair avoids exposing a Base turn identity while keeping the
+// response associated with its Workflow execution in one concrete value.
+type WorkItemIDPair struct {
+	ExecutionID ExecutionID `json:"executionID"`
+}
+
+func BuildWorkflowResponsePresentation(
+	session Session,
+	executionID ExecutionID,
+	workItemID WorkItemID,
+	turn basesession.Turn,
+) WorkflowResponsePresentation {
+	output := WorkflowResponsePresentation{
+		ExecutionID:      executionID,
+		WorkItemID:       workItemID,
+		Revision:         turn.Revision,
+		ResponseSequence: turn.EventSequence,
+		State:            turn.State,
+		Continuation:     workflowResponseContinuation(turn.Continuation),
+		ToolCalls:        workflowResponseToolCalls(turn.ToolCalls),
+		Waits:            jsonutil.CloneJSONInValue(turn.Waits),
+	}
+	if turn.Outcome != nil {
+		value := *turn.Outcome
+		output.Outcome = &value
+	}
+	if len(turn.ModelOperations) == 0 {
+		return output
+	}
+
+	operation := turn.ModelOperations[len(turn.ModelOperations)-1]
+	output.Text = operation.StreamedText
+	output.Thinking = operation.StreamedThinking
+	if operation.Error != nil {
+		value := *operation.Error
+		output.Error = &value
+	}
+
+	messages := session.Conversation.Messages
+	if turn.Scope.Isolated {
+		messages = turn.Transcript
+	}
+	for _, message := range slices.Backward(messages) {
+		if message.Role != basesession.MessageRoleAssistant ||
+			message.ModelOperationID != operation.ID {
+			continue
+		}
+		output.MessageID = message.ID
+		output.Status = message.Status
+		break
+	}
+	return output
+}
+
+func BuildWorkflowResponsePresentations(
+	session Session,
+) []WorkflowResponsePresentation {
+	output := make([]WorkflowResponsePresentation, 0)
+	for _, execution := range session.Executions {
+		for _, item := range execution.WorkItems {
+			if item.Input.BaseTurn == nil ||
+				item.Input.BaseTurn.Reference == nil {
+				continue
+			}
+			for _, turn := range session.Turns {
+				if turn.ID != item.Input.BaseTurn.Reference.TurnID {
+					continue
+				}
+				output = append(output, BuildWorkflowResponsePresentation(
+					session,
+					execution.ID,
+					item.ID,
+					turn,
+				))
+				break
+			}
+		}
+	}
+	sort.Slice(output, func(left, right int) bool {
+		if output[left].ExecutionID != output[right].ExecutionID {
+			return output[left].ExecutionID < output[right].ExecutionID
+		}
+		return output[left].WorkItemID < output[right].WorkItemID
+	})
+	return output
+}
+
+func workflowResponseToolCalls(
+	values []basesession.ToolCall,
+) []basesession.ToolCall {
+	output := jsonutil.CloneJSONInValue(values)
+	for callIndex := range output {
+		output[callIndex].Binding.Data = nil
+		output[callIndex].Authorization = nil
+		for resultIndex := range output[callIndex].Results {
+			result := &output[callIndex].Results[resultIndex]
+			result.Contents = nil
+			result.Structured = nil
+			result.App = nil
+		}
+	}
+	return output
 }
 
 func (v WorkflowDestinationRef) Validate() error {
@@ -277,6 +467,51 @@ func (v WorkflowExecutionDisplay) Validate() error {
 	return nil
 }
 
+// latestWorkflowEventActivity returns a safe upsert candidate. Repeated
+// events can contain the same activity ID. Consumers must upsert by ID.
+func latestWorkflowEventActivity(
+	session Session,
+	executionID ExecutionID,
+) *Activity {
+	for _, activity := range slices.Backward(session.Timeline) {
+		if executionID != "" && activity.ExecutionID != executionID {
+			continue
+		}
+		value := jsonutil.CloneJSONInValue(activity)
+		if value.Action != nil {
+			value.Action.Output = nil
+		}
+		if value.Workflow != nil {
+			value.Workflow.Output = nil
+		}
+		return &value
+	}
+	return nil
+}
+
+func workflowExecutionStepOutcomes(
+	execution Execution,
+) []WorkflowStepOutcomeProjection {
+	output := make([]WorkflowStepOutcomeProjection, 0)
+	for _, frame := range execution.ProgramFrames {
+		if frame.Program.InterpreterID != WorkflowInterpreterID {
+			continue
+		}
+		state, err := jsonutil.DecodeCanonicalValue[WorkflowState](
+			frame.State.Data,
+		)
+		if err != nil {
+			continue
+		}
+		output = append(output, WorkflowStepOutcomeProjection{
+			ExecutionID: execution.ID,
+			FrameID:     frame.ID,
+			Outcomes:    cloneWorkflowStepOutcomes(state.Outcomes),
+		})
+	}
+	return output
+}
+
 func BuildExecutionPresentation(
 	execution Execution,
 	publications []ConversationPublicationProjection,
@@ -289,11 +524,13 @@ func BuildExecutionPresentation(
 			TotalWorkItems: len(execution.WorkItems),
 			AttemptCount:   len(execution.Attempts),
 		},
-		WorkItems: make([]WorkflowWorkItemPresentation, 0, len(execution.WorkItems)),
-		Actions:   []WorkflowActionDescriptor{},
-		CreatedAt: execution.CreatedAt,
-		UpdatedAt: execution.UpdatedAt,
-		Outcome:   cloneWorkflowExecutionOutcome(execution.Outcome),
+		WorkItems:    make([]WorkflowWorkItemPresentation, 0, len(execution.WorkItems)),
+		Waits:        workflowWaitPresentations(execution.Waits),
+		StepOutcomes: workflowExecutionStepOutcomes(execution),
+		Actions:      []WorkflowActionDescriptor{},
+		CreatedAt:    execution.CreatedAt,
+		UpdatedAt:    execution.UpdatedAt,
+		Outcome:      cloneWorkflowExecutionOutcome(execution.Outcome),
 	}
 
 	if execution.Origin != nil {

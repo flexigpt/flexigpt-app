@@ -1135,6 +1135,68 @@ export interface RetryWorkItemCommand {
     "workItemID": WorkItemID;
 }
 
+export interface RuntimeEvent {
+    /**
+     * SessionID, ExecutionID, and WorkItemID identify Workflow-owned state.
+     * Turn and BaseSession event identities are intentionally not exposed.
+     */
+    "sessionID": basesession$0.SessionID;
+    "executionID"?: ExecutionID;
+    "workItemID"?: WorkItemID;
+
+    /**
+     * Sequence is the durable Workflow event sequence. ResponseSequence is
+     * monotonic only within one streamed response WorkItem.
+     */
+    "sequence": number;
+
+    /**
+     * Base-derived conversation events.
+     */
+    "sessionEventSequence"?: number;
+
+    /**
+     * Keyed by executionID + workItemID.
+     */
+    "responseSequence"?: number;
+    "kind": RuntimeEventKind;
+    "at": string;
+    "session": WorkflowSessionEventState;
+    "execution"?: WorkflowExecutionPresentation | null;
+    "message"?: basesession$0.ConversationMessage | null;
+    "activity"?: Activity | null;
+    "responseDelta"?: WorkflowResponseDeltaEventData | null;
+    "responseCompleted"?: WorkflowResponseCompletedEventData | null;
+
+    /**
+     * Response is the current public response state for one Workflow WorkItem.
+     * It is set on responseChanged and can also be supplied with other
+     * response events when a caller needs current response controls, Tool
+     * calls, waits, and terminal state.
+     */
+    "response"?: WorkflowResponsePresentation | null;
+}
+
+export enum RuntimeEventKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    RuntimeEventSessionCreated = "sessionCreated",
+    RuntimeEventSessionChanged = "sessionChanged",
+    RuntimeEventSessionDeleted = "sessionDeleted",
+    RuntimeEventConversationMessageAdded = "conversationMessageAdded",
+    RuntimeEventExecutionChanged = "executionChanged",
+    RuntimeEventWorkChanged = "workChanged",
+    RuntimeEventWaitChanged = "waitChanged",
+    RuntimeEventRecoveryApplied = "recoveryApplied",
+    RuntimeEventResponseTextDelta = "responseTextDelta",
+    RuntimeEventResponseThinkingDelta = "responseThinkingDelta",
+    RuntimeEventResponseCompleted = "responseCompleted",
+    RuntimeEventResponseChanged = "responseChanged",
+};
+
 export interface SanitizedError {
     "code": string;
     "category"?: ErrorCategory;
@@ -2154,6 +2216,8 @@ export interface WorkflowExecutionPresentation {
     "replacementMessageID"?: basesession$0.MessageID;
     "progress": WorkflowExecutionProgress;
     "workItems": WorkflowWorkItemPresentation[] | null;
+    "waits"?: WorkflowWaitPresentation[] | null;
+    "stepOutcomes"?: WorkflowStepOutcomeProjection[] | null;
     "result"?: WorkflowExecutionResultPresentation | null;
     "publications"?: ConversationPublicationProjection[] | null;
     "actions": WorkflowActionDescriptor[] | null;
@@ -2390,6 +2454,7 @@ export interface WorkflowProjection {
     "workflowRevision": basesession$0.Revision;
     "activities": Activity[] | null;
     "presentations": WorkflowExecutionPresentation[] | null;
+    "responses": WorkflowResponsePresentation[] | null;
     "publications": ConversationPublicationProjection[] | null;
     "destinationPreferences": WorkflowDestinationPreferenceSet[] | null;
     "triggers": TriggerRegistrationPresentation[] | null;
@@ -2468,6 +2533,71 @@ export interface WorkflowResourceRate {
     "units": number;
     "per": WorkflowDuration;
     "burst"?: number;
+}
+
+/**
+ * WorkflowResponseCompletedEventData is the complete user-visible response.
+ * Text and Thinking replace any locally accumulated delta buffers. Provider
+ * protocol output and attachment representation content are intentionally not
+ * included.
+ */
+export interface WorkflowResponseCompletedEventData {
+    "messageID"?: basesession$0.MessageID;
+    "messageStatus"?: string;
+    "text": string;
+    "thinking"?: string;
+    "usable": boolean;
+    "error"?: basesession$0.OperationError | null;
+    "toolCallIDs"?: basesession$0.ToolCallID[] | null;
+}
+
+/**
+ * WorkflowResponseContinuationPresentation is the currently staged
+ * continuation input for one response. Attachment handles are preserved, but
+ * command-only attachment references and provider replay data are excluded.
+ */
+export interface WorkflowResponseContinuationPresentation {
+    "revision": basesession$0.Revision;
+    "consumedRevision"?: basesession$0.Revision;
+    "text"?: string;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
+    "appContext"?: basesession$0.AppContextUpdate[] | null;
+    "defaults"?: basesession$0.SessionConfiguration | null;
+    "updatedAt"?: string | null;
+}
+
+/**
+ * WorkflowResponseDeltaEventData is one provider stream callback projected
+ * through the owning Workflow WorkItem. Event kind identifies text versus
+ * thinking.
+ */
+export interface WorkflowResponseDeltaEventData {
+    "text": string;
+}
+
+/**
+ * WorkflowResponsePresentation is the public state of one response WorkItem.
+ * 
+ * A response is internally executed by BaseSession, but callers use only the
+ * Workflow Execution and WorkItem identities. It deliberately excludes Base
+ * turn IDs, provider protocol values, attachment content, Tool binding data,
+ * and rich binary Tool output.
+ */
+export interface WorkflowResponsePresentation {
+    "executionID": ExecutionID;
+    "workItemID": WorkItemID;
+    "revision": basesession$0.Revision;
+    "responseSequence": number;
+    "state": basesession$0.TurnState;
+    "messageID"?: basesession$0.MessageID;
+    "status"?: string;
+    "text"?: string;
+    "thinking"?: string;
+    "error"?: basesession$0.OperationError | null;
+    "continuation": WorkflowResponseContinuationPresentation;
+    "toolCalls"?: basesession$0.ToolCall[] | null;
+    "waits"?: basesession$0.Wait[] | null;
+    "outcome"?: basesession$0.TurnOutcome | null;
 }
 
 export interface WorkflowResultMedia {
@@ -2553,6 +2683,23 @@ export interface WorkflowSelection {
     "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
     "generation": basesession$0.Revision;
     "updatedAt": string;
+}
+
+/**
+ * WorkflowSessionEventState is lightweight Session state included with each
+ * Workflow event. It is not a Session snapshot and contains no attachment
+ * representation content.
+ */
+export interface WorkflowSessionEventState {
+    "revision": basesession$0.Revision;
+    "workflowRevision": basesession$0.Revision;
+    "conversationRevision": basesession$0.Revision;
+    "conversationEpoch": basesession$0.Revision;
+    "title"?: string;
+    "selection"?: WorkflowSelection | null;
+    "initialization"?: SessionInitialization | null;
+    "closing"?: SessionClosing | null;
+    "foregroundExecutionID"?: ExecutionID;
 }
 
 export interface WorkflowSet {
@@ -2824,6 +2971,25 @@ export interface WorkflowWaitFilter {
     "steps": WorkflowStepOutcome[] | null;
     "scope": WorkflowScopeContext;
     "time": string;
+}
+
+/**
+ * WorkflowWaitPresentation is the public review contract for a Workflow wait.
+ * It excludes runtime-private wait bindings and accepted response payloads.
+ */
+export interface WorkflowWaitPresentation {
+    "id": basesession$0.WaitID;
+    "workItemID": WorkItemID;
+    "status": WaitStatus;
+    "kind": WaitKind;
+    "summary"?: jsonutil$0.CanonicalValue;
+    "inputSchema"?: jsonutil$0.CanonicalValue;
+    "allowedResolutions"?: WaitResolution[] | null;
+    "deadline"?: string | null;
+    "assignees"?: WaitAssignees | null;
+    "resolution"?: WaitResolution;
+    "resolvedBy"?: HumanActor | null;
+    "error"?: SanitizedError | null;
 }
 
 export interface WorkflowWorkItemPresentation {

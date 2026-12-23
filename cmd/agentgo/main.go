@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	assets "github.com/flexigpt/flexigpt-app/frontend"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/logrotate"
 
 	// Run registry init.
@@ -20,6 +21,12 @@ import (
 var Version string
 
 const applicationID = "io.github.flexigpt.client"
+
+func init() {
+	application.RegisterEvent[workflowsessionRuntime.RuntimeEvent](
+		unifiedSessionRuntimeEventName,
+	)
+}
 
 func main() {
 	appDisplayTitle := AppTitle + " - " + Version

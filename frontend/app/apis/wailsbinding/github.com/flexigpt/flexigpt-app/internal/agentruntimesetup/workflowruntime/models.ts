@@ -209,6 +209,7 @@ export interface UnifiedSessionPresentation {
     "authorityBoundary": workflowsession$0.WorkflowActionAuthority;
     "timeline": UnifiedTimelineItem[] | null;
     "executions": workflowsession$0.WorkflowExecutionPresentation[] | null;
+    "responses": workflowsession$0.WorkflowResponsePresentation[] | null;
     "actions": workflowsession$0.WorkflowActionDescriptor[] | null;
     "waitRelations": UnifiedWaitRelation[] | null;
 }
@@ -243,6 +244,7 @@ export interface UnifiedSessionSnapshot {
     "conversation": basesession$0.ConversationProjection;
     "selection"?: workflowsession$0.WorkflowSelection | null;
     "closing"?: workflowsession$0.SessionClosing | null;
+    "sessionEventSequence": number;
     "initialization"?: workflowsession$0.SessionInitialization | null;
     "ready": boolean;
     "foregroundExecutionID"?: workflowsession$0.ExecutionID;
@@ -272,6 +274,9 @@ export interface UnifiedTurnSnapshot {
 }
 
 export interface UnifiedWaitRelation {
+    /**
+     * Deprecated: callers should use WorkflowResponsePresentation.Waits.
+     */
     "baseTurnID": basesession$0.TurnID;
     "baseWaitID": basesession$0.WaitID;
     "executionID": workflowsession$0.ExecutionID;
@@ -551,6 +556,24 @@ export interface WorkflowEntryTriggerSchedule {
     "timeZone"?: string;
     "overlap": workflowsession$0.WorkflowTriggerOverlap;
     "missed": workflowsession$0.WorkflowTriggerMissed;
+}
+
+/**
+ * WorkflowMessageEditDraft is the complete safe input required to open an
+ * edit-and-resend UI. It contains no provider replay data, attachment source
+ * reference, Base turn identity, private Tool binding, or credential.
+ */
+export interface WorkflowMessageEditDraft {
+    "sessionID": basesession$0.SessionID;
+    "messageID": basesession$0.MessageID;
+    "executionID": workflowsession$0.ExecutionID;
+    "executionRevision": basesession$0.Revision;
+    "message": basesession$0.UserInput;
+    "data": jsonutil$0.CanonicalValue;
+    "configuration": basesession$0.SessionConfiguration;
+    "workflow": WorkflowSelectionRequest;
+    "limits"?: SubmitLimits | null;
+    "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
 }
 
 export enum WorkflowOptionAvailability {

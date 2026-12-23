@@ -90,6 +90,7 @@ func (r *Runtime) SynchronizeBaseSession(
 	r.sessions[base.ID] = &next
 
 	event := r.workflowEventLocked(&next, "", RuntimeEventSessionChanged)
+	event.SessionSequence = base.EventSequence
 	r.publishRuntimeEventLocked(ctx, event)
 	r.mu.Unlock()
 
@@ -132,6 +133,7 @@ func (r *Runtime) ForgetBaseSession(
 		return nil
 	}
 
+	deletedEvent := r.workflowEventLocked(session, "", RuntimeEventSessionDeleted)
 	executionIDs := make([]ExecutionID, 0, len(session.Executions))
 	for _, execution := range session.Executions {
 		executionIDs = append(executionIDs, execution.ID)
@@ -161,6 +163,7 @@ func (r *Runtime) ForgetBaseSession(
 	}
 	r.retired[id] = struct{}{}
 	closer, canClose := r.deps.Binder.(ExecutionBindingCloser)
+	r.publishRuntimeEventLocked(ctx, deletedEvent)
 	r.mu.Unlock()
 
 	if !canClose || closer == nil {

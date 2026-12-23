@@ -3306,11 +3306,15 @@ func (r *Runtime) workflowEventLocked(
 		Kind:        kind,
 		At:          r.now(),
 		Session: WorkflowSessionEventState{
-			Revision:             session.Revision,
-			WorkflowRevision:     session.WorkflowRevision,
-			ConversationRevision: session.Conversation.Revision,
-			ConversationEpoch:    session.Conversation.Epoch,
-			Title:                session.Title,
+			Revision:              session.Revision,
+			WorkflowRevision:      session.WorkflowRevision,
+			ConversationRevision:  session.Conversation.Revision,
+			ConversationEpoch:     session.Conversation.Epoch,
+			Title:                 session.Title,
+			Selection:             cloneWorkflowSelection(session.WorkflowSelection),
+			Initialization:        cloneSessionInitialization(session.WorkflowInitialization),
+			Closing:               jsonutil.CloneJSONInValue(session.Closing),
+			ForegroundExecutionID: session.ForegroundExecutionID,
 		},
 	}
 	if executionID == "" {
@@ -3319,6 +3323,10 @@ func (r *Runtime) workflowEventLocked(
 	if execution := mutableSessionExecution(session, executionID); execution != nil {
 		presentation := BuildExecutionPresentation(*execution, nil)
 		event.Execution = &presentation
+	}
+	if kind != RuntimeEventResponseTextDelta &&
+		kind != RuntimeEventResponseThinkingDelta {
+		event.Activity = latestWorkflowEventActivity(*session, executionID)
 	}
 	return event
 }
