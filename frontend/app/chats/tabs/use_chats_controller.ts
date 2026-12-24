@@ -92,6 +92,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 	const [searchRefreshKey, setSearchRefreshKey] = useState(0);
 	const searchRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const lifecycleGenerationRef = useRef(0);
+	const deferredRuntimeTeardownRef = useRef<{ generation: number; timer: number } | undefined>(undefined);
 	const tabStore = useTabStore({ defaultSelectedId: initial.selectedTabId });
 	const storeSelected = useStoreState(tabStore, 'selectedId') ?? initial.selectedTabId;
 	const selectedTabId = tabs.some(tab => tab.tabId === storeSelected) ? storeSelected : tabs[0].tabId;
@@ -301,20 +303,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			const attemptKey = `${tab.sessionID}:${registeredView?.composerConfigurationVersion ?? 0}`;
 			if (
 				registered?.sessionID === tab.sessionID &&
+				registeredView?.hydrated &&
 				tab.isLoaded &&
 				!tab.isHydrating &&
-				(!registeredView?.hydrated ||
-					tab.composerConfigurationRestored ||
-					composerRestoreAttemptsRef.current.get(tabId) === attemptKey)
-			) {
-				return Promise.resolve();
-			}
-
-			if (
-				registered?.sessionID === tab.sessionID &&
-				registered.store.getSnapshot().hydrated &&
-				tab.isLoaded &&
-				tab.composerConfigurationRestored
+				(tab.composerConfigurationRestored || composerRestoreAttemptsRef.current.get(tabId) === attemptKey)
 			) {
 				return Promise.resolve();
 			}
@@ -410,19 +402,48 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	useEffect(() => {
+		const generation = lifecycleGenerationRef.current + 1;
+		lifecycleGenerationRef.current = generation;
 		aliveRef.current = true;
-		const connections = connectionsRef.current;
-		const loads = loadsRef.current;
+
+		const deferredTeardown = deferredRuntimeTeardownRef.current;
+		if (deferredTeardown) {
+			window.clearTimeout(deferredTeardown.timer);
+			deferredRuntimeTeardownRef.current = undefined;
+		}
+
 		return () => {
+			// React Strict Mode replays effects during initial mounting. Keep
+			// the connection alive for one task so the replay reuses the same
+			// hydration promise instead of issuing a second initial read.
 			aliveRef.current = false;
-			clearTimeout(searchRefreshTimerRef.current);
-			for (const connection of connections.values()) {
-				connection.dispose();
-			}
-			connections.clear();
-			loads.clear();
-			// oxlint-disable-next-line react-hooks/exhaustive-deps
-			composerRestoreAttemptsRef.current.clear();
+
+			const timer = window.setTimeout(() => {
+				if (deferredRuntimeTeardownRef.current?.timer === timer) {
+					deferredRuntimeTeardownRef.current = undefined;
+				}
+
+				if (lifecycleGenerationRef.current !== generation || aliveRef.current) {
+					return;
+				}
+
+				clearTimeout(searchRefreshTimerRef.current);
+				// oxlint-disable-next-line react-hooks/exhaustive-deps
+				for (const connection of connectionsRef.current.values()) {
+					connection.dispose();
+				}
+				// oxlint-disable-next-line react-hooks/exhaustive-deps
+				connectionsRef.current.clear();
+				// oxlint-disable-next-line react-hooks/exhaustive-deps
+				loadsRef.current.clear();
+				// oxlint-disable-next-line react-hooks/exhaustive-deps
+				composerRestoreAttemptsRef.current.clear();
+			}, 0);
+
+			deferredRuntimeTeardownRef.current = {
+				generation,
+				timer,
+			};
 		};
 	}, []);
 

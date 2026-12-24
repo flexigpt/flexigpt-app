@@ -9,8 +9,6 @@
   - [ ] test workspace
   - [ ] test all management pages again properly
 
-- [ ] UI bugs now
-
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.

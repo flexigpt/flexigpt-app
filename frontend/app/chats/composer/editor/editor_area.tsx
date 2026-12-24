@@ -226,6 +226,11 @@ function uniqueAttachmentHandles(handles: readonly AttachmentHandle[]): Attachme
 	return output;
 }
 
+interface SessionConfigurationRestoreOptions {
+	invalidateExternalMessageLoad?: boolean;
+	manageRestoreLock?: boolean;
+}
+
 export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function EditorArea(
 	{
 		isGenerating,
@@ -1457,17 +1462,17 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			return;
 		}
 
+		if (isLoadingExternalMessageRef.current) {
+			return;
+		}
+
 		handleAttachedToolsChanged();
 
 		// Typing changes only the message body. It must not repeatedly ask the
 		// backend to recompute workflow target or model readiness.
 
-		if (submitError) {
+		if (submitError && !externalMessageRestoreFailed) {
 			setSubmitError(undefined);
-		}
-
-		if (isLoadingExternalMessageRef.current) {
-			return;
 		}
 
 		const hasTextNow = hasTextRef.current;
@@ -1485,6 +1490,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		cancelEditing,
 		directoryGroups.length,
 		editingMessageId,
+		externalMessageRestoreFailed,
 		handleAttachedToolsChanged,
 		hasTextRef,
 		onEditorChange,
@@ -1495,17 +1501,23 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	]);
 
 	const restoreSessionConfiguration = useCallback(
-		async (configuration: SessionConfiguration) => {
+		async (
+			configuration: SessionConfiguration,
+			{ invalidateExternalMessageLoad = true, manageRestoreLock = true }: SessionConfigurationRestoreOptions = {}
+		) => {
 			const restoreVersion = sessionConfigurationRestoreVersionRef.current + 1;
 			sessionConfigurationRestoreVersionRef.current = restoreVersion;
 
 			const isCurrentRestore = () => sessionConfigurationRestoreVersionRef.current === restoreVersion;
 			preservedConfigurationRef.current = structuredClone(configuration);
 
-			// Invalidate an older edit hydration before restoring a Session.
-			externalMessageRestoreVersionRef.current += 1;
-			setExternalMessageRestorePending(true);
-			setExternalMessageRestoreFailed(false);
+			if (invalidateExternalMessageLoad) {
+				externalMessageRestoreVersionRef.current += 1;
+			}
+			if (manageRestoreLock) {
+				setExternalMessageRestorePending(true);
+				setExternalMessageRestoreFailed(false);
+			}
 			setSubmitError(undefined);
 			setToolOutputs([]);
 			clearAttachedToolValidation();
@@ -1619,7 +1631,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				return;
 			}
 
-			setExternalMessageRestorePending(false);
+			if (manageRestoreLock) {
+				setExternalMessageRestorePending(false);
+			}
 			if (restoreErrors.length > 0) {
 				const message = `Some saved Composer settings could not be restored:\n${restoreErrors.join('\n')}`;
 				setExternalMessageRestoreFailed(true);
@@ -1675,9 +1689,32 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				}
 
 				clearComposerTransientState(false);
+				setExternalMessageRestorePending(true);
+				setExternalMessageRestoreFailed(false);
 				preservedConfigurationRef.current = incoming.sessionConfiguration
 					? structuredClone(incoming.sessionConfiguration)
 					: undefined;
+
+				// Configuration restoration clears Composer context state.
+				// It must complete before text, immutable handles, routed
+				// workflow attachments, and explicit draft choices are applied.
+				if (incoming.sessionConfiguration) {
+					try {
+						await restoreSessionConfiguration(incoming.sessionConfiguration, {
+							invalidateExternalMessageLoad: false,
+							manageRestoreLock: false,
+						});
+					} catch {
+						// The lower-level restore has already recorded a
+						// user-visible error and locked submission. Keep the
+						// editable draft available so the user can replace or
+						// discard unavailable saved selections.
+					}
+
+					if (!isCurrent()) {
+						return;
+					}
+				}
 
 				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
 				if (incoming.attachmentDraft) {
@@ -1698,26 +1735,20 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				setWorkflowResultSource(incoming.workflowResultSource);
 				setWorkflowAttachmentRoutes(structuredClone(incoming.workflowAttachmentRoutes ?? {}));
 
-				const replaceContext = incoming.isEditing === true;
-				if (replaceContext || incoming.toolChoices !== undefined) {
+				const replaceContextWithoutSessionConfiguration =
+					incoming.isEditing === true && incoming.sessionConfiguration === undefined;
+				if (replaceContextWithoutSessionConfiguration || incoming.toolChoices !== undefined) {
 					const choices = incoming.toolChoices ?? [];
 					applyConversationToolsFromChoices(choices);
 					applyWebSearchFromChoices(choices);
 					setToolSelectionIssues(incoming.toolSelectionIssues ?? []);
 				}
-				if (replaceContext || incoming.mcpContext !== undefined) {
+				if (replaceContextWithoutSessionConfiguration || incoming.mcpContext !== undefined) {
 					mcp.restoreContext(incoming.mcpContext);
 				}
 
-				if (incoming.sessionConfiguration) {
-					await restoreSessionConfiguration(incoming.sessionConfiguration);
-					if (!isCurrent()) {
-						return;
-					}
-				}
-
 				if (
-					(!incoming.sessionConfiguration && replaceContext) ||
+					replaceContextWithoutSessionConfiguration ||
 					incoming.enabledSkillRefs !== undefined ||
 					incoming.activeSkillRefs !== undefined
 				) {
@@ -1726,7 +1757,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						return;
 					}
 				}
-				if ((!incoming.sessionConfiguration && replaceContext) || incoming.workspaceSelection !== undefined) {
+				if (replaceContextWithoutSessionConfiguration || incoming.workspaceSelection !== undefined) {
 					await workspace.restoreSelection(incoming.workspaceSelection);
 					if (!isCurrent()) {
 						return;
@@ -1735,10 +1766,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				setToolOutputs(incoming.toolOutputs ?? []);
 				setAppContext(structuredClone(incoming.appContext ?? []));
 			} finally {
-				externalMessageLoadReleaseTimerRef.current = window.setTimeout(() => {
-					externalMessageLoadReleaseTimerRef.current = null;
-					isLoadingExternalMessageRef.current = false;
-				}, 0);
+				if (isCurrent()) {
+					setExternalMessageRestorePending(false);
+					externalMessageLoadReleaseTimerRef.current = window.setTimeout(() => {
+						if (isCurrent()) {
+							externalMessageLoadReleaseTimerRef.current = null;
+							isLoadingExternalMessageRef.current = false;
+						}
+					}, 0);
+				}
 			}
 		},
 		[
@@ -1934,7 +1970,23 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				) : displayedError ? (
 					<div className="alert alert-error mx-4 mt-3 mb-1 flex items-start gap-2 text-sm" role="alert">
 						<FiAlertTriangle size={16} className="mt-0.5" />
-						<span className="min-w-0 wrap-break-word whitespace-pre-wrap">{displayedError}</span>
+						<span className="min-w-0 grow wrap-break-word whitespace-pre-wrap">{displayedError}</span>
+						{externalMessageRestoreFailed ? (
+							<button
+								type="button"
+								className="btn btn-warning btn-xs shrink-0 rounded-lg"
+								disabled={isInputLocked || isSubmitting}
+								onClick={() => {
+									// This is an explicit user decision to use
+									// the currently visible values instead of
+									// unavailable restored configuration.
+									setExternalMessageRestoreFailed(false);
+									setSubmitError(undefined);
+								}}
+							>
+								Use current choices
+							</button>
+						) : null}
 					</div>
 				) : null}
 

@@ -7,6 +7,8 @@ import type {
 	ArtifactOverride,
 	InstructionOverride,
 	ModelDefaultsOverride,
+	SessionCollectionPolicies,
+	SessionCollectionPolicy,
 	SessionConfiguration,
 	SessionHistorySelection,
 	ToolOverride,
@@ -372,16 +374,38 @@ function mcpOverridesFromPayload(payload: EditorSubmitPayload): MCPServerOverrid
 	});
 }
 
-function preserveUntouchedCollectionIntent<T>(
+interface CollectionIntent<T> {
+	values: T[];
+	replace: boolean;
+}
+
+function resolveCollectionIntent<T>(
 	previous: T[] | undefined,
 	current: T[],
 	sameEffectiveValue: (left: T[], right: T[]) => boolean
-): T[] {
-	if (!previous || previous.length === 0) {
-		return current;
+): CollectionIntent<T> {
+	if (previous === undefined) {
+		return { values: current, replace: false };
 	}
 
-	return sameEffectiveValue(previous, current) ? structuredClone(previous) : current;
+	if (sameEffectiveValue(previous, current)) {
+		return {
+			values: structuredClone(previous),
+			replace: false,
+		};
+	}
+
+	return {
+		values: current,
+		replace: true,
+	};
+}
+
+function collectionPolicyFor(
+	previous: SessionCollectionPolicy | undefined,
+	replace: boolean
+): SessionCollectionPolicy | undefined {
+	return replace ? { mode: SessionCollectionOverrideMode.Replace } : previous ? structuredClone(previous) : undefined;
 }
 
 function sameArtifactOverrides(left: ArtifactOverride[], right: ArtifactOverride[]): boolean {
@@ -426,41 +450,64 @@ function preservedCollectionConfiguration(args: {
 	skills: ArtifactOverride[];
 	activeSkills: ActiveSkillOverride[];
 	mcp: MCPServerOverride[];
-}): Pick<SessionConfiguration, 'instructions' | 'tools' | 'skills' | 'activeSkills' | 'mcp'> {
+}): Pick<SessionConfiguration, 'instructions' | 'tools' | 'skills' | 'activeSkills' | 'mcp' | 'collectionPolicies'> {
 	const previous = args.previous;
+	const previousPolicies = previous?.collectionPolicies;
+	const instructions = resolveCollectionIntent(previous?.instructions, args.instructions, (left, right) =>
+		areComparableValuesEqual(left, right)
+	);
+	const tools = resolveCollectionIntent(previous?.tools, args.tools, sameToolOverrides);
+	const skills = resolveCollectionIntent(previous?.skills, args.skills, sameArtifactOverrides);
+	const activeSkills = resolveCollectionIntent(previous?.activeSkills, args.activeSkills, sameActiveSkillOverrides);
+	const mcp = resolveCollectionIntent(previous?.mcp, args.mcp, sameMCPOverrides);
+
+	const systemInstructions = collectionPolicyFor(previousPolicies?.systemInstructions, instructions.replace);
+	const instructionArtifacts = collectionPolicyFor(previousPolicies?.instructionArtifacts, instructions.replace);
+	const toolSelections = collectionPolicyFor(previousPolicies?.toolSelections, tools.replace);
+	const skillSelections = collectionPolicyFor(previousPolicies?.skills, skills.replace);
+	const activeSkillSelections = collectionPolicyFor(previousPolicies?.activeSkills, activeSkills.replace);
+	const mcpSelections = collectionPolicyFor(previousPolicies?.mcp, mcp.replace);
+	const collectionPolicies: SessionCollectionPolicies = {
+		...(systemInstructions ? { systemInstructions } : {}),
+		...(instructionArtifacts ? { instructionArtifacts } : {}),
+		...(toolSelections ? { toolSelections } : {}),
+		...(skillSelections ? { skills: skillSelections } : {}),
+		...(activeSkillSelections ? { activeSkills: activeSkillSelections } : {}),
+		...(mcpSelections ? { mcp: mcpSelections } : {}),
+	};
 
 	return {
-		...(args.instructions.length > 0 || previous?.instructions?.length
+		...(args.instructions.length > 0 ||
+		previous?.instructions !== undefined ||
+		previousPolicies?.systemInstructions !== undefined ||
+		previousPolicies?.instructionArtifacts !== undefined
 			? {
-					instructions: preserveUntouchedCollectionIntent(previous?.instructions, args.instructions, (left, right) =>
-						areComparableValuesEqual(left, right)
-					),
+					instructions: instructions.values,
 				}
 			: {}),
-		...(args.tools.length > 0 || previous?.tools?.length
+		...(args.tools.length > 0 || previous?.tools !== undefined || previousPolicies?.toolSelections !== undefined
 			? {
-					tools: preserveUntouchedCollectionIntent(previous?.tools, args.tools, sameToolOverrides),
+					tools: tools.values,
 				}
 			: {}),
-		...(args.skills.length > 0 || previous?.skills?.length
+		...(args.skills.length > 0 || previous?.skills !== undefined || previousPolicies?.skills !== undefined
 			? {
-					skills: preserveUntouchedCollectionIntent(previous?.skills, args.skills, sameArtifactOverrides),
+					skills: skills.values,
 				}
 			: {}),
-		...(args.activeSkills.length > 0 || previous?.activeSkills?.length
+		...(args.activeSkills.length > 0 ||
+		previous?.activeSkills !== undefined ||
+		previousPolicies?.activeSkills !== undefined
 			? {
-					activeSkills: preserveUntouchedCollectionIntent(
-						previous?.activeSkills,
-						args.activeSkills,
-						sameActiveSkillOverrides
-					),
+					activeSkills: activeSkills.values,
 				}
 			: {}),
-		...(args.mcp.length > 0 || previous?.mcp?.length
+		...(args.mcp.length > 0 || previous?.mcp !== undefined || previousPolicies?.mcp !== undefined
 			? {
-					mcp: preserveUntouchedCollectionIntent(previous?.mcp, args.mcp, sameMCPOverrides),
+					mcp: mcp.values,
 				}
 			: {}),
+		...(Object.keys(collectionPolicies).length > 0 ? { collectionPolicies } : {}),
 	};
 }
 

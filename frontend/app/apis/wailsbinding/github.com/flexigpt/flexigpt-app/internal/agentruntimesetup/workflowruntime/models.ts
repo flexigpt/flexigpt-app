@@ -658,10 +658,23 @@ export interface WorkflowMessageEditDraft {
     "executionRevision": basesession$0.Revision;
     "message": basesession$0.UserInput;
     "data": jsonutil$0.CanonicalValue;
+
+    /**
+     * WorkflowAttachments contains immutable handles grouped by their
+     * original Workflow attachment destination. Attachment content remains
+     * immutable and is not editable through this draft.
+     */
+    "workflowAttachments"?: workflowsession$0.WorkflowAttachmentInput[] | null;
     "configuration": basesession$0.SessionConfiguration;
     "workflow": WorkflowSelectionRequest;
     "limits"?: SubmitLimits | null;
     "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
+
+    /**
+     * ResultSource preserves an execution-result provenance choice when the
+     * edited message was originally created from a terminal Workflow result.
+     */
+    "resultSource"?: WorkflowResultSourceReference | null;
 }
 
 export enum WorkflowOptionAvailability {

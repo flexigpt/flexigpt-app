@@ -24,6 +24,7 @@ import {
 } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow';
 import { continuationInputForTurn } from '@/chats/composer/workflows/session_attachment_input';
+import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
@@ -103,6 +104,8 @@ export function useSendMessage({
 					sessionID: attempt.sessionID,
 					runtimeStore: store,
 					isPersisted: true,
+					isLoaded: view.hydrated,
+					isHydrating: !view.hydrated,
 					composerConfigurationRestored: true,
 					editingMessageId: null,
 					activeExecutionID: receipt.executionID ?? current.activeExecutionID,
@@ -202,6 +205,7 @@ export function useSendMessage({
 
 			buildingRef.current.add(tabID);
 			let preparedSessionID: string | undefined;
+			let createdSession = false;
 			if (tab.editingMessageId) {
 				clearScrollForReplacement(tabID);
 			}
@@ -232,6 +236,7 @@ export function useSendMessage({
 				const intent = await buildWorkflowSessionSubmissionIntent(payload, options);
 				const sessionID = tab.sessionID ?? getUUIDv7();
 				preparedSessionID = sessionID;
+				createdSession = tab.sessionID === undefined;
 				// This attaches and buffers before Submit. Initial hydration follows
 				// Session creation; existing Sessions do not receive another read.
 				const store = prepareSessionRuntimeForTab(tabID, sessionID);
@@ -289,6 +294,8 @@ export function useSendMessage({
 						isPersisted: current.isPersisted,
 						sessionLifecycle:
 							current.sessionID === undefined ? UIWorkflowSessionViewLifecycle.Initializing : current.sessionLifecycle,
+						isLoaded: current.sessionID === undefined ? false : current.isLoaded,
+						isHydrating: current.sessionID === undefined ? true : current.isHydrating,
 						retainedSubmission: attempt,
 						submissionRecovery: {
 							sessionID,
@@ -302,7 +309,35 @@ export function useSendMessage({
 				return await executeRetainedSubmission(tabID, attempt, store, false);
 			} catch (error) {
 				chatReportError('send.runtime-command.failed', error, { tabID, sessionID: preparedSessionID });
-				if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
+				const definitive =
+					error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
+
+				if (definitive && createdSession && preparedSessionID) {
+					// Atomic admission failed before a new Session existed. Keep
+					// the Composer draft, but restore a genuine scratch tab.
+					updateTab(tabID, current =>
+						current.sessionID === preparedSessionID
+							? {
+									...current,
+									sessionID: undefined,
+									runtimeStore: undefined,
+									activeExecutionID: undefined,
+									pendingExecutionID: undefined,
+									pendingSubmission: undefined,
+									retainedSubmission: undefined,
+									submissionRecovery: undefined,
+									sessionLifecycle: UIWorkflowSessionViewLifecycle.Draft,
+									isPersisted: false,
+									isLoaded: true,
+									isHydrating: false,
+									composerConfigurationRestored: true,
+									composerConfigurationVersion: undefined,
+									isBusy: false,
+								}
+							: current
+					);
+				}
+				if (definitive) {
 					updateTab(tabID, current => ({
 						...current,
 						preparationFailure: error.receipt.preparationFailure,
@@ -487,12 +522,27 @@ export function useSendMessage({
 				return false;
 			}
 
+			const workflowAttachments = draft.workflowAttachments ?? [];
+			const attachmentHandles = [
+				...(draft.message.attachments ?? []),
+				...workflowAttachments.flatMap(attachment => attachment.attachments ?? []),
+			];
+			const workflowAttachmentRoutes = Object.fromEntries(
+				workflowAttachments.flatMap(attachment =>
+					(attachment.attachments ?? []).map(
+						handle => [workflowAttachmentHandleKey(handle), attachment.destination] as const
+					)
+				)
+			);
+
 			const loaded = await loadExternalMessageForTab(tabID, {
 				text: draft.message.text ?? message.uiContent,
 				isEditing: true,
 				sessionConfiguration: draft.configuration,
-				attachmentHandles: draft.message.attachments,
+				attachmentHandles: structuredClone(attachmentHandles),
 				appContext: draft.message.appContext,
+				workflowAttachmentRoutes,
+				workflowResultSource: draft.resultSource,
 				workflowDraft: {
 					selectionExplicit: true,
 					selection: draft.workflow,

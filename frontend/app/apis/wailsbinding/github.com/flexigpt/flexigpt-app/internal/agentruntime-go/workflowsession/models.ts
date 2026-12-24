@@ -2595,6 +2595,22 @@ export interface WorkflowResponseAppToolResult {
 }
 
 /**
+ * WorkflowResponseAutomationPresentation is the public, authoritative state
+ * for response automation controls. It deliberately exposes availability and
+ * hold scope, but not Base Turn identities or scheduler internals.
+ */
+export interface WorkflowResponseAutomationPresentation {
+    "automaticToolsHeld": boolean;
+    "automaticToolsScope"?: basesession$0.AutomationHoldScope;
+    "canHoldAutomaticTools": boolean;
+    "canResumeAutomaticTools": boolean;
+    "automaticFollowUpHeld": boolean;
+    "automaticFollowUpScope"?: basesession$0.AutomationHoldScope;
+    "canHoldAutomaticFollowUp": boolean;
+    "canResumeAutomaticFollowUp": boolean;
+}
+
+/**
  * WorkflowResponseCompletedEventData is the complete user-visible response.
  * Text and Thinking replace any locally accumulated delta buffers. Provider
  * protocol output and attachment representation content are intentionally not
@@ -2660,6 +2676,7 @@ export interface WorkflowResponsePresentation {
     "text"?: string;
     "thinking"?: string;
     "error"?: basesession$0.OperationError | null;
+    "automation"?: WorkflowResponseAutomationPresentation | null;
     "continuation": WorkflowResponseContinuationPresentation;
     "toolCalls"?: basesession$0.ToolCall[] | null;
     "waits"?: basesession$0.Wait[] | null;

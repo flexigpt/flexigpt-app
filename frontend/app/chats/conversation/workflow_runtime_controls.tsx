@@ -78,6 +78,7 @@ export function WorkflowRuntimeControls({
 	const stopping = executionActive
 		? execution?.state === WorkflowExecutionState.Cancelling
 		: response?.state === SessionTurnState.Cancelling;
+
 	const executionAction = (kind: WorkflowActionKind) =>
 		execution?.actions.find(action => action.kind === kind && !action.workItemID);
 	const responseAction = (kind: WorkflowActionKind) =>
@@ -87,6 +88,7 @@ export function WorkflowRuntimeControls({
 				(!action.executionID || action.executionID === response?.executionID) &&
 				(!action.workItemID || action.workItemID === response?.workItemID)
 		);
+
 	const pauseExecution = executionAction(
 		executionPaused ? WorkflowActionKind.ResumeExecution : WorkflowActionKind.PauseExecution
 	);
@@ -94,13 +96,23 @@ export function WorkflowRuntimeControls({
 	const stop = executionActive
 		? executionAction(WorkflowActionKind.CancelExecution)
 		: responseAction(WorkflowActionKind.CancelTurn);
+	const canToggleWorkflowPause = !disabled && executionActive && pauseExecution?.available === true;
+	const canStop = !disabled && !stopping && (executionActive || responseActive) && stop?.available === true;
+	const canToggleResponsePause = !disabled && responseActive && pauseResponse?.available === true;
+	const canHoldAutomaticFollowUp =
+		!disabled && !stopping && responseActive && response?.automation?.canHoldAutomaticFollowUp === true;
+	const canResumeAutomaticFollowUp =
+		!disabled && !stopping && responseActive && response?.automation?.canResumeAutomaticFollowUp === true;
 
 	if (group === 'workflow') {
+		if (!canToggleWorkflowPause) {
+			return null;
+		}
+
 		return (
 			<ConversationActionButton
 				label={executionPaused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'}
 				tooltip={pauseExecution?.disabledReason ?? 'Affects future workflow scheduling only.'}
-				disabled={disabled || !executionActive || !pauseExecution || !pauseExecution.available}
 				onClick={onToggleWorkflowPause}
 				aria-pressed={executionPaused}
 			>
@@ -109,43 +121,40 @@ export function WorkflowRuntimeControls({
 		);
 	}
 
+	if (!canStop && !canToggleResponsePause && !canHoldAutomaticFollowUp && !canResumeAutomaticFollowUp) {
+		return null;
+	}
+
 	return (
 		<div className="flex flex-col items-center gap-1">
-			<ConversationActionButton
-				label={stopping ? 'Stopping current work' : executionActive ? 'Stop workflow execution' : 'Stop response'}
-				tooltip={stop?.disabledReason}
-				disabled={disabled || (!executionActive && !responseActive) || stopping || !stop || !stop.available}
-				onClick={executionActive ? onCancelExecution : onStopResponse}
-				aria-busy={stopping}
-			>
-				<FiSquare size={20} />
-			</ConversationActionButton>
-			<ConversationActionButton
-				label={responsePaused ? 'Resume response' : 'Pause response'}
-				tooltip={pauseResponse?.disabledReason}
-				disabled={disabled || !responseActive || !pauseResponse || !pauseResponse.available}
-				onClick={onToggleResponsePause}
-				aria-pressed={responsePaused}
-			>
-				{responsePaused ? <FiPlay size={20} /> : <FiPause size={20} />}
-			</ConversationActionButton>
-			{responseActive ? (
-				<>
-					<ConversationActionButton
-						label="Hold automatic follow-up for one batch"
-						disabled={disabled || stopping}
-						onClick={onHoldAutomation}
-					>
-						<FiZapOff size={20} />
-					</ConversationActionButton>
-					<ConversationActionButton
-						label="Resume automatic follow-up"
-						disabled={disabled || stopping}
-						onClick={onResumeAutomation}
-					>
-						<FiZap size={20} />
-					</ConversationActionButton>
-				</>
+			{canStop ? (
+				<ConversationActionButton
+					label={executionActive ? 'Stop workflow execution' : 'Stop response'}
+					tooltip={stop?.disabledReason}
+					onClick={executionActive ? onCancelExecution : onStopResponse}
+				>
+					<FiSquare size={20} />
+				</ConversationActionButton>
+			) : null}
+			{canToggleResponsePause ? (
+				<ConversationActionButton
+					label={responsePaused ? 'Resume response' : 'Pause response'}
+					tooltip={pauseResponse?.disabledReason}
+					onClick={onToggleResponsePause}
+					aria-pressed={responsePaused}
+				>
+					{responsePaused ? <FiPlay size={20} /> : <FiPause size={20} />}
+				</ConversationActionButton>
+			) : null}
+			{canHoldAutomaticFollowUp ? (
+				<ConversationActionButton label="Hold automatic follow-up for one batch" onClick={onHoldAutomation}>
+					<FiZapOff size={20} />
+				</ConversationActionButton>
+			) : null}
+			{canResumeAutomaticFollowUp ? (
+				<ConversationActionButton label="Resume automatic follow-up" onClick={onResumeAutomation}>
+					<FiZap size={20} />
+				</ConversationActionButton>
 			) : null}
 		</div>
 	);

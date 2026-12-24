@@ -1709,6 +1709,22 @@ export interface ReadWorkflowResponseAppToolResultRequest {
 }
 
 /**
+ * WorkflowResponseAutomationPresentation is the public, authoritative state
+ * for response automation controls. It deliberately exposes availability and
+ * hold scope, but not Base Turn identities or scheduler internals.
+ */
+interface WorkflowResponseAutomationPresentation {
+	automaticToolsHeld: boolean;
+	automaticToolsScope?: SessionAutomationHoldScope;
+	canHoldAutomaticTools: boolean;
+	canResumeAutomaticTools: boolean;
+	automaticFollowUpHeld: boolean;
+	automaticFollowUpScope?: SessionAutomationHoldScope;
+	canHoldAutomaticFollowUp: boolean;
+	canResumeAutomaticFollowUp: boolean;
+}
+
+/**
  * WorkflowResponsePresentation is the public state of one response
  * WorkItem.
  *
@@ -1734,6 +1750,7 @@ export interface WorkflowResponsePresentation {
 	text?: string;
 	thinking?: string;
 	error?: OperationError;
+	automation?: WorkflowResponseAutomationPresentation;
 	continuation: WorkflowResponseContinuationPresentation;
 	toolCalls?: SessionToolCall[];
 	waits?: TurnWait[];
@@ -1812,10 +1829,24 @@ export interface WorkflowMessageEditDraft {
 	executionRevision: SessionRevision;
 	message: UserInput;
 	data: SessionOpaqueJSON;
+
+	/**
+	 * WorkflowAttachments contains immutable handles grouped by their
+	 * original Workflow attachment destination. Attachment content remains
+	 * immutable and is not editable through this draft.
+	 */
+	workflowAttachments?: WorkflowAttachmentInput[];
+
 	configuration: SessionConfiguration;
 	workflow: WorkflowSelectionRequest;
 	limits?: WorkflowSubmissionLimits;
 	destinationOverrides?: WorkflowDestinationOverride[];
+
+	/**
+	 * ResultSource preserves an execution-result provenance choice when the
+	 * edited message was originally created from a terminal Workflow result.
+	 */
+	resultSource?: WorkflowResultSourceReference;
 }
 
 /**

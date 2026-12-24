@@ -140,6 +140,10 @@ function CapturedAttachmentHandleChip({
 	const isLabelTruncated = displayLabel.length > 40;
 	const label = isLabelTruncated ? `${displayLabel.slice(0, 37)}...` : displayLabel;
 	const modeLabel = ATTACHMENT_MODE_LABELS[handle.mode] ?? handle.mode;
+	const source = handle.origPath?.trim() || handle.path?.trim() || handle.url?.trim();
+	const title = [displayLabel, source && source !== displayLabel ? source : undefined]
+		.filter((value): value is string => Boolean(value))
+		.join('\n');
 
 	const icon =
 		handle.kind === AttachmentKind.image ? (
@@ -155,7 +159,7 @@ function CapturedAttachmentHandleChip({
 			className={`bg-base-200 hover:bg-base-300/80 text-base-content flex items-center gap-2 rounded-2xl px-2 py-0 ${
 				fullWidth ? 'w-full' : 'shrink-0'
 			}`}
-			title={displayLabel}
+			title={title}
 			data-attachment-chip="captured-attachment"
 		>
 			<span className="shrink-0">{icon}</span>

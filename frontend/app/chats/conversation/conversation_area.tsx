@@ -123,8 +123,9 @@ function admissionClosed(tab: ChatTabState | undefined): boolean {
 	return Boolean(
 		tab &&
 		(tab.runtimeStore?.getSnapshot().closing ||
-			(tab.sessionLifecycle !== UIWorkflowSessionViewLifecycle.Draft &&
-				tab.sessionLifecycle !== UIWorkflowSessionViewLifecycle.Ready))
+			tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
+			tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
+			tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable)
 	);
 }
 
@@ -560,7 +561,15 @@ function ConversationAreaInner(
 			new Set([
 				...approvals.workflowByWorkItemKey.keys(),
 				...[...approvalPlans.values()].flatMap(plan =>
-					plan.workflowBatches.flatMap(batch => batch.workItemIDs.map(id => `${batch.executionID}:${id}`))
+					plan.workflowBatches.flatMap(batch =>
+						batch.workItemIDs.map(workItemID =>
+							workflowManualWorkItemKey({
+								sessionID: batch.sessionID,
+								executionID: batch.executionID,
+								workItemID,
+							})
+						)
+					)
 				),
 			]),
 		[approvalPlans, approvals.workflowByWorkItemKey]
@@ -911,12 +920,25 @@ function ConversationAreaInner(
 			if (!response) {
 				throw new Error('The response is unavailable.');
 			}
+
+			const automation = response.automation;
+			const available = enabled
+				? automation?.canHoldAutomaticFollowUp === true
+				: automation?.canResumeAutomaticFollowUp === true;
+
+			if (!available) {
+				throw new Error(
+					enabled
+						? 'Automatic follow-up cannot be held for this response.'
+						: 'Automatic follow-up cannot be resumed for this response.'
+				);
+			}
+
 			await controlRuntimeResponse(
 				owner.store,
 				runtimeResponseTarget(owner.sessionID, response),
 				WorkflowResponseControlKind.SetAutomationHold,
 				{
-					tools: true,
 					continuationHold: true,
 					enabled,
 					...(enabled ? { holdScope: SessionAutomationHoldScope.OneBatch } : {}),

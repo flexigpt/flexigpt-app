@@ -214,6 +214,28 @@ function activeSkillPolicyFromOverrides(
 	return removed.length === 0 ? undefined : { removed };
 }
 
+function mergeCollectionPolicy(
+	explicit: SessionCollectionPolicy | undefined,
+	derived: SessionCollectionPolicy | undefined
+): SessionCollectionPolicy | undefined {
+	if (!explicit) {
+		return derived;
+	}
+	if (!derived || explicit.mode === SessionCollectionOverrideMode.Replace) {
+		return structuredClone(explicit);
+	}
+
+	const removed = [...new Set([...(explicit.removed ?? []), ...(derived.removed ?? [])])];
+	return {
+		...(explicit.mode === undefined
+			? derived.mode === undefined
+				? {}
+				: { mode: derived.mode }
+			: { mode: explicit.mode }),
+		...(removed.length > 0 ? { removed } : {}),
+	};
+}
+
 function instructionInvocationDefaults(overrides: readonly InstructionOverride[] | undefined): {
 	systemInstructions: SessionInstruction[];
 	instructionArtifacts: SessionArtifactSelection[];
@@ -293,19 +315,35 @@ export function workflowDestinationConfigurationFromSessionConfiguration(
 	const skills = sessionArtifactSelectionsFromOverrides(configuration.skills);
 	const activeSkills = sessionActiveSkillSelectionsFromOverrides(configuration.activeSkills);
 	const mcp = sessionMCPSelectionsFromOverrides(configuration.mcp);
+	const explicitPolicies = configuration.collectionPolicies;
+	const systemInstructionsPolicy = mergeCollectionPolicy(
+		explicitPolicies?.systemInstructions,
+		collectionPolicyFromOverrides(configuration.instructions)
+	);
+	const instructionArtifactsPolicy = mergeCollectionPolicy(
+		explicitPolicies?.instructionArtifacts,
+		collectionPolicyFromOverrides(configuration.instructions)
+	);
+	const toolSelectionsPolicy = mergeCollectionPolicy(
+		explicitPolicies?.toolSelections,
+		collectionPolicyFromOverrides(configuration.tools)
+	);
+	const skillsPolicy = mergeCollectionPolicy(
+		explicitPolicies?.skills,
+		collectionPolicyFromOverrides(configuration.skills)
+	);
+	const activeSkillsPolicy = mergeCollectionPolicy(
+		explicitPolicies?.activeSkills,
+		activeSkillPolicyFromOverrides(configuration.activeSkills)
+	);
+	const mcpPolicy = mergeCollectionPolicy(explicitPolicies?.mcp, collectionPolicyFromOverrides(configuration.mcp));
 	const collectionPolicies: SessionCollectionPolicies = {
-		...(collectionPolicyFromOverrides(configuration.tools)
-			? { toolSelections: collectionPolicyFromOverrides(configuration.tools) }
-			: {}),
-		...(collectionPolicyFromOverrides(configuration.skills)
-			? { skills: collectionPolicyFromOverrides(configuration.skills) }
-			: {}),
-		...(activeSkillPolicyFromOverrides(configuration.activeSkills)
-			? { activeSkills: activeSkillPolicyFromOverrides(configuration.activeSkills) }
-			: {}),
-		...(collectionPolicyFromOverrides(configuration.mcp)
-			? { mcp: collectionPolicyFromOverrides(configuration.mcp) }
-			: {}),
+		...(systemInstructionsPolicy ? { systemInstructions: systemInstructionsPolicy } : {}),
+		...(instructionArtifactsPolicy ? { instructionArtifacts: instructionArtifactsPolicy } : {}),
+		...(toolSelectionsPolicy ? { toolSelections: toolSelectionsPolicy } : {}),
+		...(skillsPolicy ? { skills: skillsPolicy } : {}),
+		...(activeSkillsPolicy ? { activeSkills: activeSkillsPolicy } : {}),
+		...(mcpPolicy ? { mcp: mcpPolicy } : {}),
 	};
 	const workspaceOverrides = workspaceInvocationOverrides(configuration);
 
@@ -410,6 +448,7 @@ export function sessionConfigurationFromInvocationDefaults(
 		...(skills.length > 0 ? { skills } : {}),
 		...(activeSkills.length > 0 ? { activeSkills } : {}),
 		...(mcp.length > 0 ? { mcp } : {}),
+		...(defaults.collectionPolicies ? { collectionPolicies: structuredClone(defaults.collectionPolicies) } : {}),
 		...(defaults.history ? { history: structuredClone(defaults.history) } : {}),
 		...(defaults.metadata === undefined ? {} : { metadata: structuredClone(defaults.metadata) }),
 	};

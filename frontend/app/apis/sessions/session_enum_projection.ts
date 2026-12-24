@@ -11,6 +11,7 @@ import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } f
 import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
 import {
+	SessionAutomationHoldScope,
 	SessionConfigurationOwner,
 	SessionDiagnosticSeverity,
 	SessionInvocationDefaultField,
@@ -256,9 +257,15 @@ export function projectConversationMessageEnums(value: unknown, operation: strin
 	projectWailsEnumSchema(value, conversationMessageEnumSchema, operation);
 }
 
+const runtimeResponseAutomationEnumSchema = objectField({
+	automaticToolsScope: optionalEnumField(SessionAutomationHoldScope),
+	automaticFollowUpScope: optionalEnumField(SessionAutomationHoldScope),
+});
+
 const runtimeResponseEnumSchema = objectField({
 	state: enumField(SessionTurnState),
 	continuation: continuationEnumSchema,
+	automation: runtimeResponseAutomationEnumSchema,
 	toolCalls: arrayField(sessionToolCallEnumSchema),
 	waits: arrayField(turnWaitEnumSchema),
 	outcome: objectField({

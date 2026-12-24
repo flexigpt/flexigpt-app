@@ -158,6 +158,25 @@ function normalizeRuntimeRecords(parent: Record<string, unknown>, key: string, o
 	parent[key] = values;
 }
 
+function projectWorkflowAttachmentInputs(parent: Record<string, unknown>, key: string, operation: string): void {
+	const groups = compactNullableRecords(parent[key]);
+	if (groups === undefined) {
+		throw new Error(`${operation}.${key} is not a workflow attachment array.`);
+	}
+
+	parent[key] = groups;
+
+	for (const [index, group] of groups.entries()) {
+		const handles = compactNullableRecords(group.attachments);
+		if (handles === undefined) {
+			throw new Error(`${operation}.${key}[${index}].attachments is not an attachment-handle array.`);
+		}
+
+		group.attachments = handles;
+		projectSessionRuntimeUserInputEnums(group, `${operation}.${key}[${index}]`);
+	}
+}
+
 function record(value: unknown): Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
@@ -272,6 +291,26 @@ function normalizeRuntimeResponse(value: unknown): void {
 	for (const key of ['toolCalls', 'waits'] as const) {
 		normalizeRuntimeRecords(value, key, 'RuntimeResponse');
 	}
+
+	if (value.automation === null) {
+		delete value.automation;
+	} else if (value.automation !== undefined) {
+		const automation = requireRuntimeRecord(value.automation, 'RuntimeResponse.automation');
+
+		for (const key of [
+			'automaticToolsHeld',
+			'canHoldAutomaticTools',
+			'canResumeAutomaticTools',
+			'automaticFollowUpHeld',
+			'canHoldAutomaticFollowUp',
+			'canResumeAutomaticFollowUp',
+		] as const) {
+			if (typeof automation[key] !== 'boolean') {
+				throw new TypeError(`RuntimeResponse.automation.${key} is not boolean.`);
+			}
+		}
+	}
+
 	requireRuntimeRecord(value.continuation, 'RuntimeResponse.continuation');
 }
 
@@ -428,9 +467,12 @@ export function workflowWorkflowMessageEditDraftFromWails(value: unknown, operat
 	const draft = record(value);
 	projectRuntimeUserInput(draft.message, `${operation}.message`);
 	projectSessionConfigurationEnums(draft.configuration, `${operation}.configuration`);
+	projectWorkflowAttachmentInputs(draft, 'workflowAttachments', operation);
+
 	if (Array.isArray(draft.destinationOverrides)) {
 		projectWorkflowDestinationOverridesEnums(draft.destinationOverrides, `${operation}.destinationOverrides`);
 	}
+
 	return fromWails<WorkflowMessageEditDraft>(value);
 }
 
@@ -453,11 +495,9 @@ export function workflowSessionExecutionReuseDraftFromWails(
 	if (draft.sharedMessage !== null && draft.sharedMessage !== undefined) {
 		projectRuntimeUserInput(draft.sharedMessage, `${operation}.sharedMessage`);
 	}
-	normalizeRuntimeRecords(draft, 'workflowAttachments', operation);
-	each(draft.workflowAttachments, (attachment, index) => {
-		projectSessionRuntimeUserInputEnums(attachment, `${operation}.workflowAttachments[${index}]`);
-	});
+	projectWorkflowAttachmentInputs(draft, 'workflowAttachments', operation);
 	projectSessionConfigurationEnums(draft.configuration, `${operation}.configuration`);
+
 	if (Array.isArray(draft.destinationOverrides)) {
 		projectWorkflowDestinationOverridesEnums(draft.destinationOverrides, `${operation}.destinationOverrides`);
 	}
