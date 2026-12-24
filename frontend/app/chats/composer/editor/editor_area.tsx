@@ -1663,6 +1663,17 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 
 			isLoadingExternalMessageRef.current = true;
+			chatTrace('editor.external-message.restore.requested', {
+				editingMessage: incoming.isEditing === true,
+				textLength: incoming.text?.length ?? 0,
+				sourceAttachmentCount: incoming.attachments?.length ?? 0,
+				attachmentHandleCount: incoming.attachmentHandles?.length ?? 0,
+				removedAttachmentHandleCount: incoming.removedAttachmentHandles?.length ?? 0,
+				workflowAttachmentRouteCount: Object.keys(incoming.workflowAttachmentRoutes ?? {}).length,
+				hasWorkflowData: incoming.workflowData !== undefined,
+				hasResultSource: incoming.workflowResultSource !== undefined,
+				hasSessionConfiguration: incoming.sessionConfiguration !== undefined,
+			});
 
 			try {
 				// External MCP/App drafts are not message edits.
@@ -1717,6 +1728,12 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				}
 
 				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
+				chatTrace('editor.external-message.restore.document-applied', {
+					editingMessage: incoming.isEditing === true,
+					requestedTextLength: incoming.text?.length ?? 0,
+					documentTextLength: editor.api.string([]).length,
+				});
+
 				if (incoming.attachmentDraft) {
 					restoreAttachmentDraft(incoming.attachmentDraft);
 				} else {
@@ -1765,6 +1782,14 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				}
 				setToolOutputs(incoming.toolOutputs ?? []);
 				setAppContext(structuredClone(incoming.appContext ?? []));
+				chatTrace('editor.external-message.restore.applied', {
+					editingMessage: incoming.isEditing === true,
+					documentTextLength: editor.api.string([]).length,
+					attachmentHandleCount: nextAttachmentHandles.length,
+					removedAttachmentHandleCount: uniqueAttachmentHandles(incoming.removedAttachmentHandles ?? []).length,
+					workflowAttachmentRouteCount: Object.keys(incoming.workflowAttachmentRoutes ?? {}).length,
+					hasWorkflowResultSource: incoming.workflowResultSource !== undefined,
+				});
 			} finally {
 				if (isCurrent()) {
 					setExternalMessageRestorePending(false);
@@ -1795,6 +1820,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			toolSelectionIssues,
 			webSearchTemplates,
 			workspace,
+			editor.api,
 		]
 	);
 	useImperativeHandle(

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { FiArrowDown, FiArrowUp, FiChevronRight, FiCode, FiEdit2 } from 'react-icons/fi';
+import { FiArrowDown, FiArrowUp, FiChevronRight, FiCode, FiEdit2, FiInfo } from 'react-icons/fi';
 
 import { CopyButton } from '@/components/copy_button';
 import { HoverTip } from '@/components/hover_tip';
@@ -296,6 +296,18 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 								<span className="text-base-content text-xs text-nowrap">Disable Markdown</span>
 							</div>
 						)}
+						{workflowActivity && onInspectWorkflow && !isBusy ? (
+							<HoverTip content="Open workflow run details" placement="top">
+								<button
+									type="button"
+									className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
+									onClick={onInspectWorkflow}
+									aria-label="Open workflow run details"
+								>
+									<FiInfo size={16} />
+								</button>
+							</HoverTip>
+						) : null}
 						{hasDetails && !isBusy && (
 							<HoverTip content="Show message details" placement="top">
 								<button
@@ -348,7 +360,6 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					reasoningContents={reasoningContents}
 					showReasoningAtTop
 					detailsContent={detailsContent}
-					onInspectWorkflow={onInspectWorkflow}
 					workflowActivity={workflowActivity}
 				/>
 			) : null}

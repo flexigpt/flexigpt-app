@@ -25,7 +25,7 @@ import {
 import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow';
 import { continuationInputForTurn } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
-import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
+import { workflowInputJSON, workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
@@ -514,12 +514,53 @@ export function useSendMessage({
 				return false;
 			}
 
+			chatTrace('edit.draft.requested', {
+				tabID,
+				sessionID: tab.sessionID,
+				messageID,
+			});
+
 			const draft = await workflowSessionAppAPI.prepareMessageEditDraft(tab.sessionID, messageID);
 			if (draft.sessionID !== tab.sessionID || draft.messageID !== messageID) {
 				throw new Error('The edit draft belongs to another message.');
 			}
 			if (!tabsRef.current.some(candidate => candidate.tabId === tabID && candidate.sessionID === draft.sessionID)) {
 				return false;
+			}
+
+			let text = draft.message.text ?? '';
+			let textSource: 'message' | 'workflow-data' | 'conversation-projection' | 'empty' = text.trim()
+				? 'message'
+				: 'empty';
+
+			// A Workflow can declare that the main Composer text belongs in
+			// business input. In that case the durable shared message text can
+			// correctly be empty. Read the selected entry and restore the text
+			// from its declared primary-text destination.
+			if (!text.trim() && draft.data !== undefined) {
+				try {
+					const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
+						sessionID: tab.sessionID,
+						selection: draft.workflow,
+					});
+					const workflowText = workflowPrimaryTextFromData(entry.input, draft.data);
+
+					if (workflowText !== undefined) {
+						text = workflowText;
+						textSource = 'workflow-data';
+					}
+				} catch (error) {
+					chatReportError('edit.draft.primary-text.read-failed', error, {
+						tabID,
+						sessionID: tab.sessionID,
+						messageID,
+					});
+				}
+			}
+
+			if (textSource !== 'workflow-data' && !text.trim() && message.uiContent.trim()) {
+				text = message.uiContent;
+				textSource = 'conversation-projection';
 			}
 
 			const workflowAttachments = draft.workflowAttachments ?? [];
@@ -535,8 +576,24 @@ export function useSendMessage({
 				)
 			);
 
+			chatTrace('edit.draft.prepared', {
+				tabID,
+				sessionID: tab.sessionID,
+				messageID,
+				textSource,
+				textLength: text.length,
+				sharedAttachmentCount: draft.message.attachments?.length ?? 0,
+				workflowAttachmentCount: workflowAttachments.reduce(
+					(count, attachment) => count + (attachment.attachments?.length ?? 0),
+					0
+				),
+				workflowAttachmentDestinationCount: workflowAttachments.length,
+				hasWorkflowData: draft.data !== undefined,
+				hasResultSource: draft.resultSource !== undefined,
+			});
+
 			const loaded = await loadExternalMessageForTab(tabID, {
-				text: draft.message.text ?? message.uiContent,
+				text,
 				isEditing: true,
 				sessionConfiguration: draft.configuration,
 				attachmentHandles: structuredClone(attachmentHandles),
@@ -554,9 +611,22 @@ export function useSendMessage({
 					limits: draft.limits,
 				},
 			});
+
+			chatTrace('edit.draft.composer-load.completed', {
+				tabID,
+				sessionID: tab.sessionID,
+				messageID,
+				loaded,
+				textSource,
+				textLength: text.length,
+				attachmentHandleCount: attachmentHandles.length,
+				workflowAttachmentRouteCount: Object.keys(workflowAttachmentRoutes).length,
+			});
+
 			if (loaded) {
 				updateTab(tabID, current => ({ ...current, editingMessageId: messageID }));
 			}
+
 			return loaded;
 		},
 		[loadExternalMessageForTab, tabsRef, updateTab]

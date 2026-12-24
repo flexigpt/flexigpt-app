@@ -1,4 +1,4 @@
-import { getPropertiesFromJSONSchema, withJSONPointerValue } from '@/lib/jsonschema_utils';
+import { getPropertiesFromJSONSchema, jsonPointerValue, withJSONPointerValue } from '@/lib/jsonschema_utils';
 
 import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/sessions/ui_workflow';
 import type { WorkflowEntryInput } from '@/appsdk/sessions/workflow_base';
@@ -14,6 +14,29 @@ function declaredPrimaryTextDestination(description: WorkflowEntryInput | undefi
 
 export function workflowHasPrimaryTextDestination(description: WorkflowEntryInput | undefined): boolean {
 	return declaredPrimaryTextDestination(description) !== undefined;
+}
+
+/**
+ * Reads composer text from the declared Workflow business-input destination.
+ *
+ * This is used only for restoring an accepted edit draft. Submission still
+ * uses `workflowDataForSubmission`, which remains the single write path.
+ */
+export function workflowPrimaryTextFromData(
+	description: WorkflowEntryInput | undefined,
+	value: unknown
+): string | undefined {
+	const destination = declaredPrimaryTextDestination(description);
+	if (destination === undefined) {
+		return undefined;
+	}
+
+	if (destination === '') {
+		return typeof value === 'string' ? value : undefined;
+	}
+
+	const candidate = jsonPointerValue(value, destination);
+	return typeof candidate === 'string' ? candidate : undefined;
 }
 
 /**
