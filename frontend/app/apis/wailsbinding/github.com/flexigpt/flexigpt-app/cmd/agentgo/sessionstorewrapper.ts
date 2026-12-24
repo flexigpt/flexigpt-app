@@ -15,7 +15,7 @@ import * as workflowsession$0 from "../../internal/agentruntime-go/workflowsessi
 // @ts-ignore: Unused imports
 import * as sessionstore$0 from "../../internal/sessionstore/models.js";
 
-export function ExportSemanticSession(sessionID: basesession$0.SessionID): $CancellablePromise<sessionstore$0.SemanticSessionExport> {
+export function ExportSemanticSession(sessionID: basesession$0.SessionID): $CancellablePromise<string> {
     return $Call.ByName("main.SessionStoreWrapper.ExportSemanticSession", sessionID);
 }
 

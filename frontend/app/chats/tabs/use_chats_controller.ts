@@ -693,14 +693,16 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		},
 	});
 
-	const getConversationForExport = useCallback(async () => {
+	const getConversationForExport = useCallback(async (): Promise<string> => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === selectedTabIdRef.current);
-		return JSON.stringify(
-			tab?.sessionID ? await workflowSessionAppAPI.exportSemanticSession(tab.sessionID) : null,
-			null,
-			2
-		);
+
+		if (!tab?.sessionID) {
+			return 'null';
+		}
+
+		return workflowSessionAppAPI.exportSemanticSession(tab.sessionID);
 	}, []);
+
 	const sessionIDsJSON = JSON.stringify(tabs.flatMap(tab => (tab.sessionID ? [tab.sessionID] : [])));
 	const openConversationIds = useMemo(() => JSON.parse(sessionIDsJSON) as string[], [sessionIDsJSON]);
 	const tabBarItems = useMemo(

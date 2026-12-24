@@ -158,14 +158,15 @@ func (w *SessionStoreWrapper) SearchWorkflowSessions(
 
 func (w *SessionStoreWrapper) ExportSemanticSession(
 	sessionID basesession.SessionID,
-) (sessionstore.SemanticSessionExport, error) {
+) (string, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) (
-			sessionstore.SemanticSessionExport,
-			error,
-		) {
-			return store.ExportSemanticSession(sessionID)
+		func(store *sessionstore.Store) (string, error) {
+			raw, err := store.ExportSemanticSession(sessionID)
+			if err != nil {
+				return "", err
+			}
+			return string(raw), nil
 		},
 	)
 }

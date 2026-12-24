@@ -16,7 +16,6 @@ import type { IMCPAppSessionAPI } from '@/appsdk/sessions/session_mcp_app_interf
 import type {
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
-	SemanticSessionExport,
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
@@ -80,7 +79,7 @@ interface IBaseSessionAppAPI {
 
 	searchSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage>;
 
-	exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport>;
+	exportSemanticSession(sessionID: SessionID): Promise<string>;
 
 	updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt>;
 

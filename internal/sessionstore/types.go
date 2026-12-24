@@ -76,9 +76,10 @@ type SessionPage struct {
 	NextPageToken string            `json:"nextPageToken,omitempty"`
 }
 
-// SemanticSessionExport is a Store-owned export of durable Session facts.
-// It contains no live Runtime maps, private bindings, clients, callbacks,
-// Artifact Store handles, or state.
+// SemanticSessionExport is the in-memory document shape serialized by
+// Store.ExportSemanticSession to jsonutil.JSONRawString. It contains no live
+// Runtime maps, private bindings, clients, callbacks, Artifact Store handles,
+// or state.
 type SemanticSessionExport struct {
 	Base     basesession.Session           `json:"base"`
 	Workflow *workflowsessionRuntime.State `json:"workflow,omitempty"`

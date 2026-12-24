@@ -61,16 +61,6 @@ export interface SearchSessionsRequest {
     "pageToken"?: string;
 }
 
-/**
- * SemanticSessionExport is a Store-owned export of durable Session facts.
- * It contains no live Runtime maps, private bindings, clients, callbacks,
- * Artifact Store handles, or frontend state.
- */
-export interface SemanticSessionExport {
-    "base": basesession$0.Session;
-    "workflow"?: workflowsession$0.State | null;
-}
-
 export interface SessionListItem {
     "id": basesession$0.SessionID;
     "revision": basesession$0.Revision;

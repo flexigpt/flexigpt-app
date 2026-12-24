@@ -1,15 +1,10 @@
-import { enumFromWails, fromWails, jsonSchemaFromWails } from '@/apis/apiutils/transport';
+import { enumFromWails, fromWails, goBytesFromWails, jsonSchemaFromWails } from '@/apis/apiutils/transport';
 import {
+	projectConversationMessageEnums,
 	projectSessionConfigurationEnums,
 	projectSessionRuntimeResponseEnums,
 	projectSessionRuntimeUserInputEnums,
 } from '@/apis/sessions/session_enum_projection';
-import {
-	appContextUpdateFromWails,
-	sessionConversationMessageFromWails,
-	sessionConversationProjectionFromWails,
-	sessionFromWails,
-} from '@/apis/sessions/session_projection';
 import {
 	projectSessionCommandOutcomeReadResultEnums,
 	projectSessionLifecycleReadResultEnums,
@@ -28,13 +23,14 @@ import {
 	projectWorkflowExecutionReuseDraftEnums,
 	projectWorkflowPreparationSummaryEnvelopeEnums,
 	projectWorkflowSessionReceiptEnums,
-	projectWorkflowStateEnums,
 	projectWorkflowTriggerRegistrationPresentationEnums,
 } from '@/apis/sessions/workflow_enum_projection';
 import { workflowResponseAppToolResultFromWails } from '@/apis/sessions/workflow_response_projection';
 
+import type { ConversationMessage, ConversationProjection } from '@/appsdk/sessions/base';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
-import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
+import type { WorkflowExecutionListItem } from '@/appsdk/sessions/store';
 import type {
 	SessionCommandOutcomeReadResult,
 	SessionLifecycleReadResult,
@@ -46,7 +42,6 @@ import type {
 	WorkflowMessageEditDraft,
 	WorkflowPreparationSummary,
 	WorkflowSessionCommandReceipt,
-	WorkflowState,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/workflow';
 import type {
@@ -56,6 +51,44 @@ import type {
 	WorkflowDestinationTargetChoice,
 } from '@/appsdk/sessions/workflow_base';
 import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
+
+function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
+	const update = value as Record<string, unknown>;
+
+	if (Array.isArray(update.content)) {
+		update.content.forEach((contentValue, index) => {
+			const content = contentValue as MCPAppContextContent & Record<string, unknown>;
+			content.data = goBytesFromWails(content.data, `${operation}.content[${index}].data`);
+		});
+	}
+
+	return fromWails<MCPAppContextUpdate>(value);
+}
+
+function sessionConversationMessageFromWails(value: unknown, operation: string): ConversationMessage {
+	const message = value as Record<string, unknown>;
+
+	if (Array.isArray(message.appContext)) {
+		message.appContext.forEach((context, index) => {
+			appContextUpdateFromWails(context, `${operation}.appContext[${index}]`);
+		});
+	}
+
+	projectConversationMessageEnums(value, operation);
+	return fromWails<ConversationMessage>(value);
+}
+
+function sessionConversationProjectionFromWails(value: unknown, operation: string): ConversationProjection {
+	const projection = value as Record<string, unknown>;
+
+	if (Array.isArray(projection.messages)) {
+		projection.messages.forEach((message, index) => {
+			sessionConversationMessageFromWails(message, `${operation}.messages[${index}]`);
+		});
+	}
+
+	return fromWails<ConversationProjection>(value);
+}
 
 function requireRuntimeRecord(value: unknown, operation: string): Record<string, unknown> {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -173,69 +206,6 @@ function projectWorkflowEntryInputSchema(value: unknown, operation: string): voi
 	}
 }
 
-function projectAdmissionBytes(value: unknown, operation: string): void {
-	const admission = record(value);
-
-	each(admission.history, (message, index) => {
-		sessionConversationMessageFromWails(message, `${operation}.history[${index}]`);
-	});
-
-	if (admission.current !== null && admission.current !== undefined) {
-		sessionConversationMessageFromWails(admission.current, `${operation}.current`);
-	}
-}
-
-function projectExecutionBytes(value: unknown, operation: string): void {
-	const execution = record(value);
-
-	each(execution.workItems, (item, index) => {
-		const input = record(record(item).input);
-		const baseTurn = input.baseTurn;
-
-		if (baseTurn === null || baseTurn === undefined) {
-			return;
-		}
-
-		const admission = record(baseTurn).admission;
-		if (admission !== null && admission !== undefined) {
-			projectAdmissionBytes(admission, `${operation}.workItems[${index}].input.baseTurn.admission`);
-		}
-	});
-}
-
-function projectWorkflowStateBytes(value: unknown, operation: string): void {
-	const state = record(value);
-
-	each(state.submissions, (submission, index) => {
-		const preparedInput = record(submission).preparedInput;
-		if (preparedInput !== null && preparedInput !== undefined) {
-			const current = record(preparedInput).current;
-			if (current !== null && current !== undefined) {
-				sessionConversationMessageFromWails(current, `${operation}.submissions[${index}].preparedInput.current`);
-			}
-		}
-	});
-
-	each(state.publications, (publication, publicationIndex) => {
-		each(record(publication).messages, (message, messageIndex) => {
-			sessionConversationMessageFromWails(
-				message,
-				`${operation}.publications[${publicationIndex}].messages[${messageIndex}]`
-			);
-		});
-	});
-
-	each(state.executions, (execution, index) => {
-		projectExecutionBytes(execution, `${operation}.executions[${index}]`);
-	});
-}
-
-function workflowSessionWorkflowStateFromWails(value: unknown, operation: string): WorkflowState {
-	projectWorkflowStateBytes(value, operation);
-	projectWorkflowStateEnums(value, operation);
-	return fromWails<WorkflowState>(value);
-}
-
 export function workflowSessionTriggerRegistrationPresentationFromWails(
 	value: unknown,
 	operation: string
@@ -281,20 +251,6 @@ export function workflowSessionRuntimeCommandReceiptFromWails(
 export function workflowSessionExecutionListFromWails(value: unknown, operation: string): WorkflowExecutionListItem[] {
 	projectWorkflowExecutionListEnums(value, operation);
 	return fromWails<WorkflowExecutionListItem[]>(value);
-}
-
-export function workflowSessionSemanticSessionExportFromWails(
-	value: unknown,
-	operation: string
-): SemanticSessionExport {
-	const exported = record(value);
-	sessionFromWails(exported.base, `${operation}.base`);
-
-	if (exported.workflow !== null && exported.workflow !== undefined) {
-		workflowSessionWorkflowStateFromWails(exported.workflow, `${operation}.workflow`);
-	}
-
-	return fromWails<SemanticSessionExport>(value);
 }
 
 export function workflowSessionCatalogOptionsFromWails(value: unknown, operation: string): WorkflowCatalogOption[] {

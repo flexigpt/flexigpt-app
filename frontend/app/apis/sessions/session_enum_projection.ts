@@ -11,17 +11,13 @@ import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } f
 import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
 import {
-	SessionAutomationHoldScope,
 	SessionConfigurationOwner,
 	SessionDiagnosticSeverity,
 	SessionInvocationDefaultField,
 	SessionMCPSelectionAvailability,
 	SessionMessageRole,
-	SessionOperationState,
-	SessionPreparationState,
 	SessionPreparedContributionKind,
 	SessionResolutionState,
-	SessionTurnExecutionMode,
 	SessionTurnOutcomeKind,
 	SessionTurnOwnerCategory,
 	SessionTurnState,
@@ -30,9 +26,7 @@ import {
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
-	DirectToolOrigin,
 	DirectToolState,
-	DirectToolTargetKind,
 	SessionToolAttemptState,
 	SessionToolBindingKind,
 	SessionToolCallSource,
@@ -95,16 +89,6 @@ const sessionToolCallEnumSchema = objectField({
 	results: arrayField(sessionToolResultEnumSchema),
 });
 
-const toolCallProposalEnumSchema = objectField({
-	type: optionalEnumField(ToolType),
-	binding: toolBindingEnumSchema,
-	source: optionalEnumField(SessionToolCallSource),
-});
-
-const preparedToolChoiceEnumSchema = objectField({
-	proposal: toolCallProposalEnumSchema,
-});
-
 const turnWaitEnumSchema = objectField({
 	kind: enumField(SessionWaitKind),
 	status: enumField(SessionWaitStatus),
@@ -114,22 +98,6 @@ const turnWaitEnumSchema = objectField({
 const directToolWaitEnumSchema = objectField({
 	kind: enumField(SessionWaitKind),
 	allowedResolutions: arrayField(enumField(SessionWaitResolution)),
-});
-
-export const toolExecutionResultEnumSchema: WailsEnumSchema = objectField({
-	kind: enumField(SessionToolResultKind),
-	contents: arrayField(toolOutputItemEnumSchema),
-});
-
-export const directToolInvocationEnumSchema: WailsEnumSchema = objectField({
-	origin: enumField(DirectToolOrigin),
-	tool: objectField({
-		type: optionalEnumField(ToolType),
-		binding: toolBindingEnumSchema,
-	}),
-	target: objectField({
-		kind: enumField(DirectToolTargetKind),
-	}),
 });
 
 const mcpServerSelectionEnumSchema = objectField({
@@ -203,10 +171,6 @@ const turnOwnerEnumSchema = objectField({
 	category: optionalEnumField(SessionTurnOwnerCategory),
 });
 
-const turnPolicyEnumSchema = objectField({
-	mode: optionalEnumField(SessionTurnExecutionMode),
-});
-
 const mcpResolutionDetailsEnumSchema = objectField({
 	tools: arrayField(
 		objectField({
@@ -261,13 +225,7 @@ export const operationResolutionEnumSchema: WailsEnumSchema = objectField({
 	contributionOrder: arrayField(preparedContributionOrderEnumSchema),
 });
 
-const operationPreparationEnumSchema = objectField({
-	state: enumField(SessionPreparationState),
-	resolution: operationResolutionEnumSchema,
-	providerToolProposals: arrayField(toolCallProposalEnumSchema),
-});
-
-export const conversationMessageEnumSchema: WailsEnumSchema = objectField({
+const conversationMessageEnumSchema: WailsEnumSchema = objectField({
 	role: enumField(SessionMessageRole),
 	inputOwner: turnOwnerEnumSchema,
 	provenance: objectField({
@@ -283,49 +241,9 @@ const continuationEnumSchema = objectField({
 	defaults: sessionConfigurationEnumSchema,
 });
 
-const modelOperationEnvelopeEnumSchema = objectField({
-	state: enumField(SessionOperationState),
-	defaults: sessionConfigurationEnumSchema,
-	capturedInvocation: objectField({
-		toolChoices: arrayField(preparedToolChoiceEnumSchema),
-		contributionOrder: arrayField(preparedContributionOrderEnumSchema),
-		sourceDiagnostics: arrayField(
-			objectField({
-				severity: enumField(SessionDiagnosticSeverity),
-			})
-		),
-	}),
-	preparation: operationPreparationEnumSchema,
-});
-
-const automationHoldEnumSchema = objectField({
-	scope: optionalEnumField(SessionAutomationHoldScope),
-});
-
-const turnEnvelopeEnumSchema = objectField({
-	owner: turnOwnerEnumSchema,
-	policy: turnPolicyEnumSchema,
-	state: enumField(SessionTurnState),
-	defaults: sessionConfigurationEnumSchema,
-	controls: objectField({
-		automaticTools: automationHoldEnumSchema,
-		automaticContinuation: automationHoldEnumSchema,
-	}),
-	toolCalls: arrayField(sessionToolCallEnumSchema),
-	waits: arrayField(turnWaitEnumSchema),
-	outcome: objectField({
-		kind: enumField(SessionTurnOutcomeKind),
-	}),
-});
-
-const sessionEnvelopeEnumSchema = objectField({
-	defaults: sessionConfigurationEnumSchema,
-});
-
-export const preparedConversationInputEnumSchema: WailsEnumSchema = objectField({
-	owner: turnOwnerEnumSchema,
-	current: conversationMessageEnumSchema,
-	defaults: sessionConfigurationEnumSchema,
+const toolExecutionResultEnumSchema: WailsEnumSchema = objectField({
+	kind: enumField(SessionToolResultKind),
+	contents: arrayField(toolOutputItemEnumSchema),
 });
 
 export const directToolResponseEnumSchema = objectField({
@@ -336,22 +254,6 @@ export const directToolResponseEnumSchema = objectField({
 
 export function projectConversationMessageEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, conversationMessageEnumSchema, operation);
-}
-
-export function projectContinuationEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, continuationEnumSchema, operation);
-}
-
-export function projectModelOperationEnvelopeEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, modelOperationEnvelopeEnumSchema, operation);
-}
-
-export function projectSessionEnvelopeEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, sessionEnvelopeEnumSchema, operation);
-}
-
-export function projectTurnEnvelopeEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, turnEnvelopeEnumSchema, operation);
 }
 
 const runtimeResponseEnumSchema = objectField({

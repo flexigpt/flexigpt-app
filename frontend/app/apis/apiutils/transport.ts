@@ -93,6 +93,16 @@ export function enumToWails<TFrontend extends string, TWails extends string = TF
 	return toWails<TWails>(enumFromWails(value, enumValues, field));
 }
 
+// jsonTextFromWails accepts backend JSON text without parsing it.
+// It is for a document that must pass through unchanged for download.
+export function jsonTextFromWails(value: unknown, field: string): string {
+	if (typeof value !== 'string') {
+		throw new TypeError(`${field} returned a non-string JSON document.`);
+	}
+
+	return value;
+}
+
 export function jsonFromWails(value: unknown, field: string): unknown {
 	if (typeof value === 'string') {
 		try {

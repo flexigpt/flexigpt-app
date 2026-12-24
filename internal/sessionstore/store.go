@@ -16,6 +16,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/mapstore-go"
 	"github.com/flexigpt/mapstore-go/dirpartition"
 	"github.com/flexigpt/mapstore-go/ftsengine"
@@ -498,36 +499,26 @@ func (s *Store) SearchSessions(ctx context.Context, request SearchSessionsReques
 	return SessionPage{Items: items, NextPageToken: next}, nil
 }
 
-// ExportSemanticSession returns only durable Session facts from the
-// authoritative Store document. It deliberately does not consult the live
-// Runtime, setup bindings, Artifact Store, provider clients, callbacks, or
-// frontend state.
+// ExportSemanticSession returns a canonical JSON export document containing
+// only durable Session facts from the authoritative Store document. It does
+// not consult the live Runtime, setup bindings, Artifact Store, provider
+// clients, callbacks, or frontend state.
+//
+// The returned jsonutil.JSONRawString is ready for transport and download.
+// Consumers must not decode and encode it again only to download it.
 func (s *Store) ExportSemanticSession(
 	id basesession.SessionID,
-) (SemanticSessionExport, error) {
-	if err := s.lock(); err != nil {
-		return SemanticSessionExport{}, err
-	}
-	defer s.mu.Unlock()
-
-	document, found, err := s.readDocument(id, false)
+) (jsonutil.JSONRawString, error) {
+	exportDocument, err := s.readSemanticSessionExportDocument(id)
 	if err != nil {
-		return SemanticSessionExport{}, err
-	}
-	if !found ||
-		document.Kind != sessionDocumentKindSession ||
-		document.Base == nil {
-		return SemanticSessionExport{}, ErrSessionNotFound
+		return "", err
 	}
 
-	exported := SemanticSessionExport{
-		Base: cloneBaseSession(*document.Base),
+	raw, err := jsonutil.EncodeCanonical(exportDocument)
+	if err != nil {
+		return "", fmt.Errorf("encode semantic session export: %w", err)
 	}
-	if document.Workflow != nil {
-		state := cloneWorkflowState(*document.Workflow)
-		exported.Workflow = &state
-	}
-	return exported, nil
+	return jsonutil.JSONRawString(string(raw)), nil
 }
 
 func (s *Store) RebuildDerived(ctx context.Context) error {
@@ -630,4 +621,34 @@ func (s *Store) requestDerivedRepair() {
 		}
 		s.scheduleDerivedRepairLocked()
 	}, nil)
+}
+
+// readSemanticSessionExportDocument returns detached values while Store.mu is
+// held. JSON encoding can then run without blocking other Store operations.
+func (s *Store) readSemanticSessionExportDocument(
+	id basesession.SessionID,
+) (SemanticSessionExport, error) {
+	if err := s.lock(); err != nil {
+		return SemanticSessionExport{}, err
+	}
+	defer s.mu.Unlock()
+
+	document, found, err := s.readDocument(id, false)
+	if err != nil {
+		return SemanticSessionExport{}, err
+	}
+	if !found ||
+		document.Kind != sessionDocumentKindSession ||
+		document.Base == nil {
+		return SemanticSessionExport{}, ErrSessionNotFound
+	}
+
+	exported := SemanticSessionExport{
+		Base: cloneBaseSession(*document.Base),
+	}
+	if document.Workflow != nil {
+		state := cloneWorkflowState(*document.Workflow)
+		exported.Workflow = &state
+	}
+	return exported, nil
 }

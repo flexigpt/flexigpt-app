@@ -1,6 +1,6 @@
 import { chatReportError } from '@/lib/chat_trace';
 
-import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/apiutils/transport';
+import { enumToWails, fromWails, goBytesToWails, jsonTextFromWails, toWails } from '@/apis/apiutils/transport';
 import {
 	workflowSessionBindingOptionsFromWails,
 	workflowSessionCatalogOptionsFromWails,
@@ -14,7 +14,6 @@ import {
 	workflowSessionLifecycleReadResultFromWails,
 	workflowSessionPreparationSummaryFromWails,
 	workflowSessionRuntimeCommandReceiptFromWails,
-	workflowSessionSemanticSessionExportFromWails,
 	workflowSessionTriggerRegistrationPresentationFromWails,
 	workflowUnifiedSessionReadResultFromWails,
 	workflowWorkflowMessageEditDraftFromWails,
@@ -86,7 +85,6 @@ import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
-	SemanticSessionExport,
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
@@ -896,8 +894,8 @@ export async function listWorkflowExecutions(
 	);
 }
 
-export async function exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport> {
-	return workflowSessionSemanticSessionExportFromWails(
+export async function exportSemanticSession(sessionID: SessionID): Promise<string> {
+	return jsonTextFromWails(
 		await ExportSemanticSession(sessionID as Parameters<typeof ExportSemanticSession>[0]),
 		'ExportSemanticSession'
 	);

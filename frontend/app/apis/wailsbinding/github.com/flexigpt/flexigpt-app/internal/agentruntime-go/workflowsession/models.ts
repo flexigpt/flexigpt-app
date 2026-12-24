@@ -1382,32 +1382,6 @@ export interface SignalExecutionCommand {
     "data": jsonutil$0.CanonicalValue;
 }
 
-/**
- * State is the durable Workflow extension for one canonical BaseSession.
- * It intentionally contains no Session title, normal-session defaults,
- * normal conversation, attachment source references, or normal turn state.
- * Its revision, event sequence, and command ledger are Workflow-scoped.
- */
-export interface State {
-    "workflowInitialized": boolean;
-    "revision": basesession$0.Revision;
-    "workflowSelection"?: WorkflowSelection | null;
-    "workflowInitialization"?: SessionInitialization | null;
-    "closing"?: SessionClosing | null;
-    "foregroundExecutionID"?: ExecutionID;
-    "foregroundSubmissionID"?: basesession$0.CommandID;
-    "destinationPreferences"?: WorkflowDestinationPreferenceSet[] | null;
-    "submissions"?: SessionSubmission[] | null;
-    "publications"?: ConversationPublication[] | null;
-    "updatedAt"?: string;
-    "activities"?: Activity[] | null;
-    "executions"?: Execution[] | null;
-    "conversationOwnership"?: ConversationOwnershipState[] | null;
-    "triggers"?: TriggerRegistration[] | null;
-    "eventSequence": number;
-    "commands"?: CommandRecord[] | null;
-}
-
 export interface StateAssignment {
     "path": string;
     "value": jsonutil$0.CanonicalValue;
