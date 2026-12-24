@@ -5,7 +5,6 @@ import { reactRouter } from '@react-router/dev/vite';
 import tailwindcss from '@tailwindcss/vite';
 import wails from '@wailsio/runtime/plugins/vite';
 import license from 'rollup-plugin-license';
-import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig } from 'vite';
 
 // oxlint-disable-next-line no-restricted-imports
@@ -39,18 +38,7 @@ export default defineConfig(({ mode }) => {
 		? path.resolve(process.env.LICENSE_JS_OUT)
 		: path.resolve(process.cwd(), '../build/licenses/js-dependency-licenses.txt');
 
-	const analyze = false;
-	const analyzerPlugin = visualizer({
-		open: true,
-		gzipSize: true,
-		brotliSize: true,
-		filename: 'dist/stats.html',
-	});
-
 	const rollupPlugins = [];
-	if (analyze) {
-		rollupPlugins.push(analyzerPlugin);
-	}
 	if (genLicenses) {
 		rollupPlugins.push(
 			license({
