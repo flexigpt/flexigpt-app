@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
@@ -214,6 +215,11 @@ type PreparationRequest struct {
 	AttachmentInputs     []workflowsessionRuntime.WorkflowAttachmentInput
 }
 
+type PreparedWorkflow struct {
+	Program     workflowsessionRuntime.ProgramSnapshot
+	BindingPins map[string]basesession.ArtifactPin
+}
+
 // TriggerPreparationRequest is the setup-owned request for one input-unbound
 // trigger ProgramSnapshot.
 type TriggerPreparationRequest struct {
@@ -230,21 +236,32 @@ func (a *Admission) PrepareWorkflow(
 	ctx context.Context,
 	request PreparationRequest,
 ) (workflowsessionRuntime.ProgramSnapshot, error) {
+	prepared, err := a.PrepareWorkflowWithCapture(ctx, request)
+	if err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
+	return prepared.Program, nil
+}
+
+func (a *Admission) PrepareWorkflowWithCapture(
+	ctx context.Context,
+	request PreparationRequest,
+) (PreparedWorkflow, error) {
 	if request.Workflow.RootID == "" ||
 		request.Workflow.ArtifactID == "" ||
 		!request.Input.Valid() {
-		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
+		return PreparedWorkflow{}, errors.New(
 			"invalid workflow preparation request",
 		)
 	}
 	if err := basesession.ValidateTurnLimits(request.TurnLimits); err != nil {
-		return workflowsessionRuntime.ProgramSnapshot{}, err
+		return PreparedWorkflow{}, err
 	}
 	callOverrides, err := workflowCallDestinationOverrides(
 		request.DestinationOverrides,
 	)
 	if err != nil {
-		return workflowsessionRuntime.ProgramSnapshot{}, err
+		return PreparedWorkflow{}, err
 	}
 
 	ref := artifactModel.ArtifactRef{
@@ -266,12 +283,26 @@ func (a *Admission) PrepareWorkflow(
 		true,
 	)
 	if err != nil {
-		return workflowsessionRuntime.ProgramSnapshot{}, err
+		return PreparedWorkflow{}, err
 	}
 	if err := workflowsessionRuntime.ApplyProgramTurnLimits(&result.Program, request.TurnLimits); err != nil {
-		return workflowsessionRuntime.ProgramSnapshot{}, err
+		return PreparedWorkflow{}, err
 	}
-	return result.Program, nil
+	return PreparedWorkflow{
+		Program:     result.Program,
+		BindingPins: cloneWorkflowBindingPins(result.BindingPins),
+	}, nil
+}
+
+func cloneWorkflowBindingPins(
+	values map[string]basesession.ArtifactPin,
+) map[string]basesession.ArtifactPin {
+	if len(values) == 0 {
+		return nil
+	}
+	output := make(map[string]basesession.ArtifactPin, len(values))
+	maps.Copy(output, values)
+	return output
 }
 
 // PrepareWorkflowTriggers prepares an input-unbound ProgramSnapshot for
@@ -658,7 +689,7 @@ func (a *Admission) admitPlanned(
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 	program.Requirements = requirements
-	targetTransports, err := a.bindCallableTargets(
+	targetTransports, bindingPins, err := a.bindCallableTargets(
 		ctx,
 		plan,
 		&program,
@@ -728,6 +759,7 @@ func (a *Admission) admitPlanned(
 			DefinitionDigest:   pin.Digest,
 			Payload:            jsonutil.MustCanonicalValue(program),
 		},
+		BindingPins: bindingPins,
 	}, nil
 }
 
@@ -741,29 +773,31 @@ func (a *Admission) bindCallableTargets(
 	bindings map[string]basesession.ArtifactSelection,
 	prepareInvocationTemplates bool,
 ) (
-	map[string]WorkflowInvocationTargetCapabilities,
-	error,
+	targetTransports map[string]WorkflowInvocationTargetCapabilities,
+	bindingPins map[string]basesession.ArtifactPin,
+	err error,
 ) {
 	if program == nil {
-		return nil, errors.New("workflow program is unavailable")
+		return nil, nil, errors.New("workflow program is unavailable")
 	}
 
 	transports := make(
 		map[string]WorkflowInvocationTargetCapabilities,
 		len(plan.facts.Inventory.CallableTargets),
 	)
+	bindingPins = make(map[string]basesession.ArtifactPin)
 	if err := validateWorkflowBindingSelections(
 		plan.facts.Document,
 		bindings,
 	); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	bindingPlans := workflowBindingPlanIndex(
 		plan.facts.Inventory.Bindings,
 	)
 	for _, targetPlan := range plan.facts.Inventory.CallableTargets {
 		if _, duplicate := program.Targets[targetPlan.Name]; duplicate {
-			return nil, fmt.Errorf(
+			return nil, nil, fmt.Errorf(
 				"workflow target %q is declared more than once",
 				targetPlan.Name,
 			)
@@ -781,7 +815,7 @@ func (a *Admission) bindCallableTargets(
 			prepareInvocationTemplates,
 		)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		bound, transport, err := a.prepareBoundTarget(
 			ctx,
@@ -789,13 +823,45 @@ func (a *Admission) bindCallableTargets(
 			bound,
 		)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		if bindingName := targetPlan.Target.Binding; bindingName != "" {
+			pin, found := workflowTargetBindingPin(bound)
+			if !found {
+				return nil, nil, fmt.Errorf(
+					"workflow binding %q has no captured artifact pin",
+					bindingName,
+				)
+			}
+			if existing, duplicate := bindingPins[bindingName]; duplicate &&
+				existing != pin {
+				return nil, nil, fmt.Errorf(
+					"workflow binding %q resolved to conflicting artifact pins",
+					bindingName,
+				)
+			}
+			bindingPins[bindingName] = pin
 		}
 		bound.DeclarationPath = targetPlan.Path
 		program.Targets[targetPlan.Name] = bound
 		transports[targetPlan.Name] = transport
 	}
-	return transports, nil
+	return transports, bindingPins, nil
+}
+
+func workflowTargetBindingPin(
+	target workflowsessionRuntime.WorkflowTarget,
+) (basesession.ArtifactPin, bool) {
+	switch {
+	case target.Artifact != nil:
+		return *target.Artifact, true
+	case target.ProviderTool != nil:
+		return target.ProviderTool.Artifact, true
+	case target.NestedProgram != nil && target.NestedProgram.Artifact != nil:
+		return *target.NestedProgram.Artifact, true
+	default:
+		return basesession.ArtifactPin{}, false
+	}
 }
 
 // prepareRequirements retains root requirements separately from callable

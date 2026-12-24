@@ -168,11 +168,16 @@ type WorkflowExecutionOrigin struct {
 	Workflow          basesession.ArtifactPin                  `json:"workflow"`
 	BindingGeneration basesession.Revision                     `json:"bindingGeneration"`
 	Bindings          map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Foreground        bool                                     `json:"foreground,omitempty"`
-	InputMessageID    basesession.MessageID                    `json:"inputMessageID,omitempty"`
-	ReplacesMessageID basesession.MessageID                    `json:"replacesMessageID,omitempty"`
-	Invocation        *WorkflowInvocation                      `json:"invocation,omitempty"`
-	Display           *WorkflowExecutionDisplay                `json:"display,omitempty"`
+	// BindingPins is the exact source identity selected during admission.
+	// Bindings remains for compatibility with existing records and exposes
+	// the equivalent caller-facing selection form.
+	BindingPins       map[string]basesession.ArtifactPin `json:"bindingPins,omitempty"`
+	BindingsCaptured  bool                               `json:"bindingsCaptured,omitempty"`
+	Foreground        bool                               `json:"foreground,omitempty"`
+	InputMessageID    basesession.MessageID              `json:"inputMessageID,omitempty"`
+	ReplacesMessageID basesession.MessageID              `json:"replacesMessageID,omitempty"`
+	Invocation        *WorkflowInvocation                `json:"invocation,omitempty"`
+	Display           *WorkflowExecutionDisplay          `json:"display,omitempty"`
 }
 
 // SessionClosing is the durable application close barrier. It prevents new
@@ -1495,7 +1500,8 @@ type WorkflowAdmissionRequest struct {
 }
 
 type WorkflowAdmissionResult struct {
-	Program ProgramSnapshot `json:"program"`
+	Program     ProgramSnapshot                    `json:"program"`
+	BindingPins map[string]basesession.ArtifactPin `json:"-"`
 }
 
 type CheckpointView struct {
@@ -1566,6 +1572,15 @@ func BuildSessionComposerConfigurationPresentation(
 	}
 }
 
+// SessionLifecyclePresentation is a narrow Runtime-owned read model. It is
+// intentionally limited to lifecycle and delivery facts and contains no
+// conversation, execution, attachment, or provider state.
+type SessionLifecyclePresentation struct {
+	Ready          bool                   `json:"ready"`
+	Initialization *SessionInitialization `json:"initialization,omitempty"`
+	Closing        *SessionClosing        `json:"closing,omitempty"`
+}
+
 // WorkflowSessionEventState is lightweight Session state included with each
 // Workflow event. It is not a Session snapshot and contains no attachment
 // representation content.
@@ -1574,6 +1589,7 @@ type WorkflowSessionEventState struct {
 	WorkflowRevision      basesession.Revision                      `json:"workflowRevision"`
 	ConversationRevision  basesession.Revision                      `json:"conversationRevision"`
 	ConversationEpoch     basesession.Revision                      `json:"conversationEpoch"`
+	ConversationBoundary  basesession.ConversationBoundary          `json:"conversationBoundary"`
 	Title                 string                                    `json:"title,omitempty"`
 	Selection             *WorkflowSelection                        `json:"selection,omitempty"`
 	Initialization        *SessionInitialization                    `json:"initialization,omitempty"`
@@ -1645,10 +1661,11 @@ type RuntimeEvent struct {
 	Kind RuntimeEventKind `json:"kind"`
 	At   time.Time        `json:"at"`
 
-	Session   WorkflowSessionEventState        `json:"session"`
-	Execution *WorkflowExecutionPresentation   `json:"execution,omitempty"`
-	Message   *basesession.ConversationMessage `json:"message,omitempty"`
-	Activity  *Activity                        `json:"activity,omitempty"`
+	Session       WorkflowSessionEventState        `json:"session"`
+	Execution     *WorkflowExecutionPresentation   `json:"execution,omitempty"`
+	Message       *basesession.ConversationMessage `json:"message,omitempty"`
+	Activity      *Activity                        `json:"activity,omitempty"`
+	MessageOrigin *WorkflowMessageOrigin           `json:"messageOrigin,omitempty"`
 
 	ResponseDelta     *WorkflowResponseDeltaEventData     `json:"responseDelta,omitempty"`
 	ResponseCompleted *WorkflowResponseCompletedEventData `json:"responseCompleted,omitempty"`

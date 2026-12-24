@@ -1912,6 +1912,13 @@ func (r *Runtime) forwardBaseConversationMessage(
 	output.At = event.At
 	output.SessionSequence = event.Sequence
 	output.Message = &message
+	output.Session.ConversationBoundary = event.ConversationBoundary
+	if origin := workflowMessageOriginForMessage(*session, message); origin != nil {
+		output.ExecutionID = origin.ExecutionID
+		output.WorkItemID = origin.WorkItemID
+		output.ResponseID = origin.ResponseID
+		output.MessageOrigin = origin
+	}
 	r.publishRuntimeEventLocked(ctx, output)
 }
 
@@ -1933,6 +1940,7 @@ func (r *Runtime) publishBaseTurnResponseEventLocked(
 	event.WorkItemID = item.ID
 	event.At = source.At
 	event.SessionSequence = source.Sequence
+	event.Session.ConversationBoundary = source.ConversationBoundary
 	event.ResponseSequence = source.TurnSequence
 	event.ResponseID = string(source.OperationID)
 	event.ResponseDelta = delta
@@ -2006,6 +2014,7 @@ func (r *Runtime) forwardBaseTurnState(
 		output.WorkItemID = item.ID
 		output.ResponseSequence = snapshot.Turn.EventSequence
 		output.SessionSequence = event.Sequence
+		output.Session.ConversationBoundary = event.ConversationBoundary
 		output.Apps = BuildWorkflowResponseAppsForTurn(
 			execution.ID,
 			item.ID,

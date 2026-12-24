@@ -287,18 +287,19 @@ const (
 // It is consumed by BaseSession integrations such as WorkflowSession. Wails
 // and UI consumers receive only workflowsession.RuntimeEvent values.
 type RuntimeEvent struct {
-	SessionID     SessionID               `json:"sessionID"`
-	TurnID        TurnID                  `json:"turnID,omitempty"`
-	Sequence      uint64                  `json:"sequence"`
-	TurnSequence  uint64                  `json:"turnSequence,omitempty"`
-	CommandID     CommandID               `json:"commandID,omitempty"`
-	OperationID   ModelOperationID        `json:"operationID,omitempty"`
-	ToolCallID    ToolCallID              `json:"toolCallID,omitempty"`
-	ToolAttemptID ToolAttemptID           `json:"toolAttemptID,omitempty"`
-	WaitID        WaitID                  `json:"waitID,omitempty"`
-	Kind          RuntimeEventKind        `json:"kind"`
-	At            time.Time               `json:"at"`
-	Data          jsonutil.CanonicalValue `json:"data,omitempty"`
+	SessionID            SessionID               `json:"sessionID"`
+	TurnID               TurnID                  `json:"turnID,omitempty"`
+	ConversationBoundary ConversationBoundary    `json:"conversationBoundary"`
+	Sequence             uint64                  `json:"sequence"`
+	TurnSequence         uint64                  `json:"turnSequence,omitempty"`
+	CommandID            CommandID               `json:"commandID,omitempty"`
+	OperationID          ModelOperationID        `json:"operationID,omitempty"`
+	ToolCallID           ToolCallID              `json:"toolCallID,omitempty"`
+	ToolAttemptID        ToolAttemptID           `json:"toolAttemptID,omitempty"`
+	WaitID               WaitID                  `json:"waitID,omitempty"`
+	Kind                 RuntimeEventKind        `json:"kind"`
+	At                   time.Time               `json:"at"`
+	Data                 jsonutil.CanonicalValue `json:"data,omitempty"`
 }
 
 type runtimeEventData interface {

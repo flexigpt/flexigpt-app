@@ -148,3 +148,43 @@ func (r *Runtime) GetSessionWithEventCursor(
 	normalizeLegacyBaseTurnAdmissions(&value)
 	return value, r.publicEventStreamID, r.publicEventSequences[id], nil
 }
+
+// GetSessionLifecycleWithEventCursor reads only lifecycle and public event
+// delivery state. It deliberately does not clone the Session aggregate.
+func (r *Runtime) GetSessionLifecycleWithEventCursor(
+	_ context.Context,
+	id basesession.SessionID,
+) (
+	lifecycle SessionLifecyclePresentation,
+	streamID string,
+	eventSequence uint64,
+	found bool,
+	workflowErr error,
+) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	if r.closed {
+		return SessionLifecyclePresentation{}, "", 0, false, ErrRuntimeClosed
+	}
+
+	streamID = r.publicEventStreamID
+	eventSequence = r.publicEventSequences[id]
+	session := r.sessions[id]
+	if session == nil {
+		return SessionLifecyclePresentation{},
+			streamID,
+			eventSequence,
+			false,
+			nil
+	}
+
+	return SessionLifecyclePresentation{
+		Ready: session.WorkflowInitialized &&
+			session.WorkflowSelection != nil &&
+			session.WorkflowInitialization == nil &&
+			session.Closing == nil,
+		Initialization: cloneSessionInitialization(session.WorkflowInitialization),
+		Closing:        jsonutil.CloneJSONInValue(session.Closing),
+	}, streamID, eventSequence, true, nil
+}

@@ -210,6 +210,44 @@ func (w *WorkflowSessionWrapper) GetSessionReadResult(
 	)
 }
 
+// GetSessionLifecycleReadResult is the narrow lifecycle recovery read used by
+// deletion observers. It does not hydrate a full Session snapshot.
+func (w *WorkflowSessionWrapper) GetSessionLifecycleReadResult(
+	sessionID basesession.SessionID,
+) (workflowruntime.SessionLifecycleReadResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.SessionLifecycleReadResult, error) {
+			return service.GetSessionLifecycleReadResult(
+				context.Background(),
+				sessionID,
+			)
+		},
+	)
+}
+
+// GetSessionCommandOutcome returns one persisted Workflow command receipt
+// without hydrating conversation or execution data.
+func (w *WorkflowSessionWrapper) GetSessionCommandOutcome(
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+) (workflowruntime.SessionCommandOutcomeReadResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.SessionCommandOutcomeReadResult, error) {
+			return service.GetSessionCommandOutcome(
+				context.Background(),
+				sessionID,
+				commandID,
+			)
+		},
+	)
+}
+
 func (w *WorkflowSessionWrapper) GetTurnSnapshot(
 	turnID basesession.TurnID,
 ) (workflowruntime.UnifiedTurnSnapshot, error) {
@@ -246,6 +284,26 @@ func (w *WorkflowSessionWrapper) PrepareMessageEditDraft(
 				context.Background(),
 				sessionID,
 				messageID,
+			)
+		},
+	)
+}
+
+// PrepareExecutionReuseDraft returns the narrow, safe historical reuse
+// contract. It intentionally does not expose a raw Workflow execution.
+func (w *WorkflowSessionWrapper) PrepareExecutionReuseDraft(
+	sessionID basesession.SessionID,
+	executionID workflowsessionRuntime.ExecutionID,
+) (workflowruntime.WorkflowExecutionReuseDraft, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.WorkflowExecutionReuseDraft, error) {
+			return service.PrepareExecutionReuseDraft(
+				context.Background(),
+				sessionID,
+				executionID,
 			)
 		},
 	)

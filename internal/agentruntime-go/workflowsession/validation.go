@@ -11,11 +11,14 @@ import (
 )
 
 var (
-	ErrRuntimeClosed     = errors.New("session runtime is closed")
-	ErrSessionNotFound   = errors.New("session not found")
-	ErrExecutionNotFound = errors.New("execution not found")
-	ErrCommandConflict   = errors.New("command id was reused with another payload")
-	ErrCommandInProgress = errors.New("command id is already being processed")
+	ErrRuntimeClosed          = errors.New("session runtime is closed")
+	ErrSessionNotFound        = errors.New("session not found")
+	ErrExecutionNotFound      = errors.New("execution not found")
+	ErrCommandConflict        = errors.New("command id was reused with another payload")
+	ErrCommandInProgress      = errors.New("command id is already being processed")
+	ErrCommandReceiptNotFound = errors.New(
+		"workflow command receipt is unavailable",
+	)
 )
 
 const (
@@ -58,6 +61,29 @@ func (o WorkflowExecutionOrigin) Validate() error {
 	}
 	if err := validateWorkflowBindingSelections(o.Bindings); err != nil {
 		return err
+	}
+	for name, pin := range o.BindingPins {
+		if err := validateID("workflow binding pin name", name); err != nil {
+			return err
+		}
+		if err := validatePin(pin); err != nil {
+			return err
+		}
+	}
+	if o.BindingsCaptured {
+		if len(o.Bindings) != len(o.BindingPins) {
+			return errors.New(
+				"captured workflow bindings differ from their captured pins",
+			)
+		}
+		for name, selection := range o.Bindings {
+			pin, found := o.BindingPins[name]
+			if !found || selection != pin.Selection() {
+				return errors.New(
+					"captured workflow binding differs from its captured pin",
+				)
+			}
+		}
 	}
 	if o.Foreground {
 		if err := basesession.ValidateID(

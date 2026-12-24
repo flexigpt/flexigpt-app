@@ -94,6 +94,15 @@ type WorkflowExecutionProgress struct {
 	AttemptCount       int `json:"attemptCount"`
 }
 
+// WorkflowMessageOrigin safely associates a visible message with its owning
+// Workflow execution. It never exposes a Base Turn ID or provider payload.
+type WorkflowMessageOrigin struct {
+	MessageID   basesession.MessageID `json:"messageID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	WorkItemID  WorkItemID            `json:"workItemID,omitempty"`
+	ResponseID  string                `json:"responseID,omitempty"`
+}
+
 // WorkflowResponsePresentation is the public state of one response WorkItem.
 //
 // A response is internally executed by BaseSession, but callers use only the
@@ -103,6 +112,7 @@ type WorkflowExecutionProgress struct {
 type WorkflowResponsePresentation struct {
 	ExecutionID      ExecutionID                              `json:"executionID"`
 	WorkItemID       WorkItemID                               `json:"workItemID"`
+	ResponseID       string                                   `json:"responseID,omitempty"`
 	Revision         basesession.Revision                     `json:"revision"`
 	ResponseSequence uint64                                   `json:"responseSequence"`
 	State            basesession.TurnState                    `json:"state"`
@@ -284,6 +294,7 @@ func BuildWorkflowResponsePresentation(
 	}
 
 	operation := turn.ModelOperations[len(turn.ModelOperations)-1]
+	output.ResponseID = string(operation.ID)
 	output.Text = operation.StreamedText
 	output.Thinking = operation.StreamedThinking
 	if operation.Error != nil {
@@ -338,6 +349,130 @@ func BuildWorkflowResponsePresentations(
 		return output[left].WorkItemID < output[right].WorkItemID
 	})
 	return output
+}
+
+// BuildWorkflowMessageOrigins returns response ownership for current and
+// historical Base Turn attempts. It derives only public Workflow identities.
+func BuildWorkflowMessageOrigins(session Session) []WorkflowMessageOrigin {
+	turns := make(map[basesession.TurnID]basesession.Turn, len(session.Turns))
+	for _, turn := range session.Turns {
+		turns[turn.ID] = turn
+	}
+
+	output := make([]WorkflowMessageOrigin, 0)
+	seen := make(map[basesession.MessageID]struct{})
+	for executionIndex := range session.Executions {
+		execution := &session.Executions[executionIndex]
+		for itemIndex := range execution.WorkItems {
+			item := &execution.WorkItems[itemIndex]
+			if item.Input.BaseTurn == nil {
+				continue
+			}
+
+			for _, turnID := range responseWorkItemTurnIDs(execution, item) {
+				turn, found := turns[turnID]
+				if !found {
+					continue
+				}
+				operationIDs := make(
+					map[basesession.ModelOperationID]struct{},
+					len(turn.ModelOperations),
+				)
+				for _, operation := range turn.ModelOperations {
+					operationIDs[operation.ID] = struct{}{}
+				}
+
+				messages := session.Conversation.Messages
+				if turn.Scope.Isolated {
+					messages = turn.Transcript
+				}
+				for _, message := range messages {
+					if message.Role != basesession.MessageRoleAssistant ||
+						message.ID == "" ||
+						message.ModelOperationID == "" {
+						continue
+					}
+					if _, belongs := operationIDs[message.ModelOperationID]; !belongs {
+						continue
+					}
+					if _, duplicate := seen[message.ID]; duplicate {
+						continue
+					}
+					seen[message.ID] = struct{}{}
+					output = append(output, WorkflowMessageOrigin{
+						MessageID:   message.ID,
+						ExecutionID: execution.ID,
+						WorkItemID:  item.ID,
+						ResponseID:  string(message.ModelOperationID),
+					})
+				}
+			}
+		}
+	}
+
+	sort.Slice(output, func(left, right int) bool {
+		if output[left].MessageID != output[right].MessageID {
+			return output[left].MessageID < output[right].MessageID
+		}
+		if output[left].ExecutionID != output[right].ExecutionID {
+			return output[left].ExecutionID < output[right].ExecutionID
+		}
+		return output[left].WorkItemID < output[right].WorkItemID
+	})
+	return output
+}
+
+func workflowMessageOriginForMessage(
+	session Session,
+	message basesession.ConversationMessage,
+) *WorkflowMessageOrigin {
+	for _, origin := range BuildWorkflowMessageOrigins(session) {
+		if origin.MessageID != message.ID {
+			continue
+		}
+		value := origin
+		return &value
+	}
+
+	owners := make([]basesession.TurnOwner, 0, 2)
+	if message.InputOwner != nil {
+		owners = append(owners, *message.InputOwner)
+	}
+	if message.Provenance != nil {
+		owners = append(owners, message.Provenance.Owner)
+	}
+	for _, owner := range owners {
+		if owner.Category != basesession.TurnOwnerCategoryExternal ||
+			!strings.HasPrefix(owner.ID, "workflow-execution:") {
+			continue
+		}
+		executionID := ExecutionID(strings.TrimPrefix(
+			owner.ID,
+			"workflow-execution:",
+		))
+		if executionID == "" {
+			continue
+		}
+		for _, execution := range session.Executions {
+			if execution.ID != executionID {
+				continue
+			}
+			return &WorkflowMessageOrigin{
+				MessageID:   message.ID,
+				ExecutionID: executionID,
+			}
+		}
+		for _, submission := range session.Submissions {
+			if submission.ExecutionID != executionID {
+				continue
+			}
+			return &WorkflowMessageOrigin{
+				MessageID:   message.ID,
+				ExecutionID: executionID,
+			}
+		}
+	}
+	return nil
 }
 
 func workflowResponseToolCalls(

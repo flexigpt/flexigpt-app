@@ -112,6 +112,28 @@ type WorkflowMessageEditDraft struct {
 	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
 }
 
+// WorkflowExecutionReuseDraft contains only the immutable facts required to
+// submit a new execution from a historical execution. It deliberately omits
+// raw execution graph data, Base Turn IDs, provider replay values, private App
+// routes, Tool authorization, and runtime bindings.
+type WorkflowExecutionReuseDraft struct {
+	SessionID               basesession.SessionID                                `json:"sessionID"`
+	ExecutionID             workflowsessionRuntime.ExecutionID                   `json:"executionID"`
+	SourceExecutionRevision basesession.Revision                                 `json:"sourceExecutionRevision"`
+	Available               bool                                                 `json:"available"`
+	UnavailableReason       string                                               `json:"unavailableReason,omitempty"`
+	Workflow                WorkflowSelectionRequest                             `json:"workflow"`
+	BindingGeneration       basesession.Revision                                 `json:"bindingGeneration"`
+	SourceMessageID         basesession.MessageID                                `json:"sourceMessageID,omitempty"`
+	SharedMessage           *basesession.UserInput                               `json:"sharedMessage,omitempty"`
+	BusinessInput           jsonutil.CanonicalValue                              `json:"businessInput"`
+	WorkflowAttachments     []workflowsessionRuntime.WorkflowAttachmentInput     `json:"workflowAttachments,omitempty"`
+	Configuration           basesession.SessionConfiguration                     `json:"configuration"`
+	TurnLimits              *basesession.TurnLimits                              `json:"turnLimits,omitempty"`
+	ExecutionLimits         *workflowsessionRuntime.ExecutionBudget              `json:"executionLimits,omitempty"`
+	DestinationOverrides    []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+}
+
 type SubmitCommand struct {
 	Meta                 SessionCommandMeta                                   `json:"meta"`
 	SessionID            basesession.SessionID                                `json:"sessionID"`
@@ -232,6 +254,7 @@ type UnifiedSessionPresentation struct {
 	Executions        []workflowsessionRuntime.WorkflowExecutionPresentation   `json:"executions"`
 	Responses         []workflowsessionRuntime.WorkflowResponsePresentation    `json:"responses"`
 	Apps              []workflowsessionRuntime.WorkflowResponseAppPresentation `json:"apps"`
+	MessageOrigins    []workflowsessionRuntime.WorkflowMessageOrigin           `json:"messageOrigins"`
 	Actions           []workflowsessionRuntime.WorkflowActionDescriptor        `json:"actions"`
 	WaitRelations     []UnifiedWaitRelation                                    `json:"waitRelations"`
 }
@@ -326,6 +349,7 @@ type UnifiedSessionSnapshot struct {
 	CreatedAt              time.Time                                                       `json:"createdAt"`
 	UpdatedAt              time.Time                                                       `json:"updatedAt"`
 	Conversation           basesession.ConversationProjection                              `json:"conversation"`
+	ConversationBoundary   basesession.ConversationBoundary                                `json:"conversationBoundary"`
 	ComposerConfiguration  workflowsessionRuntime.SessionComposerConfigurationPresentation `json:"composerConfiguration"`
 	Selection              *workflowsessionRuntime.WorkflowSelection                       `json:"selection,omitempty"`
 	Closing                *workflowsessionRuntime.SessionClosing                          `json:"closing,omitempty"`
@@ -356,6 +380,27 @@ type UnifiedSessionReadResult struct {
 	State    UnifiedSessionReadState `json:"state"`
 	Snapshot *UnifiedSessionSnapshot `json:"snapshot,omitempty"`
 	Message  string                  `json:"message,omitempty"`
+}
+
+// SessionLifecycleReadResult is a narrow lifecycle recovery read. It is safe
+// for deletion observers because it does not hydrate conversation or graph
+// state.
+type SessionLifecycleReadResult struct {
+	SessionID     basesession.SessionID                  `json:"sessionID"`
+	State         UnifiedSessionReadState                `json:"state"`
+	Closing       *workflowsessionRuntime.SessionClosing `json:"closing,omitempty"`
+	EventStreamID string                                 `json:"eventStreamID,omitempty"`
+	EventSequence uint64                                 `json:"eventSequence"`
+	Message       string                                 `json:"message,omitempty"`
+}
+
+type SessionCommandOutcomeReadResult struct {
+	SessionID basesession.SessionID   `json:"sessionID"`
+	CommandID basesession.CommandID   `json:"commandID"`
+	State     UnifiedSessionReadState `json:"state"`
+	Found     bool                    `json:"found"`
+	Receipt   *SessionCommandReceipt  `json:"receipt,omitempty"`
+	Message   string                  `json:"message,omitempty"`
 }
 
 // WorkflowTurnProvenance identifies every graph WorkItem and graph Attempt
@@ -1156,14 +1201,15 @@ func (s *SessionService) GetSessionSnapshot(
 	presentation.Apps = workflowsessionRuntime.BuildWorkflowResponseApps(composed)
 
 	return UnifiedSessionSnapshot{
-		SchemaVersion:    basesession.SchemaVersion,
-		SessionID:        baseSnapshot.Session.ID,
-		SessionRevision:  baseSnapshot.Session.Revision,
-		WorkflowRevision: composed.WorkflowRevision,
-		Title:            baseSnapshot.Session.Title,
-		CreatedAt:        baseSnapshot.Session.CreatedAt,
-		UpdatedAt:        baseSnapshot.Session.UpdatedAt,
-		Conversation:     conversation,
+		SchemaVersion:        basesession.SchemaVersion,
+		SessionID:            baseSnapshot.Session.ID,
+		SessionRevision:      baseSnapshot.Session.Revision,
+		WorkflowRevision:     composed.WorkflowRevision,
+		Title:                baseSnapshot.Session.Title,
+		CreatedAt:            baseSnapshot.Session.CreatedAt,
+		UpdatedAt:            baseSnapshot.Session.UpdatedAt,
+		Conversation:         conversation,
+		ConversationBoundary: basesession.ConversationBoundaryForSession(baseSnapshot.Session),
 		ComposerConfiguration: workflowsessionRuntime.
 			BuildSessionComposerConfigurationPresentation(
 				baseSnapshot.Session.Defaults,
@@ -1224,6 +1270,109 @@ func (s *SessionService) GetSessionReadResult(
 		state = UnifiedSessionReadStateInitializing
 	}
 	return UnifiedSessionReadResult{State: state, Snapshot: &snapshot}, nil
+}
+
+func (s *SessionService) GetSessionLifecycleReadResult(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) (SessionLifecycleReadResult, error) {
+	if s == nil {
+		return SessionLifecycleReadResult{}, errors.New(
+			"workflow session service is unavailable",
+		)
+	}
+	if err := basesession.ValidateID("session id", string(sessionID)); err != nil {
+		return SessionLifecycleReadResult{}, err
+	}
+
+	result := SessionLifecycleReadResult{SessionID: sessionID}
+	lifecycle, streamID, eventSequence, found, workflowErr := s.workflow.GetSessionLifecycleWithEventCursor(
+		ctx,
+		sessionID,
+	)
+	if workflowErr != nil {
+		result.State = UnifiedSessionReadStateUnavailable
+		result.Message = workflowErr.Error()
+		return result, nil
+	}
+	result.EventStreamID = streamID
+	result.EventSequence = eventSequence
+
+	availability, availabilityErr := s.base.GetSessionAvailability(ctx, sessionID)
+	if availabilityErr != nil {
+		result.State = UnifiedSessionReadStateUnavailable
+		result.Message = availabilityErr.Error()
+		return result, nil
+	}
+	switch availability {
+	case basesession.SessionAvailabilityDeleted:
+		result.State = UnifiedSessionReadStateDeleted
+		return result, nil
+	case basesession.SessionAvailabilityUnavailable:
+		result.State = UnifiedSessionReadStateUnavailable
+		result.Message = "session is unavailable"
+		return result, nil
+	default:
+	}
+
+	if !found {
+		result.State = UnifiedSessionReadStateInitializing
+		result.Message = "workflow session projection is initializing"
+		return result, nil
+	}
+	result.Closing = jsonutil.CloneJSONInValue(lifecycle.Closing)
+	switch {
+	case lifecycle.Closing != nil:
+		result.State = UnifiedSessionReadStateClosing
+	case !lifecycle.Ready:
+		result.State = UnifiedSessionReadStateInitializing
+	default:
+		result.State = UnifiedSessionReadStateAvailable
+	}
+	return result, nil
+}
+
+func (s *SessionService) GetSessionCommandOutcome(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+) (SessionCommandOutcomeReadResult, error) {
+	if err := basesession.ValidateID("command id", string(commandID)); err != nil {
+		return SessionCommandOutcomeReadResult{}, err
+	}
+	lifecycle, err := s.GetSessionLifecycleReadResult(ctx, sessionID)
+	if err != nil {
+		return SessionCommandOutcomeReadResult{}, err
+	}
+	result := SessionCommandOutcomeReadResult{
+		SessionID: sessionID,
+		CommandID: commandID,
+		State:     lifecycle.State,
+		Message:   lifecycle.Message,
+	}
+	if lifecycle.State == UnifiedSessionReadStateDeleted ||
+		lifecycle.State == UnifiedSessionReadStateUnavailable {
+		return result, nil
+	}
+
+	receipt, receiptErr := s.workflow.GetCommandReceipt(
+		ctx,
+		sessionID,
+		commandID,
+	)
+	switch {
+	case receiptErr == nil:
+		result.Found = true
+		result.Receipt = sessionReceiptFromWorkflowCommand(receipt)
+		return result, nil
+	case errors.Is(receiptErr, workflowsessionRuntime.ErrCommandReceiptNotFound),
+		errors.Is(receiptErr, workflowsessionRuntime.ErrSessionNotFound):
+		return result, nil
+	default:
+		result.State = UnifiedSessionReadStateUnavailable
+		result.Message = receiptErr.Error()
+		return result, nil
+	}
 }
 
 func (s *SessionService) GetTurnSnapshot(
@@ -1352,6 +1501,146 @@ func (s *SessionService) PrepareMessageEditDraft(
 			invocation.DestinationOverrides,
 		),
 	}, nil
+}
+
+func (s *SessionService) PrepareExecutionReuseDraft(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	executionID workflowsessionRuntime.ExecutionID,
+) (WorkflowExecutionReuseDraft, error) {
+	if err := basesession.ValidateID(
+		"workflow execution id",
+		string(executionID),
+	); err != nil {
+		return WorkflowExecutionReuseDraft{}, err
+	}
+	session, err := s.workflow.GetSession(ctx, sessionID)
+	if err != nil {
+		return WorkflowExecutionReuseDraft{}, err
+	}
+
+	draft := WorkflowExecutionReuseDraft{
+		SessionID:   sessionID,
+		ExecutionID: executionID,
+		Available:   false,
+	}
+	var execution *workflowsessionRuntime.Execution
+	for index := range session.Executions {
+		if session.Executions[index].ID != executionID {
+			continue
+		}
+		execution = &session.Executions[index]
+		break
+	}
+	if execution == nil {
+		draft.UnavailableReason = "execution is unavailable"
+		return draft, nil
+	}
+	draft.SourceExecutionRevision = execution.Revision
+	if !execution.State.Terminal() {
+		draft.UnavailableReason = "execution is still active"
+		return draft, nil
+	}
+	if execution.Origin == nil || execution.Origin.Invocation == nil {
+		draft.UnavailableReason = "execution has no reusable workflow invocation"
+		return draft, nil
+	}
+	if !execution.Origin.BindingsCaptured {
+		draft.UnavailableReason = "execution predates captured workflow binding pins"
+		return draft, nil
+	}
+
+	attachments, attachmentErr := workflowExecutionReuseAttachments(*execution)
+	if attachmentErr != nil {
+		draft.UnavailableReason = attachmentErr.Error()
+		return draft, nil
+	}
+
+	origin := execution.Origin
+	invocation := origin.Invocation
+	draft.Workflow = WorkflowSelectionRequest{
+		Workflow: origin.Workflow.Selection(),
+		Bindings: workflowBindingSelectionsFromPins(origin.BindingPins),
+	}
+	draft.BindingGeneration = origin.BindingGeneration
+	draft.SourceMessageID = origin.InputMessageID
+	draft.BusinessInput = invocation.Input.Clone()
+	draft.WorkflowAttachments = attachments
+	draft.Configuration = jsonutil.CloneJSONInValue(invocation.Configuration)
+	draft.TurnLimits = jsonutil.CloneJSONInValue(invocation.TurnLimits)
+	draft.ExecutionLimits = jsonutil.CloneJSONInValue(invocation.ExecutionLimits)
+	draft.DestinationOverrides = jsonutil.CloneJSONInValue(
+		invocation.DestinationOverrides,
+	)
+
+	if origin.Foreground {
+		var message *basesession.ConversationMessage
+		for index := range session.Conversation.Messages {
+			if session.Conversation.Messages[index].ID != origin.InputMessageID {
+				continue
+			}
+			value := session.Conversation.Messages[index]
+			message = &value
+			break
+		}
+		if message == nil || message.Role != basesession.MessageRoleUser {
+			draft.UnavailableReason = "execution source user message is unavailable"
+			return draft, nil
+		}
+		shared := &basesession.UserInput{
+			Text:        message.Text,
+			Attachments: append([]attachmentRuntime.AttachmentHandle(nil), message.Attachments...),
+			AppContext:  jsonutil.CloneJSONInValue(message.AppContext),
+			Metadata:    message.Metadata.Clone(),
+		}
+		if message.Source != nil {
+			source := *message.Source
+			shared.Source = &source
+		}
+		draft.SharedMessage = shared
+	}
+
+	draft.Available = true
+	return draft, nil
+}
+
+func workflowBindingSelectionsFromPins(
+	values map[string]basesession.ArtifactPin,
+) map[string]basesession.ArtifactSelection {
+	if len(values) == 0 {
+		return nil
+	}
+	output := make(
+		map[string]basesession.ArtifactSelection,
+		len(values),
+	)
+	for key, pin := range values {
+		output[key] = pin.Selection()
+	}
+	return output
+}
+
+func workflowExecutionReuseAttachments(
+	execution workflowsessionRuntime.Execution,
+) ([]workflowsessionRuntime.WorkflowAttachmentInput, error) {
+	for _, frame := range execution.ProgramFrames {
+		if frame.ParentFrameID != "" ||
+			frame.Program.InterpreterID != workflowsessionRuntime.WorkflowInterpreterID {
+			continue
+		}
+		program, err := workflowsessionRuntime.WorkflowProgramFromSnapshot(
+			frame.Program,
+		)
+		if err != nil {
+			return nil, errors.New(
+				"execution has no readable reusable workflow attachment inputs",
+			)
+		}
+		return jsonutil.CloneJSONInValue(program.Scope.Attachments), nil
+	}
+	return nil, errors.New(
+		"execution has no reusable root workflow program",
+	)
 }
 
 func (s *SessionService) RenameSession(
@@ -1950,7 +2239,7 @@ func (s *SessionService) submit(
 	defaults := basesession.InvocationDefaultsFromConfiguration(
 		effectiveConfiguration,
 	)
-	program, err := s.admission.PrepareWorkflow(
+	preparedWorkflow, err := s.admission.PrepareWorkflowWithCapture(
 		ctx,
 		PreparationRequest{
 			Workflow:             selection.Workflow,
@@ -1977,6 +2266,7 @@ func (s *SessionService) submit(
 			err,
 		), nil
 	}
+	program := preparedWorkflow.Program
 	if program.Artifact == nil {
 		return nil, errors.New("prepared Workflow has no artifact pin")
 	}
@@ -1990,7 +2280,11 @@ func (s *SessionService) submit(
 	origin := &workflowsessionRuntime.WorkflowExecutionOrigin{
 		Workflow:          *program.Artifact,
 		BindingGeneration: selection.Generation,
-		Bindings:          bindings,
+		Bindings: workflowBindingSelectionsFromPins(
+			preparedWorkflow.BindingPins,
+		),
+		BindingPins:       jsonutil.CloneJSONInValue(preparedWorkflow.BindingPins),
+		BindingsCaptured:  true,
 		Foreground:        preparedInput != nil,
 		ReplacesMessageID: command.ReplaceMessageID,
 	}
@@ -2388,6 +2682,40 @@ func (s *SessionService) receipt(
 				}
 			}
 		}
+	}
+	return output
+}
+
+func sessionReceiptFromWorkflowCommand(
+	receipt *workflowsessionRuntime.CommandReceipt,
+) *SessionCommandReceipt {
+	if receipt == nil {
+		return nil
+	}
+	output := &SessionCommandReceipt{
+		CommandID:           receipt.CommandID,
+		Accepted:            receipt.Accepted,
+		Committed:           receipt.Committed,
+		DerivedIndexPending: receipt.DerivedIndexPending,
+		Duplicate:           receipt.Duplicate,
+		Pending:             receipt.Pending,
+		SessionID:           receipt.SessionID,
+		WorkflowRevision:    receipt.SessionRevision,
+		ExecutionID:         receipt.ExecutionID,
+		ExecutionRevision:   receipt.ExecutionRevision,
+		ActivityIDs:         append([]workflowsessionRuntime.ActivityID(nil), receipt.ActivityIDs...),
+		WorkItemIDs:         append([]workflowsessionRuntime.WorkItemID(nil), receipt.WorkItemIDs...),
+		MessageIDs:          append([]basesession.MessageID(nil), receipt.MessageIDs...),
+		WaitIDs:             append([]basesession.WaitID(nil), receipt.WaitIDs...),
+		TriggerIDs:          append([]workflowsessionRuntime.TriggerID(nil), receipt.TriggerIDs...),
+		AppInstanceIDs:      append([]basesession.AppInstanceID(nil), receipt.AppInstanceIDs...),
+		Message:             receipt.Message,
+	}
+	if !receipt.Accepted {
+		output.Rejection = sessionCommandRejection(
+			SessionCommandRejectionOwnerWorkflow,
+			receipt.Message,
+		)
 	}
 	return output
 }

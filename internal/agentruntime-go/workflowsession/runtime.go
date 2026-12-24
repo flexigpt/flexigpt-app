@@ -1007,7 +1007,7 @@ func (r *Runtime) GetCommandReceipt(
 		receipt := jsonutil.CloneJSONInValue(record.Receipt)
 		return &receipt, nil
 	}
-	return nil, errors.New("workflow command receipt is unavailable")
+	return nil, ErrCommandReceiptNotFound
 }
 
 func (r *Runtime) Workflow(ctx context.Context, id basesession.SessionID) (WorkflowProjection, error) {
@@ -3324,6 +3324,7 @@ func (r *Runtime) workflowEventLocked(
 			WorkflowRevision:      session.WorkflowRevision,
 			ConversationRevision:  session.Conversation.Revision,
 			ConversationEpoch:     session.Conversation.Epoch,
+			ConversationBoundary:  basesession.ConversationBoundaryForSession(session.Session),
 			Title:                 session.Title,
 			Selection:             cloneWorkflowSelection(session.WorkflowSelection),
 			Initialization:        cloneSessionInitialization(session.WorkflowInitialization),

@@ -14,8 +14,9 @@ type WorkflowProjection struct {
 
 	// Executions was a raw Workflow runtime document projection. It is no
 	// longer populated or serialized. Consumers use Presentations instead.
-	Executions []Execution                    `json:"-"`
-	Responses  []WorkflowResponsePresentation `json:"responses"`
+	Executions     []Execution                    `json:"-"`
+	Responses      []WorkflowResponsePresentation `json:"responses"`
+	MessageOrigins []WorkflowMessageOrigin        `json:"messageOrigins"`
 
 	Publications           []ConversationPublicationProjection `json:"publications"`
 	DestinationPreferences []WorkflowDestinationPreferenceSet  `json:"destinationPreferences"`
@@ -55,6 +56,7 @@ func BuildWorkflowProjection(
 		Executions:             []Execution{},
 		Presentations:          []WorkflowExecutionPresentation{},
 		Responses:              BuildWorkflowResponsePresentations(session),
+		MessageOrigins:         BuildWorkflowMessageOrigins(session),
 		Publications:           []ConversationPublicationProjection{},
 		DestinationPreferences: jsonutil.CloneJSONInValue(session.DestinationPreferences),
 		Triggers:               []TriggerRegistrationPresentation{},

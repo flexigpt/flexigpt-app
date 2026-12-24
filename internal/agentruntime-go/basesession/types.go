@@ -445,6 +445,8 @@ type ToolAttempt struct {
 }
 
 type ToolCall struct {
+	// ID is unique only within its owning Base Turn. Public response callers
+	// must combine it with the owning response identity.
 	ID                    ToolCallID              `json:"id"`
 	OriginOperationID     ModelOperationID        `json:"originOperationID"`
 	ProviderCallID        string                  `json:"providerCallID,omitempty"`

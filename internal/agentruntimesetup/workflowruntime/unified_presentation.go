@@ -23,6 +23,7 @@ func buildUnifiedSessionPresentation(
 		Timeline:          []UnifiedTimelineItem{},
 		Executions:        workflow.Presentations,
 		Responses:         workflow.Responses,
+		MessageOrigins:    workflow.MessageOrigins,
 		Actions:           []workflowsessionRuntime.WorkflowActionDescriptor{},
 		WaitRelations:     []UnifiedWaitRelation{},
 	}

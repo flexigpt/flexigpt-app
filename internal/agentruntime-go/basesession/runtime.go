@@ -673,12 +673,13 @@ func (r *Runtime) recordSessionEventLocked(
 	r.sessionSequences[sessionValue.ID]++
 	sessionValue.EventSequence = r.sessionSequences[sessionValue.ID]
 	effects.events = append(effects.events, RuntimeEvent{
-		SessionID: sessionValue.ID,
-		Sequence:  r.sessionSequences[sessionValue.ID],
-		CommandID: commandID,
-		Kind:      kind,
-		At:        r.now(),
-		Data:      eventData(data),
+		SessionID:            sessionValue.ID,
+		ConversationBoundary: ConversationBoundaryForSession(*sessionValue),
+		Sequence:             r.sessionSequences[sessionValue.ID],
+		CommandID:            commandID,
+		Kind:                 kind,
+		At:                   r.now(),
+		Data:                 eventData(data),
 	})
 }
 
@@ -698,18 +699,19 @@ func (r *Runtime) recordTurnEventLocked(
 	r.sessionSequences[sessionValue.ID]++
 	sessionValue.EventSequence = r.sessionSequences[sessionValue.ID]
 	effects.events = append(effects.events, RuntimeEvent{
-		SessionID:     sessionValue.ID,
-		TurnID:        turn.ID,
-		Sequence:      r.sessionSequences[sessionValue.ID],
-		TurnSequence:  turn.EventSequence,
-		CommandID:     commandID,
-		OperationID:   operationID,
-		ToolCallID:    toolCallID,
-		ToolAttemptID: toolAttemptID,
-		WaitID:        waitID,
-		Kind:          kind,
-		At:            r.now(),
-		Data:          eventData(data),
+		SessionID:            sessionValue.ID,
+		TurnID:               turn.ID,
+		ConversationBoundary: ConversationBoundaryForSession(*sessionValue),
+		Sequence:             r.sessionSequences[sessionValue.ID],
+		TurnSequence:         turn.EventSequence,
+		CommandID:            commandID,
+		OperationID:          operationID,
+		ToolCallID:           toolCallID,
+		ToolAttemptID:        toolAttemptID,
+		WaitID:               waitID,
+		Kind:                 kind,
+		At:                   r.now(),
+		Data:                 eventData(data),
 	})
 }
 
