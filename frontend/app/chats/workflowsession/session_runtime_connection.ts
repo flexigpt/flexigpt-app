@@ -86,8 +86,6 @@ export class SessionRuntimeConnection {
 			this.store.dispose();
 			throw error;
 		}
-
-		chatTrace('runtime.listener.attached', { sessionID });
 	}
 
 	public hydrate(recovery = false): Promise<UnifiedSessionReadResult> {
@@ -106,7 +104,6 @@ export class SessionRuntimeConnection {
 		this.unsubscribeEvents();
 		this.unsubscribeStore();
 		this.store.dispose();
-		chatTrace('runtime.listener.detached', { sessionID: this.sessionID });
 	}
 
 	private handleInvalidation(invalidation: UIWorkflowSessionInvalidation): void {

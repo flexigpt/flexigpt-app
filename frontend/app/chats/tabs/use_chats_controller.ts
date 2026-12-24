@@ -5,7 +5,6 @@ import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatTrace } from '@/lib/chat_trace';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
@@ -720,8 +719,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			})),
 		[tabs]
 	);
-
-	chatTrace('runtime.controller.render', { tabCount: tabs.length, selectedTabId });
 
 	return {
 		tabStore,

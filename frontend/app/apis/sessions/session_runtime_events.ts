@@ -1,7 +1,7 @@
 import { Events } from '@wailsio/runtime';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { chatReportError } from '@/lib/chat_trace';
 
 import { workflowSessionRuntimeEventFromWails } from '@/apis/sessions/workflowsession_projection';
 
@@ -38,11 +38,6 @@ function sessionIdentity(raw: unknown): string | undefined {
 }
 
 function invalidate(invalidation: UIWorkflowSessionInvalidation): void {
-	chatTrace('runtime.bridge.invalidated', {
-		sessionID: invalidation.sessionID,
-		reason: invalidation.reason,
-	});
-
 	for (const subscription of subscriptions) {
 		try {
 			subscription.onInvalidated?.(invalidation);
@@ -111,7 +106,6 @@ function detachBridge(): void {
 			chatReportError('runtime.bridge.detach.failed', error);
 		}
 		countChatDebugEvent('runtimeSessionBridgeDetaches');
-		chatTrace('runtime.bridge.detached', { listenerCount: subscriptions.size });
 	}
 }
 
@@ -122,7 +116,6 @@ function attachBridge(): void {
 
 	unsubscribeBridge = Events.On(EVENT_NAME, dispatch);
 	countChatDebugEvent('runtimeSessionBridgeAttaches');
-	chatTrace('runtime.bridge.attached', { listenerCount: subscriptions.size });
 }
 
 function onPageShow(event: PageTransitionEvent): void {

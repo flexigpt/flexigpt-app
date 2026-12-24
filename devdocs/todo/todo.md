@@ -10,9 +10,6 @@
   - [ ] test all management pages again properly
 
 - [ ] UI bugs now
-  - [x] workflow buttons are visible even if no triggers etc
-  - [ ] on edit i dont see any current text etc populated. neither attachments nothing
-  - [ ] no reply on simple attach and send. no backend log or any fronted log too. nothing.
 
 ## M-n
 
