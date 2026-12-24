@@ -283,6 +283,8 @@ function ConversationAreaInner(
 	const tabId = activeTab?.tabId ?? '';
 	const store = activeTab?.runtimeStore;
 	const runtime = useSessionRuntimeSnapshot(store);
+	const triggerSelectionKey = workflowSelectionKey(runtime.selection);
+	const hasWorkflowSelection = Boolean(runtime.selection);
 	const hydrating = activeTab?.isHydrating || !activeTab?.isLoaded;
 	const closed = admissionClosed(activeTab);
 	const [continuationTarget, setContinuationTarget] = useState<WorkflowResponseTarget>();
@@ -304,6 +306,11 @@ function ConversationAreaInner(
 	const [cancelResponse, setCancelResponse] = useState<{ tabId: string; target: WorkflowResponseTarget }>();
 	const [historical, setHistorical] = useState<HistoricalReuse>();
 	const [triggersSessionID, setTriggersSessionID] = useState<string>();
+	const [triggerAvailability, setTriggerAvailability] = useState<{
+		sessionID: string;
+		selectionKey: string;
+		hasDeclaredTriggers: boolean;
+	}>();
 	const [composerElement, setComposerElement] = useState<HTMLDivElement | null>(null);
 	const [composerHeight, setComposerHeight] = useState(0);
 	const toggleRef = useRef<HTMLButtonElement | null>(null);
@@ -325,6 +332,42 @@ function ConversationAreaInner(
 			observer.disconnect();
 		};
 	}, [composerElement]);
+
+	useEffect(() => {
+		const sessionID = activeTab?.sessionID;
+		if (!sessionID || hydrating || !hasWorkflowSelection) {
+			return;
+		}
+
+		let active = true;
+		void workflowSessionAppAPI
+			.getWorkflowEntryDescription({ sessionID })
+			.then(entry => {
+				if (!active) {
+					return;
+				}
+				setTriggerAvailability({
+					sessionID,
+					selectionKey: triggerSelectionKey,
+					hasDeclaredTriggers: entry.triggers.length > 0,
+				});
+			})
+			.catch((error: unknown) => {
+				if (!active) {
+					return;
+				}
+				chatReportError('runtime.trigger-availability-read.failed', error, { sessionID });
+				setTriggerAvailability({
+					sessionID,
+					selectionKey: triggerSelectionKey,
+					hasDeclaredTriggers: false,
+				});
+			});
+
+		return () => {
+			active = false;
+		};
+	}, [activeTab?.sessionID, hasWorkflowSelection, hydrating, triggerSelectionKey]);
 
 	const tabExists = useCallback((id: string) => tabsRef.current.some(tab => tab.tabId === id), [tabsRef]);
 	const inputs = useInputRegistry({ tabExists });
@@ -1155,6 +1198,14 @@ function ConversationAreaInner(
 		}
 	}, [attentionKey, hydrating, setVisible, tabId]);
 
+	const hasDeclaredWorkflowTriggers =
+		hasWorkflowSelection &&
+		triggerAvailability !== undefined &&
+		triggerAvailability.sessionID === activeTab?.sessionID &&
+		triggerAvailability.selectionKey === triggerSelectionKey &&
+		triggerAvailability.hasDeclaredTriggers;
+	const canManageWorkflowTriggers = runtime.triggers.length > 0 || hasDeclaredWorkflowTriggers;
+
 	const visible =
 		Boolean(activeTab) &&
 		((visibility[tabId] ?? (!activeTab?.sessionID && messages.length === 0)) ||
@@ -1533,7 +1584,7 @@ function ConversationAreaInner(
 								className={conversationUtilityActionButtonClasses}
 							/>
 						</nav>
-						{activeTab?.sessionID ? (
+						{activeTab?.sessionID && canManageWorkflowTriggers ? (
 							<ConversationActionButton
 								label="Manage Workflow triggers"
 								disabled={hydrating || closed}
@@ -1894,7 +1945,7 @@ function ConversationAreaInner(
 
 			{store && activeTab?.sessionID ? (
 				<WorkflowTriggersModal
-					key={`triggers:${activeTab.sessionID}:${workflowSelectionKey(runtime.selection)}`}
+					key={`triggers:${activeTab.sessionID}:${triggerSelectionKey}`}
 					isOpen={triggersSessionID === activeTab.sessionID}
 					sessionID={activeTab.sessionID}
 					store={store}

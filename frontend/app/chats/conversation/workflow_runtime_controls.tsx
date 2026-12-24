@@ -100,7 +100,7 @@ export function WorkflowRuntimeControls({
 			<ConversationActionButton
 				label={executionPaused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'}
 				tooltip={pauseExecution?.disabledReason ?? 'Affects future workflow scheduling only.'}
-				disabled={disabled || !executionActive || pauseExecution?.available === false}
+				disabled={disabled || !executionActive || !pauseExecution || !pauseExecution.available}
 				onClick={onToggleWorkflowPause}
 				aria-pressed={executionPaused}
 			>
@@ -114,7 +114,7 @@ export function WorkflowRuntimeControls({
 			<ConversationActionButton
 				label={stopping ? 'Stopping current work' : executionActive ? 'Stop workflow execution' : 'Stop response'}
 				tooltip={stop?.disabledReason}
-				disabled={disabled || (!executionActive && !responseActive) || stopping || stop?.available === false}
+				disabled={disabled || (!executionActive && !responseActive) || stopping || !stop || !stop.available}
 				onClick={executionActive ? onCancelExecution : onStopResponse}
 				aria-busy={stopping}
 			>
@@ -123,7 +123,7 @@ export function WorkflowRuntimeControls({
 			<ConversationActionButton
 				label={responsePaused ? 'Resume response' : 'Pause response'}
 				tooltip={pauseResponse?.disabledReason}
-				disabled={disabled || !responseActive || pauseResponse?.available === false}
+				disabled={disabled || !responseActive || !pauseResponse || !pauseResponse.available}
 				onClick={onToggleResponsePause}
 				aria-pressed={responsePaused}
 			>
