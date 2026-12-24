@@ -331,7 +331,7 @@ export enum MCPTaskSupport {
 	Required = 'required',
 }
 
-export interface MCPServerPolicy {
+interface MCPServerPolicy {
 	defaultApprovalRule: MCPApprovalRule;
 	defaultExecutionMode: MCPExecutionMode;
 	requireApprovalForUnknownRisk: boolean;

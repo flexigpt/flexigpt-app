@@ -164,7 +164,7 @@ interface AttachmentFileRef {
 	origModTime: string;
 }
 
-export interface AttachmentImageRef {
+interface AttachmentImageRef {
 	path: string;
 	name: string;
 	exists: boolean;

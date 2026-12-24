@@ -1,4 +1,4 @@
-export type JSONPrimitive = string | number | boolean | null;
+type JSONPrimitive = string | number | boolean | null;
 
 export type JSONRawString = string;
 

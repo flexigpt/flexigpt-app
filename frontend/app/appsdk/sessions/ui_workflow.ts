@@ -1,7 +1,7 @@
 import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { WorkflowExecutionID, WorkflowWorkItemID } from '@/appsdk/sessions/workflow';
 
-export type UIWorkflowSessionInvalidationReason =
+type UIWorkflowSessionInvalidationReason =
 	'invalid-event' | 'listener-failure' | 'listener-detached' | 'listener-reattached';
 
 /**

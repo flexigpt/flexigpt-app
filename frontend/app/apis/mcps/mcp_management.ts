@@ -50,7 +50,7 @@ import type {
 	MCPToolCapability,
 	PortableSource,
 } from '@/appsdk/mcps/mcp';
-import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
+import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/mcps/mcp_app_interface';
 import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/ui_mcp';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
@@ -83,11 +83,6 @@ interface RuntimeRead {
 	promise: Promise<UIMCPRuntimeServerView>;
 	resolve: (value: UIMCPRuntimeServerView) => void;
 	reject: (error: unknown) => void;
-}
-
-export interface MCPComposerDeclarations {
-	plugin: MCPPluginView;
-	servers: MCPServerView[];
 }
 
 interface PlannedSecretWrite {

@@ -122,7 +122,7 @@ export function workflowDestinationKey(destination: WorkflowDestinationRef): str
 	return `call:${destination.callPath ?? ''}`;
 }
 
-export interface WorkflowDirectOperationSettings {
+interface WorkflowDirectOperationSettings {
 	arguments?: SessionOpaqueJSON;
 	automatic?: boolean;
 }
@@ -144,14 +144,14 @@ export interface WorkflowDestinationTargetChoice {
 	source: string;
 }
 
-export interface WorkflowEntryDestinationValue {
+interface WorkflowEntryDestinationValue {
 	source: WorkflowDestinationValueSource;
 	target?: WorkflowDestinationTargetChoice;
 	configuration?: SessionInvocationDefaultsOverride;
 	direct?: WorkflowDirectOperationSettings;
 }
 
-export interface WorkflowEntryDestinationCapabilities {
+interface WorkflowEntryDestinationCapabilities {
 	setTarget: boolean;
 	setConfiguration: boolean;
 	setDirectSettings: boolean;
@@ -245,7 +245,7 @@ export interface WorkflowEntryInput {
 	supportsJSON: boolean;
 }
 
-export interface WorkflowAdditionalInputField {
+interface WorkflowAdditionalInputField {
 	/**
 	 * RFC 6901 JSON Pointer. The empty string identifies the root input value.
 	 */
@@ -298,7 +298,7 @@ export interface WorkflowPreparationAttachmentEligibility {
 	reason?: string;
 }
 
-export interface WorkflowPreparationCapabilities {
+interface WorkflowPreparationCapabilities {
 	modelRequired: boolean;
 	supportsInvocationConfiguration: boolean;
 	supportsDirectOperationSettings: boolean;
@@ -306,13 +306,13 @@ export interface WorkflowPreparationCapabilities {
 	contextForms?: string[];
 }
 
-export interface WorkflowPreparationContextEligibility {
+interface WorkflowPreparationContextEligibility {
 	name: string;
 	available: boolean;
 	reason?: string;
 }
 
-export interface WorkflowPreparationContribution {
+interface WorkflowPreparationContribution {
 	kind: string;
 	owner: SessionConfigurationOwner;
 	state: WorkflowPreparationContributionState;
@@ -326,7 +326,7 @@ export interface WorkflowPreparationContribution {
  * Model-bearing call destination. Frontends use it for display and gating;
  * they must not synthesize an application-default Model selection.
  */
-export interface WorkflowPreparationModel {
+interface WorkflowPreparationModel {
 	required: boolean;
 	ready: boolean;
 	selection?: SessionArtifactSelection;
@@ -349,7 +349,7 @@ export interface WorkflowPreparationDestination {
 	capabilities: WorkflowPreparationCapabilities;
 }
 
-export interface WorkflowPreparationSubject {
+interface WorkflowPreparationSubject {
 	bindingKey?: string;
 	destination?: WorkflowDestinationRef;
 	inputPath?: string;

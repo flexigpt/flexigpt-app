@@ -356,7 +356,7 @@ export enum ToolType {
 	Custom = 'custom',
 	WebSearch = 'webSearch',
 }
-export interface ToolCall {
+interface ToolCall {
 	type: ToolType;
 	choiceID: string;
 	id: string;
@@ -369,7 +369,7 @@ export interface ToolCall {
 	webSearchToolCallItems?: WebSearchToolCallItemUnion[];
 }
 
-export interface ToolOutput {
+interface ToolOutput {
 	type: ToolType;
 	choiceID: string;
 	id: string;

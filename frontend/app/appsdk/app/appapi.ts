@@ -97,8 +97,6 @@ function uninitializedAPI<T extends object>(name: string): T {
 	) as T;
 }
 
-let currentAppAPI: AppAPI | undefined;
-
 export let agentAppAPI = uninitializedAPI<IAgentAppAPI>('agentAppAPI');
 export let modelAppAPI = uninitializedAPI<IModelAppAPI>('modelAppAPI');
 export let toolAppAPI = uninitializedAPI<IToolAppAPI>('toolAppAPI');
@@ -113,7 +111,9 @@ export let attachmentsDropAppAPI = uninitializedAPI<IAttachmentsDropAppAPI>('att
 export let hostAppAPI = uninitializedAPI<IHostAppAPI>('hostAppAPI');
 export let workflowSessionAppAPI = uninitializedAPI<IWorkflowSessionAppAPI>('workflowSessionAppAPI');
 export let workflowAppAPI = uninitializedAPI<IWorkflowAppAPI>('workflowAppAPI');
+/** @public */
 export let mcpSessionAppAPI = uninitializedAPI<IMCPAppSessionAPI>('mcpSessionAppAPI');
+/** @public */
 export let directToolAppAPI = uninitializedAPI<IDirectToolAppAPI>('directToolAppAPI');
 
 export let appLogger = uninitializedAPI<ILogger>('appLogger');
@@ -125,8 +125,6 @@ export let appLogger = uninitializedAPI<ILogger>('appLogger');
  * reconfiguration.
  */
 export function setAppAPI(api: AppAPI): void {
-	currentAppAPI = api;
-
 	agentAppAPI = api.agents;
 	modelAppAPI = api.models;
 	toolAppAPI = api.tools;
@@ -145,12 +143,4 @@ export function setAppAPI(api: AppAPI): void {
 	directToolAppAPI = api.directTools;
 
 	appLogger = api.logger;
-}
-
-export function getAppAPI(): AppAPI {
-	if (!currentAppAPI) {
-		throw new Error('App SDK was used before setAppAPI() initialized it.');
-	}
-
-	return currentAppAPI;
 }

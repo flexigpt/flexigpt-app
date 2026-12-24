@@ -10,6 +10,7 @@
 		"typecheck": "pnpm run typegen && pnpm run tsc",
 		"lint:knip": "knip --tags=-lintignore",
 		"lint:knip:fix": "knip --tags=-lintignore --fix",
+		"lint:knip:fixtypes": "knip --fix --fix-type exports,types --tags=-lintignore",
 		"lint:oxlint": "oxlint .",
 		"lint:oxlint:fix": "oxlint --fix .",
 		"lint:oxlint:fixspecific": "oxlint --fix -A all -D import/consistent-type-specifier-style .",
@@ -160,8 +161,7 @@
 			"enumMembers"
 		],
 		"ignore": [
-			"app/apis/wailsbinding/**",
-			"app/appsdk/**"
+			"app/apis/wailsbinding/**"
 		],
 		"ignoreBinaries": [],
 		"ignoreDependencies": [

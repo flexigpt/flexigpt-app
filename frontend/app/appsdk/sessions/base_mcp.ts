@@ -2,13 +2,11 @@ import type { MCPApprovalRule, MCPExecutionMode, MCPRuntimeServerID } from '@/ap
 import type {
 	AppInstanceID,
 	AppViewID,
-	ModelOperationID,
 	SessionArtifactSelection,
 	SessionCollectionOverrideMode,
 	SessionCommandMeta,
 	SessionID,
 	SessionOpaqueJSON,
-	ToolCallID,
 	TurnID,
 } from '@/appsdk/sessions/base_core';
 
@@ -21,25 +19,25 @@ export enum MCPToolExposure {
 	Selected = 'selected',
 }
 
-export interface SessionMCPToolSelection {
+interface SessionMCPToolSelection {
 	toolName: string;
 	expectedDigest?: string;
 	approvalRule?: MCPApprovalRule;
 	executionMode?: MCPExecutionMode;
 }
 
-export interface SessionMCPResourceSelection {
+interface SessionMCPResourceSelection {
 	uri: string;
 	expectedDigest?: string;
 }
 
-export interface SessionMCPResourceTemplateSelection {
+interface SessionMCPResourceTemplateSelection {
 	uriTemplate: string;
 	expectedDigest?: string;
 	arguments?: Record<string, string>;
 }
 
-export interface SessionMCPPromptSelection {
+interface SessionMCPPromptSelection {
 	promptName: string;
 	expectedDigest?: string;
 	arguments?: Record<string, string>;
@@ -87,24 +85,12 @@ export interface MCPAppContextUpdate {
 	structuredContentLabel?: string;
 }
 
-export interface MCPAppInstance {
-	id: AppInstanceID;
-	sessionID: SessionID;
-	turnID: TurnID;
-	originOperationID: ModelOperationID;
-	originToolCallID: ToolCallID;
-	serverID: MCPRuntimeServerID;
-	resourceURI?: string;
-	createdAt: string;
-	views?: AppViewID[];
-	unavailableReason?: string;
-}
-
 /**
  * Durable Base Session command for opening an MCP App view.
  *
  * Generated counterpart: basesession.OpenAppViewCommand.
  */
+/** @public */
 export interface MCPAppOpenViewCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -118,6 +104,7 @@ export interface MCPAppOpenViewCommand {
  *
  * Generated counterpart: basesession.ExecuteAppToolCommand.
  */
+/** @public */
 export interface MCPAppExecuteToolCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -133,6 +120,7 @@ export interface MCPAppExecuteToolCommand {
  *
  * Generated counterpart: basesession.StageAppContextCommand.
  */
+/** @public */
 export interface MCPAppStageContextCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -147,6 +135,7 @@ export interface MCPAppStageContextCommand {
  *
  * Generated counterpart: basesession.ReadAppResourceRequest.
  */
+/** @public */
 export interface MCPAppReadResourceRequest {
 	sessionID: SessionID;
 	turnID: TurnID;
@@ -158,6 +147,7 @@ export interface MCPAppReadResourceRequest {
 /**
  * Generated counterpart: basesession.AppResourceReadResult.
  */
+/** @public */
 export interface MCPAppResourceReadResult {
 	content: SessionOpaqueJSON;
 }

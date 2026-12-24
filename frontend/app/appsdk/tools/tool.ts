@@ -3,17 +3,17 @@ import type { PluginView } from '@/appsdk/artifacts/plugin';
 import type { JSONObject } from '@/appsdk/jsonschema/json';
 import { ToolType } from '@/appsdk/models/inference';
 
-export interface AttachedToolArgsTarget {
+interface AttachedToolArgsTarget {
 	kind: 'attached';
 	selectionID: string;
 }
 
-export interface ConversationToolArgsTarget {
+interface ConversationToolArgsTarget {
 	kind: 'conversation';
 	key: string;
 }
 
-export interface WebSearchToolArgsTarget {
+interface WebSearchToolArgsTarget {
 	kind: 'webSearch';
 }
 

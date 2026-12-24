@@ -18,7 +18,7 @@ import type {
  * Turn and Session state that contains these values.
  */
 
-export type DirectToolInvocationID = string;
+type DirectToolInvocationID = string;
 
 export enum SessionToolCallState {
 	Proposed = 'proposed',
@@ -155,7 +155,7 @@ export interface SessionToolCall {
 	consumedByOperationID?: ModelOperationID;
 }
 
-export interface ToolCallProposal {
+interface ToolCallProposal {
 	id?: ToolCallID;
 	providerCallID?: string;
 	name: string;

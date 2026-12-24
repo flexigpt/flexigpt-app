@@ -17,7 +17,7 @@ import type {
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
 
-export interface ComposerSkillCatalogPlugin {
+interface ComposerSkillCatalogPlugin {
 	ref: ArtifactRef;
 	name: string;
 	displayName: string;
@@ -62,7 +62,7 @@ export interface PreparedInstructionSkillSource {
 	text: string;
 }
 
-export interface PreparedInstructionSource {
+interface PreparedInstructionSource {
 	text: string;
 	tags?: string[];
 }
