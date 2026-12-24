@@ -16,6 +16,8 @@ import type {
 	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
 	WorkflowResponseControlCommand,
+	WorkflowResponseOperationFacts,
+	WorkflowResponseOperationFactsRequest,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
 	WorkflowSessionCommandMeta,
@@ -56,6 +58,14 @@ export interface IWorkflowAppAPI {
 	listWorkflowDestinationOptions(request: WorkflowDestinationOptionRequest): Promise<WorkflowDestinationTargetChoice[]>;
 
 	getWorkflowEntryDescription(request: WorkflowEntryDescriptionRequest): Promise<WorkflowEntryDescription>;
+
+	/**
+	 * Reads safe recorded facts for one selected Model operation.
+	 * This is an on-demand detail read, not a Session hydration API.
+	 */
+	getWorkflowResponseOperationFacts(
+		request: WorkflowResponseOperationFactsRequest
+	): Promise<WorkflowResponseOperationFacts>;
 
 	prepareWorkflowSubmission(request: WorkflowPreparationRequest): Promise<WorkflowPreparationSummary>;
 

@@ -1,3 +1,4 @@
+// oxlint-disable typescript/no-dynamic-delete
 import { enumFromWails, fromWails, goBytesFromWails, jsonSchemaFromWails } from '@/apis/apiutils/transport';
 import {
 	projectConversationMessageEnums,
@@ -22,6 +23,7 @@ import {
 	projectWorkflowExecutionListEnums,
 	projectWorkflowExecutionReuseDraftEnums,
 	projectWorkflowPreparationSummaryEnvelopeEnums,
+	projectWorkflowResponseOperationFactsEnums,
 	projectWorkflowSessionReceiptEnums,
 	projectWorkflowTriggerRegistrationPresentationEnums,
 } from '@/apis/sessions/workflow_enum_projection';
@@ -41,6 +43,7 @@ import type {
 	WorkflowExecutionReuseDraft,
 	WorkflowMessageEditDraft,
 	WorkflowPreparationSummary,
+	WorkflowResponseOperationFacts,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/workflow';
@@ -106,6 +109,100 @@ function requireRuntimeIdentity(value: unknown, operation: string): void {
 function requireRuntimeCursor(value: unknown, operation: string, minimum = 0): void {
 	if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum) {
 		throw new Error(`${operation} is not a valid runtime cursor.`);
+	}
+}
+
+function deleteNullField(rec: Record<string, unknown>, key: string): void {
+	if (rec[key] === null) {
+		delete rec[key];
+	}
+}
+
+function normalizeOptionalRecordArray(parent: Record<string, unknown>, key: string, operation: string): void {
+	const value = parent[key];
+
+	if (value === null) {
+		delete parent[key];
+		return;
+	}
+	if (value === undefined) {
+		return;
+	}
+	if (!Array.isArray(value)) {
+		throw new TypeError(`${operation}.${key} is not an array.`);
+	}
+
+	value.forEach((item, index) => {
+		requireRuntimeRecord(item, `${operation}.${key}[${index}]`);
+	});
+}
+
+function normalizeRecordedOperationFacts(value: unknown, operation: string): void {
+	const facts = requireRuntimeRecord(value, operation);
+	requireRuntimeIdentity(facts.operationID, `${operation}.operationID`);
+
+	if (typeof facts.automatic !== 'boolean') {
+		throw new TypeError(`${operation}.automatic is not boolean.`);
+	}
+	if (typeof facts.usable !== 'boolean') {
+		throw new TypeError(`${operation}.usable is not boolean.`);
+	}
+
+	deleteNullField(facts, 'error');
+	deleteNullField(facts, 'runtimeModel');
+	deleteNullField(facts, 'usage');
+	normalizeOptionalRecordArray(facts, 'effectiveSkills', operation);
+	normalizeOptionalRecordArray(facts, 'activeSkills', operation);
+	normalizeOptionalRecordArray(facts, 'toolChoices', operation);
+
+	if (facts.error !== undefined) {
+		const error = requireRuntimeRecord(facts.error, `${operation}.error`);
+		if (typeof error.code !== 'string' || typeof error.message !== 'string') {
+			throw new TypeError(`${operation}.error is invalid.`);
+		}
+	}
+
+	if (facts.runtimeModel !== undefined) {
+		const runtimeModel = requireRuntimeRecord(facts.runtimeModel, `${operation}.runtimeModel`);
+		for (const key of ['providerName', 'modelName']) {
+			if (runtimeModel[key] !== undefined && typeof runtimeModel[key] !== 'string') {
+				throw new TypeError(`${operation}.runtimeModel.${key} is not text.`);
+			}
+		}
+	}
+
+	if (facts.usage !== undefined) {
+		const usage = requireRuntimeRecord(facts.usage, `${operation}.usage`);
+		for (const key of [
+			'inputTokensTotal',
+			'inputTokensCached',
+			'inputTokensUncached',
+			'outputTokens',
+			'reasoningTokens',
+		]) {
+			if (typeof usage[key] !== 'number' || !Number.isFinite(usage[key])) {
+				throw new TypeError(`${operation}.usage.${key} is not a finite number.`);
+			}
+		}
+	}
+
+	const resolution = requireRuntimeRecord(facts.resolution, `${operation}.resolution`);
+	if (typeof resolution.version !== 'number' || !Number.isSafeInteger(resolution.version)) {
+		throw new TypeError(`${operation}.resolution.version is not a valid version.`);
+	}
+
+	if (Array.isArray(facts.toolChoices)) {
+		facts.toolChoices.forEach((val, index) => {
+			const choice = requireRuntimeRecord(val, `${operation}.toolChoices[${index}]`);
+			if (typeof choice.name !== 'string') {
+				throw new TypeError(`${operation}.toolChoices[${index}].name is not text.`);
+			}
+			for (const key of ['required', 'providerManaged', 'automatic']) {
+				if (typeof choice[key] !== 'boolean') {
+					throw new TypeError(`${operation}.toolChoices[${index}].${key} is not boolean.`);
+				}
+			}
+		});
 	}
 }
 
@@ -281,6 +378,20 @@ export function workflowSessionEntryDescriptionFromWails(value: unknown, operati
 	projectWorkflowEntryInputSchema(value, operation);
 	projectWorkflowEntryDescriptionEnums(value, operation);
 	return fromWails<WorkflowEntryDescription>(value);
+}
+
+export function workflowResponseOperationFactsFromWails(
+	value: unknown,
+	operation: string
+): WorkflowResponseOperationFacts {
+	const result = requireRuntimeRecord(value, operation);
+	requireRuntimeIdentity(result.sessionID, `${operation}.sessionID`);
+	requireRuntimeIdentity(result.executionID, `${operation}.executionID`);
+	requireRuntimeIdentity(result.workItemID, `${operation}.workItemID`);
+	normalizeRecordedOperationFacts(result.operation, `${operation}.operation`);
+	projectWorkflowResponseOperationFactsEnums(result, operation);
+
+	return fromWails<WorkflowResponseOperationFacts>(result);
 }
 
 function normalizeRuntimeResponse(value: unknown): void {

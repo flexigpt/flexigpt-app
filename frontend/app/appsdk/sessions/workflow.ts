@@ -12,6 +12,7 @@ import type {
 	OperationResolutionSummary,
 	SessionAutomationHoldScope,
 	SessionConfiguration,
+	SessionModelOperationFacts,
 	SessionRuntimeEventKind,
 	SessionTurnState,
 	TurnExecutionPolicy,
@@ -1578,6 +1579,35 @@ export interface WorkflowResponseTarget {
 	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowWorkItemID;
+}
+
+/**
+ * Safe per-operation detail record. It is addressed entirely through public
+ * Workflow response identity and never exposes a Base Turn identifier.
+ */
+export interface WorkflowResponseOperationFacts {
+	sessionID: SessionID;
+	executionID: WorkflowExecutionID;
+	workItemID: WorkflowWorkItemID;
+	operation: SessionModelOperationFacts;
+}
+
+export interface WorkflowResponseOperationFactsRequest {
+	target: WorkflowResponseTarget;
+	operationID: ModelOperationID;
+}
+
+/**
+ * Stable frontend cache identity for a safe response-operation detail read.
+ *
+ * This key is presentation-local. It is never sent to the backend and does
+ * not replace the operation identity used for backend ownership validation.
+ */
+export function workflowResponseOperationFactsKey(
+	target: WorkflowResponseTarget,
+	operationID: ModelOperationID
+): string {
+	return `${target.sessionID}\u0000${target.executionID}\u0000${target.workItemID}\u0000${operationID}`;
 }
 
 /**

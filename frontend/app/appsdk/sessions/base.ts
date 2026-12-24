@@ -4,11 +4,13 @@ import type { JSONSchema } from '@/appsdk/jsonschema/json';
 import type {
 	CacheControlKind,
 	CacheControlTTL,
+	InferenceUsage,
 	OutputFormatKind,
 	OutputVerbosity,
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
+	ToolType,
 } from '@/appsdk/models/inference';
 import type { ModelDefaultField } from '@/appsdk/models/model';
 import type {
@@ -62,6 +64,28 @@ export enum SessionTurnState {
 	Completed = 'completed',
 	Failed = 'failed',
 	Cancelled = 'cancelled',
+}
+
+/**
+ * Safe public state of one recorded Model operation.
+ *
+ * This is distinct from a Turn state. A Turn can contain more than one
+ * Model operation after retries or continuation.
+ */
+export enum SessionModelOperationState {
+	Queued = 'queued',
+	Preparing = 'preparing',
+	Running = 'running',
+	Completed = 'completed',
+	Failed = 'failed',
+	Interrupted = 'interrupted',
+	Cancelled = 'cancelled',
+}
+
+export enum SessionModelOperationPreparationState {
+	Pending = 'pending',
+	Prepared = 'prepared',
+	Failed = 'failed',
 }
 
 export enum SessionAutomationHoldScope {
@@ -423,6 +447,56 @@ export interface OperationError {
 	code: string;
 	message: string;
 }
+
+/**
+ * Display-safe provider and provider-model identity captured at preparation.
+ * It deliberately excludes connection, credential, and runtime configuration.
+ */
+interface SessionModelRuntimeIdentity {
+	providerName?: string;
+	modelName?: string;
+}
+
+/**
+ * Safe recorded subset of one accepted Tool choice.
+ *
+ * Arguments, capability targets, and Tool binding data are intentionally not
+ * part of this historical presentation contract.
+ */
+interface SessionRecordedModelOperationToolChoice {
+	name: string;
+	choiceID?: string;
+	displayName?: string;
+	description?: string;
+	type?: ToolType;
+	required: boolean;
+	providerManaged: boolean;
+	automatic: boolean;
+}
+
+/**
+ * Safe recorded facts for one durable Model operation.
+ *
+ * This is a domain projection. Consumer UI may map it to local presentation
+ * fields, but the backend does not depend on UI-specific types.
+ */
+export interface SessionModelOperationFacts {
+	operationID: ModelOperationID;
+	state: SessionModelOperationState;
+	startedAt?: string;
+	finishedAt?: string;
+	automatic: boolean;
+	usable: boolean;
+	error?: OperationError;
+	runtimeModel?: SessionModelRuntimeIdentity;
+	preparationState: SessionModelOperationPreparationState;
+	resolution: OperationResolutionSummary;
+	effectiveSkills?: SessionArtifactReference[];
+	activeSkills?: SessionArtifactReference[];
+	toolChoices?: SessionRecordedModelOperationToolChoice[];
+	usage?: InferenceUsage;
+}
+
 export interface ConversationMessage {
 	inputOwner?: TurnOwner;
 	provenance?: MessageProvenance;

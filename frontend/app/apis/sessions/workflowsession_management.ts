@@ -57,6 +57,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	public readonly listWorkflowBindingOptions = runtime.listWorkflowBindingOptions;
 	public readonly listWorkflowDestinationOptions = runtime.listWorkflowDestinationOptions;
 	public readonly getWorkflowEntryDescription = runtime.getWorkflowEntryDescription;
+	public readonly getWorkflowResponseOperationFacts = runtime.getWorkflowResponseOperationFacts;
 	public readonly prepareWorkflowSubmission = runtime.prepareWorkflowSubmission;
 	public readonly submit = runtime.submit;
 	public readonly applySessionPreferencesAndSubmit = runtime.applySessionPreferencesAndSubmit;

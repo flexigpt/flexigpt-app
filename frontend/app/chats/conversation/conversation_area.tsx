@@ -31,7 +31,7 @@ import {
 import { ConversationDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 
-import type { SessionConfiguration } from '@/appsdk/sessions/base';
+import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
 	WorkflowEntryDescription,
@@ -63,6 +63,7 @@ import {
 	WorkflowActionKind,
 	WorkflowExecutionState,
 	WorkflowResponseControlKind,
+	workflowResponseOperationFactsKey,
 	WorkflowWorkItemState,
 } from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
@@ -144,10 +145,14 @@ function deferWork(work: () => void): () => void {
 	};
 }
 
-interface MessageRowProps extends Omit<ComponentProps<typeof ChatMessage>, 'onEdit' | 'onInspectWorkflow'> {
+interface MessageRowProps extends Omit<
+	ComponentProps<typeof ChatMessage>,
+	'onEdit' | 'onInspectWorkflow' | 'onLoadOperationFacts'
+> {
 	tabId: string;
 	executionID?: string;
 	onEditMessage: (tabId: string, messageID: string) => void;
+	onLoadOperationFactsForMessage: (tabId: string, messageID: string) => Promise<SessionModelOperationFacts | undefined>;
 	onInspectExecution: (tabId: string, executionID: string) => void;
 }
 
@@ -156,19 +161,31 @@ const MessageRow = memo(function MessageRow({
 	executionID,
 	onEditMessage,
 	onInspectExecution,
+	onLoadOperationFactsForMessage,
 	...props
 }: MessageRowProps) {
 	const id = props.message.id;
 	const edit = useCallback(() => {
 		onEditMessage(tabId, id);
 	}, [id, onEditMessage, tabId]);
+	const loadOperationFacts = useCallback(
+		() => onLoadOperationFactsForMessage(tabId, id),
+		[id, onLoadOperationFactsForMessage, tabId]
+	);
 	const inspect = useCallback(() => {
 		if (executionID) {
 			onInspectExecution(tabId, executionID);
 		}
 	}, [executionID, onInspectExecution, tabId]);
 
-	return <ChatMessage {...props} onEdit={edit} onInspectWorkflow={executionID ? inspect : undefined} />;
+	return (
+		<ChatMessage
+			{...props}
+			onEdit={edit}
+			onInspectWorkflow={executionID ? inspect : undefined}
+			onLoadOperationFacts={props.message.modelOperationID ? loadOperationFacts : undefined}
+		/>
+	);
 });
 
 const ConversationMessageList = memo(function ConversationMessageList({
@@ -322,6 +339,9 @@ function ConversationAreaInner(
 	const [batchPlan, setBatchPlan] = useState<ManualActionPlan>();
 	const fastForwardRunning = useRef(false);
 	const [executionDetails, setExecutionDetails] = useState<ExecutionTarget>();
+	const operationFactsLoadsRef = useRef(
+		new Map<string, { tabId: string; promise: Promise<SessionModelOperationFacts | undefined> }>()
+	);
 	const [cancelExecution, setCancelExecution] = useState<ExecutionTarget>();
 	const [cancelResponse, setCancelResponse] = useState<{ tabId: string; target: WorkflowResponseTarget }>();
 	const [historical, setHistorical] = useState<HistoricalReuse>();
@@ -391,6 +411,79 @@ function ConversationAreaInner(
 
 	const tabExists = useCallback((id: string) => tabsRef.current.some(tab => tab.tabId === id), [tabsRef]);
 	const inputs = useInputRegistry({ tabExists });
+
+	const loadOperationFactsForMessage = useCallback(
+		async (ownerTabId: string, messageID: string): Promise<SessionModelOperationFacts | undefined> => {
+			const owner = tabsRef.current.find(tab => tab.tabId === ownerTabId);
+			const ownerStore = owner?.runtimeStore;
+			if (
+				!owner?.sessionID ||
+				!ownerStore ||
+				!ownerStore.getSnapshot().hydrated ||
+				ownerStore.getSnapshot().needsResync
+			) {
+				return undefined;
+			}
+
+			const request = ownerStore.getResponseOperationFactsRequestForMessage(messageID);
+			if (!request || request.target.sessionID !== owner.sessionID) {
+				return undefined;
+			}
+
+			const cached = ownerStore.getResponseOperationFacts(request);
+			if (cached) {
+				return cached.operation;
+			}
+
+			const key = workflowResponseOperationFactsKey(request.target, request.operationID);
+			const pending = operationFactsLoadsRef.current.get(key);
+			if (pending?.tabId === ownerTabId) {
+				return pending.promise;
+			}
+
+			const promise = workflowSessionAppAPI
+				.getWorkflowResponseOperationFacts(request)
+				.then(facts => {
+					const current = tabsRef.current.find(tab => tab.tabId === ownerTabId);
+					const currentRequest =
+						current?.runtimeStore === ownerStore
+							? ownerStore.getResponseOperationFactsRequestForMessage(messageID)
+							: undefined;
+
+					if (
+						!current ||
+						current.sessionID !== request.target.sessionID ||
+						!currentRequest ||
+						workflowResponseOperationFactsKey(currentRequest.target, currentRequest.operationID) !== key
+					) {
+						return undefined;
+					}
+
+					ownerStore.applyResponseOperationFacts(facts);
+					return facts.operation;
+				})
+				.catch((error: unknown) => {
+					chatReportError('runtime.operation-facts.detail-read.failed', error, {
+						tabID: ownerTabId,
+						sessionID: request.target.sessionID,
+						executionID: request.target.executionID,
+						workItemID: request.target.workItemID,
+						operationID: request.operationID,
+					});
+					throw error;
+				})
+				.finally(() => {
+					if (operationFactsLoadsRef.current.get(key)?.promise === promise) {
+						operationFactsLoadsRef.current.delete(key);
+					}
+				});
+
+			operationFactsLoadsRef.current.set(key, { tabId: ownerTabId, promise });
+			return promise;
+		},
+		[tabsRef]
+	);
+
 	const setVisible = useCallback((id: string, visible: boolean) => {
 		setVisibility(previous => (previous[id] === visible ? previous : { ...previous, [id]: visible }));
 	}, []);
@@ -1346,6 +1439,11 @@ function ConversationAreaInner(
 	const disposeTabRuntime = useCallback(
 		(id: string) => {
 			inputs.disposeInputRuntime(id);
+			for (const [key, pending] of operationFactsLoadsRef.current) {
+				if (pending.tabId === id) {
+					operationFactsLoadsRef.current.delete(key);
+				}
+			}
 			setContinuationTargetForTab(id);
 			scroll.disposeScrollRuntime(id);
 			disposeDiffApplyControllerCaches(id);
@@ -1471,6 +1569,7 @@ function ConversationAreaInner(
 					deferRichRendering={deferred}
 					diffPathCache={EMPTY_DIFF_PATH_CACHE}
 					diffPathCacheReady
+					onLoadOperationFactsForMessage={loadOperationFactsForMessage}
 					onEditMessage={edit}
 					executionID={executionID}
 					onInspectExecution={inspect}
@@ -1503,7 +1602,16 @@ function ConversationAreaInner(
 				/>
 			);
 		},
-		[activeTab?.editingMessageId, activeTab?.pendingSubmission, edit, inspect, runtime, store, tabId]
+		[
+			activeTab?.editingMessageId,
+			activeTab?.pendingSubmission,
+			edit,
+			inspect,
+			loadOperationFactsForMessage,
+			runtime,
+			store,
+			tabId,
+		]
 	);
 	const inspected =
 		executionDetails?.tabId === tabId

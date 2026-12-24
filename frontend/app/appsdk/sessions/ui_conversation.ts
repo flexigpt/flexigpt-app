@@ -18,7 +18,7 @@ import type {
 	ToolChoice,
 	URLCitation,
 } from '@/appsdk/models/inference';
-import type { OperationResolutionSummary } from '@/appsdk/sessions/base';
+import type { OperationResolutionSummary, SessionModelOperationFacts } from '@/appsdk/sessions/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type {
 	UIToolCall,
@@ -71,6 +71,11 @@ export interface UIConversationMessage {
 	workspaceUsage?: WorkspaceConversationUsage;
 
 	usage?: InferenceUsage;
+	/**
+	 * Safe recorded operation facts loaded after completion or on demand.
+	 * This is a frontend projection of a domain read, not a backend UI DTO.
+	 */
+	operationFacts?: SessionModelOperationFacts;
 	error?: InferenceError;
 	meta?: Record<string, unknown>;
 	debugDetails?: unknown;

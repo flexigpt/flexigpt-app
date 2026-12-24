@@ -9,6 +9,7 @@ import {
 import {
 	directToolResponseEnumSchema,
 	operationResolutionEnumSchema,
+	recordedModelOperationFactsEnumSchema,
 	runtimeUserInputEnumSchema,
 	sessionConfigurationEnumSchema,
 	sessionInvocationDefaultsOverrideEnumSchema,
@@ -361,6 +362,10 @@ const workflowExecutionListItemEnumSchema = objectField({
 	outcome: workflowExecutionOutcomeEnumSchema,
 });
 
+const workflowResponseOperationFactsEnumSchema = objectField({
+	operation: recordedModelOperationFactsEnumSchema,
+});
+
 export function projectWorkflowSessionReceiptEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, workflowSessionReceiptEnumSchema, operation);
 }
@@ -411,6 +416,10 @@ export function projectWorkflowBindingOptionsEnums(value: unknown, operation: st
 
 export function projectWorkflowDestinationOptionsEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, arrayField(workflowDestinationTargetChoiceEnumSchema), operation);
+}
+
+export function projectWorkflowResponseOperationFactsEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, workflowResponseOperationFactsEnumSchema, operation);
 }
 
 const runtimeWaitPresentationEnumSchema = objectField({

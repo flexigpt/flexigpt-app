@@ -7,6 +7,7 @@ import { HoverTip } from '@/components/hover_tip';
 import { stripCustomMDFences } from '@/components/markdown/custom_md_utils';
 
 import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/inference';
+import type { SessionModelOperationFacts } from '@/appsdk/sessions/base';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
@@ -39,6 +40,8 @@ interface MessageFooterAreaProps {
 	errorDetails?: unknown;
 	responseTiming?: AssistantResponseTiming;
 	workflowActivity?: MessageWorkflowActivity;
+	operationFacts?: SessionModelOperationFacts;
+	onLoadOperationFacts?: () => Promise<SessionModelOperationFacts | undefined>;
 	detailsContent?: ReactNode;
 	onInspectWorkflow?: () => void;
 }
@@ -163,6 +166,8 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	errorDetails,
 	responseTiming,
 	workflowActivity,
+	operationFacts,
+	onLoadOperationFacts,
 	detailsContent,
 	onInspectWorkflow,
 }: MessageFooterAreaProps) {
@@ -176,6 +181,8 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 		hasDebugDetails ||
 		hasReasoningContent(reasoningContents) ||
 		workflowActivity !== undefined ||
+		operationFacts !== undefined ||
+		onLoadOperationFacts !== undefined ||
 		Boolean(detailsContent);
 	const hasContent = !!cardCopyContent;
 	const hasCopyContent = /\S/.test(copyContent);

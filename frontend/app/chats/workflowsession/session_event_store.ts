@@ -23,6 +23,8 @@ import type {
 	WorkflowMessageOrigin,
 	WorkflowResponseAppPresentation,
 	WorkflowResponseAppToolResult,
+	WorkflowResponseOperationFacts,
+	WorkflowResponseOperationFactsRequest,
 	WorkflowResponsePresentation,
 	WorkflowSelection,
 	WorkflowStepOutcomeProjection,
@@ -39,7 +41,7 @@ import {
 	UnifiedSessionReadState,
 } from '@/appsdk/sessions/base';
 import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowExecutionState } from '@/appsdk/sessions/workflow';
+import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';
 import {
@@ -53,6 +55,7 @@ import {
 
 const MAX_BUFFERED_EVENTS = 4096;
 const MAX_APP_RESULTS = 128;
+const MAX_OPERATION_FACTS = 1024;
 
 export type SessionRuntimeResyncReason =
 	| 'event-stream-changed'
@@ -278,6 +281,7 @@ export class SessionRuntimeStore {
 	private readonly executions = new Map<string, WorkflowExecutionPresentation>();
 	private readonly apps = new Map<string, WorkflowResponseAppPresentation>();
 	private readonly appResults = new Map<string, WorkflowResponseAppToolResult>();
+	private readonly responseOperationFacts = new Map<string, WorkflowResponseOperationFacts>();
 	private readonly timeline = new Map<string, UnifiedTimelineItem>();
 	private readonly rawMessages = new Map<string, ConversationMessage>();
 	private readonly uiMessages = new Map<string, UIConversationMessage>();
@@ -424,6 +428,99 @@ export class SessionRuntimeStore {
 		const key = this.responseKey(executionID, workItemID);
 		const id = this.currentOperation.get(key)?.messageID ?? this.responses.get(key)?.messageID;
 		return id ? this.uiMessages.get(id) : undefined;
+	}
+
+	/**
+	 * Finds the public response-operation identity for one visible assistant
+	 * message. Message origins are preferred because they remain valid for
+	 * historical operations after a WorkItem starts a later response.
+	 */
+	public getResponseOperationFactsRequestForMessage(
+		messageID: string
+	): WorkflowResponseOperationFactsRequest | undefined {
+		const uiMessage = this.uiMessages.get(messageID);
+		const rawMessage = this.rawMessages.get(messageID);
+		const origin = this.messageOrigins.get(messageID);
+		const operation = this.operationByMessage.get(messageID);
+		const response = operation ? this.responses.get(operation.targetKey) : this.getResponseForMessage(messageID);
+		const executionID = origin?.executionID ?? response?.executionID;
+		const workItemID = origin?.workItemID ?? response?.workItemID;
+		const operationID =
+			uiMessage?.modelOperationID ?? rawMessage?.modelOperationID ?? origin?.responseID ?? operation?.responseID;
+
+		if (!executionID || !workItemID || !operationID) {
+			return undefined;
+		}
+
+		return {
+			target: {
+				sessionID: this.sessionID,
+				executionID,
+				workItemID,
+			},
+			operationID,
+		};
+	}
+
+	public getResponseOperationFacts(
+		request: WorkflowResponseOperationFactsRequest
+	): WorkflowResponseOperationFacts | undefined {
+		if (request.target.sessionID !== this.sessionID) {
+			return undefined;
+		}
+
+		const facts = this.responseOperationFacts.get(
+			workflowResponseOperationFactsKey(request.target, request.operationID)
+		);
+		return facts ? structuredClone(facts) : undefined;
+	}
+
+	/**
+	 * Commits one safe narrow detail read. Facts are keyed by the complete
+	 * response identity and operation ID, so facts from a replaced or newer
+	 * operation cannot overwrite another message row.
+	 */
+	public applyResponseOperationFacts(facts: WorkflowResponseOperationFacts): boolean {
+		if (this.destroyed || facts.sessionID !== this.sessionID) {
+			return false;
+		}
+
+		const target = {
+			sessionID: facts.sessionID,
+			executionID: facts.executionID,
+			workItemID: facts.workItemID,
+		};
+		const key = workflowResponseOperationFactsKey(target, facts.operation.operationID);
+		const previous = this.responseOperationFacts.get(key);
+
+		if (previous && sameValue(previous, facts)) {
+			return false;
+		}
+
+		this.responseOperationFacts.delete(key);
+		this.responseOperationFacts.set(key, structuredClone(facts));
+		while (this.responseOperationFacts.size > MAX_OPERATION_FACTS) {
+			const oldest = this.responseOperationFacts.keys().next().value;
+			if (oldest === undefined) {
+				break;
+			}
+			this.responseOperationFacts.delete(oldest);
+		}
+
+		for (const message of this.conversation.messages) {
+			const request = this.getResponseOperationFactsRequestForMessage(message.id);
+			if (!request || workflowResponseOperationFactsKey(request.target, request.operationID) !== key) {
+				continue;
+			}
+
+			const raw = this.rawMessages.get(message.id);
+			if (raw) {
+				this.upsertUIMessage(this.projectMessage(raw, message));
+			}
+		}
+
+		this.publish();
+		return true;
 	}
 
 	public getStreamSourceForMessage(messageID: string): MessageStreamSource | undefined {
@@ -730,6 +827,7 @@ export class SessionRuntimeStore {
 		this.readState = UnifiedSessionReadState.Unavailable;
 		this.needsResync = undefined;
 		this.clearOperations();
+		this.responseOperationFacts.clear();
 		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 		this.bufferedEvents.length = 0;
 		this.publish();
@@ -739,6 +837,16 @@ export class SessionRuntimeStore {
 
 	private responseKey(executionID: string, workItemID: string): string {
 		return uiSessionResponseKey(this.sessionID, executionID, workItemID);
+	}
+
+	private responseOperationFactsForMessage(messageID: string) {
+		const request = this.getResponseOperationFactsRequestForMessage(messageID);
+		if (!request) {
+			return undefined;
+		}
+
+		return this.responseOperationFacts.get(workflowResponseOperationFactsKey(request.target, request.operationID))
+			?.operation;
 	}
 
 	private identityKey(targetKey: string, responseID: string): string {
@@ -1396,7 +1504,24 @@ export class SessionRuntimeStore {
 		response = this.getResponseForMessage(message.id)
 	): UIConversationMessage {
 		const operation = this.operationByMessage.get(message.id);
-		const operationID = operation?.responseID ?? message.modelOperationID;
+		const operationID =
+			operation?.responseID ?? message.modelOperationID ?? this.messageOrigins.get(message.id)?.responseID;
+		const operationFacts = this.responseOperationFactsForMessage(message.id);
+		const previousFacts = previous?.operationFacts;
+		const preservePreviousFacts = previousFacts?.operationID === operationID;
+		let previousForMessage = previous;
+
+		if (previousFacts && !preservePreviousFacts) {
+			const {
+				operationFacts: _operationFacts,
+				operationResolution: _operationResolution,
+				usage: _usage,
+				...withoutStaleOperationFacts
+			} = previous;
+			previousForMessage = withoutStaleOperationFacts;
+		}
+
+		const recordedOperation = operationFacts ?? (preservePreviousFacts ? previousFacts : undefined);
 		const useStream = operation !== undefined && (operation.completed || response?.state === SessionTurnState.Paused);
 		const toolOutputs = (message.toolResults ?? []).map(result => {
 			const call = response?.toolCalls?.find(candidate => candidate.id === result.callID);
@@ -1404,7 +1529,7 @@ export class SessionRuntimeStore {
 		});
 
 		return {
-			...previous,
+			...previousForMessage,
 			id: message.id,
 			createdAt: message.createdAt,
 			role: messageRole(message.role),
@@ -1418,7 +1543,14 @@ export class SessionRuntimeStore {
 			modelOperationID: operationID ?? previous?.modelOperationID,
 			attachmentHandles: message.attachments,
 			appContextUpdates: message.appContext,
-			error: operation?.error ?? message.error,
+			...(recordedOperation
+				? {
+						operationFacts: recordedOperation,
+						operationResolution: recordedOperation.resolution,
+						usage: recordedOperation.usage,
+					}
+				: {}),
+			error: recordedOperation?.error ?? operation?.error ?? message.error,
 			uiContent: useStream ? operation.source.getText() : (message.text ?? previous?.uiContent ?? ''),
 			uiReasoningContents: useStream
 				? thinkingContents(operation.source.getThinking(), message.id)

@@ -17,6 +17,8 @@ import {
 	SessionInvocationDefaultField,
 	SessionMCPSelectionAvailability,
 	SessionMessageRole,
+	SessionModelOperationPreparationState,
+	SessionModelOperationState,
 	SessionPreparedContributionKind,
 	SessionResolutionState,
 	SessionTurnOutcomeKind,
@@ -224,6 +226,17 @@ export const operationResolutionEnumSchema: WailsEnumSchema = objectField({
 		})
 	),
 	contributionOrder: arrayField(preparedContributionOrderEnumSchema),
+});
+
+const recordedModelOperationToolChoiceEnumSchema = objectField({
+	type: optionalEnumField(ToolType),
+});
+
+export const recordedModelOperationFactsEnumSchema: WailsEnumSchema = objectField({
+	state: enumField(SessionModelOperationState),
+	preparationState: enumField(SessionModelOperationPreparationState),
+	resolution: operationResolutionEnumSchema,
+	toolChoices: arrayField(recordedModelOperationToolChoiceEnumSchema),
 });
 
 const conversationMessageEnumSchema: WailsEnumSchema = objectField({

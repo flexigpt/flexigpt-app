@@ -1,6 +1,9 @@
+import { useCallback } from 'react';
+
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type { WorkflowResponsePresentation, WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
+import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { SessionTurnState } from '@/appsdk/sessions/base';
 import { ChatMessage } from '@/chats/messages/message';
@@ -47,6 +50,21 @@ export function WorkflowTurnActivity({
 		error: response.error,
 	};
 	const busy = recorded ? store.isResponseBusyForMessage(recorded.id) : false;
+	const loadOperationFacts = useCallback(async () => {
+		const request = store.getResponseOperationFactsRequestForMessage(message.id);
+		if (!request) {
+			return undefined;
+		}
+
+		const cached = store.getResponseOperationFacts(request);
+		if (cached) {
+			return cached.operation;
+		}
+
+		const facts = await workflowSessionAppAPI.getWorkflowResponseOperationFacts(request);
+		store.applyResponseOperationFacts(facts);
+		return facts.operation;
+	}, [message.id, store]);
 
 	return (
 		<section className="mt-3 min-w-0 space-y-2" aria-label="Participant response">
@@ -93,6 +111,7 @@ export function WorkflowTurnActivity({
 				isEditing={false}
 				deferRichRendering={false}
 				streamSource={store.getStreamSourceForMessage(message.id)}
+				onLoadOperationFacts={message.modelOperationID ? loadOperationFacts : undefined}
 				responseTiming={runtime.responseTimingByMessageID.get(message.id)}
 			/>
 		</section>

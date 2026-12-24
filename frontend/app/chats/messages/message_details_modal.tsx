@@ -1,4 +1,6 @@
+// oxlint-disable react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { FiCode } from 'react-icons/fi';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
@@ -9,7 +11,9 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { ReasoningContent } from '@/appsdk/models/inference';
+import type { SessionModelOperationFacts } from '@/appsdk/sessions/base';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
+import { MessageAttachmentsBar } from '@/chats/messages/message_attachments_bar';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { messageWorkflowActivityLabel } from '@/chats/messages/message_workflow_activity';
 
@@ -23,6 +27,8 @@ interface MessageDetailsModalProps {
 	reasoningContents?: ReasoningContent[];
 	showReasoningAtTop?: boolean;
 	workflowActivity?: MessageWorkflowActivity;
+	operationFacts?: SessionModelOperationFacts;
+	loadOperationFacts?: () => Promise<SessionModelOperationFacts | undefined>;
 	detailsContent?: ReactNode;
 	onInspectWorkflow?: () => void;
 }
@@ -50,6 +56,214 @@ function displayTime(value: string | undefined): string | undefined {
 	return Number.isNaN(date.getTime()) ? undefined : date.toLocaleString();
 }
 
+function humanizeOperationValue(value: string): string {
+	return value
+		.replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
+		.replaceAll(/[-_]/g, ' ')
+		.replaceAll(/\b\w/g, character => character.toUpperCase());
+}
+
+function operationModelLabel(facts: SessionModelOperationFacts): string | undefined {
+	const model = facts.runtimeModel?.modelName?.trim();
+	const provider = facts.runtimeModel?.providerName?.trim();
+
+	if (model && provider) {
+		return `${model} (${provider})`;
+	}
+	if (model || provider) {
+		return model || provider;
+	}
+
+	return facts.resolution.model?.used?.displayName?.trim();
+}
+
+function operationDuration(facts: SessionModelOperationFacts): string | undefined {
+	const startedAt = facts.startedAt ? Date.parse(facts.startedAt) : Number.NaN;
+	const finishedAt = facts.finishedAt ? Date.parse(facts.finishedAt) : Number.NaN;
+
+	if (!Number.isFinite(startedAt) || !Number.isFinite(finishedAt)) {
+		return undefined;
+	}
+
+	const totalSeconds = Math.max(0, Math.floor((finishedAt - startedAt) / 1_000));
+	const minutes = Math.floor(totalSeconds / 60);
+	const seconds = totalSeconds % 60;
+	return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+}
+
+function RecordedOperationFactsSection({
+	messageID,
+	facts,
+	loadFacts,
+}: {
+	messageID: string;
+	facts?: SessionModelOperationFacts;
+	loadFacts?: () => Promise<SessionModelOperationFacts | undefined>;
+}) {
+	const [loadedFacts, setLoadedFacts] = useState<SessionModelOperationFacts>();
+	const [loading, setLoading] = useState(false);
+	const [error, setError] = useState<string>();
+
+	useEffect(() => {
+		let active = true;
+
+		if (facts) {
+			setLoadedFacts(facts);
+			setLoading(false);
+			setError(undefined);
+			return () => {
+				active = false;
+			};
+		}
+
+		setLoadedFacts(undefined);
+		if (!loadFacts) {
+			return () => {
+				active = false;
+			};
+		}
+
+		setLoading(true);
+		setError(undefined);
+		void loadFacts()
+			.then(next => {
+				if (!active) {
+					return;
+				}
+				// oxlint-disable-next-line promise/no-callback-in-promise
+				setLoadedFacts(next);
+				if (!next) {
+					setError('Recorded operation details are unavailable. The response may have been replaced or deleted.');
+				}
+			})
+			.catch((cause: unknown) => {
+				if (active) {
+					setError(cause instanceof Error ? cause.message : 'Recorded operation details could not be loaded.');
+				}
+			})
+			.finally(() => {
+				if (active) {
+					setLoading(false);
+				}
+			});
+
+		return () => {
+			active = false;
+		};
+	}, [facts, loadFacts, messageID]);
+
+	const current = facts ?? loadedFacts;
+
+	if (!current && !loadFacts) {
+		return null;
+	}
+
+	if (!current) {
+		return (
+			<section className="border-base-300 mb-4 rounded-2xl border p-4">
+				<div className="mb-2 text-sm font-semibold">Recorded operation details</div>
+				{loading ? (
+					<output className="text-base-content/70 text-xs" aria-live="polite">
+						Loading recorded operation details...
+					</output>
+				) : (
+					<p className="text-warning text-xs">{error}</p>
+				)}
+			</section>
+		);
+	}
+
+	const model = operationModelLabel(current);
+	const duration = operationDuration(current);
+	const usage = current.usage;
+
+	return (
+		<section className="border-base-300 mb-4 space-y-3 rounded-2xl border p-4">
+			<div className="text-sm font-semibold">Recorded operation details</div>
+			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">
+				<dt className="text-base-content/60">Operation</dt>
+				<dd className="wrap-break-word">{current.operationID}</dd>
+				<dt className="text-base-content/60">State</dt>
+				<dd>{humanizeOperationValue(current.state)}</dd>
+				<dt className="text-base-content/60">Preparation</dt>
+				<dd>{humanizeOperationValue(current.preparationState)}</dd>
+				<dt className="text-base-content/60">Usable response</dt>
+				<dd>{current.usable ? 'Yes' : 'No'}</dd>
+				{model ? (
+					<>
+						<dt className="text-base-content/60">Model</dt>
+						<dd>{model}</dd>
+					</>
+				) : null}
+				{displayTime(current.startedAt) ? (
+					<>
+						<dt className="text-base-content/60">Started</dt>
+						<dd>{displayTime(current.startedAt)}</dd>
+					</>
+				) : null}
+				{displayTime(current.finishedAt) ? (
+					<>
+						<dt className="text-base-content/60">Finished</dt>
+						<dd>{displayTime(current.finishedAt)}</dd>
+					</>
+				) : null}
+				{duration ? (
+					<>
+						<dt className="text-base-content/60">Duration</dt>
+						<dd>{duration}</dd>
+					</>
+				) : null}
+				{usage ? (
+					<>
+						<dt className="text-base-content/60">Token usage</dt>
+						<dd>
+							{usage.inputTokensTotal.toLocaleString()} input · {usage.outputTokens.toLocaleString()} output
+							{usage.reasoningTokens > 0 ? ` · ${usage.reasoningTokens.toLocaleString()} reasoning` : ''}
+						</dd>
+					</>
+				) : null}
+				{current.effectiveSkills?.length ? (
+					<>
+						<dt className="text-base-content/60">Effective Skills</dt>
+						<dd>{current.effectiveSkills.length}</dd>
+					</>
+				) : null}
+				{current.activeSkills?.length ? (
+					<>
+						<dt className="text-base-content/60">Active Skills</dt>
+						<dd>{current.activeSkills.length}</dd>
+					</>
+				) : null}
+			</dl>
+
+			{current.error ? <p className="text-error text-xs">{current.error.message}</p> : null}
+
+			<MessageAttachmentsBar isUser operationResolution={current.resolution} />
+
+			{current.toolChoices?.length ? (
+				<details className="border-base-content/10 rounded-xl border p-3">
+					<summary className="cursor-pointer text-xs font-medium">
+						Accepted Tool choices ({current.toolChoices.length})
+					</summary>
+					<div className="mt-3 space-y-2">
+						{current.toolChoices.map((choice, index) => (
+							<div
+								key={`${choice.choiceID ?? choice.name}:${index}`}
+								className="bg-base-100 flex flex-wrap items-center gap-2 rounded-xl px-2 py-1 text-xs"
+							>
+								<span className="min-w-0 grow truncate">{choice.displayName || choice.name}</span>
+								{choice.providerManaged ? <span className="badge badge-ghost badge-xs">Provider</span> : null}
+								{choice.automatic ? <span className="badge badge-info badge-xs">Automatic</span> : null}
+								{choice.required ? <span className="badge badge-warning badge-xs">Required</span> : null}
+							</div>
+						))}
+					</div>
+				</details>
+			) : null}
+		</section>
+	);
+}
+
 function MessageDetailsModalContent({
 	messageID,
 	title,
@@ -58,6 +272,8 @@ function MessageDetailsModalContent({
 	reasoningContents,
 	showReasoningAtTop = false,
 	workflowActivity,
+	operationFacts,
+	loadOperationFacts,
 	detailsContent,
 	onInspectWorkflow,
 }: MessageDetailsModalProps) {
@@ -71,6 +287,7 @@ function MessageDetailsModalContent({
 	const hasThinking = thinkingText.trim().length > 0;
 	const hasReasoningSection = showReasoningAtTop && (hasSummary || hasThinking);
 	const hasDebugContent = content.trim().length > 0;
+	const hasOperationDetails = operationFacts !== undefined || loadOperationFacts !== undefined;
 
 	return (
 		<>
@@ -89,6 +306,13 @@ function MessageDetailsModalContent({
 				<div className="bg-base-100 min-h-0 flex-1 overflow-y-auto p-6">
 					<div className="mt-2">
 						{detailsContent}
+						{hasOperationDetails ? (
+							<RecordedOperationFactsSection
+								messageID={messageID}
+								facts={operationFacts}
+								loadFacts={loadOperationFacts}
+							/>
+						) : null}
 						{workflowActivity ? (
 							<section className="border-base-300 mb-4 rounded-2xl border p-4">
 								<div className="mb-3 text-sm font-semibold">Workflow activity</div>
@@ -179,7 +403,7 @@ function MessageDetailsModalContent({
 								renderAsMarkdown={true}
 								defaultCodeBlockExpanded={false}
 							/>
-						) : !hasReasoningSection && !workflowActivity && !detailsContent && !isBusy ? (
+						) : !hasReasoningSection && !workflowActivity && !hasOperationDetails && !detailsContent && !isBusy ? (
 							<div className="text-base-content/70 text-sm">No additional debug details available.</div>
 						) : null}
 					</div>

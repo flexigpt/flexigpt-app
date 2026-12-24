@@ -2,6 +2,7 @@ import { chatReportError } from '@/lib/chat_trace';
 
 import { enumToWails, fromWails, goBytesToWails, jsonTextFromWails, toWails } from '@/apis/apiutils/transport';
 import {
+	workflowResponseOperationFactsFromWails,
 	workflowSessionBindingOptionsFromWails,
 	workflowSessionCatalogOptionsFromWails,
 	workflowSessionCommandOutcomeReadResultFromWails,
@@ -39,6 +40,7 @@ import {
 	GetTriggerRegistration,
 	GetWorkflowDestinationPreferences,
 	GetWorkflowEntryDescription,
+	GetWorkflowResponseOperationFacts,
 	ListTriggerRegistrations,
 	ListWorkflowBindingOptions,
 	ListWorkflowDestinationOptions,
@@ -108,6 +110,8 @@ import type {
 	WorkflowPublishExecutionResultCommand,
 	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
+	WorkflowResponseOperationFacts,
+	WorkflowResponseOperationFactsRequest,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
 	WorkflowSessionCommandMeta,
@@ -649,6 +653,31 @@ export async function getWorkflowEntryDescription(
 		await GetWorkflowEntryDescription(workflowEntryDescriptionRequestToWails(request)),
 		'GetWorkflowEntryDescription'
 	);
+}
+
+export async function getWorkflowResponseOperationFacts(
+	request: WorkflowResponseOperationFactsRequest
+): Promise<WorkflowResponseOperationFacts> {
+	const result = workflowResponseOperationFactsFromWails(
+		await GetWorkflowResponseOperationFacts(
+			toWails<Parameters<typeof GetWorkflowResponseOperationFacts>[0]>({
+				target: { ...request.target },
+				operationID: request.operationID,
+			})
+		),
+		'GetWorkflowResponseOperationFacts'
+	);
+
+	if (
+		result.sessionID !== request.target.sessionID ||
+		result.executionID !== request.target.executionID ||
+		result.workItemID !== request.target.workItemID ||
+		result.operation.operationID !== request.operationID
+	) {
+		throw new Error('GetWorkflowResponseOperationFacts returned facts for another response operation.');
+	}
+
+	return result;
 }
 
 export async function prepareWorkflowSubmission(

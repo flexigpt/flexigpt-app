@@ -763,6 +763,17 @@ export interface ModelReasoningOverride {
     "mode"?: string | null;
 }
 
+/**
+ * ModelRuntimeIdentity is the display-safe provider and provider-model
+ * identity captured for one prepared operation. RuntimeConfiguration remains
+ * private because it can contain transport and credential-binding facts that
+ * are not part of a public chat presentation.
+ */
+export interface ModelRuntimeIdentity {
+    "providerName"?: string;
+    "modelName"?: string;
+}
+
 export interface OpenAppViewCommand {
     "meta": CommandMeta;
     "sessionID": SessionID;
@@ -781,6 +792,7 @@ export interface OperationPreparation {
     "fingerprint"?: string;
     "preparedAt"?: string;
     "resolution": OperationResolutionSummary;
+    "modelIdentity"?: ModelRuntimeIdentity | null;
     "effectiveSkills"?: ArtifactReference[] | null;
     "activeSkills"?: ArtifactReference[] | null;
 
@@ -974,6 +986,44 @@ export interface ReadAppResourceRequest {
     "appInstanceID": AppInstanceID;
     "viewID": AppViewID;
     "resourceURI"?: string;
+}
+
+/**
+ * RecordedModelOperationFacts is the safe public inspection projection for a
+ * durable ModelOperation. It intentionally excludes provider protocol output,
+ * debug blobs, runtime configuration, Tool binding data, and opaque metadata.
+ */
+export interface RecordedModelOperationFacts {
+    "operationID": ModelOperationID;
+    "state": ModelOperationState;
+    "startedAt"?: string;
+    "finishedAt"?: string;
+    "automatic": boolean;
+    "usable": boolean;
+    "error"?: OperationError | null;
+    "runtimeModel"?: ModelRuntimeIdentity | null;
+    "preparationState": PreparationState;
+    "resolution": OperationResolutionSummary;
+    "effectiveSkills"?: ArtifactReference[] | null;
+    "activeSkills"?: ArtifactReference[] | null;
+    "toolChoices"?: RecordedModelOperationToolChoice[] | null;
+    "usage"?: spec$0.Usage | null;
+}
+
+/**
+ * RecordedModelOperationToolChoice is the safe presentation subset of an
+ * accepted provider Tool choice. It deliberately omits arguments and binding
+ * data because those values can contain internal execution details.
+ */
+export interface RecordedModelOperationToolChoice {
+    "name": string;
+    "choiceID"?: string;
+    "displayName"?: string;
+    "description"?: string;
+    "type"?: spec$0.ToolType;
+    "required": boolean;
+    "providerManaged": boolean;
+    "automatic": boolean;
 }
 
 export interface RenameSessionCommand {

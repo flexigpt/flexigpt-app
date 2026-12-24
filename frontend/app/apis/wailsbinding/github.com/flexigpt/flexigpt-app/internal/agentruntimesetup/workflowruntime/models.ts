@@ -907,6 +907,28 @@ export enum WorkflowResponseControlKind {
 };
 
 /**
+ * WorkflowResponseOperationFacts contains only safe recorded facts for a
+ * selected response operation. Base Turn identity and opaque provider values
+ * remain internal to the backend.
+ */
+export interface WorkflowResponseOperationFacts {
+    "sessionID": basesession$0.SessionID;
+    "executionID": workflowsession$0.ExecutionID;
+    "workItemID": workflowsession$0.WorkItemID;
+    "operation": basesession$0.RecordedModelOperationFacts;
+}
+
+/**
+ * WorkflowResponseOperationFactsRequest identifies one exact ModelOperation
+ * through public Workflow response identities. It deliberately does not accept
+ * a Base Turn ID from the frontend.
+ */
+export interface WorkflowResponseOperationFactsRequest {
+    "target": WorkflowResponseTarget;
+    "operationID": basesession$0.ModelOperationID;
+}
+
+/**
  * WorkflowResponseTarget identifies one Workflow-owned response without
  * exposing its internal Base turn identity.
  */

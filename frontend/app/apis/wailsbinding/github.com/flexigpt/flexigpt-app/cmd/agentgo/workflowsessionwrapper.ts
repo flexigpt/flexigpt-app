@@ -122,6 +122,15 @@ export function GetWorkflowEntryDescription(request: workflowruntime$0.WorkflowE
     return $Call.ByName("main.WorkflowSessionWrapper.GetWorkflowEntryDescription", request);
 }
 
+/**
+ * GetWorkflowResponseOperationFacts is the narrow message-detail read
+ * boundary. It accepts public Workflow response identities and never requires
+ * the frontend to discover or send a Base Turn ID.
+ */
+export function GetWorkflowResponseOperationFacts(request: workflowruntime$0.WorkflowResponseOperationFactsRequest): $CancellablePromise<workflowruntime$0.WorkflowResponseOperationFacts> {
+    return $Call.ByName("main.WorkflowSessionWrapper.GetWorkflowResponseOperationFacts", request);
+}
+
 export function ListTriggerRegistrations(sessionID: basesession$0.SessionID): $CancellablePromise<workflowsession$0.TriggerRegistrationPresentation[] | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.ListTriggerRegistrations", sessionID);
 }

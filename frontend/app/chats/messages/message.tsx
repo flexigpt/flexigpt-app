@@ -6,6 +6,7 @@ import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path
 import { sameDiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
 
+import type { SessionModelOperationFacts } from '@/appsdk/sessions/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
@@ -42,6 +43,7 @@ interface ChatMessageProps {
 	responseTiming?: AssistantResponseTiming;
 	streamingContext?: MessageStreamingContext;
 	workflowActivity?: MessageWorkflowActivity;
+	onLoadOperationFacts?: () => Promise<SessionModelOperationFacts | undefined>;
 	onInspectWorkflow?: () => void;
 	/**
 	 * The following message in this turn, when available. For a user message,
@@ -81,6 +83,9 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (prev.onInspectWorkflow !== next.onInspectWorkflow) {
+		return false;
+	}
+	if (prev.onLoadOperationFacts !== next.onLoadOperationFacts) {
 		return false;
 	}
 	if (prev.isBusy !== next.isBusy) {
@@ -253,6 +258,20 @@ const DeferredMCPAppView = memo(function DeferredMCPAppView(props: ComponentProp
 	);
 });
 
+function recordedModelName(operationFacts: SessionModelOperationFacts | undefined): string | undefined {
+	const model = operationFacts?.runtimeModel?.modelName?.trim();
+	const provider = operationFacts?.runtimeModel?.providerName?.trim();
+
+	if (model && provider) {
+		return `${model} (${provider})`;
+	}
+	if (model || provider) {
+		return model || provider;
+	}
+
+	return operationFacts?.resolution.model?.used?.displayName?.trim();
+}
+
 export const ChatMessage = memo(function ChatMessage({
 	message,
 	isBusy,
@@ -266,6 +285,7 @@ export const ChatMessage = memo(function ChatMessage({
 	streamingContext,
 	workflowActivity,
 	onInspectWorkflow,
+	onLoadOperationFacts,
 	turnContextMessage,
 }: ChatMessageProps) {
 	const isToolResult = message.role === RoleEnum.Tool;
@@ -426,7 +446,8 @@ export const ChatMessage = memo(function ChatMessage({
 			/>
 		</section>
 	) : undefined;
-	const modelName = message.operationResolution?.model?.used?.displayName?.trim();
+	const modelName =
+		recordedModelName(message.operationFacts) ?? message.operationResolution?.model?.used?.displayName?.trim();
 	const detailsContent =
 		recordedContext || modelName ? (
 			<>
@@ -633,6 +654,8 @@ export const ChatMessage = memo(function ChatMessage({
 							debugDetailsError={message.debugDetailsError}
 							errorDetails={message.error}
 							responseTiming={responseTiming}
+							operationFacts={message.operationFacts}
+							onLoadOperationFacts={onLoadOperationFacts}
 							workflowActivity={workflowActivity}
 							detailsContent={detailsContent}
 							onInspectWorkflow={onInspectWorkflow}

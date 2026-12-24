@@ -2,9 +2,10 @@ import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
-import type { UnifiedSessionReadResult } from '@/appsdk/sessions/workflow';
+import type { SessionRuntimeEvent, UnifiedSessionReadResult } from '@/appsdk/sessions/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
+import { workflowResponseOperationFactsKey } from '@/appsdk/sessions/workflow';
 import { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 
 const MAX_READS_PER_RECOVERY = 8;
@@ -25,6 +26,7 @@ export class SessionRuntimeConnection {
 	private lastRead: UnifiedSessionReadResult | undefined;
 	private initializationSignals = 0;
 	private recoveryBlocked = false;
+	private readonly operationFactsRequests = new Map<string, Promise<void>>();
 	private disposed = false;
 
 	constructor(
@@ -53,9 +55,18 @@ export class SessionRuntimeConnection {
 					) {
 						this.initializationSignals += 1;
 					}
-
+					const previousEventSequence = this.store.getSnapshot().eventSequence;
 					try {
 						this.store.receive(event);
+						const current = this.store.getSnapshot();
+						if (
+							previousEventSequence < event.eventSequence &&
+							current.eventStreamID === event.eventStreamID &&
+							current.eventSequence === event.eventSequence &&
+							!current.needsResync
+						) {
+							this.loadCompletedResponseOperationFacts(event);
+						}
 					} catch (error) {
 						chatReportError('runtime.reducer.failed', error, {
 							sessionID,
@@ -104,6 +115,67 @@ export class SessionRuntimeConnection {
 		this.unsubscribeEvents();
 		this.unsubscribeStore();
 		this.store.dispose();
+		this.operationFactsRequests.clear();
+	}
+
+	private loadCompletedResponseOperationFacts(event: SessionRuntimeEvent): void {
+		if (
+			this.disposed ||
+			event.kind !== SessionRuntimeEventKind.ResponseCompleted ||
+			!event.executionID ||
+			!event.workItemID ||
+			!event.responseID ||
+			!this.store.getSnapshot().hydrated
+		) {
+			return;
+		}
+
+		const request = {
+			target: {
+				sessionID: event.sessionID,
+				executionID: event.executionID,
+				workItemID: event.workItemID,
+			},
+			operationID: event.responseID,
+		};
+		const key = workflowResponseOperationFactsKey(request.target, request.operationID);
+
+		if (this.store.getResponseOperationFacts(request) !== undefined || this.operationFactsRequests.has(key)) {
+			return;
+		}
+
+		const requestPromise = workflowSessionAppAPI
+			.getWorkflowResponseOperationFacts(request)
+			.then(facts => {
+				if (!this.disposed) {
+					this.store.applyResponseOperationFacts(facts);
+				}
+			})
+			.catch((error: unknown) => {
+				const current = this.store.getSnapshot();
+				const response = this.store.getResponse(event.executionID ?? '', event.workItemID ?? '');
+				const stale =
+					this.disposed ||
+					current.readState === UnifiedSessionReadState.Deleted ||
+					current.readState === UnifiedSessionReadState.Unavailable ||
+					response?.responseID !== event.responseID;
+
+				if (!stale) {
+					chatReportError('runtime.operation-facts.live-read.failed', error, {
+						sessionID: event.sessionID,
+						executionID: event.executionID,
+						workItemID: event.workItemID,
+						operationID: event.responseID,
+					});
+				}
+			})
+			.finally(() => {
+				if (this.operationFactsRequests.get(key) === requestPromise) {
+					this.operationFactsRequests.delete(key);
+				}
+			});
+
+		this.operationFactsRequests.set(key, requestPromise);
 	}
 
 	private handleInvalidation(invalidation: UIWorkflowSessionInvalidation): void {
