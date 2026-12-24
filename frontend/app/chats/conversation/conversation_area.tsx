@@ -16,7 +16,6 @@ import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';
-import { jsonPointerValue } from '@/lib/jsonschema_utils';
 
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -31,11 +30,11 @@ import {
 import { ConversationDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 
-import type { ConversationMessage, SessionConfiguration } from '@/appsdk/sessions/base';
+import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
 	WorkflowEntryDescription,
-	WorkflowExecution,
+	WorkflowExecutionReuseDraft,
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationState,
@@ -67,6 +66,7 @@ import {
 } from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
+import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
 import { projectRuntimeConversationTimeline } from '@/chats/conversation/conversation_timeline';
@@ -95,6 +95,7 @@ import {
 	approveOnceReviewAction,
 	createManualActionPlan,
 	getManualApprovalItems,
+	workflowToolApprovalKey,
 } from '@/chats/workflowsession/manual_action_plan';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
@@ -257,9 +258,8 @@ interface ExecutionTarget {
 interface HistoricalReuse {
 	tabId: string;
 	sessionID: string;
-	execution: WorkflowExecution;
+	draft: WorkflowExecutionReuseDraft;
 	entry: WorkflowEntryDescription;
-	sourceMessage?: ConversationMessage;
 }
 
 function ConversationAreaInner(
@@ -394,6 +394,11 @@ function ConversationAreaInner(
 		messageNavigationCount: timeline.filter(item => item.kind === 'message').length,
 		initialScrollTopByTab,
 	});
+	const acknowledgeRetainedSubmission = useCallback(
+		(tabID: string, configuration: SessionConfiguration, draftIdentity: string) =>
+			inputs.inputRefs.current.get(tabID)?.acknowledgeRetainedSubmission(configuration, draftIdentity) ?? false,
+		[inputs.inputRefs]
+	);
 	const submission = useSendMessage({
 		tabsRef,
 		updateTab,
@@ -403,6 +408,7 @@ function ConversationAreaInner(
 		loadExternalMessageForTab: inputs.loadExternalMessageForTab,
 		prepareSessionRuntimeForTab,
 		discardPreparedSessionRuntimeForTab,
+		acknowledgeRetainedSubmissionForTab: acknowledgeRetainedSubmission,
 	});
 
 	const run = useCallback(
@@ -480,6 +486,7 @@ function ConversationAreaInner(
 			const execution = runtime.executions.find(candidate => candidate.executionID === review.executionID);
 			const step = execution?.workItems.find(candidate => candidate.id === review.workflowWait.workItemID);
 			byKey.set(key, {
+				sessionID: review.sessionID,
 				executionID: review.executionID,
 				workItemID: review.workflowWait.workItemID,
 				scope:
@@ -493,13 +500,17 @@ function ConversationAreaInner(
 		}
 		return [...byKey.values()];
 	}, [approvals.workflowByWorkItemKey, runtime]);
-	const toolApprovalIDs = useMemo(
+	const toolApprovalKeys = useMemo(
 		() =>
 			new Set([
-				...approvals.toolByCallID.keys(),
-				...[...approvalPlans.values()].flatMap(plan => plan.responseBatches.flatMap(batch => batch.callIDs)),
+				...approvals.toolByCallKey.keys(),
+				...[...approvalPlans.values()].flatMap(plan =>
+					plan.responseBatches.flatMap(batch =>
+						batch.callIDs.map(callID => workflowToolApprovalKey(batch.target, callID))
+					)
+				),
 			]),
-		[approvalPlans, approvals.toolByCallID]
+		[approvalPlans, approvals.toolByCallKey]
 	);
 	const workflowApprovalKeys = useMemo(
 		() =>
@@ -708,21 +719,23 @@ function ConversationAreaInner(
 				approvalItems: [],
 				actionCount: 1,
 			};
-			const approval = approvals.toolByCallID.get(call.id);
+			const approval = call.responseTarget
+				? approvals.toolByCallKey.get(workflowToolApprovalKey(call.responseTarget, call.id))
+				: undefined;
 			if (approval) {
 				approvalForPlan(approval, { ...plan, approvalItems: [approval] });
 			} else {
 				run(() => executePlan(plan));
 			}
 		},
-		[approvalForPlan, approvals.toolByCallID, executePlan, run, tabId]
+		[approvalForPlan, approvals.toolByCallKey, executePlan, run, tabId]
 	);
 	const requestWorkflowRun = useCallback(
 		(item: WorkflowManualWorkItem) => {
 			const plan: ManualActionPlan = {
 				tabID: tabId,
 				responseBatches: [],
-				workflowBatches: [{ executionID: item.executionID, workItemIDs: [item.workItemID] }],
+				workflowBatches: [{ sessionID: item.sessionID, executionID: item.executionID, workItemIDs: [item.workItemID] }],
 				approvalItems: [],
 				actionCount: 1,
 			};
@@ -997,34 +1010,18 @@ function ConversationAreaInner(
 		async (executionID: string) => {
 			const owner = requireRuntime(tabId);
 			const execution = owner.store.getExecution(executionID);
-			const state = owner.store.getCommandState();
 			if (!execution?.result?.present) {
 				throw new Error('The execution has no publishable result.');
 			}
 
-			let boundary =
-				state.conversationRevision === undefined || state.conversationEpoch === undefined
-					? undefined
-					: {
-							revision: state.conversationRevision,
-							epoch: state.conversationEpoch,
-							messageID: state.lastMessageID,
-						};
-
+			const boundary = owner.store.getCommandState().conversationBoundary;
 			if (!boundary) {
-				// Remaining migration: the supplied public hydration contract
-				// omits the conversation boundary. This fallback is explicit
-				// Publish-only and is never used for normal events or receipts.
-				countChatDebugEvent('runtimePublicationBoundaryFallbackReads');
-				const session = await workflowSessionAppAPI.readWorkflowSession(owner.sessionID);
-				boundary = {
-					revision: session.base.conversation.revision,
-					epoch: session.base.conversation.epoch,
-					messageID: session.base.conversation.messages.at(-1)?.id,
-				};
+				throw new Error(
+					'The canonical conversation boundary is not available. Wait for runtime recovery before publishing.'
+				);
 			}
 
-			const capturedBoundary = boundary;
+			const capturedBoundary = structuredClone(boundary);
 			await runRuntimeCommand(
 				owner.sessionID,
 				`publish:${executionID}:${JSON.stringify(capturedBoundary)}`,
@@ -1043,13 +1040,12 @@ function ConversationAreaInner(
 	const prepareReuse = useCallback(
 		async (executionID: string) => {
 			const owner = requireRuntime(tabId);
-			countChatDebugEvent('runtimeHistoricalReuseReads');
-			const [execution, entry] = await Promise.all([
-				workflowSessionAppAPI.readExecution(owner.sessionID, executionID),
+			const [draft, entry] = await Promise.all([
+				workflowSessionAppAPI.prepareExecutionReuseDraft(owner.sessionID, executionID),
 				workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: owner.sessionID }),
 			]);
-			if (execution.sessionID !== owner.sessionID || !execution.origin) {
-				throw new Error('The captured execution settings are unavailable.');
+			if (draft.sessionID !== owner.sessionID || draft.executionID !== executionID) {
+				throw new Error('The execution reuse draft belongs to another conversation.');
 			}
 			if (tabsRef.current.find(candidate => candidate.tabId === tabId)?.sessionID !== owner.sessionID) {
 				return;
@@ -1058,52 +1054,50 @@ function ConversationAreaInner(
 			setHistorical({
 				tabId,
 				sessionID: owner.sessionID,
-				execution,
+				draft,
 				entry,
-				sourceMessage: execution.origin.inputMessageID
-					? owner.store.getRawConversationMessage(execution.origin.inputMessageID)
-					: undefined,
 			});
 		},
 		[requireRuntime, tabId, tabsRef, setExecutionDetails, setHistorical]
 	);
 	const reuseSettings = useCallback(async () => {
-		if (!historical?.execution.origin) {
+		if (!historical) {
 			return;
 		}
 		const owner = requireRuntime(historical.tabId);
 		if (owner.sessionID !== historical.sessionID) {
 			throw new Error('The owning conversation changed.');
 		}
-		const origin = historical.execution.origin;
-		const invocation = origin.invocation ?? owner.store.getExecution(historical.execution.id)?.invocation;
-		if (!invocation) {
-			throw new Error('The captured invocation is unavailable.');
+		const draft = historical.draft;
+		if (!draft.available) {
+			throw new Error(draft.unavailableReason || 'This historical execution cannot be reused safely.');
 		}
-		const selection: WorkflowSelectionRequest = {
-			workflow: {
-				rootID: origin.workflow.rootID,
-				artifactID: origin.workflow.artifactID,
-				expectedRevision: origin.workflow.revision,
-				expectedDigest: origin.workflow.digest,
+
+		const routedHandles =
+			draft.workflowAttachments?.flatMap(item =>
+				(item.attachments ?? []).map(handle => ({
+					handle,
+					destination: item.destination,
+				}))
+			) ?? [];
+		const attachmentHandles = [...(draft.sharedMessage?.attachments ?? []), ...routedHandles.map(item => item.handle)];
+		const workflowAttachmentRoutes = Object.fromEntries(
+			routedHandles.map(item => [workflowAttachmentHandleKey(item.handle), item.destination])
+		);
+
+		const loaded = await inputs.loadExternalMessageForTab(historical.tabId, {
+			text: draft.sharedMessage?.text ?? '',
+			sessionConfiguration: structuredClone(draft.configuration),
+			attachmentHandles: structuredClone(attachmentHandles),
+			appContext: structuredClone(draft.sharedMessage?.appContext ?? []),
+			workflowSelection: structuredClone(draft.workflow),
+			workflowData: structuredClone(draft.businessInput),
+			workflowAttachmentRoutes,
+			workflowDestinationOverrides: structuredClone(draft.destinationOverrides ?? []),
+			workflowLimits: {
+				...(draft.turnLimits ? { turn: structuredClone(draft.turnLimits) } : {}),
+				...(draft.executionLimits ? { execution: structuredClone(draft.executionLimits) } : {}),
 			},
-			bindings: origin.bindings,
-		};
-		const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
-			sessionID: owner.sessionID,
-			selection,
-		});
-		const pointer = entry.input?.primaryTextDestination;
-		const primary = pointer === undefined || pointer === null ? undefined : jsonPointerValue(invocation.input, pointer);
-		const loaded = inputs.loadExternalMessageForTab(historical.tabId, {
-			text: historical.sourceMessage?.text ?? (typeof primary === 'string' ? primary : ''),
-			sessionConfiguration: invocation.configuration,
-			attachmentHandles: historical.sourceMessage?.attachments,
-			appContext: historical.sourceMessage?.appContext,
-			workflowSelection: selection,
-			workflowData: invocation.input,
-			workflowDestinationOverrides: invocation.destinationOverrides,
-			workflowLimits: { turn: invocation.turnLimits, execution: invocation.executionLimits },
 		});
 		if (!loaded) {
 			throw new Error('The execution settings could not be opened.');
@@ -1134,7 +1128,8 @@ function ConversationAreaInner(
 		...allCalls
 			.filter(
 				call =>
-					toolApprovalIDs.has(call.id) ||
+					(call.responseTarget !== undefined &&
+						toolApprovalKeys.has(workflowToolApprovalKey(call.responseTarget, call.id))) ||
 					call.sessionActions?.canExecute ||
 					call.sessionActions?.canRetry ||
 					call.sessionActions?.canSkip ||
@@ -1193,10 +1188,13 @@ function ConversationAreaInner(
 				const id =
 					tabsRef.current.find(tab => tab.sessionID === sessionID)?.tabId ??
 					(await openSessionForMCPAppMessage(sessionID));
-				if (id && inputs.loadExternalMessageForTab(id, { text })) {
-					setVisible(id, true);
-					if (selectedTabIdRef.current === id) {
-						focus(id);
+				if (id) {
+					const done = await inputs.loadExternalMessageForTab(id, { text });
+					if (done) {
+						setVisible(id, true);
+						if (selectedTabIdRef.current === id) {
+							focus(id);
+						}
 					}
 				}
 			})().catch((error: unknown) => {
@@ -1604,13 +1602,31 @@ function ConversationAreaInner(
 								) : null}
 							</div>
 						) : null}
-
+						{activeTab?.retainedSubmission ? (
+							<div className="alert alert-warning mx-4 mt-3 flex flex-wrap items-center gap-2 text-sm">
+								<span className="min-w-0 grow">
+									The previous submission has an unknown transport outcome. Retrying sends the original command only.
+								</span>
+								<button
+									type="button"
+									className="btn btn-warning btn-xs rounded-lg"
+									onClick={() => {
+										run(() => submission.retryOriginalSubmissionForTab(activeTab.tabId), activeTab.tabId);
+									}}
+								>
+									Retry original submission
+								</button>
+							</div>
+						) : null}
 						{mountedTabs.map(tab => {
 							const view = tab.tabId === tabId ? runtime : tab.runtimeStore?.getSnapshot();
 							const preferred = continuationTarget?.sessionID === tab.sessionID ? continuationTarget : undefined;
+							const continuationPinned = preferred !== undefined;
 							const response = view ? selectedRuntimeResponse(view, preferred) : undefined;
 							const state = view ? getRuntimeResponseComposerState(view, response) : undefined;
 							const suppressed = Boolean(tab.editingMessageId || tab.isHydrating || !tab.isLoaded);
+							const continuationTargetStale =
+								continuationPinned && (!response || state?.canStageContinuationInput !== true);
 							const activity =
 								view && !suppressed ? projectRuntimeResponseToolActivity(view, response) : { calls: [], outputs: [] };
 							const target = response && tab.sessionID ? runtimeResponseTarget(tab.sessionID, response) : undefined;
@@ -1624,6 +1640,7 @@ function ConversationAreaInner(
 									sessionID={tab.isPersisted ? tab.sessionID : undefined}
 									active={tab.tabId === selectedTabId}
 									visible={tab.tabId === selectedTabId && visible}
+									inputMode={continuationPinned ? 'continuation' : 'message'}
 									isGenerating={runtimeResponseIsGenerating(response)}
 									isHydrating={tab.isHydrating || !tab.isLoaded}
 									isAdmissionClosed={admissionClosed(tab)}
@@ -1638,8 +1655,14 @@ function ConversationAreaInner(
 											preparationFailure: undefined,
 										}));
 									}}
-									allowContinuationInput={!suppressed && state?.canStageContinuationInput === true}
+									allowContinuationInput={
+										!suppressed && continuationPinned && state?.canStageContinuationInput === true
+									}
 									continuationCanContinue={!suppressed && state?.canComposeContinuationInput === true}
+									continuationTargetStale={continuationTargetStale}
+									onStartNewWorkflowMessage={() => {
+										setContinuationTarget(undefined);
+									}}
 									continuationTarget={target}
 									continuationTargetLabel={preferred ? 'participant response' : undefined}
 									acceptedContinuation={
@@ -1665,7 +1688,7 @@ function ConversationAreaInner(
 									}}
 									sessionToolCalls={activity.calls}
 									sessionToolOutputs={activity.outputs}
-									approvalToolCallIDs={isActive ? toolApprovalIDs : EMPTY_IDS}
+									approvalToolCallKeys={isActive ? toolApprovalKeys : EMPTY_IDS}
 									approvalWorkflowWorkItemKeys={isActive ? workflowApprovalKeys : EMPTY_IDS}
 									onRequestToolApproval={requestToolRun}
 									onRequestWorkflowApproval={requestWorkflowRun}
@@ -1807,9 +1830,8 @@ function ConversationAreaInner(
 			{historical?.tabId === tabId ? (
 				<WorkflowHistoricalSettingsComparisonModal
 					isOpen
-					execution={historical.execution}
+					draft={historical.draft}
 					entry={historical.entry}
-					sourceMessage={historical.sourceMessage}
 					onClose={() => {
 						setHistorical(undefined);
 					}}

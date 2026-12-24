@@ -4,7 +4,12 @@ import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trac
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { ReasoningContent } from '@/appsdk/models/inference';
-import type { ConversationMessage, OperationError, SessionConfiguration } from '@/appsdk/sessions/base';
+import type {
+	ConversationBoundary,
+	ConversationMessage,
+	OperationError,
+	SessionConfiguration,
+} from '@/appsdk/sessions/base';
 import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
@@ -15,6 +20,7 @@ import type {
 	UnifiedTimelineItem,
 	WorkflowActionDescriptor,
 	WorkflowExecutionPresentation,
+	WorkflowMessageOrigin,
 	WorkflowResponseAppPresentation,
 	WorkflowResponseAppToolResult,
 	WorkflowResponsePresentation,
@@ -76,7 +82,7 @@ export interface SessionRuntimeCommandState {
 	workflowRevision: number;
 	conversationRevision?: number;
 	conversationEpoch?: number;
-	lastMessageID?: string;
+	conversationBoundary?: ConversationBoundary;
 	selection?: WorkflowSelection;
 	closing?: SessionClosing;
 }
@@ -93,6 +99,7 @@ export interface SessionRuntimeView {
 	workflowRevision: number;
 	conversationRevision?: number;
 	conversationEpoch?: number;
+	conversationBoundary?: ConversationBoundary;
 	sessionEventSequence: number;
 	workflowEventSequence: number;
 	eventStreamID: string;
@@ -275,6 +282,7 @@ export class SessionRuntimeStore {
 	private readonly rawMessages = new Map<string, ConversationMessage>();
 	private readonly uiMessages = new Map<string, UIConversationMessage>();
 	private readonly messageIndexes = new Map<string, number>();
+	private readonly messageOrigins = new Map<string, WorkflowMessageOrigin>();
 	private readonly executionByMessage = new Map<string, string>();
 	private readonly responseKeyByOperationID = new Map<string, string>();
 	private readonly operations = new Set<ResponseOperation>();
@@ -301,6 +309,7 @@ export class SessionRuntimeStore {
 	private workflowRevision = 0;
 	private conversationRevision: number | undefined;
 	private conversationEpoch: number | undefined;
+	private conversationBoundary: ConversationBoundary | undefined;
 	private title = '';
 	private conversation: UIConversation;
 	private composerConfiguration: SessionConfiguration = {};
@@ -358,7 +367,7 @@ export class SessionRuntimeStore {
 			workflowRevision: this.workflowRevision,
 			conversationRevision: this.conversationRevision,
 			conversationEpoch: this.conversationEpoch,
-			lastMessageID: [...this.rawMessages.keys()].at(-1),
+			...(this.conversationBoundary ? { conversationBoundary: structuredClone(this.conversationBoundary) } : {}),
 			selection: this.selection,
 			closing: this.closing,
 		};
@@ -383,6 +392,17 @@ export class SessionRuntimeStore {
 			return this.responses.get(operation.targetKey);
 		}
 
+		const origin = this.messageOrigins.get(messageID);
+		if (origin?.workItemID) {
+			return this.getResponse(origin.executionID, origin.workItemID);
+		}
+		if (origin?.responseID) {
+			const originKey = this.responseKeyByOperationID.get(origin.responseID);
+			if (originKey) {
+				return this.responses.get(originKey);
+			}
+		}
+
 		const raw = this.rawMessages.get(messageID);
 		const key = raw?.modelOperationID ? this.responseKeyByOperationID.get(raw.modelOperationID) : undefined;
 		return key
@@ -393,6 +413,7 @@ export class SessionRuntimeStore {
 	public getExecutionIDForMessage(messageID: string): string | undefined {
 		return (
 			this.executionByMessage.get(messageID) ??
+			this.messageOrigins.get(messageID)?.executionID ??
 			this.operationByMessage.get(messageID)?.executionID ??
 			this.getResponseForMessage(messageID)?.executionID ??
 			this.uiMessages.get(messageID)?.uiToolOutputs?.find(output => output.sessionApp)?.sessionApp?.executionID
@@ -522,8 +543,9 @@ export class SessionRuntimeStore {
 			this.workflowCursor = snapshot.workflowEventSequence;
 			this.sessionRevision = snapshot.sessionRevision;
 			this.workflowRevision = snapshot.workflowRevision;
-			this.conversationRevision = snapshot.conversationBoundary?.revision;
-			this.conversationEpoch = snapshot.conversationBoundary?.epoch;
+			this.conversationBoundary = structuredClone(snapshot.conversationBoundary);
+			this.conversationRevision = snapshot.conversationBoundary.revision;
+			this.conversationEpoch = snapshot.conversationBoundary.epoch;
 			this.title = snapshot.title ?? snapshot.conversation.title ?? '';
 			this.selection = snapshot.selection;
 			this.foregroundExecutionID = snapshot.foregroundExecutionID;
@@ -548,6 +570,11 @@ export class SessionRuntimeStore {
 				this.responses.set(this.responseKey(response.executionID, response.workItemID), response);
 				this.indexResponseOperations(response);
 			}
+			this.messageOrigins.clear();
+			this.executionByMessage.clear();
+			for (const origin of snapshot.presentation.messageOrigins) {
+				this.applyMessageOrigin(origin);
+			}
 
 			this.executions.clear();
 			for (const execution of snapshot.presentation.executions) {
@@ -568,11 +595,6 @@ export class SessionRuntimeStore {
 			this.rawMessages.clear();
 			for (const message of snapshot.conversation.messages) {
 				this.rawMessages.set(message.id, message);
-			}
-			for (const messageID of this.executionByMessage.keys()) {
-				if (!this.rawMessages.has(messageID)) {
-					this.executionByMessage.delete(messageID);
-				}
 			}
 
 			this.conversation = {
@@ -803,8 +825,12 @@ export class SessionRuntimeStore {
 			changed = this.applyResponse(event.response, event.at) || changed;
 		}
 
+		if (event.messageOrigin) {
+			this.applyMessageOrigin(event.messageOrigin);
+			changed = true;
+		}
 		if (event.message && !this.suppressedMessageIDs.has(event.message.id)) {
-			this.upsertConversationMessage(event.message, event.executionID);
+			this.upsertConversationMessage(event.message, event.messageOrigin?.executionID ?? event.executionID);
 			changed = true;
 		}
 
@@ -1264,6 +1290,7 @@ export class SessionRuntimeStore {
 			this.rawMessages.delete(message.id);
 			this.timeline.delete(`message:${message.id}`);
 			this.executionByMessage.delete(message.id);
+			this.messageOrigins.delete(message.id);
 
 			const operation = this.operationByMessage.get(message.id);
 			if (operation) {
@@ -1330,7 +1357,21 @@ export class SessionRuntimeStore {
 			this.conversationEpoch = state.conversationEpoch;
 			this.conversationRevision = state.conversationRevision;
 		}
+
+		if (!sameValue(this.conversationBoundary, state.conversationBoundary)) {
+			this.conversationBoundary = structuredClone(state.conversationBoundary);
+			changed = true;
+		}
 		return changed;
+	}
+
+	private applyMessageOrigin(origin: WorkflowMessageOrigin): void {
+		this.messageOrigins.set(origin.messageID, origin);
+		this.executionByMessage.set(origin.messageID, origin.executionID);
+
+		if (origin.responseID && origin.workItemID) {
+			this.responseKeyByOperationID.set(origin.responseID, this.responseKey(origin.executionID, origin.workItemID));
+		}
 	}
 
 	private projectCallsForOperation(
@@ -1666,6 +1707,7 @@ export class SessionRuntimeStore {
 			workflowRevision: this.workflowRevision,
 			conversationRevision: this.conversationRevision,
 			conversationEpoch: this.conversationEpoch,
+			...(this.conversationBoundary ? { conversationBoundary: structuredClone(this.conversationBoundary) } : {}),
 			sessionEventSequence: this.sessionCursor,
 			workflowEventSequence: this.workflowCursor,
 			eventStreamID: this.eventStreamID,

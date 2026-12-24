@@ -173,7 +173,7 @@ export interface WorkflowDestinationPreferencesModalProps {
 	isOpen: boolean;
 	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
-	onPersist?: (selection: WorkflowSelectionRequest, overrides: WorkflowDestinationOverride[]) => Promise<boolean>;
+	onPersist?: (selection: WorkflowSelectionRequest, overrides: WorkflowDestinationOverride[]) => Promise<void>;
 	onCaptureConfiguration?: () => Promise<SessionInvocationDefaultsOverride | undefined>;
 	onEditConfiguration?: (destination: WorkflowEntryDestination) => Promise<void>;
 	embedded?: boolean;
@@ -196,6 +196,7 @@ export function WorkflowDestinationPreferencesModal({
 	});
 	const [isSaving, setIsSaving] = useState(false);
 	const [capturingDestinationKey, setCapturingDestinationKey] = useState<string>();
+	const [actionError, setActionError] = useState<string>();
 	const selection = draft.selection;
 	const destinations = draft.entry?.destinations ?? EMPTY_DESTINATIONS;
 	const selectionKey = workflowSelectionKey(selection);
@@ -358,51 +359,51 @@ export function WorkflowDestinationPreferencesModal({
 		replaceOverride({ ...existing, direct });
 	};
 
-	const applySharedConfiguration = (destination: WorkflowEntryDestination) => {
+	const applySharedConfiguration = async (destination: WorkflowEntryDestination) => {
 		const key = workflowDestinationKey(destination.destination);
 		if (!onCaptureConfiguration || capturingDestinationKey !== undefined) {
 			return;
 		}
 
 		setCapturingDestinationKey(key);
-		void onCaptureConfiguration()
-			.then(configuration => {
-				if (configuration === undefined) {
-					return;
-				}
-
-				const existing = findOverride(draft.destinationOverrides, destination);
-				replaceOverride({
-					...(existing?.state === WorkflowDestinationOverrideState.Set ? existing : {}),
-					destination: destination.destination,
-					state: WorkflowDestinationOverrideState.Set,
-					configuration,
-				});
-			})
-			.catch(() => undefined)
-			.finally(() => {
-				setCapturingDestinationKey(current => (current === key ? undefined : current));
+		try {
+			setActionError(undefined);
+			const configuration = await onCaptureConfiguration();
+			if (configuration === undefined) {
+				return;
+			}
+			const existing = findOverride(draft.destinationOverrides, destination);
+			replaceOverride({
+				...(existing?.state === WorkflowDestinationOverrideState.Set ? existing : {}),
+				destination: destination.destination,
+				state: WorkflowDestinationOverrideState.Set,
+				configuration,
 			});
+		} catch (error) {
+			setActionError(error instanceof Error ? error.message : 'Response settings could not be captured.');
+		} finally {
+			setCapturingDestinationKey(current => (current === key ? undefined : current));
+		}
 	};
 
-	const saveAsConversationDefaults = () => {
+	const saveAsConversationDefaults = async () => {
 		if (!sessionID || !onPersist || isSaving || draft.destinationOverrides.length === 0) {
 			return;
 		}
 
+		const savedSelectionKey = workflowSelectionKey(selection);
+		const savedOverrides = structuredClone(draft.destinationOverrides);
 		setIsSaving(true);
-		void onPersist(selection, draft.destinationOverrides)
-			.then(saved => {
-				if (!saved) {
-					return;
-				}
-
-				draft.clearDestinationOverrides();
-				return draft.reloadOptions();
-			})
-			.finally(() => {
-				setIsSaving(false);
-			});
+		setActionError(undefined);
+		try {
+			await onPersist(selection, savedOverrides);
+			await draft.refreshEntryDescription();
+			draft.clearSavedDestinationOverrides(savedOverrides, savedSelectionKey);
+		} catch (error) {
+			setActionError(error instanceof Error ? error.message : 'Destination preferences could not be saved.');
+		} finally {
+			setIsSaving(false);
+		}
 	};
 
 	const settingsActions = (
@@ -450,6 +451,7 @@ export function WorkflowDestinationPreferencesModal({
 			)}
 
 			<div className={embedded ? 'space-y-4' : 'min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6'}>
+				{actionError ? <div className="alert alert-error rounded-xl text-sm">{actionError}</div> : null}
 				<p className="text-base-content/70 text-xs">
 					Use Reset to return to the current workflow choice. Clear removes a saved conversation choice.
 				</p>
@@ -601,8 +603,10 @@ export function WorkflowDestinationPreferencesModal({
 											className="btn btn-ghost btn-xs rounded-lg"
 											disabled={onEditConfiguration === undefined || capturingDestinationKey !== undefined}
 											onClick={() => {
-												void onEditConfiguration?.(destination).then(() => {
-													onClose();
+												void onEditConfiguration?.(destination).catch((error: unknown) => {
+													setActionError(
+														error instanceof Error ? error.message : 'Custom settings could not be opened.'
+													);
 												});
 											}}
 										>
@@ -614,7 +618,7 @@ export function WorkflowDestinationPreferencesModal({
 											className="btn btn-ghost btn-xs rounded-lg"
 											disabled={onCaptureConfiguration === undefined || capturingDestinationKey !== undefined}
 											onClick={() => {
-												applySharedConfiguration(destination);
+												void applySharedConfiguration(destination);
 											}}
 										>
 											<FiSliders size={13} />

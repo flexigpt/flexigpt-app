@@ -464,11 +464,6 @@ function preservedCollectionConfiguration(args: {
 	};
 }
 
-/*
- * This function serializes explicit composer intent. It does not merge prior
- * Session configuration, compute inheritance, resolve artifacts, or decide
- * eligibility. BaseSession and WorkflowSession own those operations.
- */
 export async function buildBaseSessionSubmissionIntent(
 	payload: EditorSubmitPayload,
 	model: UIModelOption

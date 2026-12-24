@@ -7,9 +7,13 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { UIModelOption } from '@/appsdk/models/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
+import type {
+	WorkflowApplySessionPreferencesAndSubmitCommand,
+	WorkflowResponseTarget,
+	WorkflowSessionCommandReceipt,
+} from '@/appsdk/sessions/workflow';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
+import type { ChatTabState, PendingChatSubmission, RetainedChatSubmissionAttempt } from '@/chats/tabs/tabs_model';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { RoleEnum } from '@/appsdk/models/inference';
@@ -42,7 +46,12 @@ interface UseSendMessageArgs {
 	scrollTabToBottomSoon: (tabId: string) => void;
 	clearScrollForReplacement: (tabId: string) => void;
 	tabExists: (tabId: string) => boolean;
-	loadExternalMessageForTab: (tabId: string, message: EditorExternalMessage) => boolean;
+	loadExternalMessageForTab: (tabId: string, message: EditorExternalMessage) => Promise<boolean>;
+	acknowledgeRetainedSubmissionForTab: (
+		tabId: string,
+		configuration: SessionConfiguration,
+		draftIdentity: string
+	) => boolean;
 	prepareSessionRuntimeForTab: (tabId: string, sessionID: string) => SessionRuntimeStore;
 	discardPreparedSessionRuntimeForTab: (tabId: string, sessionID: string) => void;
 }
@@ -66,8 +75,107 @@ export function useSendMessage({
 	loadExternalMessageForTab,
 	prepareSessionRuntimeForTab,
 	discardPreparedSessionRuntimeForTab,
+	acknowledgeRetainedSubmissionForTab,
 }: UseSendMessageArgs) {
 	const buildingRef = useRef(new Set<string>());
+
+	const settleAcceptedSubmission = useCallback(
+		(
+			tabID: string,
+			attempt: RetainedChatSubmissionAttempt,
+			receipt: WorkflowSessionCommandReceipt,
+			store: SessionRuntimeStore,
+			acknowledgeDraft: boolean
+		) => {
+			updateTab(tabID, current => {
+				const pending: PendingChatSubmission | undefined = current.pendingSubmission
+					? {
+							...current.pendingSubmission,
+							stage: 'preparing',
+							messageIDs: receipt.messageIDs,
+						}
+					: undefined;
+				const view = store.getSnapshot();
+				const acknowledged = pendingChatSubmissionIsAcknowledged(pending, view.conversation.messages);
+
+				return {
+					...current,
+					sessionID: attempt.sessionID,
+					runtimeStore: store,
+					isPersisted: true,
+					composerConfigurationRestored: true,
+					editingMessageId: null,
+					activeExecutionID: receipt.executionID ?? current.activeExecutionID,
+					pendingExecutionID: view.executions.some(execution => execution.executionID === receipt.executionID)
+						? undefined
+						: receipt.executionID,
+					pendingSubmission: acknowledged ? undefined : pending,
+					retainedSubmission: undefined,
+					submissionRecovery: undefined,
+					runtimeError: undefined,
+					runtimeNotice: undefined,
+					preparationFailure: undefined,
+					isBusy: true,
+				};
+			});
+
+			if (acknowledgeDraft) {
+				acknowledgeRetainedSubmissionForTab(tabID, attempt.acceptedConfiguration, attempt.draftIdentity);
+			}
+			scrollTabToBottomSoon(tabID);
+		},
+		[acknowledgeRetainedSubmissionForTab, scrollTabToBottomSoon, updateTab]
+	);
+
+	const executeRetainedSubmission = useCallback(
+		async (
+			tabID: string,
+			attempt: RetainedChatSubmissionAttempt,
+			store: SessionRuntimeStore,
+			acknowledgeDraft: boolean
+		): Promise<SessionConfiguration> => {
+			try {
+				const receipt = requireAcceptedWorkflowSessionCommand(
+					await workflowSessionAppAPI.applySessionPreferencesAndSubmit(
+						structuredClone(attempt.command) as WorkflowApplySessionPreferencesAndSubmitCommand
+					),
+					'Submit message'
+				);
+				settleAcceptedSubmission(tabID, attempt, receipt, store, acknowledgeDraft);
+				return attempt.acceptedConfiguration;
+			} catch (error) {
+				const definitive =
+					error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
+
+				updateTab(tabID, current => ({
+					...current,
+					pendingSubmission: definitive
+						? undefined
+						: current.pendingSubmission
+							? { ...current.pendingSubmission, stage: 'ambiguous' }
+							: undefined,
+					retainedSubmission: definitive ? undefined : attempt,
+					submissionRecovery: definitive
+						? undefined
+						: {
+								sessionID: attempt.sessionID,
+								commandID: attempt.commandID,
+								draftIdentity: attempt.draftIdentity,
+								createdAt: attempt.createdAt,
+							},
+					isBusy: definitive ? (current.runtimeStore?.getSnapshot().hasLiveWork ?? false) : true,
+					runtimeError:
+						error instanceof Error
+							? definitive
+								? error.message
+								: `${error.message} Use “Retry original submission” to replay the retained command.`
+							: 'Submission outcome is unknown. Retry the original submission.',
+				}));
+				throw error;
+			}
+		},
+		[settleAcceptedSubmission, updateTab]
+	);
 
 	const sendMessageForTab = useCallback(
 		async (
@@ -87,6 +195,9 @@ export function useSendMessage({
 			}
 			if (buildingRef.current.has(tabID)) {
 				throw new Error('A message is already being sent.');
+			}
+			if (tab.retainedSubmission) {
+				throw new Error('An earlier submission has an unknown outcome. Retry the original submission first.');
 			}
 
 			buildingRef.current.add(tabID);
@@ -125,7 +236,7 @@ export function useSendMessage({
 				// Session creation; existing Sessions do not receive another read.
 				const store = prepareSessionRuntimeForTab(tabID, sessionID);
 				const saveDefaults = payload.preferenceScope === UIWorkflowSessionPreferenceScope.Session;
-				const command = {
+				const command: WorkflowApplySessionPreferencesAndSubmitCommand = {
 					meta: workflowSessionCommandMeta(),
 					sessionID,
 					...(tab.sessionID
@@ -149,6 +260,15 @@ export function useSendMessage({
 						replaceMessageID: tab.editingMessageId ?? undefined,
 					},
 				};
+				const attempt: RetainedChatSubmissionAttempt = {
+					sessionID,
+					commandID: command.meta.id,
+					draftIdentity: payload.draftIdentity,
+					createdAt: payload.submittedAt ?? new Date().toISOString(),
+					command: structuredClone(command),
+					acceptedConfiguration: structuredClone(intent.configuration),
+					createdSession: tab.sessionID === undefined,
+				};
 
 				chatTrace('send.runtime-command.requested', {
 					tabID,
@@ -158,63 +278,37 @@ export function useSendMessage({
 					saveDefaults,
 					replacing: Boolean(tab.editingMessageId),
 				});
-				const receipt = requireAcceptedWorkflowSessionCommand(
-					await workflowSessionAppAPI.applySessionPreferencesAndSubmit(command),
-					'Submit message'
-				);
-
 				updateTab(tabID, current => {
 					if (current.sessionID !== tab.sessionID && current.sessionID !== sessionID) {
 						return current;
 					}
-					const pending: PendingChatSubmission | undefined = current.pendingSubmission
-						? {
-								...current.pendingSubmission,
-								stage: 'preparing',
-								messageIDs: receipt.messageIDs,
-							}
-						: undefined;
-					const submittedAt = pending?.createdAt;
-					const view = store.getSnapshot();
-					const acknowledged = pendingChatSubmissionIsAcknowledged(pending, view.conversation.messages);
-
 					return {
 						...current,
 						sessionID,
 						runtimeStore: store,
-						isPersisted: true,
-						composerConfigurationRestored: true,
-						editingMessageId: null,
-						activeExecutionID: receipt.executionID ?? current.activeExecutionID,
-						pendingExecutionID: view.executions.some(execution => execution.executionID === receipt.executionID)
-							? undefined
-							: receipt.executionID,
-						pendingSubmission: acknowledged ? undefined : pending,
-						responseStartedAtByMessageID: submittedAt
-							? {
-									...current.responseStartedAtByMessageID,
-									...Object.fromEntries((receipt.messageIDs ?? []).map(messageID => [messageID, submittedAt])),
-								}
-							: current.responseStartedAtByMessageID,
-						runtimeError: undefined,
-						runtimeNotice: undefined,
-						preparationFailure: undefined,
+						isPersisted: current.isPersisted,
+						sessionLifecycle:
+							current.sessionID === undefined ? UIWorkflowSessionViewLifecycle.Initializing : current.sessionLifecycle,
+						retainedSubmission: attempt,
+						submissionRecovery: {
+							sessionID,
+							commandID: attempt.commandID,
+							draftIdentity: attempt.draftIdentity,
+							createdAt: attempt.createdAt,
+						},
 						isBusy: true,
 					};
 				});
-				scrollTabToBottomSoon(tabID);
-				return intent.configuration;
+				return await executeRetainedSubmission(tabID, attempt, store, false);
 			} catch (error) {
 				chatReportError('send.runtime-command.failed', error, { tabID, sessionID: preparedSessionID });
-				updateTab(tabID, current => ({
-					...current,
-					pendingSubmission: undefined,
-					isBusy: current.runtimeStore?.getSnapshot().hasLiveWork ?? false,
-					preparationFailure:
-						error instanceof WorkflowSessionCommandError ? error.receipt.preparationFailure : undefined,
-					runtimeError: error instanceof Error ? error.message : 'Submission failed.',
-				}));
-				if (preparedSessionID) {
+				if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
+					updateTab(tabID, current => ({
+						...current,
+						preparationFailure: error.receipt.preparationFailure,
+					}));
+				}
+				if (preparedSessionID && !tabsRef.current.find(t => t.tabId === tabID)?.retainedSubmission) {
 					discardPreparedSessionRuntimeForTab(tabID, preparedSessionID);
 				}
 				throw error;
@@ -225,12 +319,42 @@ export function useSendMessage({
 		[
 			clearScrollForReplacement,
 			discardPreparedSessionRuntimeForTab,
+			executeRetainedSubmission,
 			prepareSessionRuntimeForTab,
 			scrollTabToBottomSoon,
 			tabExists,
 			tabsRef,
 			updateTab,
 		]
+	);
+
+	const retryOriginalSubmissionForTab = useCallback(
+		async (tabID: string): Promise<void> => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
+			const attempt = tab?.retainedSubmission;
+			if (!tab || !attempt) {
+				throw new Error('There is no retained submission to retry.');
+			}
+
+			const store = prepareSessionRuntimeForTab(tabID, attempt.sessionID);
+			try {
+				const outcome = await workflowSessionAppAPI.getSessionCommandOutcome(attempt.sessionID, attempt.commandID);
+				if (outcome.found && outcome.receipt) {
+					const receipt = requireAcceptedWorkflowSessionCommand(outcome.receipt, 'Recover submission');
+					settleAcceptedSubmission(tabID, attempt, receipt, store, true);
+					return;
+				}
+			} catch (error) {
+				chatReportError('send.command-outcome.failed', error, {
+					tabID,
+					sessionID: attempt.sessionID,
+					commandID: attempt.commandID,
+				});
+			}
+
+			await executeRetainedSubmission(tabID, attempt, store, true);
+		},
+		[executeRetainedSubmission, prepareSessionRuntimeForTab, settleAcceptedSubmission, tabsRef]
 	);
 
 	const stageContinuationForTab = useCallback(
@@ -363,7 +487,7 @@ export function useSendMessage({
 				return false;
 			}
 
-			const loaded = loadExternalMessageForTab(tabID, {
+			const loaded = await loadExternalMessageForTab(tabID, {
 				text: draft.message.text ?? message.uiContent,
 				isEditing: true,
 				sessionConfiguration: draft.configuration,
@@ -397,6 +521,7 @@ export function useSendMessage({
 
 	return {
 		sendMessageForTab,
+		retryOriginalSubmissionForTab,
 		stageContinuationForTab,
 		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,

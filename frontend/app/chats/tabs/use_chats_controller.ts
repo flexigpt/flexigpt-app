@@ -455,7 +455,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			selectedTabId: selectedTabIdRef.current,
 			tabs: tabsRef.current.slice(0, MAX_TABS).map(tab => ({
 				tabId: tab.tabId,
-				sessionID: tab.isPersisted ? tab.sessionID : undefined,
+				sessionID: tab.isPersisted || tab.submissionRecovery ? tab.sessionID : undefined,
+				submissionRecovery: tab.submissionRecovery,
 			})),
 		});
 	}, []);

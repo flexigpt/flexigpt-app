@@ -1,4 +1,4 @@
-import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import type { ChatTabState, SubmissionRecoveryMetadata } from '@/chats/tabs/tabs_model';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import { createEmptyTab, initConversation, MAX_TABS } from '@/chats/tabs/tabs_model';
 
@@ -20,6 +20,7 @@ function removeRetiredWorkflowSessionViewState(): void {
 interface PersistedWorkflowSessionTabState {
 	tabId: string;
 	sessionID?: string;
+	submissionRecovery?: SubmissionRecoveryMetadata;
 }
 
 interface PersistedWorkflowSessionPageState {
@@ -114,6 +115,7 @@ export function buildInitialChatsModel(): InitialChatsModel {
 			tabId: tab.tabId,
 			conversation,
 			sessionID: tab.sessionID,
+			submissionRecovery: tab.submissionRecovery,
 			isLoaded: !tab.sessionID,
 			isBusy: false,
 			sessionLifecycle: tab.sessionID ? UIWorkflowSessionViewLifecycle.Ready : UIWorkflowSessionViewLifecycle.Draft,

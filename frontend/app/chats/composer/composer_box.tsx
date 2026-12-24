@@ -96,7 +96,7 @@ export interface ComposerBoxHandle {
 	openMCPMenu(): void;
 	openWorkspaceMenu(): void;
 	loadWorkflowStarter(starter: ChatWorkflowStarter): Promise<boolean>;
-	loadExternalMessage(message: EditorExternalMessage): void;
+	loadExternalMessage(message: EditorExternalMessage): Promise<void>;
 	setConversationToolsFromChoices(tools: UIToolStoreChoice[]): void;
 	setWebSearchFromChoices(tools: UIToolStoreChoice[]): void;
 	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
@@ -112,8 +112,11 @@ interface ComposerBoxProps {
 	tabID: string;
 	isVisible: boolean;
 	isGenerating: boolean;
+	inputMode?: 'message' | 'continuation';
 	allowContinuationInput?: boolean;
 	continuationCanContinue?: boolean;
+	continuationTargetStale?: boolean;
+	onStartNewWorkflowMessage?: () => void;
 	acceptedContinuation?: Continuation;
 	continuationTargetLabel?: string;
 	isAdmissionClosed?: boolean;
@@ -129,7 +132,7 @@ interface ComposerBoxProps {
 	editingMessageId: string | null;
 	onCancelEditing: () => void;
 	canContinueWithoutDraft: boolean;
-	approvalToolCallIDs: ReadonlySet<string>;
+	approvalToolCallKeys: ReadonlySet<string>;
 	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
 	onRequestToolApproval: (call: UIToolCall) => void;
 	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
@@ -165,8 +168,11 @@ export const ComposerBox = memo(
 			isActive,
 			isVisible,
 			isGenerating,
+			inputMode = 'message',
 			allowContinuationInput = false,
 			continuationCanContinue = false,
+			continuationTargetStale = false,
+			onStartNewWorkflowMessage,
 			acceptedContinuation,
 			isAdmissionClosed = false,
 			isHydrating,
@@ -181,7 +187,7 @@ export const ComposerBox = memo(
 			editingMessageId,
 			onCancelEditing,
 			canContinueWithoutDraft,
-			approvalToolCallIDs,
+			approvalToolCallKeys,
 			approvalWorkflowWorkItemKeys,
 			onRequestToolApproval,
 			onRequestWorkflowApproval,
@@ -227,6 +233,7 @@ export const ComposerBox = memo(
 
 		const workflowDraft = useWorkflowSessionDraft(workflowSelection, sessionID);
 		const agentSkillContext = useAgentSkillContext(workflowDraft);
+		const continuationMode = inputMode === 'continuation';
 
 		const preferenceScope = preferenceScopeOverride ?? UIWorkflowSessionPreferenceScope.Execution;
 
@@ -239,7 +246,7 @@ export const ComposerBox = memo(
 		const enrichWorkflowSubmissionPayload = useCallback(
 			(payload: EditorSubmitPayload, forPreparation = false): EditorSubmitPayload => {
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
-				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
+				const workflowData = continuationMode ? undefined : workflowDraft.dataForSubmission(payload.text);
 				const selectedWorkflow = forPreparation
 					? workflowDraft.selection
 					: (workflowDraft.submissionSelection ?? (sessionID === undefined ? workflowDraft.selection : undefined));
@@ -257,15 +264,15 @@ export const ComposerBox = memo(
 					modelSelectionSource: composerContext.modelSelectionSource,
 					historySelection: composerContext.historySelection,
 					preferenceScope,
-					workflowLimits: allowContinuationInput ? undefined : workflowDraft.limits,
+					workflowLimits: continuationMode ? undefined : workflowDraft.limits,
 					workflowDisplayName: workflowDraft.selectedOption?.displayName,
-					...(allowContinuationInput || workflowDraft.destinationOverrides.length === 0
+					...(continuationMode || workflowDraft.destinationOverrides.length === 0
 						? {}
 						: { workflowDestinationOverrides: workflowDraft.destinationOverrides }),
 				};
 			},
 			[
-				allowContinuationInput,
+				continuationMode,
 				composerContext.historySelection,
 				composerContext.modelSelectionSource,
 				preferenceScope,
@@ -317,7 +324,7 @@ export const ComposerBox = memo(
 			) => {
 				await restoreComposerConfiguration(scope.configuration);
 				await editorAreaRef.current?.restoreSessionConfiguration(scope.configuration);
-				editorAreaRef.current?.restoreDraft(scope.editorDraft);
+				await editorAreaRef.current?.restoreDraft(scope.editorDraft);
 				workflowDraft.restoreSnapshot({
 					...scope.workflowDraft,
 					destinationOverrides,
@@ -388,7 +395,8 @@ export const ComposerBox = memo(
 		]);
 
 		const loadExternalMessage = useCallback(
-			(message: EditorExternalMessage) => {
+			async (message: EditorExternalMessage): Promise<void> => {
+				const generation = restoreGuardRef.current.begin();
 				if (message.isEditing && message.sessionConfiguration) {
 					if (!preEditWorkflowDraftRef.current) {
 						preEditWorkflowDraftRef.current = workflowDraft.captureSnapshot();
@@ -401,19 +409,24 @@ export const ComposerBox = memo(
 					}
 
 					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
-					void restoreComposerConfiguration(message.sessionConfiguration).catch((error: unknown) => {
-						console.error('Failed to restore Composer state for edit:', error);
-					});
+					await restoreComposerConfiguration(message.sessionConfiguration);
+					if (!restoreGuardRef.current.isCurrent(generation)) {
+						return;
+					}
 				}
 
 				if (!message.isEditing && message.sessionConfiguration) {
 					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
-					void restoreComposerConfiguration(message.sessionConfiguration).catch((error: unknown) => {
-						console.error('Failed to restore Composer state for execution reuse:', error);
-					});
+					await restoreComposerConfiguration(message.sessionConfiguration);
+					if (!restoreGuardRef.current.isCurrent(generation)) {
+						return;
+					}
 				}
 
-				editorAreaRef.current?.loadExternalMessage(message);
+				await editorAreaRef.current?.loadExternalMessage(message);
+				if (!restoreGuardRef.current.isCurrent(generation)) {
+					return;
+				}
 
 				if (message.isEditing) {
 					if (message.workflowDraft) {
@@ -458,7 +471,7 @@ export const ComposerBox = memo(
 				workflowDraft.restoreSnapshot(workflowSnapshot);
 			}
 			if (editorSnapshot) {
-				editorAreaRef.current?.restoreDraft(editorSnapshot);
+				void editorAreaRef.current?.restoreDraft(editorSnapshot);
 			}
 
 			if (previous) {
@@ -565,10 +578,10 @@ export const ComposerBox = memo(
 		);
 
 		const handleSubmissionAccepted = useCallback(() => {
-			if (!allowContinuationInput) {
+			if (!continuationMode) {
 				workflowDraft.clearSubmissionDraft();
 			}
-		}, [allowContinuationInput, workflowDraft]);
+		}, [continuationMode, workflowDraft]);
 
 		useImperativeHandle(
 			ref,
@@ -627,21 +640,21 @@ export const ComposerBox = memo(
 
 					if (restoreLocalDraft && retainedEditorDraft) {
 						workflowDraft.restoreSnapshot(retainedWorkflowDraft);
-						editor?.restoreDraft(retainedEditorDraft);
+						await editor?.restoreDraft(retainedEditorDraft);
 					}
 				},
 				acknowledgeRetainedSubmission: (configuration, draftIdentity) => {
 					composerConfigurationRef.current = structuredClone(configuration);
 					preEditConfigurationRef.current = undefined;
 					const cleared = editorAreaRef.current?.acknowledgeSubmission(draftIdentity) ?? false;
-					if (cleared && !allowContinuationInput) {
+					if (cleared && !continuationMode) {
 						workflowDraft.clearSubmissionDraft();
 					}
 					return cleared;
 				},
 			}),
 			[
-				allowContinuationInput,
+				continuationMode,
 				composerContext,
 				loadExternalMessage,
 				resetForNewConversation,
@@ -706,8 +719,9 @@ export const ComposerBox = memo(
 					isGenerating={isGenerating}
 					isActive={isActive}
 					isVisible={isVisible}
-					submissionMode={allowContinuationInput ? 'continuation' : 'message'}
+					submissionMode={continuationMode ? 'continuation' : 'message'}
 					continuationCanContinue={continuationCanContinue}
+					onStartNewWorkflowMessage={onStartNewWorkflowMessage}
 					externalError={conversationError}
 					externalNotice={conversationNotice}
 					preparationFailure={preparationFailure}
@@ -728,9 +742,11 @@ export const ComposerBox = memo(
 					})}
 					isInputLocked={isHydrating || isAdmissionClosed}
 					submissionBlockedReason={
-						destinationConfigurationScope
-							? `Save or discard custom settings for ${destinationConfigurationScope.destination.displayName}.`
-							: undefined
+						continuationTargetStale
+							? 'The selected participant response is no longer current. Start a new workflow message or reopen the participant response.'
+							: destinationConfigurationScope
+								? `Save or discard custom settings for ${destinationConfigurationScope.destination.displayName}.`
+								: undefined
 					}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
@@ -740,8 +756,8 @@ export const ComposerBox = memo(
 					editingMessageId={editingMessageId}
 					cancelEditing={cancelEditingAndRestoreComposer}
 					systemPrompt={systemPrompt}
-					canContinueWithoutDraft={canContinueWithoutDraft}
-					approvalToolCallIDs={approvalToolCallIDs}
+					canContinueWithoutDraft={continuationMode && canContinueWithoutDraft}
+					approvalToolCallKeys={approvalToolCallKeys}
 					approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
 					onRequestToolApproval={onRequestToolApproval}
 					onRequestWorkflowApproval={onRequestWorkflowApproval}
@@ -758,12 +774,8 @@ export const ComposerBox = memo(
 					onCompleteSessionToolCallAsError={onCompleteSessionToolCallAsError}
 					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 					onDiscardStagedAppContext={onDiscardStagedAppContext}
-					workflowInput={
-						allowContinuationInput ? undefined : { ...workflowDraft.inputControl, open: openWorkflowInput }
-					}
-					workflowAttachmentDestinations={
-						allowContinuationInput ? undefined : workflowDraft.entry?.attachmentDestinations
-					}
+					workflowInput={continuationMode ? undefined : { ...workflowDraft.inputControl, open: openWorkflowInput }}
+					workflowAttachmentDestinations={continuationMode ? undefined : workflowDraft.entry?.attachmentDestinations}
 					agentSkills={agentSkillContext.skills}
 					agentSkillsLoading={agentSkillContext.loading}
 					agentSkillsError={agentSkillContext.error}
@@ -790,7 +802,7 @@ export const ComposerBox = memo(
 					onPersistDestinationPreferences={onPersistWorkflowDestinationPreferences}
 					onCaptureDestinationConfiguration={captureWorkflowDestinationConfiguration}
 					onEditDestinationConfiguration={editDestinationConfiguration}
-					disabled={isHydrating || isAdmissionClosed || allowContinuationInput}
+					disabled={isHydrating || isAdmissionClosed || continuationMode}
 				/>
 
 				<AdvancedParamsModal

@@ -283,23 +283,6 @@ const continuationEnumSchema = objectField({
 	defaults: sessionConfigurationEnumSchema,
 });
 
-const modelOperationEnumSchema = objectField({
-	state: enumField(SessionOperationState),
-	defaults: sessionConfigurationEnumSchema,
-	history: arrayField(conversationMessageEnumSchema),
-	current: conversationMessageEnumSchema,
-	capturedInvocation: objectField({
-		toolChoices: arrayField(preparedToolChoiceEnumSchema),
-		contributionOrder: arrayField(preparedContributionOrderEnumSchema),
-		sourceDiagnostics: arrayField(
-			objectField({
-				severity: enumField(SessionDiagnosticSeverity),
-			})
-		),
-	}),
-	preparation: operationPreparationEnumSchema,
-});
-
 const modelOperationEnvelopeEnumSchema = objectField({
 	state: enumField(SessionOperationState),
 	defaults: sessionConfigurationEnumSchema,
@@ -319,25 +302,6 @@ const automationHoldEnumSchema = objectField({
 	scope: optionalEnumField(SessionAutomationHoldScope),
 });
 
-const turnEnumSchema = objectField({
-	owner: turnOwnerEnumSchema,
-	policy: turnPolicyEnumSchema,
-	transcript: arrayField(conversationMessageEnumSchema),
-	state: enumField(SessionTurnState),
-	defaults: sessionConfigurationEnumSchema,
-	controls: objectField({
-		automaticTools: automationHoldEnumSchema,
-		automaticContinuation: automationHoldEnumSchema,
-	}),
-	continuation: continuationEnumSchema,
-	modelOperations: arrayField(modelOperationEnumSchema),
-	toolCalls: arrayField(sessionToolCallEnumSchema),
-	waits: arrayField(turnWaitEnumSchema),
-	outcome: objectField({
-		kind: enumField(SessionTurnOutcomeKind),
-	}),
-});
-
 const turnEnvelopeEnumSchema = objectField({
 	owner: turnOwnerEnumSchema,
 	policy: turnPolicyEnumSchema,
@@ -352,14 +316,6 @@ const turnEnvelopeEnumSchema = objectField({
 	outcome: objectField({
 		kind: enumField(SessionTurnOutcomeKind),
 	}),
-});
-
-export const sessionEnumSchema: WailsEnumSchema = objectField({
-	defaults: sessionConfigurationEnumSchema,
-	conversation: objectField({
-		messages: arrayField(conversationMessageEnumSchema),
-	}),
-	turns: arrayField(turnEnumSchema),
 });
 
 const sessionEnvelopeEnumSchema = objectField({
@@ -408,7 +364,7 @@ const runtimeResponseEnumSchema = objectField({
 	}),
 });
 
-const runtimeUserInputEnumSchema = objectField({
+export const runtimeUserInputEnumSchema: WailsEnumSchema = objectField({
 	attachments: arrayField(attachmentHandleEnumSchema),
 	attachmentReferences: arrayField(attachmentReferenceEnumSchema),
 });

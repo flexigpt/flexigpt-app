@@ -113,7 +113,7 @@ export interface EditorAreaHandle {
 	openMCPMenu: () => void;
 	openWorkspaceMenu: () => void;
 	clearWorkspace: () => void;
-	loadExternalMessage: (msg: EditorExternalMessage) => void;
+	loadExternalMessage: (msg: EditorExternalMessage) => Promise<void>;
 	setDraftText: (text: string) => void;
 	setDraftTextIfEmpty: (text: string) => boolean;
 	resetEditor: () => void;
@@ -129,7 +129,7 @@ export interface EditorAreaHandle {
 	isDraftUnchanged: (identity: string) => boolean;
 	captureDraft: () => EditorExternalMessage;
 	captureSubmissionPayload: (draftIdentity?: string) => EditorSubmitPayload;
-	restoreDraft: (draft: EditorExternalMessage) => void;
+	restoreDraft: (draft: EditorExternalMessage) => Promise<void>;
 	acknowledgeSubmission: (identity: string) => boolean;
 }
 
@@ -146,6 +146,7 @@ interface EditorAreaProps {
 	submissionBlockedReason?: string;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
+	onStartNewWorkflowMessage?: () => void;
 	acceptedContinuation?: Continuation;
 	onContinueAcceptedContinuation?: () => void;
 	shortcutConfig: ShortcutConfig;
@@ -157,7 +158,7 @@ interface EditorAreaProps {
 	cancelEditing: () => void;
 	systemPrompt: SystemPromptController;
 	canContinueWithoutDraft: boolean;
-	approvalToolCallIDs: ReadonlySet<string>;
+	approvalToolCallKeys: ReadonlySet<string>;
 	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
 	onRequestToolApproval: (call: UIToolCall) => void;
 	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
@@ -239,6 +240,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isVisible,
 		submissionMode = 'message',
 		continuationCanContinue = false,
+		onStartNewWorkflowMessage,
 		acceptedContinuation,
 		onContinueAcceptedContinuation,
 		shortcutConfig,
@@ -250,7 +252,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		cancelEditing,
 		systemPrompt,
 		canContinueWithoutDraft,
-		approvalToolCallIDs,
+		approvalToolCallKeys,
 		approvalWorkflowWorkItemKeys,
 		onRequestToolApproval,
 		onRequestWorkflowApproval,
@@ -1111,34 +1113,39 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		);
 	}, []);
 
-	const clearComposerTransientState = useCallback(() => {
-		externalMessageRestoreVersionRef.current += 1;
-		sessionConfigurationRestoreVersionRef.current += 1;
-		setExternalMessageRestorePending(false);
-		setExternalMessageRestoreFailed(false);
-		closeAllMenus();
-		setSubmitError(undefined);
-		setSubmitting(false);
-		setToolDetailsState(null);
-		setToolArgsTarget(null);
-		clearAttachments();
-		setToolOutputs([]);
-		setAppContext([]);
-		replaceAttachmentHandles([]);
-		replaceRemovedAttachmentHandles([]);
-		clearAttachedToolValidation();
-		setWorkflowAttachmentRoutes({});
-		setWorkflowResultSource(undefined);
-		setRenderOnlySkillRefs([]);
-		preservedConfigurationRef.current = undefined;
-	}, [
-		clearAttachedToolValidation,
-		clearAttachments,
-		closeAllMenus,
-		replaceAttachmentHandles,
-		replaceRemovedAttachmentHandles,
-		setSubmitting,
-	]);
+	const clearComposerTransientState = useCallback(
+		(invalidateExternalRestore = true) => {
+			if (invalidateExternalRestore) {
+				externalMessageRestoreVersionRef.current += 1;
+			}
+			sessionConfigurationRestoreVersionRef.current += 1;
+			setExternalMessageRestorePending(false);
+			setExternalMessageRestoreFailed(false);
+			closeAllMenus();
+			setSubmitError(undefined);
+			setSubmitting(false);
+			setToolDetailsState(null);
+			setToolArgsTarget(null);
+			clearAttachments();
+			setToolOutputs([]);
+			setAppContext([]);
+			replaceAttachmentHandles([]);
+			replaceRemovedAttachmentHandles([]);
+			clearAttachedToolValidation();
+			setWorkflowAttachmentRoutes({});
+			setWorkflowResultSource(undefined);
+			setRenderOnlySkillRefs([]);
+			preservedConfigurationRef.current = undefined;
+		},
+		[
+			clearAttachedToolValidation,
+			clearAttachments,
+			closeAllMenus,
+			replaceAttachmentHandles,
+			replaceRemovedAttachmentHandles,
+			setSubmitting,
+		]
+	);
 
 	const resetEditor = useCallback(() => {
 		clearComposerTransientState();
@@ -1372,180 +1379,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		submitPrimaryAction();
 	};
 
-	const loadExternalMessage = useCallback(
-		(incoming: EditorExternalMessage) => {
-			if (externalMessageLoadReleaseTimerRef.current !== null) {
-				window.clearTimeout(externalMessageLoadReleaseTimerRef.current);
-				externalMessageLoadReleaseTimerRef.current = null;
-			}
-
-			isLoadingExternalMessageRef.current = true;
-
-			try {
-				// External MCP/App drafts are not message edits.
-				if (incoming.isEditing && !preEditConversationToolsRef.current) {
-					preEditConversationToolsRef.current = conversationToolsState;
-				}
-				if (incoming.isEditing && !preEditWebSearchTemplatesRef.current) {
-					preEditWebSearchTemplatesRef.current = webSearchTemplates;
-				}
-				if (incoming.isEditing && !preEditToolSelectionIssuesRef.current) {
-					preEditToolSelectionIssuesRef.current = toolSelectionIssues;
-				}
-				if (incoming.isEditing && preEditMCPContextRef.current === null) {
-					preEditMCPContextRef.current = mcp.mcpContext;
-				}
-				if (incoming.isEditing && !preEditEnabledSkillRefsRef.current) {
-					preEditEnabledSkillRefsRef.current = getCurrentEnabledSkillRefs();
-				}
-				if (incoming.isEditing && !preEditActiveSkillRefsRef.current) {
-					preEditActiveSkillRefsRef.current = getCurrentActiveSkillRefs();
-				}
-				if (incoming.isEditing && preEditWorkspaceSelectionRef.current === null) {
-					preEditWorkspaceSelectionRef.current = workspace.getSelectionSnapshot();
-				}
-
-				clearComposerTransientState();
-				preservedConfigurationRef.current = incoming.sessionConfiguration
-					? structuredClone(incoming.sessionConfiguration)
-					: undefined;
-
-				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
-				if (incoming.attachmentDraft) {
-					restoreAttachmentDraft(incoming.attachmentDraft);
-				} else {
-					loadAttachmentsFromMessage(incoming.attachments);
-				}
-
-				const nextAttachmentHandles = uniqueAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
-				const activeHandleKeys = new Set(nextAttachmentHandles.map(handle => attachmentHandleKey(handle)));
-
-				replaceAttachmentHandles(nextAttachmentHandles);
-				replaceRemovedAttachmentHandles(
-					uniqueAttachmentHandles(structuredClone(incoming.removedAttachmentHandles ?? [])).filter(
-						handle => !activeHandleKeys.has(attachmentHandleKey(handle))
-					)
-				);
-				setWorkflowResultSource(incoming.workflowResultSource);
-				setWorkflowAttachmentRoutes(structuredClone(incoming.workflowAttachmentRoutes ?? {}));
-
-				const replaceContext = incoming.isEditing === true;
-				if (replaceContext || incoming.toolChoices !== undefined) {
-					const choices = incoming.toolChoices ?? [];
-					applyConversationToolsFromChoices(choices);
-					applyWebSearchFromChoices(choices);
-					setToolSelectionIssues(incoming.toolSelectionIssues ?? []);
-				}
-				if (replaceContext || incoming.mcpContext !== undefined) {
-					mcp.restoreContext(incoming.mcpContext);
-				}
-
-				if (
-					(!incoming.sessionConfiguration && replaceContext) ||
-					incoming.enabledSkillRefs !== undefined ||
-					incoming.activeSkillRefs !== undefined
-				) {
-					void applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? []);
-				}
-				if ((!incoming.sessionConfiguration && replaceContext) || incoming.workspaceSelection !== undefined) {
-					void workspace.restoreSelection(incoming.workspaceSelection);
-				}
-				setToolOutputs(incoming.toolOutputs ?? []);
-				setAppContext(structuredClone(incoming.appContext ?? []));
-
-				const configuration = incoming.sessionConfiguration;
-				if (configuration) {
-					const restoreVersion = externalMessageRestoreVersionRef.current;
-					setExternalMessageRestorePending(true);
-
-					void Promise.all([
-						incoming.toolChoices === undefined
-							? hydrateSessionToolOverrides(configuration.tools)
-							: Promise.resolve({
-									choices: incoming.toolChoices,
-									issues: incoming.toolSelectionIssues ?? [],
-								}),
-						hydrateSessionMCPOverrides(configuration.mcp),
-						(async () => {
-							if (incoming.workspaceSelection !== undefined) {
-								await workspace.restoreSelection(incoming.workspaceSelection);
-							} else {
-								await workspace.restoreSessionIntent(configuration.workspace);
-							}
-							if (externalMessageRestoreVersionRef.current !== restoreVersion) {
-								return;
-							}
-
-							await applyInstalledSkillSelectionState(
-								incoming.enabledSkillRefs ??
-									sessionArtifactSelectionsFromOverrides(configuration.skills).map(selection => ({
-										rootID: selection.rootID,
-										artifactID: selection.artifactID,
-									})),
-								incoming.activeSkillRefs ??
-									sessionActiveSkillSelectionsFromOverrides(configuration.activeSkills).map(selection => ({
-										rootID: selection.rootID,
-										artifactID: selection.artifactID,
-									}))
-							);
-						})(),
-					])
-						.then(([tools, context]) => {
-							if (externalMessageRestoreVersionRef.current !== restoreVersion) {
-								return;
-							}
-
-							applyConversationToolsFromChoices(tools.choices);
-							applyWebSearchFromChoices(tools.choices);
-							setToolSelectionIssues(tools.issues);
-							mcp.restoreContext(context ?? incoming.mcpContext);
-						})
-						.catch((error: unknown) => {
-							if (externalMessageRestoreVersionRef.current !== restoreVersion) {
-								return;
-							}
-
-							setExternalMessageRestoreFailed(true);
-							setSubmitError(
-								`The original message settings could not be restored. Cancel editing and reopen the message. ${
-									error instanceof Error ? error.message : ''
-								}`.trim()
-							);
-						})
-						.finally(() => {
-							if (externalMessageRestoreVersionRef.current === restoreVersion) {
-								setExternalMessageRestorePending(false);
-							}
-						});
-				}
-			} finally {
-				externalMessageLoadReleaseTimerRef.current = window.setTimeout(() => {
-					externalMessageLoadReleaseTimerRef.current = null;
-					isLoadingExternalMessageRef.current = false;
-				}, 0);
-			}
-		},
-		[
-			applyConversationToolsFromChoices,
-			applyInstalledSkillSelectionState,
-			applySkillSelectionState,
-			applyWebSearchFromChoices,
-			clearComposerTransientState,
-			conversationToolsState,
-			getCurrentActiveSkillRefs,
-			getCurrentEnabledSkillRefs,
-			loadAttachmentsFromMessage,
-			replaceAttachmentHandles,
-			replaceRemovedAttachmentHandles,
-			restoreAttachmentDraft,
-			mcp,
-			replaceEditorDocument,
-			toolSelectionIssues,
-			webSearchTemplates,
-			workspace,
-		]
-	);
-
 	const captureDraft = useCallback((): EditorExternalMessage => {
 		const attachedChoices = getAttachedTools(editor);
 		const finalChoices = dedupeToolChoices([
@@ -1710,37 +1543,36 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				return;
 			}
 
-			const [toolStateResult, mcpContextResult] = await Promise.allSettled([
-				hydrateSessionToolOverrides(configuration.tools),
-				hydrateSessionMCPOverrides(configuration.mcp),
-			]);
+			try {
+				const tools = await hydrateSessionToolOverrides(configuration.tools);
+				if (!isCurrentRestore()) {
+					return;
+				}
+				applyConversationToolsFromChoices(tools.choices);
+				applyWebSearchFromChoices(tools.choices);
+				setToolSelectionIssues(tools.issues);
+			} catch (error) {
+				restoreErrors.push(
+					`Tools could not be restored: ${
+						error instanceof Error ? error.message : 'saved Tool selections are unavailable'
+					}`
+				);
+			}
 
 			if (!isCurrentRestore()) {
 				return;
 			}
 
-			if (toolStateResult.status === 'fulfilled') {
-				applyConversationToolsFromChoices(toolStateResult.value.choices);
-				applyWebSearchFromChoices(toolStateResult.value.choices);
-				setToolSelectionIssues(toolStateResult.value.issues);
-			} else {
-				restoreErrors.push(
-					`Tools could not be restored: ${
-						toolStateResult.reason instanceof Error
-							? toolStateResult.reason.message
-							: 'saved Tool selections are unavailable'
-					}`
-				);
-			}
-
-			if (mcpContextResult.status === 'fulfilled') {
-				mcp.restoreContext(mcpContextResult.value);
-			} else {
+			try {
+				const context = await hydrateSessionMCPOverrides(configuration.mcp);
+				if (!isCurrentRestore()) {
+					return;
+				}
+				mcp.restoreContext(context);
+			} catch (error) {
 				restoreErrors.push(
 					`MCP context could not be restored: ${
-						mcpContextResult.reason instanceof Error
-							? mcpContextResult.reason.message
-							: 'saved MCP selections are unavailable'
+						error instanceof Error ? error.message : 'saved MCP selections are unavailable'
 					}`
 				);
 			}
@@ -1805,7 +1637,130 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			workspace,
 		]
 	);
+	const loadExternalMessage = useCallback(
+		async (incoming: EditorExternalMessage): Promise<void> => {
+			const restoreVersion = ++externalMessageRestoreVersionRef.current;
+			sessionConfigurationRestoreVersionRef.current += 1;
+			const isCurrent = () => externalMessageRestoreVersionRef.current === restoreVersion;
 
+			if (externalMessageLoadReleaseTimerRef.current !== null) {
+				window.clearTimeout(externalMessageLoadReleaseTimerRef.current);
+				externalMessageLoadReleaseTimerRef.current = null;
+			}
+
+			isLoadingExternalMessageRef.current = true;
+
+			try {
+				// External MCP/App drafts are not message edits.
+				if (incoming.isEditing && !preEditConversationToolsRef.current) {
+					preEditConversationToolsRef.current = conversationToolsState;
+				}
+				if (incoming.isEditing && !preEditWebSearchTemplatesRef.current) {
+					preEditWebSearchTemplatesRef.current = webSearchTemplates;
+				}
+				if (incoming.isEditing && !preEditToolSelectionIssuesRef.current) {
+					preEditToolSelectionIssuesRef.current = toolSelectionIssues;
+				}
+				if (incoming.isEditing && preEditMCPContextRef.current === null) {
+					preEditMCPContextRef.current = mcp.mcpContext;
+				}
+				if (incoming.isEditing && !preEditEnabledSkillRefsRef.current) {
+					preEditEnabledSkillRefsRef.current = getCurrentEnabledSkillRefs();
+				}
+				if (incoming.isEditing && !preEditActiveSkillRefsRef.current) {
+					preEditActiveSkillRefsRef.current = getCurrentActiveSkillRefs();
+				}
+				if (incoming.isEditing && preEditWorkspaceSelectionRef.current === null) {
+					preEditWorkspaceSelectionRef.current = workspace.getSelectionSnapshot();
+				}
+
+				clearComposerTransientState(false);
+				preservedConfigurationRef.current = incoming.sessionConfiguration
+					? structuredClone(incoming.sessionConfiguration)
+					: undefined;
+
+				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
+				if (incoming.attachmentDraft) {
+					restoreAttachmentDraft(incoming.attachmentDraft);
+				} else {
+					loadAttachmentsFromMessage(incoming.attachments);
+				}
+
+				const nextAttachmentHandles = uniqueAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
+				const activeHandleKeys = new Set(nextAttachmentHandles.map(handle => attachmentHandleKey(handle)));
+
+				replaceAttachmentHandles(nextAttachmentHandles);
+				replaceRemovedAttachmentHandles(
+					uniqueAttachmentHandles(structuredClone(incoming.removedAttachmentHandles ?? [])).filter(
+						handle => !activeHandleKeys.has(attachmentHandleKey(handle))
+					)
+				);
+				setWorkflowResultSource(incoming.workflowResultSource);
+				setWorkflowAttachmentRoutes(structuredClone(incoming.workflowAttachmentRoutes ?? {}));
+
+				const replaceContext = incoming.isEditing === true;
+				if (replaceContext || incoming.toolChoices !== undefined) {
+					const choices = incoming.toolChoices ?? [];
+					applyConversationToolsFromChoices(choices);
+					applyWebSearchFromChoices(choices);
+					setToolSelectionIssues(incoming.toolSelectionIssues ?? []);
+				}
+				if (replaceContext || incoming.mcpContext !== undefined) {
+					mcp.restoreContext(incoming.mcpContext);
+				}
+
+				if (incoming.sessionConfiguration) {
+					await restoreSessionConfiguration(incoming.sessionConfiguration);
+					if (!isCurrent()) {
+						return;
+					}
+				}
+
+				if (
+					(!incoming.sessionConfiguration && replaceContext) ||
+					incoming.enabledSkillRefs !== undefined ||
+					incoming.activeSkillRefs !== undefined
+				) {
+					await applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? []);
+					if (!isCurrent()) {
+						return;
+					}
+				}
+				if ((!incoming.sessionConfiguration && replaceContext) || incoming.workspaceSelection !== undefined) {
+					await workspace.restoreSelection(incoming.workspaceSelection);
+					if (!isCurrent()) {
+						return;
+					}
+				}
+				setToolOutputs(incoming.toolOutputs ?? []);
+				setAppContext(structuredClone(incoming.appContext ?? []));
+			} finally {
+				externalMessageLoadReleaseTimerRef.current = window.setTimeout(() => {
+					externalMessageLoadReleaseTimerRef.current = null;
+					isLoadingExternalMessageRef.current = false;
+				}, 0);
+			}
+		},
+		[
+			applyConversationToolsFromChoices,
+			applySkillSelectionState,
+			applyWebSearchFromChoices,
+			clearComposerTransientState,
+			conversationToolsState,
+			getCurrentActiveSkillRefs,
+			getCurrentEnabledSkillRefs,
+			loadAttachmentsFromMessage,
+			replaceAttachmentHandles,
+			replaceRemovedAttachmentHandles,
+			restoreAttachmentDraft,
+			restoreSessionConfiguration,
+			mcp,
+			replaceEditorDocument,
+			toolSelectionIssues,
+			webSearchTemplates,
+			workspace,
+		]
+	);
 	useImperativeHandle(
 		ref,
 		() => ({
@@ -1864,7 +1819,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			captureDraft,
 			captureSubmissionPayload,
 			restoreDraft: draft => {
-				loadExternalMessage(draft);
+				return loadExternalMessage(draft);
 			},
 			acknowledgeSubmission: identity => {
 				if (getDraftIdentityRef.current() !== identity) {
@@ -1956,7 +1911,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				calls={isInputLocked ? [] : sessionToolCalls}
 				workItems={isInputLocked ? [] : workflowManualItems}
 				stagedAppContextUpdateCount={isInputLocked ? 0 : stagedAppContextUpdateCount}
-				approvalToolCallIDs={approvalToolCallIDs}
+				approvalToolCallKeys={approvalToolCallKeys}
 				approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
 				onRequestToolApproval={onRequestToolApproval}
 				onRequestWorkflowApproval={onRequestWorkflowApproval}
@@ -2019,6 +1974,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					<output className="text-base-content/60 mx-4 mt-2 block text-xs">
 						Your input will be used after the pending tools are resolved.
 					</output>
+				) : null}
+				{submissionMode === 'continuation' && onStartNewWorkflowMessage ? (
+					<div className="mx-4 mt-2 flex justify-end">
+						<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onStartNewWorkflowMessage}>
+							Start a new workflow message
+						</button>
+					</div>
 				) : null}
 
 				{toolSelectionIssues.length > 0 ? (

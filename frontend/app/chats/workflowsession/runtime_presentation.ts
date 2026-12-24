@@ -353,6 +353,7 @@ export function manualRuntimeWorkItems(view: SessionRuntimeView): WorkflowManual
 
 			return [
 				{
+					sessionID: view.sessionID,
 					executionID: execution.executionID,
 					workItemID: item.id,
 					scope:

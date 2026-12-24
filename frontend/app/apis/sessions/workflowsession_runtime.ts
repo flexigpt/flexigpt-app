@@ -4,13 +4,14 @@ import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/apiutils
 import {
 	workflowSessionBindingOptionsFromWails,
 	workflowSessionCatalogOptionsFromWails,
+	workflowSessionCommandOutcomeReadResultFromWails,
 	workflowSessionDestinationPreferencesFromWails,
 	workflowSessionDestinationTargetChoicesFromWails,
 	workflowSessionDirectToolResponseFromWails,
 	workflowSessionEntryDescriptionFromWails,
-	workflowSessionExecutionFromWails,
 	workflowSessionExecutionListFromWails,
-	workflowSessionFromWails,
+	workflowSessionExecutionReuseDraftFromWails,
+	workflowSessionLifecycleReadResultFromWails,
 	workflowSessionPreparationSummaryFromWails,
 	workflowSessionRuntimeCommandReceiptFromWails,
 	workflowSessionSemanticSessionExportFromWails,
@@ -22,8 +23,6 @@ import {
 	ExportSemanticSession,
 	ListWorkflowExecutions,
 	ListWorkflowSessions,
-	ReadWorkflowExecution,
-	ReadWorkflowSession,
 	SearchWorkflowSessions,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/sessionstorewrapper';
 import {
@@ -35,6 +34,8 @@ import {
 	EditAndResend,
 	ExecuteDirectTool,
 	ExecuteWorkItems,
+	GetSessionCommandOutcome,
+	GetSessionLifecycleReadResult,
 	GetSessionReadResult,
 	GetTriggerRegistration,
 	GetWorkflowDestinationPreferences,
@@ -44,6 +45,7 @@ import {
 	ListWorkflowDestinationOptions,
 	ListWorkflowOptions,
 	PauseExecution,
+	PrepareExecutionReuseDraft,
 	PrepareMessageEditDraft,
 	PrepareUserMessageSkillTemplate,
 	PrepareWorkflowSubmission,
@@ -73,7 +75,7 @@ import type {
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/appsdk/sessions/base';
-import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
+import type { CommandID, SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type {
 	DirectToolResponse,
@@ -89,6 +91,8 @@ import type {
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type {
+	SessionCommandOutcomeReadResult,
+	SessionLifecycleReadResult,
 	UnifiedSessionReadResult,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowApplySessionPreferencesAndSubmitCommand,
@@ -97,8 +101,8 @@ import type {
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowExecuteWorkItemsCommand,
-	WorkflowExecution,
 	WorkflowExecutionID,
+	WorkflowExecutionReuseDraft,
 	WorkflowMessageEditDraft,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
@@ -108,7 +112,6 @@ import type {
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
-	WorkflowSession,
 	WorkflowSessionCommandMeta,
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionCreateCommand,
@@ -537,6 +540,26 @@ export async function getRuntimeSessionReadResult(sessionID: SessionID): Promise
 	);
 }
 
+export async function getSessionLifecycleReadResult(sessionID: SessionID): Promise<SessionLifecycleReadResult> {
+	return workflowSessionLifecycleReadResultFromWails(
+		await GetSessionLifecycleReadResult(sessionID as Parameters<typeof GetSessionLifecycleReadResult>[0]),
+		'GetSessionLifecycleReadResult'
+	);
+}
+
+export async function getSessionCommandOutcome(
+	sessionID: SessionID,
+	commandID: CommandID
+): Promise<SessionCommandOutcomeReadResult> {
+	return workflowSessionCommandOutcomeReadResultFromWails(
+		await GetSessionCommandOutcome(
+			sessionID as Parameters<typeof GetSessionCommandOutcome>[0],
+			commandID as Parameters<typeof GetSessionCommandOutcome>[1]
+		),
+		'GetSessionCommandOutcome'
+	);
+}
+
 export async function prepareMessageEditDraft(
 	sessionID: SessionID,
 	messageID: string
@@ -547,6 +570,19 @@ export async function prepareMessageEditDraft(
 			messageID as Parameters<typeof PrepareMessageEditDraft>[1]
 		),
 		'PrepareMessageEditDraft'
+	);
+}
+
+export async function prepareExecutionReuseDraft(
+	sessionID: SessionID,
+	executionID: WorkflowExecutionID
+): Promise<WorkflowExecutionReuseDraft> {
+	return workflowSessionExecutionReuseDraftFromWails(
+		await PrepareExecutionReuseDraft(
+			sessionID as Parameters<typeof PrepareExecutionReuseDraft>[0],
+			executionID as Parameters<typeof PrepareExecutionReuseDraft>[1]
+		),
+		'PrepareExecutionReuseDraft'
 	);
 }
 
@@ -836,26 +872,6 @@ export async function publishExecutionResult(
 	return workflowSessionRuntimeCommandReceiptFromWails(
 		await PublishExecutionResult(publishExecutionResultCommandToWails(command)),
 		'PublishExecutionResult'
-	);
-}
-
-export async function readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
-	return workflowSessionFromWails(
-		await ReadWorkflowSession(sessionID as Parameters<typeof ReadWorkflowSession>[0]),
-		'ReadWorkflowSession'
-	);
-}
-
-export async function readWorkflowExecution(
-	sessionID: SessionID,
-	executionID: WorkflowExecutionID
-): Promise<WorkflowExecution> {
-	return workflowSessionExecutionFromWails(
-		await ReadWorkflowExecution(
-			sessionID as Parameters<typeof ReadWorkflowExecution>[0],
-			executionID as Parameters<typeof ReadWorkflowExecution>[1]
-		),
-		'ReadWorkflowExecution'
 	);
 }
 

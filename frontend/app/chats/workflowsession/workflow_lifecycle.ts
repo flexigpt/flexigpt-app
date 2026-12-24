@@ -1,3 +1,4 @@
+import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { WorkflowExecutionID, WorkflowWorkItemID } from '@/appsdk/sessions/workflow';
 
 export enum WorkflowManualWorkItemScope {
@@ -6,6 +7,7 @@ export enum WorkflowManualWorkItemScope {
 }
 
 export interface WorkflowManualWorkItem {
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowWorkItemID;
 	scope: WorkflowManualWorkItemScope;
@@ -16,6 +18,8 @@ export interface WorkflowManualWorkItem {
 	retryDisabledReason?: string;
 }
 
-export function workflowManualWorkItemKey(item: Pick<WorkflowManualWorkItem, 'executionID' | 'workItemID'>): string {
-	return `${item.executionID}:${item.workItemID}`;
+export function workflowManualWorkItemKey(
+	item: Pick<WorkflowManualWorkItem, 'sessionID' | 'executionID' | 'workItemID'>
+): string {
+	return `${item.sessionID}\u0000${item.executionID}\u0000${item.workItemID}`;
 }

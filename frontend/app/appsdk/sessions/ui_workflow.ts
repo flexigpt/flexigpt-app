@@ -1,11 +1,5 @@
-import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
-import type {
-	UnifiedTurnSnapshot,
-	WorkflowExecutionID,
-	WorkflowExecutionPresentation,
-	WorkflowSessionEvent,
-	WorkflowWorkItemID,
-} from '@/appsdk/sessions/workflow';
+import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { WorkflowExecutionID, WorkflowWorkItemID } from '@/appsdk/sessions/workflow';
 
 export type UIWorkflowSessionInvalidationReason =
 	'invalid-event' | 'listener-failure' | 'listener-detached' | 'listener-reattached';
@@ -67,41 +61,23 @@ export interface UIWorkflowAdditionalInputValidation {
 	invalidProperty?: string;
 }
 
-export enum UIWorkflowSessionTurnObservationKind {
-	Snapshot = 'snapshot',
-	Unavailable = 'unavailable',
-	Deleted = 'deleted',
-	Error = 'error',
-}
-
-export interface UIWorkflowSessionTurnObservation {
-	kind: UIWorkflowSessionTurnObservationKind;
-	snapshot?: UnifiedTurnSnapshot;
-	sessionID?: SessionID;
-	turnID?: TurnID;
-	event?: WorkflowSessionEvent;
-	error?: unknown;
-}
-
-export enum UIWorkflowExecutionObservationKind {
-	Snapshot = 'snapshot',
-	Unavailable = 'unavailable',
-	Error = 'error',
-}
-
-export interface UIWorkflowExecutionObservation {
-	kind: UIWorkflowExecutionObservationKind;
-	snapshot?: WorkflowExecutionPresentation;
-	sessionID?: SessionID;
-	executionID?: WorkflowExecutionID;
-	event?: WorkflowSessionEvent;
-	error?: unknown;
-}
-
 export function uiSessionResponseKey(
 	sessionID: SessionID,
 	executionID: WorkflowExecutionID,
 	workItemID: WorkflowWorkItemID
 ): string {
 	return `${sessionID}\u0000${executionID}\u0000${workItemID}`;
+}
+
+/**
+ * Tool call IDs are scoped to their owning Base Turn. This public key is
+ * therefore composite and must be used for approvals and attention state.
+ */
+export function uiSessionToolCallKey(
+	sessionID: SessionID,
+	executionID: WorkflowExecutionID,
+	workItemID: WorkflowWorkItemID,
+	callID: string
+): string {
+	return `${uiSessionResponseKey(sessionID, executionID, workItemID)}\u0000${callID}`;
 }

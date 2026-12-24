@@ -21,6 +21,8 @@ import type {
 } from '@/appsdk/sessions/store';
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
 import type {
+	SessionCommandOutcomeReadResult,
+	SessionLifecycleReadResult,
 	SessionRuntimeEvent,
 	UnifiedSessionReadResult,
 	WorkflowMessageEditDraft,
@@ -51,6 +53,16 @@ interface IBaseSessionAppAPI {
 	 * Ordinary events, receipts, focus events, and timers must not call it.
 	 */
 	getRuntimeSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult>;
+
+	/**
+	 * Narrow lifecycle recovery read for deletion observers.
+	 */
+	getSessionLifecycleReadResult(sessionID: SessionID): Promise<SessionLifecycleReadResult>;
+
+	/**
+	 * Narrow durable command outcome lookup for ambiguous submissions.
+	 */
+	getSessionCommandOutcome(sessionID: SessionID, commandID: string): Promise<SessionCommandOutcomeReadResult>;
 
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt>;
 

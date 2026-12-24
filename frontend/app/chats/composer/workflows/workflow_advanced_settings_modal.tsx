@@ -98,7 +98,14 @@ export function WorkflowAdvancedSettingsModal({
 								embedded
 								sessionID={sessionID}
 								draft={workflowDraft}
-								onPersist={onPersistDestinationPreferences}
+								onPersist={async (
+									selection: WorkflowSelectionRequest,
+									overrides: WorkflowDestinationOverride[]
+								): Promise<void> => {
+									if (onPersistDestinationPreferences) {
+										await onPersistDestinationPreferences(selection, overrides);
+									}
+								}}
 								onCaptureConfiguration={onCaptureDestinationConfiguration}
 								onEditConfiguration={onEditDestinationConfiguration}
 								onClose={onClose}

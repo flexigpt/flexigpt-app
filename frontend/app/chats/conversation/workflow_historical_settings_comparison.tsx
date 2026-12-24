@@ -3,52 +3,56 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { ConversationMessage } from '@/appsdk/sessions/base';
-import type { SessionArtifactPin, SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { WorkflowEntryDescription, WorkflowExecution } from '@/appsdk/sessions/workflow';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { WorkflowEntryDescription, WorkflowExecutionReuseDraft } from '@/appsdk/sessions/workflow';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
 
-function workflowChanged(pin: SessionArtifactPin, current: SessionArtifactSelection): boolean {
-	if (pin.rootID !== current.rootID || pin.artifactID !== current.artifactID) {
+function workflowChanged(captured: SessionArtifactSelection, current: SessionArtifactSelection): boolean {
+	if (captured.rootID !== current.rootID || captured.artifactID !== current.artifactID) {
 		return true;
 	}
 
-	if (current.expectedRevision !== undefined && current.expectedRevision !== pin.revision) {
+	if (
+		captured.expectedRevision !== undefined &&
+		current.expectedRevision !== undefined &&
+		captured.expectedRevision !== current.expectedRevision
+	) {
 		return true;
 	}
 
-	return current.expectedDigest !== undefined && current.expectedDigest !== pin.digest;
+	return (
+		captured.expectedDigest !== undefined &&
+		current.expectedDigest !== undefined &&
+		captured.expectedDigest !== current.expectedDigest
+	);
 }
 
 interface WorkflowHistoricalSettingsComparisonModalProps {
 	isOpen: boolean;
-	execution: WorkflowExecution;
+	draft: WorkflowExecutionReuseDraft;
 	entry: WorkflowEntryDescription;
-	sourceMessage?: ConversationMessage;
 	onClose: () => void;
 	onPrepareDraft: () => void;
 }
 
 export function WorkflowHistoricalSettingsComparisonModal({
 	isOpen,
-	execution,
+	draft,
 	entry,
-	sourceMessage,
 	onClose,
 	onPrepareDraft,
 }: WorkflowHistoricalSettingsComparisonModalProps) {
-	if (!isOpen || !execution.origin) {
+	if (!isOpen) {
 		return null;
 	}
 
-	const origin = execution.origin;
-	const changedWorkflow = workflowChanged(origin.workflow, entry.workflow.workflow);
-	const unavailableBindings = Object.keys(origin.bindings ?? {}).flatMap(key => {
+	const changedWorkflow = workflowChanged(draft.workflow.workflow, entry.workflow.workflow);
+	const unavailableBindings = Object.keys(draft.workflow.bindings ?? {}).flatMap(key => {
 		const binding = entry.bindings.find(candidate => candidate.key === key);
 
 		return binding ? [] : [key];
 	});
-	const unsupportedDestinations = (origin.invocation?.destinationOverrides ?? []).flatMap(override => {
+	const unsupportedDestinations = (draft.destinationOverrides ?? []).flatMap(override => {
 		const supported = entry.destinations.some(
 			destination =>
 				destination.destination.kind === override.destination.kind &&
@@ -58,9 +62,12 @@ export function WorkflowHistoricalSettingsComparisonModal({
 
 		return supported ? [] : [override];
 	});
-	const hasSharedMessageAttachments = (sourceMessage?.attachments?.length ?? 0) > 0;
+	const hasSharedMessageAttachments = (draft.sharedMessage?.attachments?.length ?? 0) > 0;
 	const supportsSharedAttachments = entry.attachmentDestinations.some(
 		destination => destination.kind === WorkflowAttachmentDestinationKind.SharedMessage
+	);
+	const unavailableAttachmentDestinations = (draft.workflowAttachments ?? []).flatMap(item =>
+		entry.attachmentDestinations.some(destination => destination.key === item.destination) ? [] : [item.destination]
 	);
 
 	return (
@@ -73,6 +80,14 @@ export function WorkflowHistoricalSettingsComparisonModal({
 				/>
 
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+					{!draft.available ? (
+						<section className="border-warning/30 bg-warning/10 rounded-xl border p-3 text-sm">
+							<h2 className="font-medium">Reuse is unavailable</h2>
+							<p className="text-base-content/70 mt-1 text-xs">
+								{draft.unavailableReason || 'The backend cannot prove that this execution can be reused safely.'}
+							</p>
+						</section>
+					) : null}
 					<section className="border-base-content/10 bg-base-100 rounded-xl border p-3 text-sm">
 						<h2 className="font-medium">Workflow definition</h2>
 						<p className="text-base-content/70 mt-1 text-xs">
@@ -102,6 +117,12 @@ export function WorkflowHistoricalSettingsComparisonModal({
 										{unsupportedDestinations.length === 1 ? ' is' : 's are'} no longer declared.
 									</li>
 								) : null}
+								{unavailableAttachmentDestinations.length > 0 ? (
+									<li>
+										{unavailableAttachmentDestinations.length} captured workflow-data attachment destination
+										{unavailableAttachmentDestinations.length === 1 ? ' is' : 's are'} no longer declared.
+									</li>
+								) : null}
 							</ul>
 						)}
 					</section>
@@ -127,7 +148,12 @@ export function WorkflowHistoricalSettingsComparisonModal({
 					<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 						Cancel
 					</button>
-					<button type="button" className="btn btn-primary rounded-xl" onClick={onPrepareDraft}>
+					<button
+						type="button"
+						className="btn btn-primary rounded-xl"
+						onClick={onPrepareDraft}
+						disabled={!draft.available}
+					>
 						Prepare new execution draft
 					</button>
 				</ModalActions>

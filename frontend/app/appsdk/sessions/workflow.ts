@@ -12,7 +12,6 @@ import type {
 	OperationError,
 	OperationResolutionSummary,
 	PreparedConversationInput,
-	Session,
 	SessionAutomationHoldScope,
 	SessionConfiguration,
 	SessionRuntimeEventKind,
@@ -21,7 +20,6 @@ import type {
 	TurnLimits,
 	TurnOutcome,
 	TurnOwner,
-	TurnSnapshot,
 	UnifiedSessionReadState,
 	UserInput,
 } from '@/appsdk/sessions/base';
@@ -1156,10 +1154,29 @@ export interface WorkflowInvocation {
 	executionLimits?: WorkflowExecutionBudget;
 }
 
+/**
+ * Immutable workflow-data attachment handles captured by an execution.
+ *
+ * This is intentionally separate from `WorkflowAttachmentSubmissionInput`.
+ * Reuse drafts never return mutable attachment references.
+ */
+export interface WorkflowAttachmentInput {
+	destination: string;
+	attachments: AttachmentHandle[];
+}
+
 export interface WorkflowExecutionOrigin {
 	workflow: SessionArtifactPin;
 	bindingGeneration: SessionRevision;
 	bindings?: Record<string, SessionArtifactSelection>;
+	/**
+	 * Exact binding pins captured during admission.
+	 *
+	 * Older executions can omit this field. Those executions are not safe
+	 * reuse candidates and the backend returns an unavailable reuse draft.
+	 */
+	bindingPins?: Record<string, SessionArtifactPin>;
+	bindingsCaptured?: boolean;
 	foreground?: boolean;
 	inputMessageID?: MessageID;
 	replacesMessageID?: MessageID;
@@ -1335,7 +1352,7 @@ export interface WorkflowEffectRecord {
 	error?: WorkflowSanitizedError;
 }
 
-export interface WorkflowExecution {
+interface WorkflowExecution {
 	id: WorkflowExecutionID;
 	sessionID: SessionID;
 	origin?: WorkflowExecutionOrigin;
@@ -1546,6 +1563,20 @@ export interface SessionLifecycleReadResult {
 	message?: string;
 }
 
+/**
+ * Narrow durable command receipt lookup.
+ *
+ * This does not hydrate conversation data, executions, or raw Session state.
+ */
+export interface SessionCommandOutcomeReadResult {
+	sessionID: SessionID;
+	commandID: CommandID;
+	state: UnifiedSessionReadState;
+	found: boolean;
+	receipt?: WorkflowSessionCommandReceipt;
+	message?: string;
+}
+
 export interface SessionInitialization {
 	commandID: CommandID;
 	completionCommandID: CommandID;
@@ -1652,33 +1683,6 @@ export interface WorkflowState {
 	commands?: WorkflowCommandRecord[];
 }
 
-/**
- * Process-local composite WorkflowSession view.
- *
- * BaseSession remains nested under `base`, exactly as exposed by
- * `workflowsession.Session`.
- */
-export interface WorkflowSession {
-	base: Session;
-	workflowInitialized: boolean;
-	workflowRevision: SessionRevision;
-	workflowUpdatedAt: string;
-	workflowSelection?: WorkflowSelection;
-	workflowInitialization?: SessionInitialization;
-	closing?: SessionClosing;
-	foregroundExecutionID?: WorkflowExecutionID;
-	foregroundSubmissionID?: CommandID;
-	destinationPreferences?: WorkflowDestinationPreferenceSet[];
-	submissions?: WorkflowSubmission[];
-	publications?: WorkflowConversationPublication[];
-	timeline?: WorkflowActivity[];
-	executions?: WorkflowExecution[];
-	conversationOwnership?: WorkflowConversationOwnershipState[];
-	triggers?: WorkflowTriggerRegistration[];
-	workflowEventSequence: number;
-	workflowCommands?: WorkflowCommandRecord[];
-}
-
 export interface WorkflowTriggerInvocation {
 	workflow: SessionArtifactSelection;
 	bindings?: Record<string, SessionArtifactSelection>;
@@ -1732,6 +1736,8 @@ export interface WorkflowProjection {
 	activities: WorkflowActivity[];
 	executions: WorkflowExecution[];
 	presentations: WorkflowExecutionPresentation[];
+	responses: WorkflowResponsePresentation[];
+	messageOrigins: WorkflowMessageOrigin[];
 	publications: WorkflowConversationPublicationProjection[];
 	destinationPreferences: WorkflowDestinationPreferenceSet[];
 	triggers: WorkflowTriggerRegistrationPresentation[];
@@ -1956,6 +1962,10 @@ export interface WorkflowSessionEventState {
 	workflowRevision: SessionRevision;
 	conversationRevision: SessionRevision;
 	conversationEpoch: SessionRevision;
+	/**
+	 * Exact publication boundary at the event watermark.
+	 */
+	conversationBoundary: ConversationBoundary;
 	title?: string;
 	selection?: WorkflowSelection;
 	initialization?: SessionInitialization;
@@ -1979,6 +1989,30 @@ export interface WorkflowMessageEditDraft {
 	configuration: SessionConfiguration;
 	workflow: WorkflowSelectionRequest;
 	limits?: WorkflowSubmissionLimits;
+	destinationOverrides?: WorkflowDestinationOverride[];
+}
+
+/**
+ * Safe historical reuse input.
+ *
+ * It has no raw execution graph, Base Turn ID, provider replay payload,
+ * private App route, credential, or Tool authorization state.
+ */
+export interface WorkflowExecutionReuseDraft {
+	sessionID: SessionID;
+	executionID: WorkflowExecutionID;
+	sourceExecutionRevision: SessionRevision;
+	available: boolean;
+	unavailableReason?: string;
+	workflow: WorkflowSelectionRequest;
+	bindingGeneration: SessionRevision;
+	sourceMessageID?: MessageID;
+	sharedMessage?: UserInput;
+	businessInput: SessionOpaqueJSON;
+	workflowAttachments?: WorkflowAttachmentInput[];
+	configuration: SessionConfiguration;
+	turnLimits?: TurnLimits;
+	executionLimits?: WorkflowExecutionBudget;
 	destinationOverrides?: WorkflowDestinationOverride[];
 }
 
@@ -2011,6 +2045,10 @@ export interface SessionRuntimeEvent {
 	execution?: WorkflowExecutionPresentation;
 	message?: ConversationMessage;
 	activity?: WorkflowActivity;
+	/**
+	 * Safe ownership for a visible conversation message.
+	 */
+	messageOrigin?: WorkflowMessageOrigin;
 	responseDelta?: WorkflowResponseDeltaEventData;
 	responseCompleted?: WorkflowResponseCompletedEventData;
 	/**
@@ -2067,12 +2105,6 @@ export interface WorkflowTurnProvenance {
 	frameID: WorkflowProgramFrameID;
 	attemptIDs?: WorkflowAttemptID[];
 	currentReference?: boolean;
-}
-
-export interface UnifiedTurnSnapshot {
-	base: TurnSnapshot;
-	workflow?: WorkflowTurnProvenance[];
-	actions: WorkflowActionDescriptor[];
 }
 
 /**
@@ -2216,7 +2248,7 @@ export interface WorkflowSessionSubmissionRequest {
 }
 
 /**
- * One durable WorkflowSession command that can create a Session when needed,
+ * One durable command that can create a Session when needed,
  * apply Session defaults, apply destination preferences, and admit new work.
  *
  * `meta.id` is the only caller retry identity. Internal Base and Workflow

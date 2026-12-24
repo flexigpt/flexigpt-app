@@ -40,7 +40,10 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 
 	public readonly createSession = runtime.createSession;
 	public readonly getRuntimeSessionReadResult = runtime.getRuntimeSessionReadResult;
+	public readonly getSessionLifecycleReadResult = runtime.getSessionLifecycleReadResult;
+	public readonly getSessionCommandOutcome = runtime.getSessionCommandOutcome;
 	public readonly prepareMessageEditDraft = runtime.prepareMessageEditDraft;
+	public readonly prepareExecutionReuseDraft = runtime.prepareExecutionReuseDraft;
 	public readonly prepareUserMessageSkillTemplate = runtime.prepareUserMessageSkillTemplate;
 	public readonly previewInstructionSkill = runtime.previewInstructionSkill;
 	public readonly updateSessionConfiguration = runtime.updateSessionConfiguration;
@@ -76,7 +79,6 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	public readonly resolveWorkflowWait = runtime.resolveWorkflowWait;
 	public readonly publishExecutionResult = runtime.publishExecutionResult;
 	public readonly listWorkflowExecutions = runtime.listWorkflowExecutions;
-	public readonly readExecution = runtime.readWorkflowExecution;
 	public readonly resolveApplicationDefaultModel = runtime.resolveApplicationDefaultModel;
 
 	public readonly executeDirectTool = runtime.executeDirectTool;
@@ -89,14 +91,6 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	public readonly stageWorkflowResponseAppContext = responseRuntime.stageWorkflowResponseAppContext;
 	public readonly readWorkflowResponseAppResource = responseRuntime.readWorkflowResponseAppResource;
 	public readonly readWorkflowResponseAppToolResult = responseRuntime.readWorkflowResponseAppToolResult;
-
-	/**
-	 * Temporary explicit Publish-only fallback. It is not a runtime refresh.
-	 */
-	public readonly readWorkflowSession = (sessionID: SessionID) => {
-		countChatDebugEvent('legacyWorkflowSessionReads');
-		return runtime.readWorkflowSession(sessionID);
-	};
 
 	public async listWorkflowTargetCandidates(): Promise<SessionArtifactSelection[]> {
 		if (this.candidateRead) {

@@ -12,6 +12,12 @@ interface PendingConfiguration {
 	reject: (error: unknown) => void;
 }
 
+interface PendingExternalMessage {
+	value: EditorExternalMessage;
+	resolve: (applied: boolean) => void;
+	reject: (error: unknown) => void;
+}
+
 interface PendingStarter {
 	value: ChatWorkflowStarter;
 	resolve: (applied: boolean) => void;
@@ -26,7 +32,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	const inputRefs = useRef(new Map<string, ComposerBoxHandle | null>());
 	const configurations = useRef(new Map<string, PendingConfiguration>());
 	const starters = useRef(new Map<string, PendingStarter>());
-	const externalMessages = useRef(new Map<string, EditorExternalMessage>());
+	const externalMessages = useRef(new Map<string, PendingExternalMessage>());
 	const drops = useRef(new Map<string, AttachmentsDroppedPayload[]>());
 	const running = useRef(new Map<string, symbol>());
 	const timer = useRef<number | undefined>(undefined);
@@ -83,7 +89,12 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 					const message = externalMessages.current.get(tabId);
 					if (message) {
 						externalMessages.current.delete(tabId);
-						currentInput.loadExternalMessage(message);
+						try {
+							await currentInput.loadExternalMessage(message.value);
+							message.resolve(isCurrent());
+						} catch (error) {
+							message.reject(error);
+						}
 						continue;
 					}
 
@@ -148,6 +159,8 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 
 		return () => {
 			mounted.current = false;
+			// oxlint-disable-next-line react-hooks/exhaustive-deps
+			const ec = externalMessages.current;
 			if (timer.current !== undefined) {
 				window.clearTimeout(timer.current);
 				timer.current = undefined;
@@ -158,8 +171,14 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 			for (const request of pendingStarters.values()) {
 				request.resolve(false);
 			}
+
+			for (const request of ec.values()) {
+				request.resolve(false);
+			}
 			pendingConfigurations.clear();
 			pendingStarters.clear();
+
+			ec.clear();
 		};
 	}, []);
 
@@ -221,14 +240,16 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	);
 
 	const loadExternalMessageForTab = useCallback(
-		(tabId: string, message: EditorExternalMessage): boolean => {
+		(tabId: string, message: EditorExternalMessage): Promise<boolean> => {
 			if (!tabExists(tabId)) {
-				return false;
+				return Promise.resolve(false);
 			}
 
-			externalMessages.current.set(tabId, message);
-			scheduleFlush();
-			return true;
+			externalMessages.current.get(tabId)?.resolve(false);
+			return new Promise<boolean>((resolve, reject) => {
+				externalMessages.current.set(tabId, { value: message, resolve, reject });
+				scheduleFlush();
+			});
 		},
 		[scheduleFlush, tabExists]
 	);
@@ -238,6 +259,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		starters.current.get(tabId)?.resolve(false);
 		configurations.current.delete(tabId);
 		starters.current.delete(tabId);
+		externalMessages.current.get(tabId)?.resolve(false);
 		externalMessages.current.delete(tabId);
 		drops.current.delete(tabId);
 		await inputRefs.current.get(tabId)?.resetForNewConversation();
@@ -248,6 +270,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		starters.current.get(tabId)?.resolve(false);
 		configurations.current.delete(tabId);
 		starters.current.delete(tabId);
+		externalMessages.current.get(tabId)?.resolve(false);
 		externalMessages.current.delete(tabId);
 		drops.current.delete(tabId);
 		running.current.delete(tabId);

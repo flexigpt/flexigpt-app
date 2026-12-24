@@ -7,8 +7,8 @@ import type {
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowExecuteWorkItemsCommand,
-	WorkflowExecution,
 	WorkflowExecutionID,
+	WorkflowExecutionReuseDraft,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowPreparationSummary,
@@ -18,7 +18,6 @@ import type {
 	WorkflowResponseControlCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
-	WorkflowSession,
 	WorkflowSessionCommandMeta,
 	WorkflowSessionCommandReceipt,
 	WorkflowSetTriggerRegistrationStateCommand,
@@ -119,16 +118,13 @@ export interface IWorkflowAppAPI {
 	publishExecutionResult(command: WorkflowPublishExecutionResultCommand): Promise<WorkflowSessionCommandReceipt>;
 
 	/**
-	 * Temporary explicit publication-boundary fallback only.
-	 * Runtime hydration, controls, and event processing must not use this.
+	 * Returns a safe immutable draft for a new execution based on historical
+	 * accepted input. It does not return a raw execution graph.
 	 */
-	readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession>;
-
-	/**
-	 * Explicit historical-settings read. Runtime rendering uses execution
-	 * presentation from hydration and events instead.
-	 */
-	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution>;
+	prepareExecutionReuseDraft(
+		sessionID: SessionID,
+		executionID: WorkflowExecutionID
+	): Promise<WorkflowExecutionReuseDraft>;
 
 	listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]>;
 

@@ -1,9 +1,14 @@
 import { generateTitle } from '@/lib/title_utils';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
+import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import type { WorkflowExecutionID, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
+import type {
+	WorkflowApplySessionPreferencesAndSubmitCommand,
+	WorkflowExecutionID,
+	WorkflowSessionPreparationFailure,
+} from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { RoleEnum } from '@/appsdk/models/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
@@ -27,7 +32,20 @@ interface PendingTabTitle {
 	previousTitle: string;
 }
 
-type PendingChatSubmissionStage = 'sending' | 'preparing';
+type PendingChatSubmissionStage = 'sending' | 'preparing' | 'ambiguous';
+
+export interface SubmissionRecoveryMetadata {
+	sessionID: SessionID;
+	commandID: string;
+	draftIdentity: string;
+	createdAt: string;
+}
+
+export interface RetainedChatSubmissionAttempt extends SubmissionRecoveryMetadata {
+	command: WorkflowApplySessionPreferencesAndSubmitCommand;
+	acceptedConfiguration: SessionConfiguration;
+	createdSession: boolean;
+}
 
 export interface PendingChatSubmission {
 	id: string;
@@ -100,13 +118,24 @@ export interface ChatTabState {
 	/**
 	 * Public event-reduced runtime state. This is presentation state only.
 	 * It is never serialized into a backend command and is not a synthetic
-	 * BaseSession or WorkflowSession snapshot.
+	 * snapshot.
 	 */
 	runtimeStore?: SessionRuntimeStore;
 
 	runtimeError?: string;
 	runtimeNotice?: string;
 	pendingSubmission?: PendingChatSubmission;
+	/**
+	 * Exact in-memory command retained after an ambiguous transport result.
+	 * This is deliberately not persisted because it can contain text and
+	 * attachment information.
+	 */
+	retainedSubmission?: RetainedChatSubmissionAttempt;
+	/**
+	 * Persisted command metadata only. It supports a narrow backend outcome
+	 * query after reload without storing authored input in browser storage.
+	 */
+	submissionRecovery?: SubmissionRecoveryMetadata;
 	/** Local timing anchors keyed by authoritative input-message ID. */
 	responseStartedAtByMessageID?: Readonly<Record<string, string>>;
 	preparationFailure?: WorkflowSessionPreparationFailure;

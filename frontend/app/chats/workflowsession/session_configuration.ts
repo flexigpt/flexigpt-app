@@ -19,11 +19,6 @@ import {
 	SessionCollectionOverrideMode,
 } from '@/appsdk/sessions/base_core';
 
-/**
- * These helpers project explicitly stored Session intent for frontend restore
- * controls. They do not resolve Artifacts or determine executable behavior.
- * BaseSession and WorkflowSession remain the authorities for those decisions.
- */
 export function sessionArtifactSelectionsFromOverrides(
 	overrides: readonly ArtifactOverride[] | undefined
 ): SessionArtifactSelection[] {
@@ -290,11 +285,6 @@ function workspaceInvocationOverrides(configuration: SessionConfiguration): Work
 	return Object.keys(overrides).length > 0 ? overrides : undefined;
 }
 
-/**
- * Converts explicit composer intent into the destination-scoped invocation
- * contract. It does not resolve Artifacts, merge defaults, or determine
- * applicability. WorkflowSession owns those decisions at admission.
- */
 export function workflowDestinationConfigurationFromSessionConfiguration(
 	configuration: SessionConfiguration
 ): SessionInvocationDefaultsOverride | undefined {
@@ -343,11 +333,6 @@ export function workflowDestinationConfigurationFromSessionConfiguration(
 	return Object.keys(result).length > 0 ? result : undefined;
 }
 
-/**
- * Converts destination-scoped invocation values into a Composer restore
- * configuration. This is a presentation conversion only. WorkflowSession
- * remains responsible for resolving applicability and validating admission.
- */
 export function sessionConfigurationFromInvocationDefaults(
 	defaults: SessionInvocationDefaultsOverride | undefined
 ): SessionConfiguration {

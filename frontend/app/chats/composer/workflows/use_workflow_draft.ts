@@ -74,6 +74,7 @@ export interface WorkflowSessionDraft {
 	selectWorkflow: (selection?: WorkflowSelectionRequest) => void;
 	selectWorkflowByArtifact: (workflow?: ArtifactRef, agent?: ArtifactRef) => Promise<boolean>;
 	reloadOptions: () => Promise<void>;
+	refreshEntryDescription: () => Promise<void>;
 	setData: (value: unknown) => void;
 	setRawData: (value: string) => void;
 	restoreData: (value: unknown) => void;
@@ -83,6 +84,7 @@ export interface WorkflowSessionDraft {
 	clearSubmissionDraft: () => void;
 	restoreDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
 	clearDestinationOverrides: () => void;
+	clearSavedDestinationOverrides: (saved: WorkflowDestinationOverride[], expectedSelectionKey: string) => void;
 	openInputModal: () => void;
 	closeInputModal: () => void;
 	reset: () => void;
@@ -158,7 +160,6 @@ export function useWorkflowSessionDraft(
 	const [inputModalOpen, setInputModalOpen] = useState(false);
 	const [destinationOverrides, setDestinationOverridesState] = useState<WorkflowDestinationOverride[]>([]);
 	const [limits, setLimitsState] = useState<WorkflowSubmissionLimits>();
-	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
 
 	const inputDraftRef = useRef(inputDraft);
@@ -171,7 +172,7 @@ export function useWorkflowSessionDraft(
 	const requestedSelection = localSelectionApplies ? localSelection?.selection : persistedSelection;
 	const requestedKey = workflowSelectionKey(requestedSelection);
 	const inputKey = draftInputKey(requestedSelection, resetGeneration);
-	const descriptionKey = JSON.stringify([sessionID ?? '', requestedKey, entryRefresh]);
+	const descriptionKey = JSON.stringify([sessionID ?? '', requestedKey]);
 
 	const entry = description.key === descriptionKey ? description.entry : undefined;
 	const entryError = description.key === descriptionKey ? description.error : undefined;
@@ -210,6 +211,40 @@ export function useWorkflowSessionDraft(
 		}
 	}, []);
 
+	const refreshEntryDescription = useCallback(async (): Promise<void> => {
+		const request = ++entryRequestRef.current;
+		const selection = requestedSelectionRef.current ? structuredClone(requestedSelectionRef.current) : undefined;
+
+		try {
+			const next = await workflowSessionAppAPI.getWorkflowEntryDescription({
+				...(sessionID ? { sessionID } : {}),
+				...(selection ? { selection } : {}),
+			});
+			if (entryRequestRef.current !== request) {
+				return;
+			}
+
+			setDescription({ key: descriptionKey, entry: next });
+			if (inputDraftRef.current.key !== inputKey) {
+				const value = next.input?.defaultValue;
+				commitInput({
+					key: inputKey,
+					...(value === undefined ? {} : { value: structuredClone(value) }),
+					raw: workflowInputJSON(value),
+					origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Default,
+				});
+			}
+		} catch (error) {
+			if (entryRequestRef.current === request) {
+				setDescription({
+					key: descriptionKey,
+					error: error instanceof Error ? error.message : 'The selected workflow is unavailable.',
+				});
+			}
+			throw error;
+		}
+	}, [commitInput, descriptionKey, inputKey, sessionID]);
+
 	useEffect(() => {
 		const timer = window.setTimeout(() => {
 			void loadOptions();
@@ -239,7 +274,7 @@ export function useWorkflowSessionDraft(
 			queueMicrotask(() => {
 				queued = false;
 				if (active) {
-					setEntryRefresh(value => value + 1);
+					void refreshEntryDescription().catch(() => undefined);
 				}
 			});
 		});
@@ -247,49 +282,14 @@ export function useWorkflowSessionDraft(
 			active = false;
 			unsubscribe();
 		};
-	}, [sessionID]);
+	}, [refreshEntryDescription, sessionID]);
 
 	useEffect(() => {
-		const request = ++entryRequestRef.current;
-		const selection = requestedSelectionRef.current;
-
-		void workflowAppAPI
-			.getWorkflowEntryDescription({
-				...(sessionID ? { sessionID } : {}),
-				...(selection ? { selection } : {}),
-			})
-			.then(next => {
-				if (entryRequestRef.current !== request) {
-					return;
-				}
-
-				setDescription({ key: descriptionKey, entry: next });
-
-				if (inputDraftRef.current.key === inputKey) {
-					return;
-				}
-
-				const value = next.input?.defaultValue;
-				commitInput({
-					key: inputKey,
-					...(value === undefined ? {} : { value: structuredClone(value) }),
-					raw: workflowInputJSON(value),
-					origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Default,
-				});
-			})
-			.catch((error: unknown) => {
-				if (entryRequestRef.current === request) {
-					setDescription({
-						key: descriptionKey,
-						error: error instanceof Error ? error.message : 'The selected workflow is unavailable.',
-					});
-				}
-			});
-
+		void refreshEntryDescription().catch(() => undefined);
 		return () => {
 			entryRequestRef.current += 1;
 		};
-	}, [commitInput, descriptionKey, inputKey, sessionID]);
+	}, [refreshEntryDescription]);
 
 	const selection = useMemo(
 		() =>
@@ -382,9 +382,8 @@ export function useWorkflowSessionDraft(
 	);
 
 	const reloadOptions = useCallback(async () => {
-		setEntryRefresh(value => value + 1);
-		await loadOptions();
-	}, [loadOptions]);
+		await Promise.all([loadOptions(), refreshEntryDescription()]);
+	}, [loadOptions, refreshEntryDescription]);
 
 	const setData = useCallback(
 		(value: unknown) => {
@@ -503,6 +502,25 @@ export function useWorkflowSessionDraft(
 		setDestinationOverridesState([]);
 	}, []);
 
+	const clearSavedDestinationOverrides = useCallback(
+		(saved: WorkflowDestinationOverride[], expectedSelectionKey: string) => {
+			if (workflowSelectionKey(requestedSelectionRef.current) !== expectedSelectionKey) {
+				return;
+			}
+
+			const savedByKey = new Map(
+				saved.map(override => [JSON.stringify(override.destination), JSON.stringify(override)] as const)
+			);
+			setDestinationOverridesState(current =>
+				current.filter(override => {
+					const key = JSON.stringify(override.destination);
+					return savedByKey.get(key) !== JSON.stringify(override);
+				})
+			);
+		},
+		[]
+	);
+
 	const clearSubmissionDraft = useCallback(() => {
 		resetData();
 		setDestinationOverridesState([]);
@@ -579,6 +597,7 @@ export function useWorkflowSessionDraft(
 		selectWorkflow,
 		selectWorkflowByArtifact,
 		reloadOptions,
+		refreshEntryDescription,
 		setData,
 		setRawData,
 		restoreData,
@@ -588,6 +607,7 @@ export function useWorkflowSessionDraft(
 		clearSubmissionDraft,
 		restoreDestinationOverrides,
 		clearDestinationOverrides,
+		clearSavedDestinationOverrides,
 		openInputModal: () => {
 			setInputModalOpen(true);
 		},

@@ -454,6 +454,12 @@ interface SkillSessionState {
 }
 
 export interface ConversationBoundary {
+	/**
+	 * Exact backend-authored foreground conversation boundary.
+	 *
+	 * `messageID`, when present, is the canonical tail message used by
+	 * publication validation. Clients must not infer it from displayed rows.
+	 */
 	revision: SessionRevision;
 	epoch: SessionRevision;
 	messageID?: MessageID;
@@ -719,15 +725,6 @@ interface SessionCommandRecord {
 	fingerprint: string;
 	receipt: SessionCommandReceipt;
 	recordedAt: string;
-}
-
-export interface SessionCommandOutcomeReadResult {
-	sessionID: SessionID;
-	commandID: CommandID;
-	state: UnifiedSessionReadState;
-	found: boolean;
-	receipt?: SessionCommandReceipt;
-	message?: string;
 }
 
 export interface SessionInitializationIntent {

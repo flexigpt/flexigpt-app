@@ -4,6 +4,7 @@ import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/ui_tool';
 import { SessionToolCallSource } from '@/appsdk/sessions/base_tool';
 import { UIToolCallStatus } from '@/appsdk/tools/ui_tool';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
+import { workflowToolApprovalKey } from '@/chats/workflowsession/manual_action_plan';
 
 interface SessionToolActivityChipsProps {
 	runtimeCalls: UIToolCall[];
@@ -16,7 +17,7 @@ interface SessionToolActivityChipsProps {
 	onInspectCall: (call: UIToolCall) => void;
 	onInspectOutput: (output: UIToolOutput) => void;
 	onRemoveDraftOutput: (output: UIToolOutput) => void;
-	approvalCallIDs?: ReadonlySet<string>;
+	approvalCallKeys?: ReadonlySet<string>;
 	onRequestApproval?: (call: UIToolCall) => void;
 }
 
@@ -212,11 +213,14 @@ export function SessionToolActivityChips({
 	onInspectCall,
 	onInspectOutput,
 	onRemoveDraftOutput,
-	approvalCallIDs,
+	approvalCallKeys,
 	onRequestApproval,
 }: SessionToolActivityChipsProps) {
 	const visibleRuntimeCalls = runtimeCalls.filter(call => {
-		if (approvalCallIDs?.has(call.id)) {
+		if (
+			call.responseTarget !== undefined &&
+			approvalCallKeys?.has(workflowToolApprovalKey(call.responseTarget, call.id))
+		) {
 			return true;
 		}
 		if (call.status !== UIToolCallStatus.Succeeded) {
@@ -255,9 +259,13 @@ export function SessionToolActivityChips({
 					onInspect={() => {
 						onInspectCall(call);
 					}}
-					requiresApproval={approvalCallIDs?.has(call.id) ?? false}
+					requiresApproval={
+						call.responseTarget !== undefined &&
+						(approvalCallKeys?.has(workflowToolApprovalKey(call.responseTarget, call.id)) ?? false)
+					}
 					onRequestApproval={
-						approvalCallIDs?.has(call.id)
+						call.responseTarget !== undefined &&
+						approvalCallKeys?.has(workflowToolApprovalKey(call.responseTarget, call.id))
 							? () => {
 									onRequestApproval?.(call);
 								}

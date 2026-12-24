@@ -12,14 +12,20 @@ import {
 	directToolResponseEnumSchema,
 	operationResolutionEnumSchema,
 	preparedConversationInputEnumSchema,
+	runtimeUserInputEnumSchema,
 	sessionConfigurationEnumSchema,
-	sessionEnumSchema,
 	sessionInvocationDefaultsOverrideEnumSchema,
 	toolExecutionResultEnumSchema,
 	toolOutputItemsEnumSchema,
 } from '@/apis/sessions/session_enum_projection';
 
-import { SessionConfigurationOwner, SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/appsdk/sessions/base';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
+import {
+	SessionConfigurationOwner,
+	SessionTurnExecutionMode,
+	SessionTurnOwnerCategory,
+	UnifiedSessionReadState,
+} from '@/appsdk/sessions/base';
 import {
 	WorkflowActionAuthority,
 	WorkflowActionKind,
@@ -392,17 +398,6 @@ const workflowStateEnumSchema = objectField({
 	triggers: arrayField(workflowTriggerRegistrationEnumSchema),
 });
 
-const workflowSessionEnumSchema = objectField({
-	base: sessionEnumSchema,
-	closing: workflowClosingEnumSchema,
-	destinationPreferences: arrayField(workflowDestinationPreferenceSetEnumSchema),
-	submissions: arrayField(workflowSubmissionEnumSchema),
-	publications: arrayField(workflowPublicationEnumSchema),
-	timeline: arrayField(workflowActivityEnumSchema),
-	executions: arrayField(workflowExecutionEnumSchema),
-	triggers: arrayField(workflowTriggerRegistrationEnumSchema),
-});
-
 const workflowStepOutcomeEnumSchema = objectField({
 	status: enumField(WorkflowStepOutcomeStatus),
 	effectState: optionalEnumField(WorkflowEffectState),
@@ -418,6 +413,32 @@ const workflowSessionReceiptEnumSchema = objectField({
 	preparationFailure: objectField({
 		resolution: operationResolutionEnumSchema,
 	}),
+});
+
+const sessionLifecycleReadResultEnumSchema = objectField({
+	state: enumField(UnifiedSessionReadState),
+	closing: workflowClosingEnumSchema,
+});
+
+const sessionCommandOutcomeReadResultEnumSchema = objectField({
+	state: enumField(UnifiedSessionReadState),
+	receipt: workflowSessionReceiptEnumSchema,
+});
+
+const workflowAttachmentInputEnumSchema = objectField({
+	attachments: arrayField(
+		objectField({
+			mode: enumField(AttachmentContentBlockMode),
+			kind: optionalEnumField(AttachmentKind),
+		})
+	),
+});
+
+const workflowExecutionReuseDraftEnumSchema = objectField({
+	sharedMessage: runtimeUserInputEnumSchema,
+	workflowAttachments: arrayField(workflowAttachmentInputEnumSchema),
+	configuration: sessionConfigurationEnumSchema,
+	destinationOverrides: arrayField(workflowDestinationOverrideEnumSchema),
 });
 
 const workflowCatalogOptionEnumSchema = objectField({
@@ -546,20 +567,24 @@ const workflowExecutionListItemEnumSchema = objectField({
 	outcome: workflowExecutionOutcomeEnumSchema,
 });
 
-export function projectWorkflowExecutionEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, workflowExecutionEnumSchema, operation);
-}
-
 export function projectWorkflowStateEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, workflowStateEnumSchema, operation);
 }
 
-export function projectWorkflowSessionEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, workflowSessionEnumSchema, operation);
-}
-
 export function projectWorkflowSessionReceiptEnums(value: unknown, operation: string): void {
 	projectWailsEnumSchema(value, workflowSessionReceiptEnumSchema, operation);
+}
+
+export function projectSessionLifecycleReadResultEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, sessionLifecycleReadResultEnumSchema, operation);
+}
+
+export function projectSessionCommandOutcomeReadResultEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, sessionCommandOutcomeReadResultEnumSchema, operation);
+}
+
+export function projectWorkflowExecutionReuseDraftEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, workflowExecutionReuseDraftEnumSchema, operation);
 }
 
 export function projectWorkflowCatalogOptionsEnums(value: unknown, operation: string): void {

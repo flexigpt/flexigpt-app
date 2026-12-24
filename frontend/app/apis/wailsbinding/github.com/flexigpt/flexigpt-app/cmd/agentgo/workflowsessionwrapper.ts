@@ -211,7 +211,7 @@ export function RenameSession(command: basesession$0.RenameSessionCommand): $Can
 }
 
 /**
- * ResolveApplicationDefaultModel is the public WorkflowSession read boundary
+ * ResolveApplicationDefaultModel is the public session read boundary
  * for the configured application default. Normal composer readiness continues
  * to use PrepareWorkflowSubmission, which reports destination-specific Model
  * preparation facts.

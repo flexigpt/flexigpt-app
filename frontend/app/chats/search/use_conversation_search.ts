@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { chatReportError } from '@/lib/chat_trace';
 import { cleanSearchQuery } from '@/lib/title_utils';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SessionClosing } from '@/appsdk/sessions/workflow';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
+import type { DeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,
@@ -16,9 +16,11 @@ import {
 	sortConversationSearchResults,
 	workflowSessionToSearchItem,
 } from '@/chats/search/conversation_search_utils';
+import { createDeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
 import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 import { runtimeClosingMessage } from '@/chats/workflowsession/runtime_presentation';
+import { workflowSessionCommandMeta } from '@/chats/workflowsession/workflow_commands';
 
 interface SearchState {
 	query: string;
@@ -78,8 +80,9 @@ export function useConversationSearch({
 	const deleteLoadingRef = useRef(false);
 	const [deleteError, setDeleteError] = useState<string>();
 	const [deleteClosingMessage, setDeleteClosingMessage] = useState<string>();
-	const deletionObservers = useRef(new Map<string, () => void>());
+	const deletionObservers = useRef(new Map<string, DeletionLifecycleObserver>());
 	const closingByID = useRef(new Map<string, SessionClosing>());
+	const deletionCommandIDs = useRef(new Map<string, string>());
 
 	useEffect(() => {
 		stateRef.current = state;
@@ -105,51 +108,38 @@ export function useConversationSearch({
 			if (deletionObservers.current.has(sessionID)) {
 				return;
 			}
-			const unsubscribe = workflowSessionAppAPI.observeRuntimeSession(
+			const observer = createDeletionLifecycleObserver({
 				sessionID,
-				event => {
-					if (event.kind === SessionRuntimeEventKind.SessionDeleted) {
-						removeSession(sessionID);
-						closingByID.current.delete(sessionID);
-						const release = deletionObservers.current.get(sessionID);
-						deletionObservers.current.delete(sessionID);
-						release?.();
-						if (deleteTargetRef.current?.id === sessionID) {
-							deleteTargetRef.current = null;
-							setDeleteTarget(null);
-							setDeleteError(undefined);
-							setDeleteClosingMessage(undefined);
-						}
-						chatTrace('runtime.search-delete.observed', { sessionID });
-						return;
+				onState: lifecycle => {
+					if (lifecycle.closing) {
+						closingByID.current.set(sessionID, lifecycle.closing);
 					}
-					if (event.session.closing) {
-						closingByID.current.set(sessionID, event.session.closing);
-						if (deleteTargetRef.current?.id === sessionID) {
-							setDeleteError(event.session.closing.failure?.message);
-							setDeleteClosingMessage(
-								event.session.closing.failure ? undefined : runtimeClosingMessage(event.session.closing)
-							);
-						}
+					if (deleteTargetRef.current?.id === sessionID) {
+						setDeleteError(lifecycle.closing?.failure?.message);
+						setDeleteClosingMessage(lifecycle.closing?.failure ? undefined : runtimeClosingMessage(lifecycle.closing));
 					}
 				},
-				invalidation => {
-					if (invalidation.sessionID && invalidation.sessionID !== sessionID) {
-						return;
+				onDeleted: () => {
+					removeSession(sessionID);
+					closingByID.current.delete(sessionID);
+					deletionCommandIDs.current.delete(sessionID);
+					deletionObservers.current.get(sessionID)?.dispose();
+					deletionObservers.current.delete(sessionID);
+					if (deleteTargetRef.current?.id === sessionID) {
+						deleteTargetRef.current = null;
+						setDeleteTarget(null);
+						setDeleteError(undefined);
+						setDeleteClosingMessage(undefined);
 					}
-					chatTrace('runtime.search-delete.delivery-invalidated', {
-						sessionID,
-						reason: invalidation.reason,
-					});
+				},
+				onUncertain: message => {
 					if (deleteTargetRef.current?.id === sessionID) {
 						setDeleteClosingMessage(undefined);
-						setDeleteError(
-							'Deletion status delivery was interrupted. The deletion may still be running. Open the conversation to inspect its current lifecycle before starting another deletion.'
-						);
+						setDeleteError(message);
 					}
-				}
-			);
-			deletionObservers.current.set(sessionID, unsubscribe);
+				},
+			});
+			deletionObservers.current.set(sessionID, observer);
 		},
 		[removeSession]
 	);
@@ -158,8 +148,8 @@ export function useConversationSearch({
 		const observers = deletionObservers.current;
 		return () => {
 			clearTimeout(debounceRef.current);
-			for (const unsubscribe of observers.values()) {
-				unsubscribe();
+			for (const observer of observers.values()) {
+				observer.dispose();
 			}
 			observers.clear();
 		};
@@ -340,13 +330,17 @@ export function useConversationSearch({
 		countChatDebugEvent('runtimeSearchDeletions');
 		try {
 			const retryID = closing?.retryCommandID;
+			const commandID = retryID ?? deletionCommandIDs.current.get(target.id);
+			const retainedCommandID = commandID ?? workflowSessionCommandMeta().id;
+			deletionCommandIDs.current.set(target.id, retainedCommandID);
 			await runRuntimeCommand(
 				target.id,
-				`delete:${retryID ?? 'initial'}`,
-				id => ({ meta: { id: retryID ?? id }, sessionID: target.id }),
+				`delete:${retainedCommandID}`,
+				() => ({ meta: { id: retainedCommandID }, sessionID: target.id }),
 				command => workflowSessionAppAPI.deleteSession(command),
 				'Delete conversation'
 			);
+			void deletionObservers.current.get(target.id)?.recover('Deletion command receipt was received');
 			if (!deletedIDs.current.has(target.id) && deleteTargetRef.current?.id === target.id) {
 				const observed = closingByID.current.get(target.id);
 				setDeleteError(observed?.failure?.message);
@@ -362,6 +356,7 @@ export function useConversationSearch({
 				setDeleteError(error instanceof Error ? error.message : 'Deletion failed.');
 				setDeleteClosingMessage(undefined);
 			}
+			void deletionObservers.current.get(target.id)?.recover('Deletion command outcome is ambiguous');
 		} finally {
 			deleteLoadingRef.current = false;
 			setDeleteLoading(false);

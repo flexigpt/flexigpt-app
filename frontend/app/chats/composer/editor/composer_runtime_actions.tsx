@@ -2,6 +2,7 @@ import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
 import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
+import { workflowToolApprovalKey } from '@/chats/workflowsession/manual_action_plan';
 import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
 
 interface ComposerRuntimeActionsProps {
@@ -16,7 +17,7 @@ interface ComposerRuntimeActionsProps {
 	onExecuteWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkItem: (item: WorkflowManualWorkItem) => void;
 	onDiscardStagedAppContext: () => void;
-	approvalToolCallIDs: ReadonlySet<string>;
+	approvalToolCallKeys: ReadonlySet<string>;
 	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
 	onRequestToolApproval: (call: UIToolCall) => void;
 	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
@@ -34,14 +35,15 @@ export function ComposerRuntimeActions({
 	onExecuteWorkItem,
 	onRetryWorkItem,
 	onDiscardStagedAppContext,
-	approvalToolCallIDs,
+	approvalToolCallKeys,
 	approvalWorkflowWorkItemKeys,
 	onRequestToolApproval,
 	onRequestWorkflowApproval,
 }: ComposerRuntimeActionsProps) {
 	const manualCalls = calls.filter(
 		call =>
-			approvalToolCallIDs.has(call.id) ||
+			(call.responseTarget !== undefined &&
+				approvalToolCallKeys.has(workflowToolApprovalKey(call.responseTarget, call.id))) ||
 			call.waitID ||
 			call.sessionActions?.canExecute ||
 			call.sessionActions?.canRetry ||
@@ -70,7 +72,7 @@ export function ComposerRuntimeActions({
 					onInspectCall={onInspectCall}
 					onInspectOutput={() => {}}
 					onRemoveDraftOutput={() => {}}
-					approvalCallIDs={approvalToolCallIDs}
+					approvalCallKeys={approvalToolCallKeys}
 					onRequestApproval={onRequestToolApproval}
 				/>
 				<WorkflowWorkItemChips
