@@ -1,10 +1,10 @@
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
-import type { SessionRuntimeInvalidation, SessionRuntimeReadResult } from '@/appsdk/sessions/session_runtime';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
+import type { UnifiedSessionReadResult } from '@/appsdk/sessions/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 
 const MAX_READS_PER_RECOVERY = 8;
@@ -21,8 +21,8 @@ export class SessionRuntimeConnection {
 
 	private readonly unsubscribeStore: () => void;
 	private readonly unsubscribeEvents: () => void;
-	private hydration: Promise<SessionRuntimeReadResult> | undefined;
-	private lastRead: SessionRuntimeReadResult | undefined;
+	private hydration: Promise<UnifiedSessionReadResult> | undefined;
+	private lastRead: UnifiedSessionReadResult | undefined;
 	private initializationSignals = 0;
 	private recoveryBlocked = false;
 	private disposed = false;
@@ -70,7 +70,7 @@ export class SessionRuntimeConnection {
 					} else if (
 						!this.store.getSnapshot().hydrated &&
 						this.lastRead &&
-						this.lastRead.state !== SessionRuntimeReadState.Deleted &&
+						this.lastRead.state !== UnifiedSessionReadState.Deleted &&
 						(event.kind === SessionRuntimeEventKind.SessionCreated ||
 							event.kind === SessionRuntimeEventKind.SessionChanged)
 					) {
@@ -90,7 +90,7 @@ export class SessionRuntimeConnection {
 		chatTrace('runtime.listener.attached', { sessionID });
 	}
 
-	public hydrate(recovery = false): Promise<SessionRuntimeReadResult> {
+	public hydrate(recovery = false): Promise<UnifiedSessionReadResult> {
 		if (recovery) {
 			this.recoveryBlocked = false;
 		}
@@ -109,7 +109,7 @@ export class SessionRuntimeConnection {
 		chatTrace('runtime.listener.detached', { sessionID: this.sessionID });
 	}
 
-	private handleInvalidation(invalidation: SessionRuntimeInvalidation): void {
+	private handleInvalidation(invalidation: UIWorkflowSessionInvalidation): void {
 		if (this.disposed || (invalidation.sessionID !== undefined && invalidation.sessionID !== this.sessionID)) {
 			return;
 		}
@@ -136,7 +136,7 @@ export class SessionRuntimeConnection {
 		});
 	}
 
-	private startRead(force: boolean): Promise<SessionRuntimeReadResult> {
+	private startRead(force: boolean): Promise<UnifiedSessionReadResult> {
 		if (this.disposed) {
 			return Promise.reject(new Error('The conversation runtime was disposed.'));
 		}
@@ -169,7 +169,7 @@ export class SessionRuntimeConnection {
 		return request;
 	}
 
-	private async readUntilCurrent(): Promise<SessionRuntimeReadResult> {
+	private async readUntilCurrent(): Promise<UnifiedSessionReadResult> {
 		const seenRecoveryResults = new Set<string>();
 
 		for (let attempt = 0; attempt < MAX_READS_PER_RECOVERY; attempt += 1) {
@@ -199,8 +199,8 @@ export class SessionRuntimeConnection {
 			}
 
 			// A deletion observed while awaiting this read is terminal.
-			if (this.store.getSnapshot().readState === SessionRuntimeReadState.Deleted) {
-				const deleted = { state: SessionRuntimeReadState.Deleted };
+			if (this.store.getSnapshot().readState === UnifiedSessionReadState.Deleted) {
+				const deleted = { state: UnifiedSessionReadState.Deleted };
 				this.lastRead = deleted;
 				return deleted;
 			}
@@ -226,7 +226,7 @@ export class SessionRuntimeConnection {
 
 			if (
 				!read.snapshot &&
-				read.state !== SessionRuntimeReadState.Deleted &&
+				read.state !== UnifiedSessionReadState.Deleted &&
 				this.initializationSignals > signalsAtStart
 			) {
 				countChatDebugEvent('runtimeSessionInitializationsRetried');

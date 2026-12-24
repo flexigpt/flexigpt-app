@@ -9,7 +9,7 @@ import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal'
 
 import type { MCPContent } from '@/appsdk/mcps/mcp';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
-import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/workflow';
 import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { MCPAppModelContextUpdatePayload, MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';
 import type { JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';

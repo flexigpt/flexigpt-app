@@ -1206,6 +1206,10 @@ export enum ToolBindingKind {
 };
 
 export interface ToolCall {
+    /**
+     * ID is unique only within its owning Base Turn. Public response callers
+     * must combine it with the owning response identity.
+     */
     "id": ToolCallID;
     "originOperationID": ModelOperationID;
     "providerCallID"?: string;

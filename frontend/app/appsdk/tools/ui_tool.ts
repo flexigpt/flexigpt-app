@@ -4,7 +4,7 @@ import type { UIMCPAppRenderTarget, UIMCPRuntimeToolSelection, UIMCPToolAppRende
 import type { WebSearchToolCallItemUnion, WebSearchToolOutputItemUnion } from '@/appsdk/models/inference';
 import type { ModelOperationID, SessionID, TurnID, WaitID } from '@/appsdk/sessions/base_core';
 import type { SessionToolCallSource, SessionToolCallState } from '@/appsdk/sessions/base_tool';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
 import type { ToolImplType, ToolStoreChoiceType, ToolView } from '@/appsdk/tools/tool';
 
 export enum UIToolCallStatus {

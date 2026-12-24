@@ -1,5 +1,4 @@
 import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/mcp';
-import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import type {
 	ExecuteWorkflowResponseAppToolCommand,
 	OpenWorkflowResponseAppViewCommand,
@@ -7,7 +6,8 @@ import type {
 	ReadWorkflowResponseAppToolResultRequest,
 	StageWorkflowResponseAppContextCommand,
 	WorkflowResponseAppToolResult,
-} from '@/appsdk/sessions/workflow_response';
+	WorkflowSessionCommandReceipt,
+} from '@/appsdk/sessions/workflow';
 
 /**
  * MCP App operations use Workflow response identities.

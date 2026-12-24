@@ -91,6 +91,15 @@ export interface SessionCommandMeta {
     "expectedBindingGeneration"?: basesession$0.Revision | null;
 }
 
+export interface SessionCommandOutcomeReadResult {
+    "sessionID": basesession$0.SessionID;
+    "commandID": basesession$0.CommandID;
+    "state": UnifiedSessionReadState;
+    "found": boolean;
+    "receipt"?: SessionCommandReceipt | null;
+    "message"?: string;
+}
+
 export interface SessionCommandReceipt {
     "commandID": basesession$0.CommandID;
     "accepted": boolean;
@@ -154,6 +163,20 @@ export enum SessionCommandRejectionOwner {
     SessionCommandRejectionOwnerBinding = "binding",
     SessionCommandRejectionOwnerConversation = "conversation",
 };
+
+/**
+ * SessionLifecycleReadResult is a narrow lifecycle recovery read. It is safe
+ * for deletion observers because it does not hydrate conversation or graph
+ * state.
+ */
+export interface SessionLifecycleReadResult {
+    "sessionID": basesession$0.SessionID;
+    "state": UnifiedSessionReadState;
+    "closing"?: workflowsession$0.SessionClosing | null;
+    "eventStreamID"?: string;
+    "eventSequence": number;
+    "message"?: string;
+}
 
 export interface SessionPreparationFailure {
     "code": string;
@@ -246,6 +269,7 @@ export interface UnifiedSessionPresentation {
     "executions": workflowsession$0.WorkflowExecutionPresentation[] | null;
     "responses": workflowsession$0.WorkflowResponsePresentation[] | null;
     "apps": workflowsession$0.WorkflowResponseAppPresentation[] | null;
+    "messageOrigins": workflowsession$0.WorkflowMessageOrigin[] | null;
     "actions": workflowsession$0.WorkflowActionDescriptor[] | null;
     "waitRelations": UnifiedWaitRelation[] | null;
 }
@@ -278,6 +302,7 @@ export interface UnifiedSessionSnapshot {
     "createdAt": string;
     "updatedAt": string;
     "conversation": basesession$0.ConversationProjection;
+    "conversationBoundary": basesession$0.ConversationBoundary;
     "composerConfiguration": workflowsession$0.SessionComposerConfigurationPresentation;
     "selection"?: workflowsession$0.WorkflowSelection | null;
     "closing"?: workflowsession$0.SessionClosing | null;
@@ -595,6 +620,30 @@ export interface WorkflowEntryTriggerSchedule {
     "timeZone"?: string;
     "overlap": workflowsession$0.WorkflowTriggerOverlap;
     "missed": workflowsession$0.WorkflowTriggerMissed;
+}
+
+/**
+ * WorkflowExecutionReuseDraft contains only the immutable facts required to
+ * submit a new execution from a historical execution. It deliberately omits
+ * raw execution graph data, Base Turn IDs, provider replay values, private App
+ * routes, Tool authorization, and runtime bindings.
+ */
+export interface WorkflowExecutionReuseDraft {
+    "sessionID": basesession$0.SessionID;
+    "executionID": workflowsession$0.ExecutionID;
+    "sourceExecutionRevision": basesession$0.Revision;
+    "available": boolean;
+    "unavailableReason"?: string;
+    "workflow": WorkflowSelectionRequest;
+    "bindingGeneration": basesession$0.Revision;
+    "sourceMessageID"?: basesession$0.MessageID;
+    "sharedMessage"?: basesession$0.UserInput | null;
+    "businessInput": jsonutil$0.CanonicalValue;
+    "workflowAttachments"?: workflowsession$0.WorkflowAttachmentInput[] | null;
+    "configuration": basesession$0.SessionConfiguration;
+    "turnLimits"?: basesession$0.TurnLimits | null;
+    "executionLimits"?: workflowsession$0.ExecutionBudget | null;
+    "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
 }
 
 /**

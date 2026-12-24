@@ -4,35 +4,35 @@ import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trac
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { ReasoningContent } from '@/appsdk/models/inference';
-import type { ConversationMessage, SessionConfiguration } from '@/appsdk/sessions/base';
+import type { ConversationMessage, OperationError, SessionConfiguration } from '@/appsdk/sessions/base';
 import type { SessionID } from '@/appsdk/sessions/base_core';
-import type {
-	SessionRuntimeEvent,
-	SessionRuntimeExecutionPresentation,
-	SessionRuntimeOperationError,
-	SessionRuntimeReadResult,
-	SessionRuntimeResponsePresentation,
-	SessionRuntimeSnapshot,
-	SessionRuntimeStepOutcomeProjection,
-	SessionRuntimeTimelineItem,
-} from '@/appsdk/sessions/session_runtime';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
+	SessionClosing,
+	SessionRuntimeEvent,
+	UnifiedSessionReadResult,
+	UnifiedSessionSnapshot,
+	UnifiedTimelineItem,
 	WorkflowActionDescriptor,
-	WorkflowClosing,
+	WorkflowExecutionPresentation,
+	WorkflowResponseAppPresentation,
+	WorkflowResponseAppToolResult,
+	WorkflowResponsePresentation,
 	WorkflowSelection,
+	WorkflowStepOutcomeProjection,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationPreferenceSet } from '@/appsdk/sessions/workflow_base';
-import type {
-	WorkflowResponseAppPresentation,
-	WorkflowResponseAppToolResult,
-} from '@/appsdk/sessions/workflow_response';
 import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import { RoleEnum, Status, ToolType } from '@/appsdk/models/inference';
-import { SessionMessageRole, SessionRuntimeEventKind, SessionTurnState } from '@/appsdk/sessions/base';
-import { sessionResponseKey, SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
+import {
+	SessionMessageRole,
+	SessionRuntimeEventKind,
+	SessionTurnState,
+	UnifiedSessionReadState,
+} from '@/appsdk/sessions/base';
+import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowExecutionState } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';
@@ -78,13 +78,13 @@ export interface SessionRuntimeCommandState {
 	conversationEpoch?: number;
 	lastMessageID?: string;
 	selection?: WorkflowSelection;
-	closing?: WorkflowClosing;
+	closing?: SessionClosing;
 }
 
 export interface SessionRuntimeView {
 	sessionID: SessionID;
 	hydrated: boolean;
-	readState: SessionRuntimeReadState;
+	readState: UnifiedSessionReadState;
 	title: string;
 	conversation: UIConversation;
 	composerConfiguration: SessionConfiguration;
@@ -99,12 +99,12 @@ export interface SessionRuntimeView {
 	eventSequence: number;
 	selection?: WorkflowSelection;
 	foregroundExecutionID?: string;
-	closing?: WorkflowClosing;
-	responses: readonly SessionRuntimeResponsePresentation[];
-	executions: readonly SessionRuntimeExecutionPresentation[];
+	closing?: SessionClosing;
+	responses: readonly WorkflowResponsePresentation[];
+	executions: readonly WorkflowExecutionPresentation[];
 	apps: readonly WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
-	timeline: SessionRuntimeTimelineItem[];
+	timeline: UnifiedTimelineItem[];
 	triggers: WorkflowTriggerRegistrationPresentation[];
 	destinationPreferences: WorkflowDestinationPreferenceSet[];
 	streamingMessageIDs: ReadonlySet<string>;
@@ -133,14 +133,14 @@ interface ResponseOperation {
 	provisional: boolean;
 	suppressed: boolean;
 	status?: Status;
-	error?: SessionRuntimeOperationError;
+	error?: OperationError;
 }
 
 function emptyView(sessionID = ''): SessionRuntimeView {
 	return {
 		sessionID,
 		hydrated: false,
-		readState: SessionRuntimeReadState.Initializing,
+		readState: UnifiedSessionReadState.Initializing,
 		title: '',
 		conversation: {
 			schemaVersion: 'session-runtime-v1',
@@ -221,7 +221,7 @@ function terminalMessage(value: string | undefined): boolean {
 	);
 }
 
-function responseMessageStatus(response: SessionRuntimeResponsePresentation): Status {
+function responseMessageStatus(response: WorkflowResponsePresentation): Status {
 	if (response.state === SessionTurnState.Failed) {
 		return Status.Failed;
 	}
@@ -238,7 +238,7 @@ function thinkingContents(text: string | undefined, id: string): ReasoningConten
 	return text?.trim() ? [{ id: `runtime-thinking:${id}`, role: RoleEnum.Assistant, thinking: [text] }] : undefined;
 }
 
-function timelineKey(item: SessionRuntimeTimelineItem): string {
+function timelineKey(item: UnifiedTimelineItem): string {
 	return item.message
 		? `message:${item.message.id}`
 		: item.activity
@@ -247,10 +247,10 @@ function timelineKey(item: SessionRuntimeTimelineItem): string {
 }
 
 function mergeStepOutcomes(
-	execution: SessionRuntimeExecutionPresentation,
-	outcomes: readonly SessionRuntimeStepOutcomeProjection[]
-): SessionRuntimeExecutionPresentation {
-	const byFrame = new Map<string, SessionRuntimeStepOutcomeProjection>();
+	execution: WorkflowExecutionPresentation,
+	outcomes: readonly WorkflowStepOutcomeProjection[]
+): WorkflowExecutionPresentation {
+	const byFrame = new Map<string, WorkflowStepOutcomeProjection>();
 
 	for (const projection of outcomes) {
 		if (projection.executionID === execution.executionID) {
@@ -267,11 +267,11 @@ function mergeStepOutcomes(
 export class SessionRuntimeStore {
 	private readonly listeners = new Set<() => void>();
 	private readonly bufferedEvents: BufferedEvent[] = [];
-	private readonly responses = new Map<string, SessionRuntimeResponsePresentation>();
-	private readonly executions = new Map<string, SessionRuntimeExecutionPresentation>();
+	private readonly responses = new Map<string, WorkflowResponsePresentation>();
+	private readonly executions = new Map<string, WorkflowExecutionPresentation>();
 	private readonly apps = new Map<string, WorkflowResponseAppPresentation>();
 	private readonly appResults = new Map<string, WorkflowResponseAppToolResult>();
-	private readonly timeline = new Map<string, SessionRuntimeTimelineItem>();
+	private readonly timeline = new Map<string, UnifiedTimelineItem>();
 	private readonly rawMessages = new Map<string, ConversationMessage>();
 	private readonly uiMessages = new Map<string, UIConversationMessage>();
 	private readonly messageIndexes = new Map<string, number>();
@@ -292,7 +292,7 @@ export class SessionRuntimeStore {
 	private invalidations = 0;
 	private lastOverflowAt = 0;
 	private operationSerial = 0;
-	private readState = SessionRuntimeReadState.Initializing;
+	private readState = UnifiedSessionReadState.Initializing;
 	private eventStreamID = '';
 	private eventSequence = 0;
 	private sessionCursor = 0;
@@ -308,7 +308,7 @@ export class SessionRuntimeStore {
 	private composerConfigurationVersion = 0;
 	private selection: WorkflowSelection | undefined;
 	private foregroundExecutionID: string | undefined;
-	private closing: WorkflowClosing | undefined;
+	private closing: SessionClosing | undefined;
 	private actions: WorkflowActionDescriptor[] = [];
 	private triggers: WorkflowTriggerRegistrationPresentation[] = [];
 	private destinationPreferences: WorkflowDestinationPreferenceSet[] = [];
@@ -369,15 +369,15 @@ export class SessionRuntimeStore {
 		return message ? structuredClone(message) : undefined;
 	}
 
-	public getExecution(executionID: string): SessionRuntimeExecutionPresentation | undefined {
+	public getExecution(executionID: string): WorkflowExecutionPresentation | undefined {
 		return this.executions.get(executionID);
 	}
 
-	public getResponse(executionID: string, workItemID: string): SessionRuntimeResponsePresentation | undefined {
+	public getResponse(executionID: string, workItemID: string): WorkflowResponsePresentation | undefined {
 		return this.responses.get(this.responseKey(executionID, workItemID));
 	}
 
-	public getResponseForMessage(messageID: string): SessionRuntimeResponsePresentation | undefined {
+	public getResponseForMessage(messageID: string): WorkflowResponsePresentation | undefined {
 		const operation = this.operationByMessage.get(messageID);
 		if (operation) {
 			return this.responses.get(operation.targetKey);
@@ -417,8 +417,8 @@ export class SessionRuntimeStore {
 			!operation.completed &&
 			!operation.suppressed &&
 			response?.state !== SessionTurnState.Paused &&
-			this.readState !== SessionRuntimeReadState.Deleted &&
-			this.readState !== SessionRuntimeReadState.Unavailable
+			this.readState !== UnifiedSessionReadState.Deleted &&
+			this.readState !== UnifiedSessionReadState.Unavailable
 		);
 	}
 
@@ -436,7 +436,7 @@ export class SessionRuntimeStore {
 		this.publish();
 	}
 
-	public applyReadResult(read: SessionRuntimeReadResult, fence?: SessionRuntimeReadFence): void {
+	public applyReadResult(read: UnifiedSessionReadResult, fence?: SessionRuntimeReadFence): void {
 		if (this.destroyed) {
 			return;
 		}
@@ -451,14 +451,14 @@ export class SessionRuntimeStore {
 		this.readState = read.state;
 		this.needsResync = undefined;
 
-		if (read.state === SessionRuntimeReadState.Deleted) {
+		if (read.state === UnifiedSessionReadState.Deleted) {
 			this.markDeleted(new Date().toISOString());
 		}
 		this.publish();
 	}
 
 	public requestResync(reason: SessionRuntimeResyncReason): void {
-		if (this.destroyed || this.readState === SessionRuntimeReadState.Deleted) {
+		if (this.destroyed || this.readState === UnifiedSessionReadState.Deleted) {
 			return;
 		}
 
@@ -483,8 +483,8 @@ export class SessionRuntimeStore {
 	}
 
 	public hydrate(
-		snapshot: SessionRuntimeSnapshot,
-		readState?: SessionRuntimeReadState,
+		snapshot: UnifiedSessionSnapshot,
+		readState?: UnifiedSessionReadState,
 		readFence?: SessionRuntimeReadFence
 	): void {
 		if (this.destroyed) {
@@ -531,10 +531,10 @@ export class SessionRuntimeStore {
 			this.readState =
 				readState ??
 				(snapshot.closing
-					? SessionRuntimeReadState.Closing
+					? UnifiedSessionReadState.Closing
 					: snapshot.ready
-						? SessionRuntimeReadState.Available
-						: SessionRuntimeReadState.Initializing);
+						? UnifiedSessionReadState.Available
+						: UnifiedSessionReadState.Initializing);
 			this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
 			this.composerConfigurationKey = JSON.stringify(this.composerConfiguration);
 			this.composerConfigurationVersion += 1;
@@ -705,7 +705,7 @@ export class SessionRuntimeStore {
 
 		this.destroyed = true;
 		this.hydrated = false;
-		this.readState = SessionRuntimeReadState.Unavailable;
+		this.readState = UnifiedSessionReadState.Unavailable;
 		this.needsResync = undefined;
 		this.clearOperations();
 		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
@@ -716,14 +716,14 @@ export class SessionRuntimeStore {
 	}
 
 	private responseKey(executionID: string, workItemID: string): string {
-		return sessionResponseKey(this.sessionID, executionID, workItemID);
+		return uiSessionResponseKey(this.sessionID, executionID, workItemID);
 	}
 
 	private identityKey(targetKey: string, responseID: string): string {
 		return JSON.stringify([targetKey, responseID]);
 	}
 
-	private indexResponseOperations(response: SessionRuntimeResponsePresentation): void {
+	private indexResponseOperations(response: WorkflowResponsePresentation): void {
 		const key = this.responseKey(response.executionID, response.workItemID);
 		if (response.responseID) {
 			this.responseKeyByOperationID.set(response.responseID, key);
@@ -735,7 +735,7 @@ export class SessionRuntimeStore {
 
 	private acceptEvent(item: BufferedEvent): void {
 		const event = item.event;
-		if (this.readState === SessionRuntimeReadState.Deleted) {
+		if (this.readState === UnifiedSessionReadState.Deleted) {
 			return;
 		}
 		if (!event.eventStreamID || !Number.isSafeInteger(event.eventSequence) || event.eventSequence <= 0) {
@@ -789,7 +789,7 @@ export class SessionRuntimeStore {
 		}
 
 		if (event.activity) {
-			const timelineItem: SessionRuntimeTimelineItem = {
+			const timelineItem: UnifiedTimelineItem = {
 				kind: 'activity',
 				occurredAtUnixMilli: Date.parse(event.activity.createdAt) || 0,
 				tieBreaker: event.activity.id,
@@ -975,7 +975,7 @@ export class SessionRuntimeStore {
 		});
 	}
 
-	private responseActions(response: SessionRuntimeResponsePresentation): WorkflowActionDescriptor[] {
+	private responseActions(response: WorkflowResponsePresentation): WorkflowActionDescriptor[] {
 		// runtimeResponseActions treats execution presentation as the current
 		// authority instead of combining it with stale snapshot descriptors.
 		return runtimeResponseActions(
@@ -1037,12 +1037,7 @@ export class SessionRuntimeStore {
 		}
 	}
 
-	private finishOperation(
-		operation: ResponseOperation,
-		at: string,
-		status: Status,
-		error?: SessionRuntimeOperationError
-	): void {
+	private finishOperation(operation: ResponseOperation, at: string, status: Status, error?: OperationError): void {
 		operation.completed = true;
 		operation.status = status;
 		operation.error = error ?? operation.error;
@@ -1160,7 +1155,7 @@ export class SessionRuntimeStore {
 		countChatDebugEvent('runtimeResponseCompleted');
 	}
 
-	private applyResponse(response: SessionRuntimeResponsePresentation, at: string): boolean {
+	private applyResponse(response: WorkflowResponsePresentation, at: string): boolean {
 		const key = this.responseKey(response.executionID, response.workItemID);
 		const previous = this.responses.get(key);
 		if (previous && (response.revision < previous.revision || response.responseSequence < previous.responseSequence)) {
@@ -1308,10 +1303,10 @@ export class SessionRuntimeStore {
 
 		if (state.workflowRevision >= this.workflowRevision) {
 			const nextReadState = state.closing
-				? SessionRuntimeReadState.Closing
+				? UnifiedSessionReadState.Closing
 				: state.initialization
-					? SessionRuntimeReadState.Initializing
-					: SessionRuntimeReadState.Available;
+					? UnifiedSessionReadState.Initializing
+					: UnifiedSessionReadState.Available;
 
 			changed =
 				this.foregroundExecutionID !== state.foregroundExecutionID ||
@@ -1339,7 +1334,7 @@ export class SessionRuntimeStore {
 	}
 
 	private projectCallsForOperation(
-		response: SessionRuntimeResponsePresentation,
+		response: WorkflowResponsePresentation,
 		operationID: string | undefined,
 		currentFallback: boolean
 	) {
@@ -1608,7 +1603,7 @@ export class SessionRuntimeStore {
 
 	private markDeleted(at: string): void {
 		this.reading = false;
-		this.readState = SessionRuntimeReadState.Deleted;
+		this.readState = UnifiedSessionReadState.Deleted;
 		this.needsResync = undefined;
 		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 		this.bufferedEvents.length = 0;
@@ -1646,8 +1641,8 @@ export class SessionRuntimeStore {
 
 		const hasLiveWork =
 			!this.destroyed &&
-			this.readState !== SessionRuntimeReadState.Deleted &&
-			this.readState !== SessionRuntimeReadState.Unavailable &&
+			this.readState !== UnifiedSessionReadState.Deleted &&
+			this.readState !== UnifiedSessionReadState.Unavailable &&
 			(streamingMessageIDs.size > 0 ||
 				[...this.responses.values()].some(r => {
 					return runtimeResponseIsGenerating(r);

@@ -15,7 +15,7 @@ import type { ConversationSearchHandle } from '@/chats/search/conversation_searc
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
+import { UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/workflow';
 import {
@@ -55,13 +55,13 @@ function initialModel() {
 
 function lifecycle(view: SessionRuntimeView): UIWorkflowSessionViewLifecycle {
 	switch (view.readState) {
-		case SessionRuntimeReadState.Deleted:
+		case UnifiedSessionReadState.Deleted:
 			return UIWorkflowSessionViewLifecycle.Deleted;
-		case SessionRuntimeReadState.Unavailable:
+		case UnifiedSessionReadState.Unavailable:
 			return UIWorkflowSessionViewLifecycle.Unavailable;
-		case SessionRuntimeReadState.Closing:
+		case UnifiedSessionReadState.Closing:
 			return UIWorkflowSessionViewLifecycle.Closing;
-		case SessionRuntimeReadState.Initializing:
+		case UnifiedSessionReadState.Initializing:
 			return UIWorkflowSessionViewLifecycle.Initializing;
 		default:
 			return view.closing ? UIWorkflowSessionViewLifecycle.Closing : UIWorkflowSessionViewLifecycle.Ready;

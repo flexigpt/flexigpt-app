@@ -1,4 +1,4 @@
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
 import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type {
 	WorkflowSessionReviewAction,
@@ -6,7 +6,7 @@ import type {
 } from '@/chats/conversation/workflow_review_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionWaitKind, SessionWaitResolution, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
-import { sessionResponseKey } from '@/appsdk/sessions/session_runtime';
+import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowWaitKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
@@ -100,7 +100,7 @@ export function createManualActionPlan(args: {
 			continue;
 		}
 
-		const key = sessionResponseKey(target.sessionID, target.executionID, target.workItemID);
+		const key = uiSessionResponseKey(target.sessionID, target.executionID, target.workItemID);
 		const batch = responses.get(key) ?? { target, callIDs: [] };
 		if (!batch.callIDs.includes(call.id)) {
 			batch.callIDs.push(call.id);

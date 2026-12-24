@@ -3,8 +3,7 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/workflow';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowExecutionPresentation, WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { WorkflowConversationPublicationState, WorkflowExecutionState } from '@/appsdk/sessions/workflow';

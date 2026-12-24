@@ -3,8 +3,11 @@ import { FiGitBranch, FiPause, FiPlay, FiSquare, FiZap, FiZapOff } from 'react-i
 
 import { HoverTip } from '@/components/hover_tip';
 
-import type { SessionRuntimeResponsePresentation } from '@/appsdk/sessions/session_runtime';
-import type { WorkflowActionDescriptor, WorkflowExecutionPresentation } from '@/appsdk/sessions/workflow';
+import type {
+	WorkflowActionDescriptor,
+	WorkflowExecutionPresentation,
+	WorkflowResponsePresentation,
+} from '@/appsdk/sessions/workflow';
 import { SessionTurnState } from '@/appsdk/sessions/base';
 import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/workflow';
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/chats/workflowsession/runtime_presentation';
@@ -45,7 +48,7 @@ interface WorkflowRuntimeControlsProps {
 	group?: 'workflow' | 'execution';
 	disabled?: boolean;
 	execution?: WorkflowExecutionPresentation;
-	response?: SessionRuntimeResponsePresentation;
+	response?: WorkflowResponsePresentation;
 	actions: readonly WorkflowActionDescriptor[];
 	onToggleWorkflowPause: () => void;
 	onCancelExecution: () => void;

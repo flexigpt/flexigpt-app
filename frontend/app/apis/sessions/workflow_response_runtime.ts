@@ -21,7 +21,6 @@ import type {
 	SessionAttachmentContentReadRequest,
 	SessionAttachmentContentReadResult,
 } from '@/appsdk/sessions/session_attachment';
-import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import type {
 	ExecuteWorkflowResponseAppToolCommand,
 	OpenWorkflowResponseAppViewCommand,
@@ -30,11 +29,12 @@ import type {
 	StageWorkflowResponseAppContextCommand,
 	WorkflowResponseAppToolResult,
 	WorkflowResponseControlCommand,
-} from '@/appsdk/sessions/workflow_response';
+	WorkflowSessionCommandReceipt,
+} from '@/appsdk/sessions/workflow';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
 import { SessionAutomationHoldScope } from '@/appsdk/sessions/base';
 import { SessionWaitResolution } from '@/appsdk/sessions/base_tool';
-import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow_response';
+import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow';
 
 function responseControlToWails(command: WorkflowResponseControlCommand): Parameters<typeof ControlResponse>[0] {
 	const { kind, resolution, holdScope, continuation, ...rest } = command;

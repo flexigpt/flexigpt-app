@@ -15,6 +15,7 @@ import type {
 	WorkflowPublishExecutionResultCommand,
 	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
+	WorkflowResponseControlCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
 	WorkflowSession,
@@ -37,7 +38,6 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { WorkflowResponseControlCommand } from '@/appsdk/sessions/workflow_response';
 
 /**
  * Provides Workflow catalog, submission, execution, trigger, and result

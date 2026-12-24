@@ -1,12 +1,24 @@
 import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type {
-	UnifiedSessionReadState,
-	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowExecutionID,
 	WorkflowExecutionPresentation,
 	WorkflowSessionEvent,
+	WorkflowWorkItemID,
 } from '@/appsdk/sessions/workflow';
+
+export type UIWorkflowSessionInvalidationReason =
+	'invalid-event' | 'listener-failure' | 'listener-detached' | 'listener-reattached';
+
+/**
+ * A frontend delivery failure, not a fabricated backend runtime event.
+ * An omitted sessionID means that the bridge could not identify the affected
+ * Session. Each attached Session must then recover independently.
+ */
+export interface UIWorkflowSessionInvalidation {
+	sessionID?: SessionID;
+	reason: UIWorkflowSessionInvalidationReason;
+}
 
 export enum UIWorkflowSessionViewLifecycle {
 	Draft = 'draft',
@@ -55,24 +67,6 @@ export interface UIWorkflowAdditionalInputValidation {
 	invalidProperty?: string;
 }
 
-export enum UIWorkflowSessionSnapshotObservationKind {
-	Snapshot = 'snapshot',
-	Deleted = 'deleted',
-	Unavailable = 'unavailable',
-	Initializing = 'initializing',
-	Closing = 'closing',
-	Error = 'error',
-}
-
-export interface UIWorkflowSessionSnapshotObservation {
-	kind: UIWorkflowSessionSnapshotObservationKind;
-	snapshot?: UnifiedSessionSnapshot;
-	event?: WorkflowSessionEvent;
-	error?: unknown;
-	readState?: UnifiedSessionReadState;
-	message?: string;
-}
-
 export enum UIWorkflowSessionTurnObservationKind {
 	Snapshot = 'snapshot',
 	Unavailable = 'unavailable',
@@ -102,4 +96,12 @@ export interface UIWorkflowExecutionObservation {
 	executionID?: WorkflowExecutionID;
 	event?: WorkflowSessionEvent;
 	error?: unknown;
+}
+
+export function uiSessionResponseKey(
+	sessionID: SessionID,
+	executionID: WorkflowExecutionID,
+	workItemID: WorkflowWorkItemID
+): string {
+	return `${sessionID}\u0000${executionID}\u0000${workItemID}`;
 }

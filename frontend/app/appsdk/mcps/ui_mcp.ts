@@ -14,7 +14,7 @@ import type {
 } from '@/appsdk/mcps/mcp';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
 import type { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
-import type { WorkflowResponseAppTarget } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponseAppTarget } from '@/appsdk/sessions/workflow';
 
 /**
  * Frontend-only known values for UI validation. This is not the Wails DTO

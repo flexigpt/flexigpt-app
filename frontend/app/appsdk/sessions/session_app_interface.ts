@@ -14,18 +14,16 @@ import type {
 } from '@/appsdk/sessions/session_attachment';
 import type { IMCPAppSessionAPI } from '@/appsdk/sessions/session_mcp_app_interface';
 import type {
-	SessionMessageEditDraft,
-	SessionRuntimeEvent,
-	SessionRuntimeInvalidation,
-	SessionRuntimeReadResult,
-} from '@/appsdk/sessions/session_runtime';
-import type {
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
 	SemanticSessionExport,
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
 import type {
+	SessionRuntimeEvent,
+	UnifiedSessionReadResult,
+	WorkflowMessageEditDraft,
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionCreateCommand,
 	WorkflowSessionDeleteCommand,
@@ -35,7 +33,7 @@ import type { IWorkflowAppAPI } from '@/appsdk/sessions/workflow_app_interface';
 interface IBaseSessionAppAPI {
 	subscribeRuntimeEvents(
 		listener: (event: SessionRuntimeEvent) => void,
-		onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void
+		onInvalidated?: (invalidation: UIWorkflowSessionInvalidation) => void
 	): () => void;
 
 	/**
@@ -45,18 +43,18 @@ interface IBaseSessionAppAPI {
 	observeRuntimeSession(
 		sessionID: SessionID,
 		listener: (event: SessionRuntimeEvent) => void,
-		onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void
+		onInvalidated?: (invalidation: UIWorkflowSessionInvalidation) => void
 	): () => void;
 
 	/**
 	 * Initial hydration or explicit delivery recovery only.
 	 * Ordinary events, receipts, focus events, and timers must not call it.
 	 */
-	getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult>;
+	getRuntimeSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult>;
 
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt>;
 
-	prepareMessageEditDraft(sessionID: SessionID, messageID: string): Promise<SessionMessageEditDraft>;
+	prepareMessageEditDraft(sessionID: SessionID, messageID: string): Promise<WorkflowMessageEditDraft>;
 
 	readAttachmentContent(request: SessionAttachmentContentReadRequest): Promise<SessionAttachmentContentReadResult>;
 

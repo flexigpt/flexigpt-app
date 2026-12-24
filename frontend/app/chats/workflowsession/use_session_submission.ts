@@ -7,7 +7,7 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { UIModelOption } from '@/appsdk/models/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
@@ -18,7 +18,7 @@ import {
 	UIWorkflowSessionPreferenceScope,
 	UIWorkflowSessionViewLifecycle,
 } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow_response';
+import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow';
 import { continuationInputForTurn } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';

@@ -5,7 +5,7 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { cleanSearchQuery } from '@/lib/title_utils';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
-import type { WorkflowClosing } from '@/appsdk/sessions/workflow';
+import type { SessionClosing } from '@/appsdk/sessions/workflow';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
@@ -79,7 +79,7 @@ export function useConversationSearch({
 	const [deleteError, setDeleteError] = useState<string>();
 	const [deleteClosingMessage, setDeleteClosingMessage] = useState<string>();
 	const deletionObservers = useRef(new Map<string, () => void>());
-	const closingByID = useRef(new Map<string, WorkflowClosing>());
+	const closingByID = useRef(new Map<string, SessionClosing>());
 
 	useEffect(() => {
 		stateRef.current = state;

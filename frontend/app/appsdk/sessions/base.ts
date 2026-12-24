@@ -24,7 +24,6 @@ import type {
 	SessionID,
 	SessionOpaqueJSON,
 	SessionRevision,
-	ToolAttemptID,
 	ToolCallID,
 	TurnID,
 	WaitID,
@@ -156,6 +155,14 @@ export enum SessionPreparedContributionKind {
 	Tool = 'tool',
 	Skill = 'skill',
 	MCP = 'mcp',
+}
+
+export enum UnifiedSessionReadState {
+	Available = 'available',
+	Initializing = 'initializing',
+	Closing = 'closing',
+	Deleted = 'deleted',
+	Unavailable = 'unavailable',
 }
 
 export interface TurnOwner {
@@ -459,6 +466,10 @@ export interface MessageProvenance {
 	messageIDs?: MessageID[];
 }
 
+export interface OperationError {
+	code: string;
+	message: string;
+}
 export interface ConversationMessage {
 	inputOwner?: TurnOwner;
 	provenance?: MessageProvenance;
@@ -601,11 +612,6 @@ interface OperationPreparation {
 	providerToolProposals?: ToolCallProposal[];
 }
 
-interface OperationError {
-	code: string;
-	message: string;
-}
-
 export interface CapturedInvocation {
 	toolChoices?: PreparedToolChoice[];
 	contributionOrder?: PreparedContributionOrder[];
@@ -713,6 +719,15 @@ interface SessionCommandRecord {
 	fingerprint: string;
 	receipt: SessionCommandReceipt;
 	recordedAt: string;
+}
+
+export interface SessionCommandOutcomeReadResult {
+	sessionID: SessionID;
+	commandID: CommandID;
+	state: UnifiedSessionReadState;
+	found: boolean;
+	receipt?: SessionCommandReceipt;
+	message?: string;
 }
 
 export interface SessionInitializationIntent {
@@ -938,19 +953,4 @@ export enum SessionRuntimeEventKind {
 	ResponseAppsChanged = 'responseAppsChanged',
 	ResponseAppToolResult = 'responseAppToolResult',
 	ResyncRequired = 'resyncRequired',
-}
-
-export interface SessionRuntimeEvent {
-	sessionID: SessionID;
-	turnID?: TurnID;
-	sequence: number;
-	turnSequence?: number;
-	commandID?: CommandID;
-	operationID?: ModelOperationID;
-	toolCallID?: ToolCallID;
-	toolAttemptID?: ToolAttemptID;
-	waitID?: WaitID;
-	kind: SessionRuntimeEventKind;
-	at: string;
-	data?: SessionOpaqueJSON;
 }

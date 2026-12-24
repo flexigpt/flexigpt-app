@@ -4,7 +4,7 @@ import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/tran
 
 import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/mcp';
 import type { SessionAttachmentContentReadResult } from '@/appsdk/sessions/session_attachment';
-import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/workflow';
 import { AttachmentContentBlockKind, AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
 import { MCPContentType } from '@/appsdk/mcps/mcp';
 

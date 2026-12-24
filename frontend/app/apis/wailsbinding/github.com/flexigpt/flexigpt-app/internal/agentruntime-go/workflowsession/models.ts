@@ -1173,6 +1173,7 @@ export interface RuntimeEvent {
     "execution"?: WorkflowExecutionPresentation | null;
     "message"?: basesession$0.ConversationMessage | null;
     "activity"?: Activity | null;
+    "messageOrigin"?: WorkflowMessageOrigin | null;
     "responseDelta"?: WorkflowResponseDeltaEventData | null;
     "responseCompleted"?: WorkflowResponseCompletedEventData | null;
 
@@ -2226,6 +2227,14 @@ export interface WorkflowExecutionOrigin {
     "workflow": basesession$0.ArtifactPin;
     "bindingGeneration": basesession$0.Revision;
     "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
+
+    /**
+     * BindingPins is the exact source identity selected during admission.
+     * Bindings remains for compatibility with existing records and exposes
+     * the equivalent caller-facing selection form.
+     */
+    "bindingPins"?: { [_ in string]?: basesession$0.ArtifactPin } | null;
+    "bindingsCaptured"?: boolean;
     "foreground"?: boolean;
     "inputMessageID"?: basesession$0.MessageID;
     "replacesMessageID"?: basesession$0.MessageID;
@@ -2408,6 +2417,17 @@ export interface WorkflowMachineTransition {
 }
 
 /**
+ * WorkflowMessageOrigin safely associates a visible message with its owning
+ * Workflow execution. It never exposes a Base Turn ID or provider payload.
+ */
+export interface WorkflowMessageOrigin {
+    "messageID": basesession$0.MessageID;
+    "executionID": ExecutionID;
+    "workItemID"?: WorkItemID;
+    "responseID"?: string;
+}
+
+/**
  * WorkflowOperationFacts are the stable facts provided to a reconciliation
  * block through the Workflow `operation` CEL variable.
  */
@@ -2483,6 +2503,7 @@ export interface WorkflowProjection {
     "activities": Activity[] | null;
     "presentations": WorkflowExecutionPresentation[] | null;
     "responses": WorkflowResponsePresentation[] | null;
+    "messageOrigins": WorkflowMessageOrigin[] | null;
     "publications": ConversationPublicationProjection[] | null;
     "destinationPreferences": WorkflowDestinationPreferenceSet[] | null;
     "triggers": TriggerRegistrationPresentation[] | null;
@@ -2656,6 +2677,7 @@ export interface WorkflowResponseDeltaEventData {
 export interface WorkflowResponsePresentation {
     "executionID": ExecutionID;
     "workItemID": WorkItemID;
+    "responseID"?: string;
     "revision": basesession$0.Revision;
     "responseSequence": number;
     "state": basesession$0.TurnState;
@@ -2765,6 +2787,7 @@ export interface WorkflowSessionEventState {
     "workflowRevision": basesession$0.Revision;
     "conversationRevision": basesession$0.Revision;
     "conversationEpoch": basesession$0.Revision;
+    "conversationBoundary": basesession$0.ConversationBoundary;
     "title"?: string;
     "selection"?: WorkflowSelection | null;
     "initialization"?: SessionInitialization | null;

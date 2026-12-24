@@ -1,15 +1,15 @@
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatTrace } from '@/lib/chat_trace';
 
-import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import type {
 	WorkflowResponseControlCommand,
 	WorkflowResponseControlKind,
 	WorkflowResponseTarget,
-} from '@/appsdk/sessions/workflow_response';
+	WorkflowSessionCommandReceipt,
+} from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
+import { UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 
 type ResponseControlFields = Omit<WorkflowResponseControlCommand, 'meta' | 'target' | 'kind'>;
@@ -29,8 +29,8 @@ export async function controlRuntimeResponse(
 	if (
 		!view.hydrated ||
 		view.needsResync ||
-		view.readState === SessionRuntimeReadState.Deleted ||
-		view.readState === SessionRuntimeReadState.Unavailable
+		view.readState === UnifiedSessionReadState.Deleted ||
+		view.readState === UnifiedSessionReadState.Unavailable
 	) {
 		throw new Error('The conversation runtime is recovering or unavailable. The action was not sent.');
 	}
@@ -114,8 +114,8 @@ export function waitForRuntimeValue<T>(
 			try {
 				const view = store.getSnapshot();
 				if (
-					view.readState === SessionRuntimeReadState.Deleted ||
-					view.readState === SessionRuntimeReadState.Unavailable
+					view.readState === UnifiedSessionReadState.Deleted ||
+					view.readState === UnifiedSessionReadState.Unavailable
 				) {
 					throw new Error(`The conversation became unavailable while waiting for ${label}.`);
 				}

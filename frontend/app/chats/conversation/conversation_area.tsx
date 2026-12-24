@@ -36,11 +36,11 @@ import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
 	WorkflowEntryDescription,
 	WorkflowExecution,
+	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
 import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
@@ -59,9 +59,13 @@ import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/base';
 import { SessionToolCallState } from '@/appsdk/sessions/base_tool';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowActionKind, WorkflowExecutionState, WorkflowWorkItemState } from '@/appsdk/sessions/workflow';
+import {
+	WorkflowActionKind,
+	WorkflowExecutionState,
+	WorkflowResponseControlKind,
+	WorkflowWorkItemState,
+} from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
-import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow_response';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';

@@ -82,6 +82,22 @@ export function GetConversation(sessionID: basesession$0.SessionID): $Cancellabl
     return $Call.ByName("main.WorkflowSessionWrapper.GetConversation", sessionID);
 }
 
+/**
+ * GetSessionCommandOutcome returns one persisted Workflow command receipt
+ * without hydrating conversation or execution data.
+ */
+export function GetSessionCommandOutcome(sessionID: basesession$0.SessionID, commandID: basesession$0.CommandID): $CancellablePromise<workflowruntime$0.SessionCommandOutcomeReadResult> {
+    return $Call.ByName("main.WorkflowSessionWrapper.GetSessionCommandOutcome", sessionID, commandID);
+}
+
+/**
+ * GetSessionLifecycleReadResult is the narrow lifecycle recovery read used by
+ * deletion observers. It does not hydrate a full Session snapshot.
+ */
+export function GetSessionLifecycleReadResult(sessionID: basesession$0.SessionID): $CancellablePromise<workflowruntime$0.SessionLifecycleReadResult> {
+    return $Call.ByName("main.WorkflowSessionWrapper.GetSessionLifecycleReadResult", sessionID);
+}
+
 export function GetSessionReadResult(sessionID: basesession$0.SessionID): $CancellablePromise<workflowruntime$0.UnifiedSessionReadResult> {
     return $Call.ByName("main.WorkflowSessionWrapper.GetSessionReadResult", sessionID);
 }
@@ -136,6 +152,14 @@ export function PauseExecution(command: workflowsession$0.PauseExecutionCommand)
 
 export function PauseTurn(command: basesession$0.PauseTurnCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.PauseTurn", command);
+}
+
+/**
+ * PrepareExecutionReuseDraft returns the narrow, safe historical reuse
+ * contract. It intentionally does not expose a raw Workflow execution.
+ */
+export function PrepareExecutionReuseDraft(sessionID: basesession$0.SessionID, executionID: workflowsession$0.ExecutionID): $CancellablePromise<workflowruntime$0.WorkflowExecutionReuseDraft> {
+    return $Call.ByName("main.WorkflowSessionWrapper.PrepareExecutionReuseDraft", sessionID, executionID);
 }
 
 export function PrepareMessageEditDraft(sessionID: basesession$0.SessionID, messageID: basesession$0.MessageID): $CancellablePromise<workflowruntime$0.WorkflowMessageEditDraft> {

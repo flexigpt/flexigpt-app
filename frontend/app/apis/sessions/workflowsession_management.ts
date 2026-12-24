@@ -10,12 +10,13 @@ import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
 import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
-import type { SessionRuntimeEvent, SessionRuntimeInvalidation } from '@/appsdk/sessions/session_runtime';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
+import type { SessionRuntimeEvent } from '@/appsdk/sessions/workflow';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 
 interface RuntimeObserver {
 	listener: (event: SessionRuntimeEvent) => void;
-	onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void;
+	onInvalidated?: (invalidation: UIWorkflowSessionInvalidation) => void;
 }
 
 /**
@@ -142,7 +143,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 
 	public subscribeRuntimeEvents(
 		listener: (event: SessionRuntimeEvent) => void,
-		onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void
+		onInvalidated?: (invalidation: UIWorkflowSessionInvalidation) => void
 	): () => void {
 		return this.addObserver(this.globalObservers, { listener, onInvalidated });
 	}
@@ -150,7 +151,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	public observeRuntimeSession(
 		sessionID: SessionID,
 		listener: (event: SessionRuntimeEvent) => void,
-		onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void
+		onInvalidated?: (invalidation: UIWorkflowSessionInvalidation) => void
 	): () => void {
 		if (!sessionID.trim()) {
 			throw new Error('Session ID is required.');
@@ -259,7 +260,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		);
 	}
 
-	private notifyInvalidation(observer: RuntimeObserver, invalidation: SessionRuntimeInvalidation): void {
+	private notifyInvalidation(observer: RuntimeObserver, invalidation: UIWorkflowSessionInvalidation): void {
 		try {
 			observer.onInvalidated?.(invalidation);
 		} catch (error) {

@@ -5,13 +5,14 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import { workflowSessionRuntimeEventFromWails } from '@/apis/sessions/workflowsession_projection';
 
-import type { SessionRuntimeEvent, SessionRuntimeInvalidation } from '@/appsdk/sessions/session_runtime';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
+import type { SessionRuntimeEvent } from '@/appsdk/sessions/workflow';
 
 const EVENT_NAME = 'workflow-session:event';
 
 interface Subscription {
 	listener: (event: SessionRuntimeEvent) => void;
-	onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void;
+	onInvalidated?: (invalidation: UIWorkflowSessionInvalidation) => void;
 }
 
 const subscriptions = new Set<Subscription>();
@@ -36,7 +37,7 @@ function sessionIdentity(raw: unknown): string | undefined {
 	return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-function invalidate(invalidation: SessionRuntimeInvalidation): void {
+function invalidate(invalidation: UIWorkflowSessionInvalidation): void {
 	chatTrace('runtime.bridge.invalidated', {
 		sessionID: invalidation.sessionID,
 		reason: invalidation.reason,
@@ -145,7 +146,7 @@ function onPageShow(event: PageTransitionEvent): void {
 
 export function subscribeSessionRuntimeEvents(
 	listener: (event: SessionRuntimeEvent) => void,
-	onInvalidated?: (invalidation: SessionRuntimeInvalidation) => void
+	onInvalidated?: (invalidation: UIWorkflowSessionInvalidation) => void
 ): () => void {
 	const subscription: Subscription = { listener, onInvalidated };
 	subscriptions.add(subscription);

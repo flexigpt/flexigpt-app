@@ -11,12 +11,12 @@ import {
 	workflowSessionExecutionFromWails,
 	workflowSessionExecutionListFromWails,
 	workflowSessionFromWails,
-	workflowSessionMessageEditDraftFromWails,
 	workflowSessionPreparationSummaryFromWails,
 	workflowSessionRuntimeCommandReceiptFromWails,
-	workflowSessionRuntimeReadResultFromWails,
 	workflowSessionSemanticSessionExportFromWails,
 	workflowSessionTriggerRegistrationPresentationFromWails,
+	workflowUnifiedSessionReadResultFromWails,
+	workflowWorkflowMessageEditDraftFromWails,
 } from '@/apis/sessions/workflowsession_projection';
 import {
 	ExportSemanticSession,
@@ -80,7 +80,6 @@ import type {
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
 } from '@/appsdk/sessions/base_tool';
-import type { SessionMessageEditDraft, SessionRuntimeReadResult } from '@/appsdk/sessions/session_runtime';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
@@ -90,6 +89,7 @@ import type {
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type {
+	UnifiedSessionReadResult,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowCancelExecutionCommand,
@@ -99,6 +99,7 @@ import type {
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
+	WorkflowMessageEditDraft,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowPreparationSummary,
@@ -529,8 +530,8 @@ function resolveDirectToolWaitCommandToWails(command: ResolveDirectToolWaitComma
 	};
 }
 
-export async function getRuntimeSessionReadResult(sessionID: SessionID): Promise<SessionRuntimeReadResult> {
-	return workflowSessionRuntimeReadResultFromWails(
+export async function getRuntimeSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
+	return workflowUnifiedSessionReadResultFromWails(
 		await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
 		'GetSessionReadResult'
 	);
@@ -539,8 +540,8 @@ export async function getRuntimeSessionReadResult(sessionID: SessionID): Promise
 export async function prepareMessageEditDraft(
 	sessionID: SessionID,
 	messageID: string
-): Promise<SessionMessageEditDraft> {
-	return workflowSessionMessageEditDraftFromWails(
+): Promise<WorkflowMessageEditDraft> {
+	return workflowWorkflowMessageEditDraftFromWails(
 		await PrepareMessageEditDraft(
 			sessionID as Parameters<typeof PrepareMessageEditDraft>[0],
 			messageID as Parameters<typeof PrepareMessageEditDraft>[1]

@@ -1,7 +1,7 @@
 import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { SessionWaitStatus } from '@/appsdk/sessions/base_tool';
-import { sessionResponseKey } from '@/appsdk/sessions/session_runtime';
+import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowActionKind, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { runtimeResponseActions, runtimeResponseTarget } from '@/chats/workflowsession/runtime_presentation';
@@ -27,7 +27,7 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 			}
 
 			output.push({
-				key: JSON.stringify([sessionResponseKey(view.sessionID, response.executionID, response.workItemID), wait.id]),
+				key: JSON.stringify([uiSessionResponseKey(view.sessionID, response.executionID, response.workItemID), wait.id]),
 				sessionID: view.sessionID,
 				owner: WorkflowSessionReviewOwner.Response,
 				target: runtimeResponseTarget(view.sessionID, response),

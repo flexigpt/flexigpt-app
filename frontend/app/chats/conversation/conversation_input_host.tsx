@@ -3,7 +3,7 @@ import { memo, useCallback } from 'react';
 
 import type { UIModelOption } from '@/appsdk/models/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { ComposerBox } from '@/chats/composer/composer_box';

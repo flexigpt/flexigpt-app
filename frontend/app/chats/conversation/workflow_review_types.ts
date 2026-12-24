@@ -3,11 +3,11 @@ import type { SessionWaitKind, SessionWaitResolution, TurnWait } from '@/appsdk/
 import type {
 	WorkflowActionDescriptor,
 	WorkflowExecutionID,
+	WorkflowResponseTarget,
 	WorkflowWaitKind,
 	WorkflowWaitPresentation,
 	WorkflowWaitResolution,
 } from '@/appsdk/sessions/workflow';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
 
 export enum WorkflowSessionReviewOwner {
 	Response = 'response',

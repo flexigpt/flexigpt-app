@@ -1,12 +1,12 @@
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { SessionToolCall, SessionToolResult } from '@/appsdk/sessions/base_tool';
-import type { SessionRuntimeResponsePresentation } from '@/appsdk/sessions/session_runtime';
 import type {
+	SessionClosing,
 	WorkflowActionDescriptor,
-	WorkflowClosing,
 	WorkflowExecutionPresentation,
+	WorkflowResponsePresentation,
+	WorkflowResponseTarget,
 } from '@/appsdk/sessions/workflow';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
 import type { UIToolCall, UIToolOutput, UIToolOutputUnion } from '@/appsdk/tools/ui_tool';
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
@@ -31,7 +31,7 @@ import { WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflow_li
 
 export function runtimeResponseTarget(
 	sessionID: string,
-	response: Pick<SessionRuntimeResponsePresentation, 'executionID' | 'workItemID'>
+	response: Pick<WorkflowResponsePresentation, 'executionID' | 'workItemID'>
 ): WorkflowResponseTarget {
 	return {
 		sessionID,
@@ -40,7 +40,7 @@ export function runtimeResponseTarget(
 	};
 }
 
-export function runtimeResponseIsActive(response: SessionRuntimeResponsePresentation | undefined): boolean {
+export function runtimeResponseIsActive(response: WorkflowResponsePresentation | undefined): boolean {
 	return Boolean(
 		response &&
 		response.state !== SessionTurnState.Completed &&
@@ -49,7 +49,7 @@ export function runtimeResponseIsActive(response: SessionRuntimeResponsePresenta
 	);
 }
 
-export function runtimeResponseIsGenerating(response: SessionRuntimeResponsePresentation | undefined): boolean {
+export function runtimeResponseIsGenerating(response: WorkflowResponsePresentation | undefined): boolean {
 	return response?.state === SessionTurnState.Queued || response?.state === SessionTurnState.Running;
 }
 
@@ -65,7 +65,7 @@ export function runtimeExecutionIsActive(execution: WorkflowExecutionPresentatio
 export function selectedRuntimeResponse(
 	view: SessionRuntimeView,
 	preferred?: WorkflowResponseTarget
-): SessionRuntimeResponsePresentation | undefined {
+): WorkflowResponsePresentation | undefined {
 	if (preferred) {
 		if (preferred.sessionID !== view.sessionID) {
 			return undefined;
@@ -88,7 +88,7 @@ export function selectedRuntimeResponse(
 
 export function runtimeResponseConfiguration(
 	view: SessionRuntimeView,
-	response: SessionRuntimeResponsePresentation
+	response: WorkflowResponsePresentation
 ): SessionConfiguration {
 	return (
 		response.continuation.defaults ??
@@ -99,7 +99,7 @@ export function runtimeResponseConfiguration(
 
 export function runtimeResponseActions(
 	view: SessionRuntimeView,
-	response: SessionRuntimeResponsePresentation
+	response: WorkflowResponsePresentation
 ): WorkflowActionDescriptor[] {
 	const execution = view.executions.find(candidate => candidate.executionID === response.executionID);
 	const source = execution ? execution.actions : view.actions;
@@ -270,7 +270,7 @@ export function projectRuntimeToolResult(result: SessionToolResult, call?: Sessi
 
 export function projectRuntimeResponseToolActivity(
 	view: SessionRuntimeView,
-	response: SessionRuntimeResponsePresentation | undefined
+	response: WorkflowResponsePresentation | undefined
 ): { calls: UIToolCall[]; outputs: UIToolOutput[] } {
 	if (!response || !runtimeResponseIsActive(response)) {
 		return { calls: [], outputs: [] };
@@ -295,7 +295,7 @@ export function projectRuntimeResponseToolActivity(
 
 export function getRuntimeResponseComposerState(
 	view: SessionRuntimeView,
-	response: SessionRuntimeResponsePresentation | undefined
+	response: WorkflowResponsePresentation | undefined
 ) {
 	const isActive = runtimeResponseIsActive(response);
 	const waits = isActive
@@ -370,7 +370,7 @@ export function manualRuntimeWorkItems(view: SessionRuntimeView): WorkflowManual
 	);
 }
 
-export function runtimeClosingMessage(closing: WorkflowClosing | undefined): string | undefined {
+export function runtimeClosingMessage(closing: SessionClosing | undefined): string | undefined {
 	if (!closing) {
 		return undefined;
 	}

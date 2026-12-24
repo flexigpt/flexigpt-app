@@ -1,24 +1,33 @@
+import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
+import type { MCPContent, MCPRuntimeServerID } from '@/appsdk/mcps/mcp';
 import type { ToolOutputItemUnion } from '@/appsdk/models/inference';
 import type {
 	CapturedInvocation,
+	Continuation,
 	ConversationBoundary,
 	ConversationMessage,
+	ConversationProjection,
 	InteractionScope,
 	MessageProvenance,
+	OperationError,
 	OperationResolutionSummary,
 	PreparedConversationInput,
 	Session,
+	SessionAutomationHoldScope,
 	SessionConfiguration,
-	SessionRuntimeEvent,
-	SessionSnapshot,
+	SessionRuntimeEventKind,
+	SessionTurnState,
 	TurnExecutionPolicy,
 	TurnLimits,
+	TurnOutcome,
 	TurnOwner,
 	TurnSnapshot,
+	UnifiedSessionReadState,
 	UserInput,
 } from '@/appsdk/sessions/base';
 import type {
 	AppInstanceID,
+	AppViewID,
 	CommandID,
 	MessageID,
 	ModelOperationID,
@@ -29,10 +38,18 @@ import type {
 	SessionRevision,
 	ToolAttemptID,
 	ToolCallID,
+	ToolResultID,
 	TurnID,
 	WaitID,
 } from '@/appsdk/sessions/base_core';
-import type { DirectToolInvocation, ToolExecutionResult } from '@/appsdk/sessions/base_tool';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
+import type {
+	DirectToolInvocation,
+	SessionToolCall,
+	SessionWaitResolution,
+	ToolExecutionResult,
+	TurnWait,
+} from '@/appsdk/sessions/base_tool';
 import type {
 	WorkflowAdditionalInputPreparation,
 	WorkflowAttachmentSubmissionInput,
@@ -382,6 +399,61 @@ export enum WorkflowRuntimeEventKind {
 export enum WorkflowSessionEventOwner {
 	Base = 'base',
 	Workflow = 'workflow',
+}
+
+/**
+ * SessionComposerConfigurationPresentation contains safe, durable Composer
+ * selection state. It intentionally excludes opaque Session metadata because
+ * Composer restoration does not require it and metadata can be application
+ * private.
+ */
+export interface SessionComposerConfigurationPresentation {
+	configuration: SessionConfiguration;
+}
+
+/**
+ * WorkflowResponseDeltaEventData is one provider stream callback
+ * projected through the owning Workflow WorkItem. Event kind identifies text
+ * versus thinking.
+ */
+export interface WorkflowResponseDeltaEventData {
+	text: string;
+	/**
+	 * ByteOffset is the UTF-8 byte offset within this response's text or
+	 * thinking stream. Each stream has its own offsets.
+	 */
+	byteOffset: number;
+}
+
+/**
+ * WorkflowResponseCompletedEventData is the complete user-visible
+ * response. Text and Thinking replace locally accumulated delta buffers.
+ * Provider protocol output and attachment representation content are not
+ * included.
+ */
+export interface WorkflowResponseCompletedEventData {
+	messageID?: MessageID;
+	messageStatus?: string;
+	text: string;
+	thinking?: string;
+	usable: boolean;
+	error?: OperationError;
+	toolCallIDs?: string[];
+}
+
+/**
+ * WorkflowResponseContinuationPresentation is the currently staged
+ * continuation input for one response. Attachment handles are preserved, but
+ * command-only attachment references and provider replay data are excluded.
+ */
+export interface WorkflowResponseContinuationPresentation {
+	revision: SessionRevision;
+	consumedRevision?: SessionRevision;
+	text?: string;
+	attachments?: AttachmentHandle[];
+	appContext?: MCPAppContextUpdate[];
+	defaults?: SessionConfiguration;
+	updatedAt?: string;
 }
 
 export interface WorkflowSanitizedError {
@@ -1447,7 +1519,7 @@ export enum WorkflowSessionClosingPhase {
 	Failed = 'failed',
 }
 
-export interface WorkflowClosing {
+export interface SessionClosing {
 	commandID: CommandID;
 	baseDeleteCommandID: CommandID;
 	updatedAt: string;
@@ -1460,7 +1532,21 @@ export interface WorkflowClosing {
 	reason?: string;
 }
 
-export interface WorkflowSessionInitialization {
+/**
+ * SessionLifecycleReadResult is a narrow lifecycle recovery read. It is safe
+ * for deletion observers because it does not hydrate conversation or graph
+ * state.
+ */
+export interface SessionLifecycleReadResult {
+	sessionID: SessionID;
+	state: UnifiedSessionReadState;
+	closing?: SessionClosing;
+	eventStreamID?: string;
+	eventSequence: number;
+	message?: string;
+}
+
+export interface SessionInitialization {
 	commandID: CommandID;
 	completionCommandID: CommandID;
 	selection: WorkflowSelection;
@@ -1550,8 +1636,8 @@ export interface WorkflowState {
 	workflowInitialized: boolean;
 	revision: SessionRevision;
 	workflowSelection?: WorkflowSelection;
-	workflowInitialization?: WorkflowSessionInitialization;
-	closing?: WorkflowClosing;
+	workflowInitialization?: SessionInitialization;
+	closing?: SessionClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;
 	destinationPreferences?: WorkflowDestinationPreferenceSet[];
@@ -1578,8 +1664,8 @@ export interface WorkflowSession {
 	workflowRevision: SessionRevision;
 	workflowUpdatedAt: string;
 	workflowSelection?: WorkflowSelection;
-	workflowInitialization?: WorkflowSessionInitialization;
-	closing?: WorkflowClosing;
+	workflowInitialization?: SessionInitialization;
+	closing?: SessionClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;
 	destinationPreferences?: WorkflowDestinationPreferenceSet[];
@@ -1652,12 +1738,174 @@ export interface WorkflowProjection {
 	stepOutcomes: WorkflowStepOutcomeProjection[];
 }
 
-export enum UnifiedSessionReadState {
-	Available = 'available',
-	Initializing = 'initializing',
-	Closing = 'closing',
-	Deleted = 'deleted',
-	Unavailable = 'unavailable',
+/**
+ * WorkflowResponseTarget identifies one Workflow-owned response without
+ * exposing its internal Base turn identity.
+ */
+export interface WorkflowResponseTarget {
+	sessionID: SessionID;
+	executionID: WorkflowExecutionID;
+	workItemID: WorkflowWorkItemID;
+}
+
+/**
+ * WorkflowResponseCommandMeta supplies optional optimistic revisions for
+ * response commands. Use SessionRevision from the Session and Revision from
+ * the response presentation.
+ */
+export interface WorkflowResponseCommandMeta {
+	id: CommandID;
+	expectedSessionRevision?: SessionRevision;
+	expectedResponseRevision?: SessionRevision;
+}
+
+export enum WorkflowResponseControlKind {
+	UpdateContinuation = 'updateContinuation',
+	Continue = 'continue',
+	ExecuteCalls = 'executeCalls',
+	RetryCall = 'retryCall',
+	SkipCall = 'skipCall',
+	CompleteCallAsError = 'completeCallAsError',
+	ResolveWait = 'resolveWait',
+	SetAutomationHold = 'setAutomationHold',
+	Pause = 'pause',
+	Resume = 'resume',
+	Cancel = 'cancel',
+}
+
+/**
+ * WorkflowResponseControlCommand covers the existing response controls using
+ * Workflow identities. Only fields used by Kind need to be supplied.
+ */
+export interface WorkflowResponseControlCommand {
+	meta: WorkflowResponseCommandMeta;
+	target: WorkflowResponseTarget;
+	kind: WorkflowResponseControlKind;
+	continuation?: Continuation;
+	expectedInputRevision?: SessionRevision;
+	callIDs?: ToolCallID[];
+	callID?: ToolCallID;
+	continue?: boolean;
+	error?: string;
+	waitID?: WaitID;
+	resolution?: SessionWaitResolution;
+	waitInput?: SessionOpaqueJSON;
+	tools?: boolean;
+	continuationHold?: boolean;
+	enabled?: boolean;
+	holdScope?: SessionAutomationHoldScope;
+	reason?: string;
+}
+
+/**
+ * WorkflowResponseAppTarget identifies an App attached to a current or
+ * historical response attempt.
+ */
+export interface WorkflowResponseAppTarget extends WorkflowResponseTarget {
+	appInstanceID: AppInstanceID;
+}
+
+/**
+ * WorkflowResponseAppPresentation identifies an MCP App through its owning
+ * Workflow response. It contains no private App route or attachment content.
+ */
+export interface WorkflowResponseAppPresentation {
+	executionID: WorkflowExecutionID;
+	workItemID: WorkflowWorkItemID;
+	appInstanceID: AppInstanceID;
+	originToolCallID: ToolCallID;
+	serverID: MCPRuntimeServerID;
+	resourceURI?: string;
+	views?: AppViewID[];
+	createdAt: string;
+	available: boolean;
+	unavailableReason?: string;
+	allowAppInitiatedToolCalls: boolean;
+	requireApprovalForOpenLink: boolean;
+	requireApprovalForContextUpdates: boolean;
+}
+
+/**
+ * WorkflowResponseAppToolResult is an MCP Tool result for an App. Content is
+ * the Tool result supplied by the MCP server, not a materialized Session
+ * attachment. StructuredContent is arbitrary MCP JSON.
+ *
+ * The Wails bridge normalizes a null content list to an empty array.
+ */
+export interface WorkflowResponseAppToolResult {
+	appInstanceID: AppInstanceID;
+	toolCallID: ToolCallID;
+	resultID?: ToolResultID;
+	toolName?: string;
+	isError: boolean;
+	error?: string;
+	content: MCPContent[];
+	structuredContent?: SessionOpaqueJSON;
+}
+
+export interface OpenWorkflowResponseAppViewCommand {
+	meta: WorkflowResponseCommandMeta;
+	target: WorkflowResponseAppTarget;
+	viewID: AppViewID;
+}
+
+export interface ExecuteWorkflowResponseAppToolCommand {
+	meta: WorkflowResponseCommandMeta;
+	target: WorkflowResponseAppTarget;
+	viewID: AppViewID;
+	toolName: string;
+	arguments?: SessionOpaqueJSON;
+}
+
+export interface StageWorkflowResponseAppContextCommand {
+	meta: WorkflowResponseCommandMeta;
+	target: WorkflowResponseAppTarget;
+	viewID: AppViewID;
+	update: MCPAppContextUpdate;
+}
+
+export interface ReadWorkflowResponseAppResourceRequest {
+	target: WorkflowResponseAppTarget;
+	viewID: AppViewID;
+	resourceURI?: string;
+}
+
+export interface ReadWorkflowResponseAppToolResultRequest {
+	target: WorkflowResponseAppTarget;
+	viewID: AppViewID;
+	toolCallID: ToolCallID;
+}
+
+/**
+ * WorkflowResponsePresentation is the public state of one response
+ * WorkItem.
+ *
+ * A response is internally executed by BaseSession, but callers use only the
+ * Workflow Execution and WorkItem identities. It deliberately excludes Base
+ * Turn IDs, provider protocol values, attachment content, Tool binding data,
+ * and rich binary Tool output.
+ */
+export interface WorkflowResponsePresentation {
+	executionID: WorkflowExecutionID;
+	workItemID: WorkflowWorkItemID;
+	/**
+	 * Identifies the operation represented by text, thinking, and messageID.
+	 * Older backends can omit it. In that case the UI also uses the stored
+	 * message's modelOperationID.
+	 */
+	responseID?: string;
+	revision: SessionRevision;
+	responseSequence: number;
+	state: SessionTurnState;
+	messageID?: MessageID;
+	status?: string;
+	text?: string;
+	thinking?: string;
+	error?: OperationError;
+	continuation: WorkflowResponseContinuationPresentation;
+	toolCalls?: SessionToolCall[];
+	waits?: TurnWait[];
+	outcome?: TurnOutcome;
 }
 
 export interface UnifiedTimelineItem {
@@ -1676,24 +1924,134 @@ export interface UnifiedWaitRelation {
 	workflowWaitID?: WaitID;
 }
 
+/**
+ * WorkflowMessageOrigin safely associates a visible message with its owning
+ * Workflow execution. It never exposes a Base Turn ID or provider payload.
+ */
+export interface WorkflowMessageOrigin {
+	messageID: MessageID;
+	executionID: WorkflowExecutionID;
+	workItemID?: WorkflowWorkItemID;
+	responseID?: string;
+}
+
 export interface UnifiedSessionPresentation {
 	authorityBoundary: WorkflowActionAuthority;
 	timeline: UnifiedTimelineItem[];
 	executions: WorkflowExecutionPresentation[];
+	responses: WorkflowResponsePresentation[];
+	apps: WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
+	messageOrigins: WorkflowMessageOrigin[];
 	waitRelations: UnifiedWaitRelation[];
 }
 
-export interface UnifiedSessionSnapshot {
-	base: SessionSnapshot;
-	workflow: WorkflowProjection;
+/**
+ * WorkflowSessionEventState is lightweight Session state included with each
+ * Workflow event. It is not a Session snapshot and contains no attachment
+ * representation content.
+ */
+export interface WorkflowSessionEventState {
+	revision: SessionRevision;
+	workflowRevision: SessionRevision;
+	conversationRevision: SessionRevision;
+	conversationEpoch: SessionRevision;
+	title?: string;
 	selection?: WorkflowSelection;
-	closing?: WorkflowClosing;
-	initialization?: WorkflowSessionInitialization;
+	initialization?: SessionInitialization;
+	closing?: SessionClosing;
+	foregroundExecutionID?: WorkflowExecutionID;
+	composerConfiguration?: SessionComposerConfigurationPresentation;
+}
+
+/**
+ * WorkflowMessageEditDraft is the complete safe input required to open an
+ * edit-and-resend UI. It contains no provider replay data, attachment source
+ * reference, Base Turn identity, private Tool binding, or credential.
+ */
+export interface WorkflowMessageEditDraft {
+	sessionID: SessionID;
+	messageID: MessageID;
+	executionID: WorkflowExecutionID;
+	executionRevision: SessionRevision;
+	message: UserInput;
+	data: SessionOpaqueJSON;
+	configuration: SessionConfiguration;
+	workflow: WorkflowSelectionRequest;
+	limits?: WorkflowSubmissionLimits;
+	destinationOverrides?: WorkflowDestinationOverride[];
+}
+
+/**
+ * SessionRuntimeEvent is the typed event.
+ *
+ * `eventStreamID` changes when Workflow Runtime restarts. `eventSequence` is
+ * contiguous per Session for public delivery. A gap or resyncRequired
+ * requires a new public Session snapshot.
+ *
+ * `sequence`, `sessionEventSequence`, and `responseSequence` are state
+ * cursors, not contiguous public delivery counters.
+ */
+export interface SessionRuntimeEvent {
+	sessionID: SessionID;
+	executionID?: WorkflowExecutionID;
+	workItemID?: WorkflowWorkItemID;
+	/** Changes when Workflow Runtime restarts. */
+	eventStreamID: string;
+	/** Contiguous per Session public delivery sequence. */
+	eventSequence: number;
+	sequence: number;
+	sessionEventSequence?: number;
+	responseSequence?: number;
+	/** Identifies one model operation or retry inside the response. */
+	responseID?: string;
+	kind: SessionRuntimeEventKind;
+	at: string;
+	session: WorkflowSessionEventState;
+	execution?: WorkflowExecutionPresentation;
+	message?: ConversationMessage;
+	activity?: WorkflowActivity;
+	responseDelta?: WorkflowResponseDeltaEventData;
+	responseCompleted?: WorkflowResponseCompletedEventData;
+	/**
+	 * Apps are upserts keyed by AppInstanceID. AppToolResult is present for
+	 * an originating or App-initiated MCP Tool result.
+	 */
+	apps?: WorkflowResponseAppPresentation[];
+	appToolResult?: WorkflowResponseAppToolResult;
+	response?: WorkflowResponsePresentation;
+}
+
+/**
+ * UnifiedSessionSnapshot is the one public full Session view used for initial
+ * hydration and recovery after a detected cursor gap.
+ *
+ * It intentionally does not expose BaseSession, raw Turns, raw Workflow
+ * executions, provider protocol state, attachment content, or native handles.
+ */
+export interface UnifiedSessionSnapshot {
+	schemaVersion: string;
+	sessionID: SessionID;
+	sessionRevision: SessionRevision;
+	workflowRevision: SessionRevision;
+	title?: string;
+	createdAt: string;
+	updatedAt: string;
+	conversation: ConversationProjection;
+	conversationBoundary: ConversationBoundary;
+	composerConfiguration: SessionComposerConfigurationPresentation;
+	selection?: WorkflowSelection;
+	closing?: SessionClosing;
+	sessionEventSequence: number;
+	initialization?: SessionInitialization;
 	ready: boolean;
 	foregroundExecutionID?: WorkflowExecutionID;
-	baseEventSequence: number;
 	workflowEventSequence: number;
+	eventStreamID: string;
+	eventSequence: number;
+	destinationPreferences?: WorkflowDestinationPreferenceSet[];
+	triggers?: WorkflowTriggerRegistrationPresentation[];
+	stepOutcomes?: WorkflowStepOutcomeProjection[];
 	presentation: UnifiedSessionPresentation;
 }
 

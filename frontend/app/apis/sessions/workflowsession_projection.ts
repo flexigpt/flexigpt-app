@@ -33,16 +33,14 @@ import {
 import { workflowResponseAppToolResultFromWails } from '@/apis/sessions/workflow_response_projection';
 
 import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
-import type {
-	SessionMessageEditDraft,
-	SessionRuntimeEvent,
-	SessionRuntimeReadResult,
-	SessionRuntimeSnapshot,
-} from '@/appsdk/sessions/session_runtime';
 import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
 import type {
+	SessionRuntimeEvent,
+	UnifiedSessionReadResult,
+	UnifiedSessionSnapshot,
 	WorkflowEntryDescription,
 	WorkflowExecution,
+	WorkflowMessageEditDraft,
 	WorkflowPreparationSummary,
 	WorkflowSession,
 	WorkflowSessionCommandReceipt,
@@ -55,8 +53,7 @@ import type {
 	WorkflowDestinationPreferenceSet,
 	WorkflowDestinationTargetChoice,
 } from '@/appsdk/sessions/workflow_base';
-import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import { SessionRuntimeReadState } from '@/appsdk/sessions/session_runtime';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
 
 function requireRuntimeRecord(value: unknown, operation: string): Record<string, unknown> {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -340,7 +337,7 @@ function normalizeRuntimeSnapshot(value: Record<string, unknown>): void {
 	value.presentation = presentation;
 }
 
-function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: string): SessionRuntimeSnapshot {
+function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: string): UnifiedSessionSnapshot {
 	const snapshot = requireRuntimeRecord(value, operation);
 	requireRuntimeIdentity(snapshot.sessionID, `${operation}.sessionID`);
 	requireRuntimeIdentity(snapshot.eventStreamID, `${operation}.eventStreamID`);
@@ -371,21 +368,21 @@ function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: stri
 		projectRuntimeResponse(response, `${operation}.presentation.responses[${index}]`);
 	});
 	projectSessionRuntimeSnapshotEnums(snapshot, operation);
-	return fromWails<SessionRuntimeSnapshot>(value);
+	return fromWails<UnifiedSessionSnapshot>(value);
 }
 
-export function workflowSessionRuntimeReadResultFromWails(value: unknown, operation: string): SessionRuntimeReadResult {
+export function workflowUnifiedSessionReadResultFromWails(value: unknown, operation: string): UnifiedSessionReadResult {
 	const result = requireRuntimeRecord(value, operation);
-	result.state = enumFromWails(result.state, SessionRuntimeReadState, `${operation}.state`);
+	result.state = enumFromWails(result.state, UnifiedSessionReadState, `${operation}.state`);
 
 	if (result.snapshot !== null && result.snapshot !== undefined) {
 		result.snapshot = workflowSessionRuntimeSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
 	}
-	if (result.state === SessionRuntimeReadState.Available && !result.snapshot) {
+	if (result.state === UnifiedSessionReadState.Available && !result.snapshot) {
 		throw new Error(`${operation} returned Available without a runtime snapshot.`);
 	}
 
-	return fromWails<SessionRuntimeReadResult>(value);
+	return fromWails<UnifiedSessionReadResult>(value);
 }
 
 export function workflowSessionRuntimeEventFromWails(value: unknown, operation: string): SessionRuntimeEvent {
@@ -434,7 +431,7 @@ export function workflowSessionRuntimeEventFromWails(value: unknown, operation: 
 	return fromWails<SessionRuntimeEvent>(value);
 }
 
-export function workflowSessionMessageEditDraftFromWails(value: unknown, operation: string): SessionMessageEditDraft {
+export function workflowWorkflowMessageEditDraftFromWails(value: unknown, operation: string): WorkflowMessageEditDraft {
 	const draft = record(value);
 	const message = record(draft.message);
 	each(message.appContext, (context, index) => {
@@ -445,7 +442,7 @@ export function workflowSessionMessageEditDraftFromWails(value: unknown, operati
 	if (Array.isArray(draft.destinationOverrides)) {
 		projectWorkflowDestinationOverridesEnums(draft.destinationOverrides, `${operation}.destinationOverrides`);
 	}
-	return fromWails<SessionMessageEditDraft>(value);
+	return fromWails<WorkflowMessageEditDraft>(value);
 }
 
 export function workflowSessionDirectToolResponseFromWails(value: unknown, operation: string): DirectToolResponse {

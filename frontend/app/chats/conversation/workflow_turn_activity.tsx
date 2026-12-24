@@ -1,6 +1,5 @@
-import type { SessionRuntimeResponsePresentation } from '@/appsdk/sessions/session_runtime';
 import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow_response';
+import type { WorkflowResponsePresentation, WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { SessionTurnState } from '@/appsdk/sessions/base';
@@ -10,7 +9,7 @@ import { getRuntimeResponseComposerState } from '@/chats/workflowsession/runtime
 interface WorkflowTurnActivityProps {
 	store: SessionRuntimeStore;
 	runtime: SessionRuntimeView;
-	response: SessionRuntimeResponsePresentation;
+	response: WorkflowResponsePresentation;
 	onTogglePause?: (target: WorkflowResponseTarget) => void;
 	onStop?: (target: WorkflowResponseTarget) => void;
 	onContinue?: (target: WorkflowResponseTarget) => void;
