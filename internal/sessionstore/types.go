@@ -78,7 +78,7 @@ type SessionPage struct {
 
 // SemanticSessionExport is a Store-owned export of durable Session facts.
 // It contains no live Runtime maps, private bindings, clients, callbacks,
-// Artifact Store handles, or frontend state.
+// Artifact Store handles, or state.
 type SemanticSessionExport struct {
 	Base     basesession.Session           `json:"base"`
 	Workflow *workflowsessionRuntime.State `json:"workflow,omitempty"`
