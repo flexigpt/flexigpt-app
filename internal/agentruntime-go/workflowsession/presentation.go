@@ -103,6 +103,21 @@ type WorkflowMessageOrigin struct {
 	ResponseID  string                `json:"responseID,omitempty"`
 }
 
+// WorkflowResponseAutomationPresentation is the public, authoritative state
+// for response automation controls. It deliberately exposes availability and
+// hold scope, but not Base Turn identities or scheduler internals.
+type WorkflowResponseAutomationPresentation struct {
+	AutomaticToolsHeld      bool                            `json:"automaticToolsHeld"`
+	AutomaticToolsScope     basesession.AutomationHoldScope `json:"automaticToolsScope,omitempty"`
+	CanHoldAutomaticTools   bool                            `json:"canHoldAutomaticTools"`
+	CanResumeAutomaticTools bool                            `json:"canResumeAutomaticTools"`
+
+	AutomaticFollowUpHeld      bool                            `json:"automaticFollowUpHeld"`
+	AutomaticFollowUpScope     basesession.AutomationHoldScope `json:"automaticFollowUpScope,omitempty"`
+	CanHoldAutomaticFollowUp   bool                            `json:"canHoldAutomaticFollowUp"`
+	CanResumeAutomaticFollowUp bool                            `json:"canResumeAutomaticFollowUp"`
+}
+
 // WorkflowResponsePresentation is the public state of one response WorkItem.
 //
 // A response is internally executed by BaseSession, but callers use only the
@@ -121,6 +136,7 @@ type WorkflowResponsePresentation struct {
 	Text             string                                   `json:"text,omitempty"`
 	Thinking         string                                   `json:"thinking,omitempty"`
 	Error            *basesession.OperationError              `json:"error,omitempty"`
+	Automation       *WorkflowResponseAutomationPresentation  `json:"automation,omitempty"`
 	Continuation     WorkflowResponseContinuationPresentation `json:"continuation"`
 	ToolCalls        []basesession.ToolCall                   `json:"toolCalls,omitempty"`
 	Waits            []basesession.Wait                       `json:"waits,omitempty"`
@@ -140,6 +156,27 @@ func workflowResponseContinuation(
 		UpdatedAt:        new(value.UpdatedAt),
 	}
 	return output
+}
+
+func buildWorkflowResponseAutomationPresentation(
+	turn basesession.Turn,
+) *WorkflowResponseAutomationPresentation {
+	availability := basesession.AutomationAvailabilityForTurn(turn)
+	if !availability.Available() {
+		return nil
+	}
+
+	return &WorkflowResponseAutomationPresentation{
+		AutomaticToolsHeld:      availability.Tools.Held,
+		AutomaticToolsScope:     availability.Tools.Scope,
+		CanHoldAutomaticTools:   availability.Tools.CanHold,
+		CanResumeAutomaticTools: availability.Tools.CanResume,
+
+		AutomaticFollowUpHeld:      availability.Continuation.Held,
+		AutomaticFollowUpScope:     availability.Continuation.Scope,
+		CanHoldAutomaticFollowUp:   availability.Continuation.CanHold,
+		CanResumeAutomaticFollowUp: availability.Continuation.CanResume,
+	}
 }
 
 // WorkflowWaitPresentation is the public review contract for a Workflow wait.
@@ -282,6 +319,7 @@ func BuildWorkflowResponsePresentation(
 		ResponseSequence: turn.EventSequence,
 		State:            turn.State,
 		Continuation:     workflowResponseContinuation(turn.Continuation),
+		Automation:       buildWorkflowResponseAutomationPresentation(turn),
 		ToolCalls:        workflowResponseToolCalls(turn.ToolCalls),
 		Waits:            jsonutil.CloneJSONInValue(turn.Waits),
 	}

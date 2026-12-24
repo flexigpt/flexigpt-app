@@ -13,7 +13,11 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-const defaultWorkflowAgentBinding = "primaryAgent"
+const (
+	defaultWorkflowAgentBinding   = "primaryAgent"
+	workflowResultSourceNamespace = "workflowSession"
+	workflowResultSourceKind      = "executionResult"
+)
 
 type SessionServiceConfig struct {
 	DefaultWorkflow basesession.ArtifactSelection
@@ -100,16 +104,23 @@ type WorkflowResultSourceReference struct {
 // edit-and-resend UI. It contains no provider replay data, attachment source
 // reference, Base turn identity, private Tool binding, or credential.
 type WorkflowMessageEditDraft struct {
-	SessionID            basesession.SessionID                                `json:"sessionID"`
-	MessageID            basesession.MessageID                                `json:"messageID"`
-	ExecutionID          workflowsessionRuntime.ExecutionID                   `json:"executionID"`
-	ExecutionRevision    basesession.Revision                                 `json:"executionRevision"`
-	Message              basesession.UserInput                                `json:"message"`
-	Data                 jsonutil.CanonicalValue                              `json:"data"`
+	SessionID         basesession.SessionID              `json:"sessionID"`
+	MessageID         basesession.MessageID              `json:"messageID"`
+	ExecutionID       workflowsessionRuntime.ExecutionID `json:"executionID"`
+	ExecutionRevision basesession.Revision               `json:"executionRevision"`
+	Message           basesession.UserInput              `json:"message"`
+	Data              jsonutil.CanonicalValue            `json:"data"`
+	// WorkflowAttachments contains immutable handles grouped by their
+	// original Workflow attachment destination. Attachment content remains
+	// immutable and is not editable through this draft.
+	WorkflowAttachments  []workflowsessionRuntime.WorkflowAttachmentInput     `json:"workflowAttachments,omitempty"`
 	Configuration        basesession.SessionConfiguration                     `json:"configuration"`
 	Workflow             WorkflowSelectionRequest                             `json:"workflow"`
 	Limits               *SubmitLimits                                        `json:"limits,omitempty"`
 	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+	// ResultSource preserves an execution-result provenance choice when the
+	// edited message was originally created from a terminal Workflow result.
+	ResultSource *WorkflowResultSourceReference `json:"resultSource,omitempty"`
 }
 
 // WorkflowExecutionReuseDraft contains only the immutable facts required to
@@ -1463,6 +1474,12 @@ func (s *SessionService) PrepareMessageEditDraft(
 			"workflow invocation for editable message is unavailable",
 		)
 	}
+	workflowAttachments, attachmentErr := workflowExecutionAttachmentInputs(
+		*execution,
+	)
+	if attachmentErr != nil {
+		return WorkflowMessageEditDraft{}, attachmentErr
+	}
 
 	input := basesession.UserInput{
 		Text:        message.Text,
@@ -1476,6 +1493,14 @@ func (s *SessionService) PrepareMessageEditDraft(
 	}
 
 	invocation := execution.Origin.Invocation
+	bindings := jsonutil.CloneJSONInValue(execution.Origin.Bindings)
+	if execution.Origin.BindingsCaptured {
+		bindings = workflowBindingSelectionsFromPins(
+			execution.Origin.BindingPins,
+		)
+	}
+	resultSource := workflowMessageResultSource(session, *message)
+
 	var limits *SubmitLimits
 	if invocation.TurnLimits != nil || invocation.ExecutionLimits != nil {
 		limits = &SubmitLimits{
@@ -1485,21 +1510,23 @@ func (s *SessionService) PrepareMessageEditDraft(
 	}
 
 	return WorkflowMessageEditDraft{
-		SessionID:         sessionID,
-		MessageID:         messageID,
-		ExecutionID:       execution.ID,
-		ExecutionRevision: execution.Revision,
-		Message:           input,
-		Data:              invocation.Input.Clone(),
-		Configuration:     jsonutil.CloneJSONInValue(invocation.Configuration),
+		SessionID:           sessionID,
+		MessageID:           messageID,
+		ExecutionID:         execution.ID,
+		ExecutionRevision:   execution.Revision,
+		Message:             input,
+		Data:                invocation.Input.Clone(),
+		WorkflowAttachments: workflowAttachments,
+		Configuration:       jsonutil.CloneJSONInValue(invocation.Configuration),
 		Workflow: WorkflowSelectionRequest{
 			Workflow: execution.Origin.Workflow.Selection(),
-			Bindings: jsonutil.CloneJSONInValue(execution.Origin.Bindings),
+			Bindings: bindings,
 		},
 		Limits: limits,
 		DestinationOverrides: jsonutil.CloneJSONInValue(
 			invocation.DestinationOverrides,
 		),
+		ResultSource: resultSource,
 	}, nil
 }
 
@@ -1550,7 +1577,7 @@ func (s *SessionService) PrepareExecutionReuseDraft(
 		return draft, nil
 	}
 
-	attachments, attachmentErr := workflowExecutionReuseAttachments(*execution)
+	attachments, attachmentErr := workflowExecutionAttachmentInputs(*execution)
 	if attachmentErr != nil {
 		draft.UnavailableReason = attachmentErr.Error()
 		return draft, nil
@@ -1620,7 +1647,37 @@ func workflowBindingSelectionsFromPins(
 	return output
 }
 
-func workflowExecutionReuseAttachments(
+func workflowMessageResultSource(
+	session workflowsessionRuntime.Session,
+	message basesession.ConversationMessage,
+) *WorkflowResultSourceReference {
+	if message.Source == nil ||
+		message.Source.Namespace != workflowResultSourceNamespace ||
+		message.Source.Kind != workflowResultSourceKind {
+		return nil
+	}
+	if err := basesession.ValidateID(
+		"workflow result source execution id",
+		message.Source.Reference,
+	); err != nil {
+		return nil
+	}
+
+	for _, execution := range session.Executions {
+		if string(execution.ID) != message.Source.Reference ||
+			!execution.State.Terminal() {
+			continue
+		}
+		revision := execution.Revision
+		return &WorkflowResultSourceReference{
+			ExecutionID:               execution.ID,
+			ExpectedExecutionRevision: &revision,
+		}
+	}
+	return nil
+}
+
+func workflowExecutionAttachmentInputs(
 	execution workflowsessionRuntime.Execution,
 ) ([]workflowsessionRuntime.WorkflowAttachmentInput, error) {
 	for _, frame := range execution.ProgramFrames {
@@ -1639,7 +1696,7 @@ func workflowExecutionReuseAttachments(
 		return jsonutil.CloneJSONInValue(program.Scope.Attachments), nil
 	}
 	return nil, errors.New(
-		"execution has no reusable root workflow program",
+		"execution has no readable root workflow program",
 	)
 }
 
@@ -2080,8 +2137,8 @@ func (s *SessionService) submit(
 		}
 		value := *messageInput
 		value.Source = &basesession.MessageSourceReference{
-			Namespace: "workflowSession",
-			Kind:      "executionResult",
+			Namespace: workflowResultSourceNamespace,
+			Kind:      workflowResultSourceKind,
 			Reference: string(command.ResultSource.ExecutionID),
 		}
 		messageInput = &value

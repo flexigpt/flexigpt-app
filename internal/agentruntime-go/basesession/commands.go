@@ -1580,10 +1580,31 @@ func (r *Runtime) SetAutomationHold(
 		return &receipt, nil
 	}
 
-	target := latestBatchOperationID(turn)
-	if turn.ActiveModelOperationID != "" {
-		target = turn.ActiveModelOperationID
+	controlsBeforeExpiry := turn.Controls
+	expireOneBatchAutomationHolds(turn)
+	availability := AutomationAvailabilityForTurn(*turn)
+
+	// Do not acknowledge a command that cannot change current response
+	// behavior. The response projection exposes the same availability facts
+	// so normal UI paths do not submit these rejected no-op commands.
+	if message := automationHoldCommandAvailabilityMessage(
+		command,
+		availability,
+	); message != "" {
+		turn.Controls = controlsBeforeExpiry
+		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
+			CommandID:       command.Meta.ID,
+			SessionID:       command.SessionID,
+			TurnID:          command.TurnID,
+			SessionRevision: sessionValue.Revision,
+			TurnRevision:    turn.Revision,
+			Message:         message,
+		})
+		r.mu.Unlock()
+		return &receipt, nil
 	}
+
+	target := automationHoldTargetOperationID(*turn)
 	hold := AutomationHold{
 		Enabled:           command.Enabled,
 		Scope:             scope,
@@ -2348,6 +2369,9 @@ func (r *Runtime) startModelOperationLocked(
 	turn.ActiveModelOperationID = operationID
 	turn.State = TurnStateRunning
 	turn.Usage.ModelOperations++
+	// A newly admitted model operation supersedes any one-batch hold that
+	// targeted an earlier batch.
+	automationExpired := expireOneBatchAutomationHolds(turn)
 	r.touchTurnLocked(sessionValue, turn)
 
 	r.recordTurnEventLocked(
@@ -2363,6 +2387,20 @@ func (r *Runtime) startModelOperationLocked(
 		nil,
 	)
 
+	if automationExpired {
+		r.recordTurnEventLocked(
+			effects,
+			sessionValue,
+			turn,
+			commandID,
+			RuntimeEventAutomationChanged,
+			operationID,
+			"",
+			"",
+			"",
+			turn.Controls,
+		)
+	}
 	if operation.Preparation.State == PreparationStatePrepared {
 		r.recordTurnEventLocked(
 			effects,
@@ -3004,6 +3042,25 @@ func (r *Runtime) advanceDriverLocked(
 			)
 		}
 	}
+
+	// Tool settlement can make a one-batch hold obsolete without starting a
+	// second model operation. Publish the state transition so response UI
+	// controls cannot retain a stale Resume action.
+	if expireOneBatchAutomationHolds(turn) {
+		r.touchTurnLocked(sessionValue, turn)
+		r.recordTurnEventLocked(
+			effects,
+			sessionValue,
+			turn,
+			commandID,
+			RuntimeEventAutomationChanged,
+			automationHoldTargetOperationID(*turn),
+			"",
+			"",
+			"",
+			turn.Controls,
+		)
+	}
 }
 
 func waitAllowsResolution(wait Wait, resolution WaitResolution) bool {
@@ -3033,6 +3090,8 @@ func (r *Runtime) markTurnTerminalLocked(
 	}
 
 	turn.Controls.CancellationRequested = outcome.Kind == TurnOutcomeCancelled
+	// One-batch controls cannot carry into a terminal response.
+	automationExpired := expireOneBatchAutomationHolds(turn)
 	skillID := turn.SkillState.ID
 	turn.SkillState.ID = ""
 	turn.SkillState.EstablishedGeneration = 0
@@ -3058,6 +3117,20 @@ func (r *Runtime) markTurnTerminalLocked(
 		"",
 		outcome,
 	)
+	if automationExpired {
+		r.recordTurnEventLocked(
+			effects,
+			sessionValue,
+			turn,
+			commandID,
+			RuntimeEventAutomationChanged,
+			turn.ActiveModelOperationID,
+			"",
+			"",
+			"",
+			turn.Controls,
+		)
+	}
 	r.checkpointLocked(effects, eventKind, sessionValue, turn)
 
 	if skillID != "" {
