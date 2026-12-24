@@ -261,6 +261,25 @@ func (w *WorkflowSessionWrapper) GetTurnSnapshot(
 	)
 }
 
+// GetWorkflowResponseOperationFacts is the narrow message-detail read
+// boundary. It accepts public Workflow response identities and never requires
+// the frontend to discover or send a Base Turn ID.
+func (w *WorkflowSessionWrapper) GetWorkflowResponseOperationFacts(
+	request workflowruntime.WorkflowResponseOperationFactsRequest,
+) (workflowruntime.WorkflowResponseOperationFacts, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.WorkflowResponseOperationFacts, error) {
+			return service.GetWorkflowResponseOperationFacts(
+				context.Background(),
+				request,
+			)
+		},
+	)
+}
+
 func (w *WorkflowSessionWrapper) GetConversation(
 	sessionID basesession.SessionID,
 ) (basesession.ConversationProjection, error) {

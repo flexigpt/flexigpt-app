@@ -432,17 +432,7 @@ export const ComposerBox = memo(
 						? structuredClone(composerConfigurationRef.current)
 						: undefined;
 				}
-				if (message.isEditing && message.sessionConfiguration) {
-					if (!preEditWorkflowDraftRef.current) {
-						preEditWorkflowDraftRef.current = workflowDraft.captureSnapshot();
-					}
-					if (!preEditEditorDraftRef.current) {
-						preEditEditorDraftRef.current = editorAreaRef.current?.captureDraft();
-					}
-					if (!preEditConfigurationRef.current && composerConfigurationRef.current) {
-						preEditConfigurationRef.current = structuredClone(composerConfigurationRef.current);
-					}
-
+				if (message.sessionConfiguration) {
 					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
 					await restoreComposerConfiguration(message.sessionConfiguration);
 					if (!restoreGuardRef.current.isCurrent(generation)) {
@@ -450,16 +440,8 @@ export const ComposerBox = memo(
 					}
 				}
 
-				if (!message.isEditing && message.sessionConfiguration) {
-					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
-					await restoreComposerConfiguration(message.sessionConfiguration);
-					if (!restoreGuardRef.current.isCurrent(generation)) {
-						return false;
-					}
-				}
-
-				await editor.loadExternalMessage(message);
-				if (!restoreGuardRef.current.isCurrent(generation)) {
+				const editorApplied = await editor.loadExternalMessage(message);
+				if (!editorApplied || !restoreGuardRef.current.isCurrent(generation)) {
 					chatTrace('composer.external-message.restore.superseded', { tabID, generation });
 					return false;
 				}

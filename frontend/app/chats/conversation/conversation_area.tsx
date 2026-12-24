@@ -16,6 +16,7 @@ import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';
+import { omitManyKeys } from '@/lib/obj_utils';
 
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -289,7 +290,24 @@ function ConversationAreaInner(
 	const hasWorkflowSelection = Boolean(runtime.selection);
 	const hydrating = activeTab?.isHydrating || !activeTab?.isLoaded;
 	const closed = admissionClosed(activeTab);
-	const [continuationTarget, setContinuationTarget] = useState<WorkflowResponseTarget>();
+	const [continuationTargets, setContinuationTargets] = useState<Record<string, WorkflowResponseTarget | undefined>>(
+		{}
+	);
+	const continuationTarget = continuationTargets[tabId];
+	const setContinuationTargetForTab = useCallback((id: string, target?: WorkflowResponseTarget) => {
+		setContinuationTargets(previous => {
+			if (previous[id] === target) {
+				return previous;
+			}
+			let next = { ...previous };
+			if (target) {
+				next[id] = target;
+			} else {
+				next = omitManyKeys(next, [id]);
+			}
+			return next;
+		});
+	}, []);
 	const activeResponse = selectedRuntimeResponse(
 		runtime,
 		continuationTarget?.sessionID === activeTab?.sessionID ? continuationTarget : undefined
@@ -900,7 +918,7 @@ function ConversationAreaInner(
 			if (target.sessionID !== owner.sessionID || !response) {
 				throw new Error('The participant response is unavailable.');
 			}
-			setContinuationTarget(target);
+			setContinuationTargetForTab(tabId, target);
 			setVisible(tabId, true);
 			void inputs
 				.restoreSessionConfiguration(tabId, runtimeResponseConfiguration(owner.store.getSnapshot(), response))
@@ -912,7 +930,7 @@ function ConversationAreaInner(
 				});
 		},
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[focus, inputs.restoreSessionConfiguration, requireRuntime, setVisible, tabId]
+		[focus, inputs.restoreSessionConfiguration, requireRuntime, setContinuationTargetForTab, setVisible, tabId]
 	);
 	const setAutomation = useCallback(
 		async (enabled: boolean) => {
@@ -1072,11 +1090,11 @@ function ConversationAreaInner(
 			if (!loaded) {
 				throw new Error('The result draft could not be opened.');
 			}
-			setContinuationTarget(undefined);
+			setContinuationTargetForTab(tabId);
 			setExecutionDetails(undefined);
 			focus(tabId);
 		},
-		[focus, inputs, requireRuntime, tabId, tabsRef, setExecutionDetails]
+		[focus, inputs, requireRuntime, tabId, tabsRef, setExecutionDetails, setContinuationTargetForTab]
 	);
 	const publishResult = useCallback(
 		async (executionID: string) => {
@@ -1187,9 +1205,9 @@ function ConversationAreaInner(
 			throw new Error('The execution settings could not be opened.');
 		}
 		setHistorical(undefined);
-		setContinuationTarget(undefined);
+		setContinuationTargetForTab(historical.tabId);
 		focus(historical.tabId);
-	}, [focus, historical, inputs, requireRuntime, setHistorical, tabsRef]);
+	}, [focus, historical, inputs, requireRuntime, setContinuationTargetForTab, setHistorical, tabsRef]);
 
 	const retryDeletion = useCallback(async () => {
 		const owner = requireRuntime(tabId);
@@ -1328,6 +1346,7 @@ function ConversationAreaInner(
 	const disposeTabRuntime = useCallback(
 		(id: string) => {
 			inputs.disposeInputRuntime(id);
+			setContinuationTargetForTab(id);
 			scroll.disposeScrollRuntime(id);
 			disposeDiffApplyControllerCaches(id);
 			disposeConversationDiffPathCaches(id);
@@ -1414,13 +1433,13 @@ function ConversationAreaInner(
 		(id: string, messageID: string) => {
 			run(async () => {
 				if (await submission.beginEditMessageForTab(id, messageID)) {
-					setContinuationTarget(undefined);
+					setContinuationTargetForTab(id);
 					focus(id);
 				}
 			}, id);
 		},
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[focus, run, submission.beginEditMessageForTab]
+		[focus, run, setContinuationTargetForTab, submission.beginEditMessageForTab]
 	);
 	const renderItem = useCallback(
 		(item: WorkflowTimelineItem, next: UIConversationMessage | undefined, deferred: boolean) => {
@@ -1716,7 +1735,8 @@ function ConversationAreaInner(
 						) : null}
 						{mountedTabs.map(tab => {
 							const view = tab.tabId === tabId ? runtime : tab.runtimeStore?.getSnapshot();
-							const preferred = continuationTarget?.sessionID === tab.sessionID ? continuationTarget : undefined;
+							const requestedTarget = continuationTargets[tab.tabId];
+							const preferred = requestedTarget?.sessionID === tab.sessionID ? requestedTarget : undefined;
 							const continuationPinned = preferred !== undefined;
 							const response = view ? selectedRuntimeResponse(view, preferred) : undefined;
 							const state = view ? getRuntimeResponseComposerState(view, response) : undefined;
@@ -1757,7 +1777,7 @@ function ConversationAreaInner(
 									continuationCanContinue={!suppressed && state?.canComposeContinuationInput === true}
 									continuationTargetStale={!tab.editingMessageId && continuationTargetStale}
 									onStartNewWorkflowMessage={() => {
-										setContinuationTarget(undefined);
+										setContinuationTargetForTab(tab.tabId);
 									}}
 									continuationTarget={target}
 									continuationTargetLabel={preferred ? 'participant response' : undefined}

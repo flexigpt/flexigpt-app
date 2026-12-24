@@ -13,6 +13,7 @@ import {
 } from '@/appsdk/models/model';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
+import { retainInstructionOverrides } from '@/chats/composer/skills/retained_instruction_overrides';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import { skillRefKey } from '@/skills/skill_utils';
 
@@ -29,6 +30,7 @@ export interface SystemPromptSnapshot {
 	restoredPrompt: string | null;
 	dynamicSources: SystemInstructionSource[];
 	selectedKeys: string[];
+	sessionInstructionOverrides: InstructionOverride[];
 }
 
 export interface SystemPromptController {
@@ -110,7 +112,10 @@ function sessionInstructionSources(configuration: SessionConfiguration): SystemI
 	for (const override of configuration.instructions ?? []) {
 		switch (override.mode) {
 			case SessionCollectionOverrideMode.Inherit:
+				continue;
+
 			case SessionCollectionOverrideMode.Remove:
+				sources.delete(override.key);
 				continue;
 
 			case SessionCollectionOverrideMode.Replace:
@@ -124,10 +129,11 @@ function sessionInstructionSources(configuration: SessionConfiguration): SystemI
 				break;
 		}
 
-		const text = override.value?.text?.trim();
-		if (!text) {
+		const value = override.value;
+		if (!value || (value.text === undefined && value.artifact === undefined)) {
 			continue;
 		}
+		const text = value.text ?? '';
 
 		sources.set(override.key, {
 			identityKey: `session-instruction:${override.key}`,
@@ -135,7 +141,7 @@ function sessionInstructionSources(configuration: SessionConfiguration): SystemI
 			pluginID: 'session',
 			pluginDisplayName: 'Session',
 			pluginSlug: 'session',
-			displayName: override.value?.label?.trim() || 'Session instructions',
+			displayName: value.label?.trim() || (value.artifact ? 'Saved instruction artifact' : 'Session instructions'),
 			sourceSlug: override.key,
 			text,
 			isBuiltIn: false,
@@ -174,6 +180,7 @@ export function useSystemPrompt(args: {
 	const [restoredPrompt, setRestoredPrompt] = useState<string | null>(null);
 	const [dynamicSources, setDynamicSources] = useState<SystemInstructionSource[]>([]);
 	const [rawSelectedKeys, setRawSelectedKeys] = useState<string[]>([]);
+	const [sessionInstructionOverrides, setSessionInstructionOverrides] = useState<InstructionOverride[]>([]);
 	const selectedKeysRef = useRef<string[]>([]);
 
 	const includeModelDefault =
@@ -212,15 +219,15 @@ export function useSystemPrompt(args: {
 
 	const selectedSessionInstructionOverrides = useMemo(() => {
 		const selectedKeys = new Set(selectedInstructionSourceKeys);
-
-		return sources.flatMap(source => {
-			if (source.sourceKind !== 'session' || !source.sessionOverride || !selectedKeys.has(source.identityKey)) {
-				return [];
-			}
-
-			return [structuredClone(source.sessionOverride)];
-		});
-	}, [selectedInstructionSourceKeys, sources]);
+		const deselectedKeys = new Set(
+			sources.flatMap(source =>
+				source.sourceKind === 'session' && source.sessionOverride && !selectedKeys.has(source.identityKey)
+					? [source.sessionOverride.key]
+					: []
+			)
+		);
+		return retainInstructionOverrides(sessionInstructionOverrides, deselectedKeys);
+	}, [selectedInstructionSourceKeys, sessionInstructionOverrides, sources]);
 
 	const nonSessionInstructionSourcesByKey = useMemo(
 		() =>
@@ -274,6 +281,10 @@ export function useSystemPrompt(args: {
 
 	const upsertAndSelectInstructionSource = useCallback(
 		(source: SystemInstructionSource) => {
+			if (source.sourceKind === 'session' && source.sessionOverride) {
+				const override = structuredClone(source.sessionOverride);
+				setSessionInstructionOverrides(previous => [...previous.filter(item => item.key !== override.key), override]);
+			}
 			setDynamicSources(previous => {
 				const byKey = new Map([
 					...previous.map(item => [item.identityKey, item] as const),
@@ -316,6 +327,7 @@ export function useSystemPrompt(args: {
 
 	const clearAllSystemPromptState = useCallback(() => {
 		setDynamicSources([]);
+		setSessionInstructionOverrides([]);
 		setRestoredPrompt(null);
 		setIncludePreference(false);
 		setSelectedKeys([]);
@@ -324,6 +336,7 @@ export function useSystemPrompt(args: {
 	const resetForNewConversation = useCallback(
 		(nextModelDefaultPrompt: string) => {
 			setDynamicSources([]);
+			setSessionInstructionOverrides([]);
 			setRestoredPrompt(null);
 			setIncludePreference(nextModelDefaultPrompt.trim() ? true : 'auto');
 			setSelectedKeys([]);
@@ -336,6 +349,7 @@ export function useSystemPrompt(args: {
 			const restored = restoredPromptState(nextModelDefaultPrompt, modelParam);
 
 			setDynamicSources([]);
+			setSessionInstructionOverrides([]);
 			setRestoredPrompt(restored.prompt);
 			setIncludePreference(restored.includeModelDefault);
 			setSelectedKeys(restored.selectedKeys);
@@ -351,6 +365,7 @@ export function useSystemPrompt(args: {
 			setRestoredPrompt(null);
 			setIncludePreference(clearModelDefault ? false : 'auto');
 			setDynamicSources(s);
+			setSessionInstructionOverrides(structuredClone(configuration.instructions ?? []));
 			setSelectedKeys(s.map(source => source.identityKey));
 		},
 		[setSelectedKeys]
@@ -362,8 +377,9 @@ export function useSystemPrompt(args: {
 			restoredPrompt,
 			dynamicSources: structuredClone(dynamicSources),
 			selectedKeys: [...selectedKeysRef.current],
+			sessionInstructionOverrides: structuredClone(sessionInstructionOverrides),
 		}),
-		[dynamicSources, includePreference, restoredPrompt]
+		[dynamicSources, includePreference, restoredPrompt, sessionInstructionOverrides]
 	);
 
 	const restoreSnapshot = useCallback(
@@ -371,6 +387,7 @@ export function useSystemPrompt(args: {
 			setIncludePreference(snapshot.includePreference);
 			setRestoredPrompt(snapshot.restoredPrompt);
 			setDynamicSources(structuredClone(snapshot.dynamicSources));
+			setSessionInstructionOverrides(structuredClone(snapshot.sessionInstructionOverrides));
 			setSelectedKeys(snapshot.selectedKeys);
 		},
 		[setSelectedKeys]

@@ -113,7 +113,7 @@ export interface EditorAreaHandle {
 	openMCPMenu: () => void;
 	openWorkspaceMenu: () => void;
 	clearWorkspace: () => void;
-	loadExternalMessage: (msg: EditorExternalMessage) => Promise<void>;
+	loadExternalMessage: (msg: EditorExternalMessage) => Promise<boolean>;
 	setDraftText: (text: string) => void;
 	setDraftTextIfEmpty: (text: string) => boolean;
 	resetEditor: () => void;
@@ -463,6 +463,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		getCurrentInstalledActiveSkillRefs,
 		getCurrentInstalledEnabledSkillSelections,
 		getCurrentActiveSkillSelections,
+		restoreSessionSkillSelections,
+		captureSkillSelectionSnapshot,
+		restoreSkillSelectionSnapshot,
 	} = useComposerSkills();
 
 	const workspace = useComposerWorkspace({
@@ -1080,6 +1083,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		(invalidateExternalRestore = true) => {
 			if (invalidateExternalRestore) {
 				externalMessageRestoreVersionRef.current += 1;
+				isLoadingExternalMessageRef.current = false;
+				if (externalMessageLoadReleaseTimerRef.current !== null) {
+					window.clearTimeout(externalMessageLoadReleaseTimerRef.current);
+					externalMessageLoadReleaseTimerRef.current = null;
+				}
 			}
 			sessionConfigurationRestoreVersionRef.current += 1;
 			setExternalMessageRestorePending(false);
@@ -1370,6 +1378,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			appContext: structuredClone(appContext),
 			enabledSkillRefs: structuredClone(getCurrentEnabledSkillRefs()),
 			activeSkillRefs: structuredClone(getCurrentActiveSkillRefs()),
+			skillSelectionSnapshot: captureSkillSelectionSnapshot(),
 			workspaceSelection: workspace.getSelectionSnapshot(),
 			workflowResultSource: workflowResultSource ? structuredClone(workflowResultSource) : undefined,
 			workflowAttachmentRoutes: structuredClone(workflowAttachmentRoutes),
@@ -1378,6 +1387,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		attachmentHandles,
 		attachments,
 		captureAttachmentDraft,
+		captureSkillSelectionSnapshot,
 		conversationToolsState,
 		editor,
 		getCurrentActiveSkillRefs,
@@ -1552,16 +1562,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				const enabledSelections = sessionArtifactSelectionsFromOverrides(configuration.skills);
 				const activeSelections = sessionActiveSkillSelectionsFromOverrides(configuration.activeSkills);
 
-				await applyInstalledSkillSelectionState(
-					enabledSelections.map(selection => ({
-						rootID: selection.rootID,
-						artifactID: selection.artifactID,
-					})),
-					activeSelections.map(selection => ({
-						rootID: selection.rootID,
-						artifactID: selection.artifactID,
-					}))
-				);
+				await restoreSessionSkillSelections(enabledSelections, activeSelections);
 			} catch (error) {
 				restoreErrors.push(
 					`Skills could not be restored: ${
@@ -1590,12 +1591,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			applyWebSearchFromChoices,
 			clearAttachedToolValidation,
 			clearAttachments,
+			restoreSessionSkillSelections,
 			mcp,
 			workspace,
 		]
 	);
 	const loadExternalMessage = useCallback(
-		async (incoming: EditorExternalMessage): Promise<void> => {
+		async (incoming: EditorExternalMessage): Promise<boolean> => {
 			const restoreVersion = ++externalMessageRestoreVersionRef.current;
 			sessionConfigurationRestoreVersionRef.current += 1;
 			const isCurrent = () => externalMessageRestoreVersionRef.current === restoreVersion;
@@ -1666,7 +1668,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					}
 
 					if (!isCurrent()) {
-						return;
+						return false;
 					}
 				}
 
@@ -1701,7 +1703,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				setWorkflowAttachmentRoutes(structuredClone(incoming.workflowAttachmentRoutes ?? {}));
 
 				const replaceContextWithoutSessionConfiguration =
-					incoming.isEditing === true && incoming.sessionConfiguration === undefined;
+					incoming.editorDocument !== undefined ||
+					(incoming.isEditing === true && incoming.sessionConfiguration === undefined);
+				// A local snapshot is a complete replacement. Undefined MCP
+				// or Workspace values mean that the original draft had none.
 				if (replaceContextWithoutSessionConfiguration || incoming.toolChoices !== undefined) {
 					const choices = incoming.toolChoices ?? [];
 					applyConversationToolsFromChoices(choices);
@@ -1723,18 +1728,20 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				if (replaceContextWithoutSessionConfiguration || incoming.workspaceSelection !== undefined) {
 					await workspace.restoreSelection(incoming.workspaceSelection);
 					if (!isCurrent()) {
-						return;
+						return false;
 					}
 				}
-				if (
+				if (incoming.skillSelectionSnapshot) {
+					await restoreSkillSelectionSnapshot(incoming.skillSelectionSnapshot);
+				} else if (
 					replaceContextWithoutSessionConfiguration ||
 					incoming.enabledSkillRefs !== undefined ||
 					incoming.activeSkillRefs !== undefined
 				) {
 					await applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? []);
-					if (!isCurrent()) {
-						return;
-					}
+				}
+				if (!isCurrent()) {
+					return false;
 				}
 				setToolOutputs(incoming.toolOutputs ?? []);
 				setAppContext(structuredClone(incoming.appContext ?? []));
@@ -1746,6 +1753,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					workflowAttachmentRouteCount: Object.keys(incoming.workflowAttachmentRoutes ?? {}).length,
 					hasWorkflowResultSource: incoming.workflowResultSource !== undefined,
 				});
+				return isCurrent();
 			} finally {
 				if (isCurrent()) {
 					setExternalMessageRestorePending(false);
@@ -1771,6 +1779,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			replaceRemovedAttachmentHandles,
 			restoreAttachmentDraft,
 			restoreSessionConfiguration,
+			restoreSkillSelectionSnapshot,
 			setConversationToolsState,
 			setWebSearchTemplates,
 			mcp,
@@ -1838,8 +1847,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			isDraftUnchanged: identity => getDraftIdentityRef.current() === identity,
 			captureDraft,
 			captureSubmissionPayload,
-			restoreDraft: draft => {
-				return loadExternalMessage(draft);
+			restoreDraft: async draft => {
+				if (!(await loadExternalMessage(draft))) {
+					throw new Error('The local composer draft restore was superseded.');
+				}
 			},
 			acknowledgeSubmission: identity => {
 				if (getDraftIdentityRef.current() !== identity) {

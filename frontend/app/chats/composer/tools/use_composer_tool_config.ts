@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';
+import { areComparableValuesEqual } from '@/lib/obj_utils';
 
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
@@ -66,7 +67,11 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 
 			return {
 				...entry,
-				toolStoreChoice: choice,
+				toolStoreChoice: {
+					...choice,
+					artifactRevision: entry.toolStoreChoice.artifactRevision,
+					definitionDigest: entry.toolStoreChoice.definitionDigest,
+				},
 				toolDefinition: definition,
 				toolLoadError: undefined,
 				argStatus: computeToolUserArgsStatus(definition.userArgSchema, choice.userArgSchemaInstance),
@@ -125,14 +130,7 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 	const setWebSearchTemplates = useCallback<Dispatch<SetStateAction<WebSearchChoiceTemplate[]>>>(update => {
 		const previous = webSearchRef.current;
 		const next = normalizeWebSearchChoiceTemplates(resolveStateUpdate(update, previous));
-		if (
-			previous.length === next.length &&
-			previous.every(
-				(item, index) =>
-					toolIdentityKey(item.target) === toolIdentityKey(next[index].target) &&
-					item.userArgSchemaInstance === next[index].userArgSchemaInstance
-			)
-		) {
+		if (areComparableValuesEqual(previous, next)) {
 			return;
 		}
 		webSearchRef.current = next;

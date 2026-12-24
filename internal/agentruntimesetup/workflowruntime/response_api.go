@@ -19,6 +19,53 @@ type WorkflowResponseTarget struct {
 	WorkItemID  workflowsessionRuntime.WorkItemID  `json:"workItemID"`
 }
 
+func (t WorkflowResponseTarget) Validate() error {
+	if err := basesession.ValidateID(
+		"workflow response session id",
+		string(t.SessionID),
+	); err != nil {
+		return err
+	}
+	if err := basesession.ValidateID(
+		"workflow response execution id",
+		string(t.ExecutionID),
+	); err != nil {
+		return err
+	}
+	return basesession.ValidateID(
+		"workflow response work item id",
+		string(t.WorkItemID),
+	)
+}
+
+// WorkflowResponseOperationFactsRequest identifies one exact ModelOperation
+// through public Workflow response identities. It deliberately does not accept
+// a Base Turn ID from the frontend.
+type WorkflowResponseOperationFactsRequest struct {
+	Target      WorkflowResponseTarget       `json:"target"`
+	OperationID basesession.ModelOperationID `json:"operationID"`
+}
+
+func (r WorkflowResponseOperationFactsRequest) Validate() error {
+	if err := r.Target.Validate(); err != nil {
+		return err
+	}
+	return basesession.ValidateID(
+		"workflow response operation id",
+		string(r.OperationID),
+	)
+}
+
+// WorkflowResponseOperationFacts contains only safe recorded facts for a
+// selected response operation. Base Turn identity and opaque provider values
+// remain internal to the backend.
+type WorkflowResponseOperationFacts struct {
+	SessionID   basesession.SessionID                   `json:"sessionID"`
+	ExecutionID workflowsessionRuntime.ExecutionID      `json:"executionID"`
+	WorkItemID  workflowsessionRuntime.WorkItemID       `json:"workItemID"`
+	Operation   basesession.RecordedModelOperationFacts `json:"operation"`
+}
+
 // WorkflowResponseCommandMeta supplies optional optimistic revisions for
 // response commands. Use SessionRevision from the Session and Revision from
 // the response presentation.

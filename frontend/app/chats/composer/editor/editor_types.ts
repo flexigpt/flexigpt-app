@@ -23,6 +23,7 @@ import type {
 } from '@/appsdk/tools/ui_tool';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
 import type { ComposerAttachmentDraft } from '@/chats/composer/attachments/attachment_editor_utils';
+import type { ComposerSkillSelectionSnapshot } from '@/chats/composer/skills/use_composer_skills';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
@@ -34,6 +35,7 @@ export interface EditorExternalMessage {
 	conversationToolsState?: ConversationToolStateEntry[];
 	webSearchTemplates?: WebSearchChoiceTemplate[];
 	renderOnlySkillRefs?: ArtifactRef[];
+	skillSelectionSnapshot?: ComposerSkillSelectionSnapshot;
 	/** Capture/restore edit context only for actual message edits. */
 	isEditing?: boolean;
 	/**

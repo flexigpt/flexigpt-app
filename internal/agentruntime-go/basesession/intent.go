@@ -367,11 +367,21 @@ const (
 	PreparationStateFailed   PreparationState = "failed"
 )
 
+// ModelRuntimeIdentity is the display-safe provider and provider-model
+// identity captured for one prepared operation. RuntimeConfiguration remains
+// private because it can contain transport and credential-binding facts that
+// are not part of a public chat presentation.
+type ModelRuntimeIdentity struct {
+	ProviderName string `json:"providerName,omitempty"`
+	ModelName    string `json:"modelName,omitempty"`
+}
+
 type OperationPreparation struct {
 	State           PreparationState           `json:"state"`
 	Fingerprint     string                     `json:"fingerprint,omitempty"`
 	PreparedAt      time.Time                  `json:"preparedAt,omitzero"`
 	Resolution      OperationResolutionSummary `json:"resolution"`
+	ModelIdentity   *ModelRuntimeIdentity      `json:"modelIdentity,omitempty"`
 	EffectiveSkills []ArtifactReference        `json:"effectiveSkills,omitempty"`
 	ActiveSkills    []ArtifactReference        `json:"activeSkills,omitempty"`
 

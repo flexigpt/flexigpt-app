@@ -333,6 +333,7 @@ func cloneOperationPreparation(value OperationPreparation) OperationPreparation 
 		Fingerprint:          value.Fingerprint,
 		PreparedAt:           value.PreparedAt,
 		Resolution:           jsonutil.CloneJSONInValue(value.Resolution),
+		ModelIdentity:        cloneModelRuntimeIdentity(value.ModelIdentity),
 		EffectiveSkills:      jsonutil.CloneJSONInValue(value.EffectiveSkills),
 		ActiveSkills:         jsonutil.CloneJSONInValue(value.ActiveSkills),
 		RuntimeConfiguration: value.RuntimeConfiguration.Clone(),
@@ -350,4 +351,14 @@ func cloneOperationPreparation(value OperationPreparation) OperationPreparation 
 		),
 		Private: value.Private,
 	}
+}
+
+func cloneModelRuntimeIdentity(
+	value *ModelRuntimeIdentity,
+) *ModelRuntimeIdentity {
+	if value == nil {
+		return nil
+	}
+	output := *value
+	return &output
 }

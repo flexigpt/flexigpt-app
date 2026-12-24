@@ -458,10 +458,17 @@ func (c *coordinator) PrepareModelOperation(
 	}
 
 	return basesession.OperationPreparation{
-		State:                 basesession.PreparationStatePrepared,
-		Fingerprint:           fingerprint,
-		PreparedAt:            time.Now().UTC(),
-		Resolution:            plan.summary,
+		State:       basesession.PreparationStatePrepared,
+		Fingerprint: fingerprint,
+		PreparedAt:  time.Now().UTC(),
+		Resolution:  plan.summary,
+		// Persist only display-safe runtime identity. The full prepared
+		// configuration remains available for recovery but must not become a
+		// public chat-detail payload.
+		ModelIdentity: &basesession.ModelRuntimeIdentity{
+			ProviderName: string(modelConfig.ProviderParam.Name),
+			ModelName:    string(modelConfig.ModelParam.Name),
+		},
 		EffectiveSkills:       effectiveSkills,
 		ActiveSkills:          activeSkills,
 		RuntimeConfiguration:  preparedRuntimeConfiguration,

@@ -600,6 +600,40 @@ type ModelOperation struct {
 	RuntimeMetadata         jsonutil.CanonicalValue   `json:"runtimeMetadata,omitempty"`
 }
 
+// RecordedModelOperationToolChoice is the safe presentation subset of an
+// accepted provider Tool choice. It deliberately omits arguments and binding
+// data because those values can contain internal execution details.
+type RecordedModelOperationToolChoice struct {
+	Name            string                 `json:"name"`
+	ChoiceID        string                 `json:"choiceID,omitempty"`
+	DisplayName     string                 `json:"displayName,omitempty"`
+	Description     string                 `json:"description,omitempty"`
+	Type            inferenceSpec.ToolType `json:"type,omitempty"`
+	Required        bool                   `json:"required"`
+	ProviderManaged bool                   `json:"providerManaged"`
+	Automatic       bool                   `json:"automatic"`
+}
+
+// RecordedModelOperationFacts is the safe public inspection projection for a
+// durable ModelOperation. It intentionally excludes provider protocol output,
+// debug blobs, runtime configuration, Tool binding data, and opaque metadata.
+type RecordedModelOperationFacts struct {
+	OperationID      ModelOperationID                   `json:"operationID"`
+	State            ModelOperationState                `json:"state"`
+	StartedAt        time.Time                          `json:"startedAt,omitzero"`
+	FinishedAt       time.Time                          `json:"finishedAt,omitzero"`
+	Automatic        bool                               `json:"automatic"`
+	Usable           bool                               `json:"usable"`
+	Error            *OperationError                    `json:"error,omitempty"`
+	RuntimeModel     *ModelRuntimeIdentity              `json:"runtimeModel,omitempty"`
+	PreparationState PreparationState                   `json:"preparationState"`
+	Resolution       OperationResolutionSummary         `json:"resolution"`
+	EffectiveSkills  []ArtifactReference                `json:"effectiveSkills,omitempty"`
+	ActiveSkills     []ArtifactReference                `json:"activeSkills,omitempty"`
+	ToolChoices      []RecordedModelOperationToolChoice `json:"toolChoices,omitempty"`
+	Usage            *inferenceSpec.Usage               `json:"usage,omitempty"`
+}
+
 type Turn struct {
 	ID                     TurnID                `json:"id"`
 	SessionID              SessionID             `json:"sessionID"`

@@ -1,5 +1,9 @@
 package basesession
 
+import (
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+)
+
 // snapshotConversationMessage strips provider replay data. Provider inputs
 // can contain materialized attachment text or bytes and are not UI state.
 func snapshotConversationMessage(value ConversationMessage) ConversationMessage {
@@ -86,6 +90,111 @@ func BuildTurnSnapshot(value Session, turnID TurnID) (TurnSnapshot, error) {
 		}
 	}
 	return TurnSnapshot{}, ErrTurnNotFound
+}
+
+// BuildRecordedModelOperationFacts creates the narrow operation-detail
+// projection used by public message inspection. It must not expose opaque
+// provider payloads or execution bindings just because they are durable.
+func BuildRecordedModelOperationFacts(
+	value ModelOperation,
+) RecordedModelOperationFacts {
+	output := RecordedModelOperationFacts{
+		OperationID:      value.ID,
+		State:            value.State,
+		StartedAt:        value.StartedAt,
+		FinishedAt:       value.FinishedAt,
+		Automatic:        value.Automatic,
+		Usable:           value.Usable,
+		PreparationState: value.Preparation.State,
+		Resolution: recordedOperationResolution(
+			value.Preparation.Resolution,
+		),
+		EffectiveSkills: jsonutil.CloneJSONInValue(
+			value.Preparation.EffectiveSkills,
+		),
+		ActiveSkills: jsonutil.CloneJSONInValue(
+			value.Preparation.ActiveSkills,
+		),
+		ToolChoices: recordedModelOperationToolChoices(
+			value.Preparation.ProviderToolProposals,
+		),
+	}
+	if value.Error != nil {
+		errorValue := *value.Error
+		output.Error = &errorValue
+	}
+	if value.Usage != nil {
+		usage := *value.Usage
+		output.Usage = &usage
+	}
+	if value.Preparation.ModelIdentity != nil {
+		identity := *value.Preparation.ModelIdentity
+		output.RuntimeModel = &identity
+	}
+	return output
+}
+
+// recordedOperationResolution preserves recorded selection facts but removes
+// source locator paths. Locator paths are useful to setup and diagnostics, but
+// they are not required to render historical chat operation details.
+func recordedOperationResolution(
+	value OperationResolutionSummary,
+) OperationResolutionSummary {
+	output := jsonutil.CloneJSONInValue(value)
+	scrub := func(item *ResolutionItem) {
+		if item == nil || item.Used == nil {
+			return
+		}
+		item.Used.SourceLocation = ""
+		item.Used.SourceLocations = nil
+	}
+
+	scrub(output.Agent)
+	scrub(output.Workspace)
+	scrub(output.Model)
+	for index := range output.Instructions {
+		scrub(&output.Instructions[index])
+	}
+	for index := range output.Tools {
+		scrub(&output.Tools[index])
+	}
+	for index := range output.Skills {
+		scrub(&output.Skills[index])
+	}
+	for index := range output.MCP {
+		scrub(&output.MCP[index])
+	}
+	for index := range output.Attachments {
+		scrub(&output.Attachments[index])
+	}
+	return output
+}
+
+func recordedModelOperationToolChoices(
+	values []ToolCallProposal,
+) []RecordedModelOperationToolChoice {
+	if len(values) == 0 {
+		return nil
+	}
+
+	output := make(
+		[]RecordedModelOperationToolChoice,
+		0,
+		len(values),
+	)
+	for _, value := range values {
+		output = append(output, RecordedModelOperationToolChoice{
+			Name:            value.Name,
+			ChoiceID:        value.ChoiceID,
+			DisplayName:     value.DisplayName,
+			Description:     value.Description,
+			Type:            value.Type,
+			Required:        value.Required,
+			ProviderManaged: value.ProviderManaged,
+			Automatic:       value.Automatic,
+		})
+	}
+	return output
 }
 
 func BuildSessionListItem(value Session) SessionListItem {

@@ -134,7 +134,7 @@ export function WorkflowLimitsModal({ isOpen, value, onChange, embedded = false,
 								data-disable-chat-shortcuts="true"
 								className="input mt-1 w-full rounded-xl"
 								value={value?.execution?.duration ?? ''}
-								placeholder="Inherited, for example 10m"
+								placeholder="Inherited, for example PT10M"
 								onChange={event => {
 									onChange({
 										...value,
@@ -150,7 +150,7 @@ export function WorkflowLimitsModal({ isOpen, value, onChange, embedded = false,
 								data-disable-chat-shortcuts="true"
 								className="input mt-1 w-full rounded-xl"
 								value={value?.execution?.cleanupDuration ?? ''}
-								placeholder="Inherited, for example 30s"
+								placeholder="Inherited, for example PT30S"
 								onChange={event => {
 									onChange({
 										...value,

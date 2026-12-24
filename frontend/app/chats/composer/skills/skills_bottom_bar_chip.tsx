@@ -372,11 +372,11 @@ export function SkillsBottomBarChip({
 	);
 	const selectedSessionSkills = useMemo(
 		() =>
-			enabledSkillRefs.map(ref => ({
+			[...new Map([...enabledSkillRefs, ...activeSkillRefs].map(ref => [skillRefKey(ref), ref])).values()].map(ref => ({
 				ref,
 				skill: instructionSkillByKey.get(skillRefKey(ref)),
 			})),
-		[enabledSkillRefs, instructionSkillByKey]
+		[activeSkillRefs, enabledSkillRefs, instructionSkillByKey]
 	);
 
 	const openSkillDetails = (ref: ArtifactRef, fallbackLabel: string, sourceLabel: string) => {
@@ -417,7 +417,7 @@ export function SkillsBottomBarChip({
 		(systemPrompt.includeModelDefault && systemPrompt.modelDefaultPrompt.trim() ? 1 : 0) +
 		selectedInstructionSources.length;
 	const availableInstructionSourceCount = (hasAvailableModelDefault ? 1 : 0) + availableInstructionSources.length;
-	const configuredCount = enabledCount + selectedSystemSourceCount + agentSkills.length;
+	const configuredCount = selectedSessionSkills.length + selectedSystemSourceCount + agentSkills.length;
 	const skillHeaderMeta = isSearchQueryActive(searchQuery)
 		? `${availableSkills.length} match${availableSkills.length === 1 ? '' : 'es'}`
 		: `${selectableInstructionSkillCount} available · ${configuredCount} added`;
@@ -692,9 +692,9 @@ export function SkillsBottomBarChip({
 				</div>
 			) : null}
 
-			{enabledCount > 0 ? (
+			{selectedSessionSkills.length > 0 ? (
 				<div className="border-base-300 bg-base-100 rounded-xl border p-2">
-					<div className="mb-2 text-xs font-semibold">Enabled Skills</div>
+					<div className="mb-2 text-xs font-semibold">Selected Skills</div>
 
 					{selectedSessionSkills.map(({ ref, skill }) => {
 						const key = skillRefKey(ref);
@@ -713,7 +713,9 @@ export function SkillsBottomBarChip({
 										<div className="text-base-content/60 truncate text-[10px]">{secondaryName}</div>
 									) : null}
 								</div>
-								<span className="badge badge-primary badge-xs">Session</span>
+								<span className="badge badge-primary badge-xs">
+									{enabledKeys.has(key) ? 'Session selection' : 'Inherited activation'}
+								</span>
 								{sourceLabel ? (
 									<span className="badge badge-ghost badge-xs max-w-28 shrink-0 truncate" title={sourceLabel}>
 										{sourceLabel}

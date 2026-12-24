@@ -1386,6 +1386,9 @@ func (s *SessionService) GetSessionCommandOutcome(
 	}
 }
 
+// GetTurnSnapshot is the broad trusted diagnostic read. Chat message detail
+// UI should prefer GetWorkflowResponseOperationFacts so it does not depend on
+// Base Turn identity or the wider Turn snapshot schema.
 func (s *SessionService) GetTurnSnapshot(
 	ctx context.Context,
 	turnID basesession.TurnID,
@@ -1412,6 +1415,61 @@ func (s *SessionService) GetTurnSnapshot(
 	}
 	output.Workflow = workflowTurnProvenance(workflowSession, turnID)
 	return output, nil
+}
+
+// GetWorkflowResponseOperationFacts resolves a public Workflow response
+// target to its current or historical Base Turn internally, then returns the
+// exact requested operation's safe inspection projection.
+func (s *SessionService) GetWorkflowResponseOperationFacts(
+	ctx context.Context,
+	request WorkflowResponseOperationFactsRequest,
+) (WorkflowResponseOperationFacts, error) {
+	if s == nil || s.base == nil || s.workflow == nil {
+		return WorkflowResponseOperationFacts{}, errors.New(
+			"workflow session service is unavailable",
+		)
+	}
+	if err := request.Validate(); err != nil {
+		return WorkflowResponseOperationFacts{}, err
+	}
+
+	turnIDs, err := s.workflow.ResponseTurnIDs(
+		ctx,
+		request.Target.SessionID,
+		request.Target.ExecutionID,
+		request.Target.WorkItemID,
+	)
+	if err != nil {
+		return WorkflowResponseOperationFacts{}, err
+	}
+
+	for _, turnID := range turnIDs {
+		facts, factsErr := s.base.GetRecordedModelOperationFacts(
+			ctx,
+			turnID,
+			request.OperationID,
+		)
+		switch {
+		case factsErr == nil:
+			return WorkflowResponseOperationFacts{
+				SessionID:   request.Target.SessionID,
+				ExecutionID: request.Target.ExecutionID,
+				WorkItemID:  request.Target.WorkItemID,
+				Operation:   facts,
+			}, nil
+		case errors.Is(factsErr, basesession.ErrModelOperationNotFound),
+			errors.Is(factsErr, basesession.ErrTurnNotFound):
+			// A WorkItem can retain historical retry references. Continue
+			// until the requested operation is found on its owning attempt.
+			continue
+		default:
+			return WorkflowResponseOperationFacts{}, factsErr
+		}
+	}
+
+	return WorkflowResponseOperationFacts{}, errors.New(
+		"workflow response operation is unavailable",
+	)
 }
 
 func (s *SessionService) GetConversation(

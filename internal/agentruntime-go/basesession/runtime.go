@@ -27,11 +27,12 @@ const (
 )
 
 var (
-	ErrRuntimeClosed     = errors.New("base session runtime is closed")
-	ErrSessionNotFound   = errors.New("session not found")
-	ErrTurnNotFound      = errors.New("turn not found")
-	ErrCommandIDConflict = errors.New("command ID was reused with a different payload")
-	ErrCommandInProgress = errors.New("command ID is already being processed")
+	ErrRuntimeClosed          = errors.New("base session runtime is closed")
+	ErrSessionNotFound        = errors.New("session not found")
+	ErrTurnNotFound           = errors.New("turn not found")
+	ErrModelOperationNotFound = errors.New("model operation not found")
+	ErrCommandIDConflict      = errors.New("command ID was reused with a different payload")
+	ErrCommandInProgress      = errors.New("command ID is already being processed")
 )
 
 type waitReference struct {
@@ -590,6 +591,43 @@ func (r *Runtime) GetTurnSnapshot(_ context.Context, id TurnID) (TurnSnapshot, e
 		return TurnSnapshot{}, ErrSessionNotFound
 	}
 	return BuildTurnSnapshot(*sessionValue, id)
+}
+
+// GetRecordedModelOperationFacts returns only the safe operation inspection
+// projection. Callers that need message details should use this instead of
+// depending on the broader raw Turn snapshot shape.
+func (r *Runtime) GetRecordedModelOperationFacts(
+	_ context.Context,
+	turnID TurnID,
+	operationID ModelOperationID,
+) (RecordedModelOperationFacts, error) {
+	if r == nil {
+		return RecordedModelOperationFacts{}, ErrRuntimeClosed
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	if r.closed {
+		return RecordedModelOperationFacts{}, ErrRuntimeClosed
+	}
+	sessionID, found := r.turnToSession[turnID]
+	if !found {
+		return RecordedModelOperationFacts{}, ErrTurnNotFound
+	}
+	sessionValue := r.sessions[sessionID]
+	if sessionValue == nil {
+		return RecordedModelOperationFacts{}, ErrSessionNotFound
+	}
+	turn := findTurn(sessionValue, turnID)
+	if turn == nil {
+		return RecordedModelOperationFacts{}, ErrTurnNotFound
+	}
+	operation := findModelOperation(turn, operationID)
+	if operation == nil {
+		return RecordedModelOperationFacts{}, ErrModelOperationNotFound
+	}
+	return BuildRecordedModelOperationFacts(*operation), nil
 }
 
 func (r *Runtime) ListSessions(_ context.Context) ([]SessionListItem, error) {

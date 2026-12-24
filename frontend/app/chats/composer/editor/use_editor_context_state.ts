@@ -138,6 +138,16 @@ export function useComposerContextState(): ComposerContextController {
 				: (defaultModelRef.current ?? DefaultUIModelOption);
 			const restored: UIModelOption = {
 				...base,
+				...(configuration.model
+					? {
+							model: {
+								rootID: configuration.model.rootID,
+								artifactID: configuration.model.artifactID,
+							},
+							modelArtifactRevision: configuration.model.expectedRevision,
+							modelDefinitionDigest: configuration.model.expectedDigest,
+						}
+					: {}),
 				requestPatch: modelRequestPatchFromSessionOverrides(configuration.modelOverrides),
 			};
 

@@ -57,23 +57,6 @@ export const normalizeSkillRefs = (refs: ArtifactRef[] | null | undefined): Arti
 	return dedupeSkillRefs(refs ?? []);
 };
 
-export const clampActiveSkillRefsToEnabled = (
-	enabledRefs: ArtifactRef[] | null | undefined,
-	activeRefs: ArtifactRef[] | null | undefined
-): ArtifactRef[] => {
-	const enabled = normalizeSkillRefs(enabledRefs);
-	if (enabled.length === 0) {
-		return [];
-	}
-
-	const allow = new Set(enabled.map(r => skillRefKey(r)));
-	return dedupeSkillRefs(
-		(activeRefs ?? []).filter(ref => {
-			return allow.has(skillRefKey(ref));
-		})
-	);
-};
-
 interface SkillPresentationSource {
 	name?: string;
 	displayName?: string;
