@@ -24,6 +24,7 @@ interface MessageDetailsModalProps {
 	showReasoningAtTop?: boolean;
 	workflowActivity?: MessageWorkflowActivity;
 	detailsContent?: ReactNode;
+	onInspectWorkflow?: () => void;
 }
 
 function joinReasoningParts(reasoning: ReasoningContent[] | undefined, key: 'summary' | 'thinking'): string {
@@ -58,6 +59,7 @@ function MessageDetailsModalContent({
 	showReasoningAtTop = false,
 	workflowActivity,
 	detailsContent,
+	onInspectWorkflow,
 }: MessageDetailsModalProps) {
 	const { requestClose } = useModalDialogController();
 
@@ -86,6 +88,7 @@ function MessageDetailsModalContent({
 				/>
 				<div className="bg-base-100 min-h-0 flex-1 overflow-y-auto p-6">
 					<div className="mt-2">
+						{detailsContent}
 						{workflowActivity ? (
 							<section className="border-base-300 mb-4 rounded-2xl border p-4">
 								<div className="mb-3 text-sm font-semibold">Workflow activity</div>
@@ -122,9 +125,20 @@ function MessageDetailsModalContent({
 										{workflowActivity.errorMessage ?? workflowActivity.outcomeMessage}
 									</p>
 								) : null}
+								{onInspectWorkflow ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-sm mt-3 rounded-xl"
+										onClick={() => {
+											requestClose();
+											onInspectWorkflow();
+										}}
+									>
+										Open run details
+									</button>
+								) : null}
 							</section>
 						) : null}
-						{detailsContent}
 
 						{hasReasoningSection && (
 							<div className="border-base-300 mb-4 rounded-2xl border p-4">
