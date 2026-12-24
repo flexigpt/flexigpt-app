@@ -57,6 +57,15 @@ function applicationDefaultModelOption(options: UIModelOption[], selection: Sess
 	);
 }
 
+export interface ComposerContextSnapshot {
+	selectedModel: UIModelOption;
+	includePreviousMessages: IncludePreviousMessages;
+	modelSelectionSource: UIModelSelectionSource;
+	pendingConfiguration: SessionConfiguration | null;
+	modelIntentChanged: boolean;
+	historyIntentChanged: boolean;
+}
+
 export interface ComposerContextController {
 	modelOptions: UIModelOption;
 	selectedModel: UIModelOption;
@@ -81,6 +90,8 @@ export interface ComposerContextController {
 	applyAdvancedModel: (updatedModel: UIModelOption) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => UIModelOption | null;
 	resetForNewConversation: () => UIModelOption;
+	captureSnapshot: () => ComposerContextSnapshot;
+	restoreSnapshot: (snapshot: ComposerContextSnapshot) => void;
 }
 
 export function useComposerContextState(): ComposerContextController {
@@ -294,6 +305,37 @@ export function useComposerContextState(): ComposerContextController {
 		[applyRestoredSessionConfiguration, modelOptionsLoaded]
 	);
 
+	const captureSnapshot = useCallback(
+		(): ComposerContextSnapshot => ({
+			selectedModel: structuredClone(selectedModelRef.current),
+			includePreviousMessages,
+			modelSelectionSource,
+			pendingConfiguration: pendingConfigurationRef.current ? structuredClone(pendingConfigurationRef.current) : null,
+			modelIntentChanged: modelIntentChangedRef.current,
+			historyIntentChanged: historyIntentChangedRef.current,
+		}),
+		[includePreviousMessages, modelSelectionSource]
+	);
+
+	const restoreSnapshot = useCallback(
+		(snapshot: ComposerContextSnapshot) => {
+			if (snapshot.pendingConfiguration && modelOptionsLoaded) {
+				pendingConfigurationRef.current = null;
+				applyRestoredSessionConfiguration(snapshot.pendingConfiguration, allOptionsRef.current);
+				return;
+			}
+			pendingConfigurationRef.current = snapshot.pendingConfiguration
+				? structuredClone(snapshot.pendingConfiguration)
+				: null;
+			modelIntentChangedRef.current = snapshot.modelIntentChanged;
+			historyIntentChangedRef.current = snapshot.historyIntentChanged;
+			applySelectedModel(structuredClone(snapshot.selectedModel), false);
+			setIncludePreviousMessagesState(snapshot.includePreviousMessages);
+			setModelSelectionSource(snapshot.modelSelectionSource);
+		},
+		[applyRestoredSessionConfiguration, applySelectedModel, modelOptionsLoaded, setModelSelectionSource]
+	);
+
 	const resetForNewConversation = useCallback(() => {
 		pendingConfigurationRef.current = null;
 		const next = { ...(defaultModelRef.current ?? DefaultUIModelOption), requestPatch: undefined };
@@ -339,6 +381,8 @@ export function useComposerContextState(): ComposerContextController {
 		applyAdvancedModel: applySelectedModel,
 		restoreSessionConfiguration,
 		resetForNewConversation,
+		captureSnapshot,
+		restoreSnapshot,
 		reasoningLevelOptions: getSupportedReasoningLevels(selectedModel.capabilities),
 	};
 }

@@ -99,7 +99,9 @@ export function WorkflowHistoricalSettingsComparisonModal({
 
 					<section className="border-base-content/10 bg-base-100 rounded-xl border p-3 text-sm">
 						<h2 className="font-medium">Bindings and destinations</h2>
-						{unavailableBindings.length === 0 && unsupportedDestinations.length === 0 ? (
+						{unavailableBindings.length === 0 &&
+						unsupportedDestinations.length === 0 &&
+						unavailableAttachmentDestinations.length === 0 ? (
 							<p className="text-base-content/70 mt-1 text-xs">
 								Captured binding names and destination paths are available in the current entry description.
 							</p>

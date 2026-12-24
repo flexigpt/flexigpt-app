@@ -467,7 +467,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	}, [ensureTabLoaded, selectedTabId, tabs]);
 
 	const persistenceIdentity = JSON.stringify(
-		tabs.map(tab => ({ tabId: tab.tabId, sessionID: tab.isPersisted ? tab.sessionID : undefined }))
+		tabs.map(tab => ({
+			tabId: tab.tabId,
+			sessionID: tab.isPersisted || tab.submissionRecovery ? tab.sessionID : undefined,
+			submissionRecovery: tab.submissionRecovery,
+		}))
 	);
 	const persistNow = useCallback(() => {
 		writePersistedChatsPageState({
@@ -556,6 +560,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				activeExecutionID: undefined,
 				pendingExecutionID: undefined,
 				pendingSubmission: undefined,
+				retainedSubmission: undefined,
+				submissionRecovery: undefined,
 				pendingTitle: undefined,
 				responseStartedAtByMessageID: undefined,
 				sessionLifecycle: UIWorkflowSessionViewLifecycle.Initializing,

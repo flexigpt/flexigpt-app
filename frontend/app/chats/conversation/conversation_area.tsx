@@ -67,6 +67,7 @@ import {
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
+import { workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
 import { projectRuntimeConversationTimeline } from '@/chats/conversation/conversation_timeline';
@@ -1056,20 +1057,26 @@ function ConversationAreaInner(
 			}
 			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: owner.sessionID });
 			const messageWorkflow = entry.presentation.messageWorkflow;
-			if (
-				!inputs.loadExternalMessageForTab(tabId, {
-					text: formatWorkflowCanonicalValue(execution.result.value),
-					workflowResultSource: { executionID, expectedExecutionRevision: execution.revision },
-					...(messageWorkflow.availability === WorkflowOptionAvailability.Available
-						? { workflowSelection: { workflow: messageWorkflow.workflow } }
-						: {}),
-				})
-			) {
+			if (tabsRef.current.find(candidate => candidate.tabId === tabId)?.sessionID !== owner.sessionID) {
+				return;
+			}
+			if (messageWorkflow.availability !== WorkflowOptionAvailability.Available) {
+				throw new Error('The message Workflow is unavailable. The result draft was not opened.');
+			}
+			const loaded = await inputs.loadExternalMessageForTab(tabId, {
+				text: formatWorkflowCanonicalValue(execution.result.value),
+				sessionConfiguration: structuredClone(owner.store.getSnapshot().composerConfiguration),
+				workflowResultSource: { executionID, expectedExecutionRevision: execution.revision },
+				workflowSelection: { workflow: messageWorkflow.workflow },
+			});
+			if (!loaded) {
 				throw new Error('The result draft could not be opened.');
 			}
+			setContinuationTarget(undefined);
+			setExecutionDetails(undefined);
 			focus(tabId);
 		},
-		[focus, inputs, requireRuntime, tabId]
+		[focus, inputs, requireRuntime, tabId, tabsRef, setExecutionDetails]
 	);
 	const publishResult = useCallback(
 		async (executionID: string) => {
@@ -1150,8 +1157,20 @@ function ConversationAreaInner(
 			routedHandles.map(item => [workflowAttachmentHandleKey(item.handle), item.destination])
 		);
 
+		const capturedEntry = await workflowSessionAppAPI.getWorkflowEntryDescription({
+			sessionID: historical.sessionID,
+			selection: draft.workflow,
+		});
+		if (tabsRef.current.find(candidate => candidate.tabId === historical.tabId)?.sessionID !== historical.sessionID) {
+			return;
+		}
+		const sharedText = draft.sharedMessage?.text ?? '';
+		const text = sharedText.trim()
+			? sharedText
+			: (workflowPrimaryTextFromData(capturedEntry.input, draft.businessInput) ?? sharedText);
+
 		const loaded = await inputs.loadExternalMessageForTab(historical.tabId, {
-			text: draft.sharedMessage?.text ?? '',
+			text,
 			sessionConfiguration: structuredClone(draft.configuration),
 			attachmentHandles: structuredClone(attachmentHandles),
 			appContext: structuredClone(draft.sharedMessage?.appContext ?? []),
@@ -1168,8 +1187,9 @@ function ConversationAreaInner(
 			throw new Error('The execution settings could not be opened.');
 		}
 		setHistorical(undefined);
+		setContinuationTarget(undefined);
 		focus(historical.tabId);
-	}, [focus, historical, inputs, requireRuntime, setHistorical]);
+	}, [focus, historical, inputs, requireRuntime, setHistorical, tabsRef]);
 
 	const retryDeletion = useCallback(async () => {
 		const owner = requireRuntime(tabId);
@@ -1394,6 +1414,7 @@ function ConversationAreaInner(
 		(id: string, messageID: string) => {
 			run(async () => {
 				if (await submission.beginEditMessageForTab(id, messageID)) {
+					setContinuationTarget(undefined);
 					focus(id);
 				}
 			}, id);
@@ -1675,10 +1696,12 @@ function ConversationAreaInner(
 								) : null}
 							</div>
 						) : null}
-						{activeTab?.retainedSubmission ? (
+						{activeTab?.retainedSubmission || activeTab?.submissionRecovery ? (
 							<div className="alert alert-warning mx-4 mt-3 flex flex-wrap items-center gap-2 text-sm">
 								<span className="min-w-0 grow">
-									The previous submission has an unknown transport outcome. Retrying sends the original command only.
+									{activeTab.retainedSubmission
+										? 'The previous submission has an unknown transport outcome. Retrying sends the original command only.'
+										: 'The previous submission outcome must be checked. Authored input is not stored in browser storage.'}
 								</span>
 								<button
 									type="button"
@@ -1687,7 +1710,7 @@ function ConversationAreaInner(
 										run(() => submission.retryOriginalSubmissionForTab(activeTab.tabId), activeTab.tabId);
 									}}
 								>
-									Retry original submission
+									{activeTab.retainedSubmission ? 'Retry original submission' : 'Check previous submission'}
 								</button>
 							</div>
 						) : null}
@@ -1713,7 +1736,7 @@ function ConversationAreaInner(
 									sessionID={tab.isPersisted ? tab.sessionID : undefined}
 									active={tab.tabId === selectedTabId}
 									visible={tab.tabId === selectedTabId && visible}
-									inputMode={continuationPinned ? 'continuation' : 'message'}
+									inputMode={continuationPinned && !tab.editingMessageId ? 'continuation' : 'message'}
 									isGenerating={runtimeResponseIsGenerating(response)}
 									isHydrating={tab.isHydrating || !tab.isLoaded}
 									isAdmissionClosed={admissionClosed(tab)}
@@ -1732,7 +1755,7 @@ function ConversationAreaInner(
 										!suppressed && continuationPinned && state?.canStageContinuationInput === true
 									}
 									continuationCanContinue={!suppressed && state?.canComposeContinuationInput === true}
-									continuationTargetStale={continuationTargetStale}
+									continuationTargetStale={!tab.editingMessageId && continuationTargetStale}
 									onStartNewWorkflowMessage={() => {
 										setContinuationTarget(undefined);
 									}}

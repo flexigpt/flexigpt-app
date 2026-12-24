@@ -905,48 +905,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		workspaceMenu.show();
 	}, [closeAllMenus, workspaceControlsLocked, workspaceMenu]);
 
-	const restorePreEditContext = useCallback(() => {
-		const previousConversationTools = preEditConversationToolsRef.current;
-		const previousWebSearchTemplates = preEditWebSearchTemplatesRef.current;
-		const previousMCPContext = preEditMCPContextRef.current;
-		const previousEnabledSkills = preEditEnabledSkillRefsRef.current;
-		const previousActiveSkills = preEditActiveSkillRefsRef.current;
-		const previousWorkspace = preEditWorkspaceSelectionRef.current;
-
-		if (previousConversationTools) {
-			setConversationToolsState(previousConversationTools);
-		}
-		if (previousWebSearchTemplates) {
-			setWebSearchTemplates(previousWebSearchTemplates);
-		}
-		if (preEditToolSelectionIssuesRef.current) {
-			setToolSelectionIssues(preEditToolSelectionIssuesRef.current);
-		}
-		if (previousMCPContext !== null) {
-			mcp.restoreContext(previousMCPContext ?? undefined);
-		}
-		if (previousEnabledSkills || previousActiveSkills) {
-			void applySkillSelectionState(
-				previousEnabledSkills ?? getCurrentEnabledSkillRefs(),
-				previousActiveSkills ?? getCurrentActiveSkillRefs()
-			);
-		}
-		if (previousWorkspace !== null) {
-			void workspace.restoreSelection(previousWorkspace);
-		}
-
-		clearPreEditSnapshot();
-	}, [
-		applySkillSelectionState,
-		clearPreEditSnapshot,
-		getCurrentActiveSkillRefs,
-		getCurrentEnabledSkillRefs,
-		mcp,
-		setConversationToolsState,
-		setWebSearchTemplates,
-		workspace,
-	]);
-
 	const getDraftIdentity = useCallback(
 		() =>
 			JSON.stringify({
@@ -1394,6 +1352,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		return {
 			text: editor.api.string([]),
+			editorDocument: structuredClone(editor.children),
+			conversationToolsState: structuredClone(conversationToolsState),
+			webSearchTemplates: structuredClone(webSearchTemplates),
+			renderOnlySkillRefs: structuredClone(renderOnlySkillRefs),
 			...(preservedConfigurationRef.current
 				? { sessionConfiguration: structuredClone(preservedConfigurationRef.current) }
 				: {}),
@@ -1406,8 +1368,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			mcpContext: mcp.mcpContext ? structuredClone(mcp.mcpContext) : undefined,
 			toolOutputs: structuredClone(toolOutputs),
 			appContext: structuredClone(appContext),
-			enabledSkillRefs: structuredClone(getCurrentInstalledEnabledSkillRefs()),
-			activeSkillRefs: structuredClone(getCurrentInstalledActiveSkillRefs()),
+			enabledSkillRefs: structuredClone(getCurrentEnabledSkillRefs()),
+			activeSkillRefs: structuredClone(getCurrentActiveSkillRefs()),
 			workspaceSelection: workspace.getSelectionSnapshot(),
 			workflowResultSource: workflowResultSource ? structuredClone(workflowResultSource) : undefined,
 			workflowAttachmentRoutes: structuredClone(workflowAttachmentRoutes),
@@ -1418,10 +1380,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		captureAttachmentDraft,
 		conversationToolsState,
 		editor,
-		getCurrentInstalledActiveSkillRefs,
-		getCurrentInstalledEnabledSkillRefs,
+		getCurrentActiveSkillRefs,
+		getCurrentEnabledSkillRefs,
 		mcp.mcpContext,
 		removedAttachmentHandles,
+		renderOnlySkillRefs,
 		toolOutputs,
 		appContext,
 		toolSelectionIssues,
@@ -1475,30 +1438,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			setSubmitError(undefined);
 		}
 
-		const hasTextNow = hasTextRef.current;
-		const hasAttachmentCandidates =
-			attachments.length > 0 || removedStandaloneAttachments.length > 0 || directoryGroups.length > 0;
-		const hasToolOutputsLocal = toolOutputs.length > 0;
-		const isEffectivelyEmpty = !hasTextNow && !hasAttachmentCandidates && !hasToolOutputsLocal;
-
-		if (editingMessageId && isEffectivelyEmpty) {
-			restorePreEditContext();
-			cancelEditing();
-		}
-	}, [
-		attachments.length,
-		cancelEditing,
-		directoryGroups.length,
-		editingMessageId,
-		externalMessageRestoreFailed,
-		handleAttachedToolsChanged,
-		hasTextRef,
-		onEditorChange,
-		removedStandaloneAttachments.length,
-		restorePreEditContext,
-		submitError,
-		toolOutputs.length,
-	]);
+		// Empty text is not an edit cancellation. Immutable handles,
+		// Workflow data, App context, and result provenance can remain.
+		// Only the explicit Cancel action leaves edit mode.
+	}, [externalMessageRestoreFailed, handleAttachedToolsChanged, onEditorChange, submitError]);
 
 	const restoreSessionConfiguration = useCallback(
 		async (
@@ -1727,7 +1670,12 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					}
 				}
 
-				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
+				replaceEditorDocument(
+					incoming.editorDocument
+						? structuredClone(incoming.editorDocument)
+						: buildEditorValueFromPlainText(incoming.text ?? ''),
+					'end'
+				);
 				chatTrace('editor.external-message.restore.document-applied', {
 					editingMessage: incoming.isEditing === true,
 					requestedTextLength: incoming.text?.length ?? 0,
@@ -1760,22 +1708,30 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					applyWebSearchFromChoices(choices);
 					setToolSelectionIssues(incoming.toolSelectionIssues ?? []);
 				}
+				if (incoming.conversationToolsState !== undefined) {
+					setConversationToolsState(structuredClone(incoming.conversationToolsState));
+				}
+				if (incoming.webSearchTemplates !== undefined) {
+					setWebSearchTemplates(structuredClone(incoming.webSearchTemplates));
+				}
+				setRenderOnlySkillRefs(structuredClone(incoming.renderOnlySkillRefs ?? []));
+
 				if (replaceContextWithoutSessionConfiguration || incoming.mcpContext !== undefined) {
 					mcp.restoreContext(incoming.mcpContext);
 				}
 
+				if (replaceContextWithoutSessionConfiguration || incoming.workspaceSelection !== undefined) {
+					await workspace.restoreSelection(incoming.workspaceSelection);
+					if (!isCurrent()) {
+						return;
+					}
+				}
 				if (
 					replaceContextWithoutSessionConfiguration ||
 					incoming.enabledSkillRefs !== undefined ||
 					incoming.activeSkillRefs !== undefined
 				) {
 					await applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? []);
-					if (!isCurrent()) {
-						return;
-					}
-				}
-				if (replaceContextWithoutSessionConfiguration || incoming.workspaceSelection !== undefined) {
-					await workspace.restoreSelection(incoming.workspaceSelection);
 					if (!isCurrent()) {
 						return;
 					}
@@ -1815,6 +1771,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			replaceRemovedAttachmentHandles,
 			restoreAttachmentDraft,
 			restoreSessionConfiguration,
+			setConversationToolsState,
+			setWebSearchTemplates,
 			mcp,
 			replaceEditorDocument,
 			toolSelectionIssues,
@@ -1918,10 +1876,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	);
 
 	const handleCancelEditing = useCallback(() => {
-		resetEditor();
-		restorePreEditContext();
+		// ComposerBox restores the model, instructions, Workflow, and
+		// editor snapshot in one ordered operation. Starting another
+		// Workspace/Skill restore here would race that operation.
 		cancelEditing();
-	}, [cancelEditing, resetEditor, restorePreEditContext]);
+	}, [cancelEditing]);
 
 	const sendActionText =
 		submissionMode === 'continuation'

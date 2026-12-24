@@ -102,8 +102,12 @@ export function WorkflowAdvancedSettingsModal({
 									selection: WorkflowSelectionRequest,
 									overrides: WorkflowDestinationOverride[]
 								): Promise<void> => {
-									if (onPersistDestinationPreferences) {
-										await onPersistDestinationPreferences(selection, overrides);
+									if (!onPersistDestinationPreferences) {
+										throw new Error('Saving destination preferences is unavailable.');
+									}
+									const saved = await onPersistDestinationPreferences(selection, overrides);
+									if (!saved) {
+										throw new Error('Destination preferences were not saved. Your local changes have been kept.');
 									}
 								}}
 								onCaptureConfiguration={onCaptureDestinationConfiguration}

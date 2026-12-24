@@ -71,6 +71,7 @@ export const TabInputPane = memo(function TabInputPane({
 			<ComposerBox
 				{...composer}
 				ref={composerRef}
+				inputMode={inputMode}
 				isActive={active}
 				isVisible={visible}
 				onSend={onSend}

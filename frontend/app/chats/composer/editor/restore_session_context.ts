@@ -35,7 +35,7 @@ function commandChoiceID(): string {
 }
 
 function rawJSONText(value: unknown): string | undefined {
-	if (value === undefined || value === null) {
+	if (value === undefined) {
 		return undefined;
 	}
 

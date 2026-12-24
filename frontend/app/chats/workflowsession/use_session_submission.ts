@@ -79,6 +79,7 @@ export function useSendMessage({
 	acknowledgeRetainedSubmissionForTab,
 }: UseSendMessageArgs) {
 	const buildingRef = useRef(new Set<string>());
+	const editRequestsRef = useRef(new Map<string, symbol>());
 
 	const settleAcceptedSubmission = useCallback(
 		(
@@ -89,6 +90,9 @@ export function useSendMessage({
 			acknowledgeDraft: boolean
 		) => {
 			updateTab(tabID, current => {
+				if (current.sessionID !== attempt.sessionID || current.retainedSubmission?.commandID !== attempt.commandID) {
+					return current;
+				}
 				const pending: PendingChatSubmission | undefined = current.pendingSubmission
 					? {
 							...current.pendingSubmission,
@@ -138,42 +142,51 @@ export function useSendMessage({
 			acknowledgeDraft: boolean
 		): Promise<SessionConfiguration> => {
 			try {
-				const receipt = requireAcceptedWorkflowSessionCommand(
-					await workflowSessionAppAPI.applySessionPreferencesAndSubmit(
-						structuredClone(attempt.command) as WorkflowApplySessionPreferencesAndSubmitCommand
-					),
-					'Submit message'
+				const returned = await workflowSessionAppAPI.applySessionPreferencesAndSubmit(
+					structuredClone(attempt.command) as WorkflowApplySessionPreferencesAndSubmitCommand
 				);
+				if (
+					returned.commandID !== attempt.commandID ||
+					(returned.sessionID !== undefined && returned.sessionID !== attempt.sessionID)
+				) {
+					throw new Error('The backend returned a submission receipt for another command or conversation.');
+				}
+				const receipt = requireAcceptedWorkflowSessionCommand(returned, 'Submit message');
 				settleAcceptedSubmission(tabID, attempt, receipt, store, acknowledgeDraft);
 				return attempt.acceptedConfiguration;
 			} catch (error) {
 				const definitive =
 					error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
 
-				updateTab(tabID, current => ({
-					...current,
-					pendingSubmission: definitive
-						? undefined
-						: current.pendingSubmission
-							? { ...current.pendingSubmission, stage: 'ambiguous' }
-							: undefined,
-					retainedSubmission: definitive ? undefined : attempt,
-					submissionRecovery: definitive
-						? undefined
-						: {
-								sessionID: attempt.sessionID,
-								commandID: attempt.commandID,
-								draftIdentity: attempt.draftIdentity,
-								createdAt: attempt.createdAt,
-							},
-					isBusy: definitive ? (current.runtimeStore?.getSnapshot().hasLiveWork ?? false) : true,
-					runtimeError:
-						error instanceof Error
-							? definitive
-								? error.message
-								: `${error.message} Use “Retry original submission” to replay the retained command.`
-							: 'Submission outcome is unknown. Retry the original submission.',
-				}));
+				updateTab(tabID, current => {
+					if (current.sessionID !== attempt.sessionID || current.retainedSubmission?.commandID !== attempt.commandID) {
+						return current;
+					}
+					return {
+						...current,
+						pendingSubmission: definitive
+							? undefined
+							: current.pendingSubmission
+								? { ...current.pendingSubmission, stage: 'ambiguous' }
+								: undefined,
+						retainedSubmission: definitive ? undefined : attempt,
+						submissionRecovery: definitive
+							? undefined
+							: {
+									sessionID: attempt.sessionID,
+									commandID: attempt.commandID,
+									draftIdentity: attempt.draftIdentity,
+									createdAt: attempt.createdAt,
+								},
+						isBusy: definitive ? (current.runtimeStore?.getSnapshot().hasLiveWork ?? false) : true,
+						runtimeError:
+							error instanceof Error
+								? definitive
+									? error.message
+									: `${error.message} Use “Retry original submission” to replay the retained command.`
+								: 'Submission outcome is unknown. Retry the original submission.',
+					};
+				});
 				throw error;
 			}
 		},
@@ -202,10 +215,14 @@ export function useSendMessage({
 			if (tab.retainedSubmission) {
 				throw new Error('An earlier submission has an unknown outcome. Retry the original submission first.');
 			}
+			if (tab.submissionRecovery) {
+				throw new Error('The previous submission outcome must be checked before another message can be sent.');
+			}
 
 			buildingRef.current.add(tabID);
 			let preparedSessionID: string | undefined;
 			let createdSession = false;
+			let commandSubmitted = false;
 			if (tab.editingMessageId) {
 				clearScrollForReplacement(tabID);
 			}
@@ -234,6 +251,14 @@ export function useSendMessage({
 
 			try {
 				const intent = await buildWorkflowSessionSubmissionIntent(payload, options);
+				const currentOwner = tabsRef.current.find(candidate => candidate.tabId === tabID);
+				if (
+					!currentOwner ||
+					currentOwner.sessionID !== tab.sessionID ||
+					currentOwner.editingMessageId !== tab.editingMessageId
+				) {
+					throw new Error('The conversation or edit target changed before submission.');
+				}
 				const sessionID = tab.sessionID ?? getUUIDv7();
 				preparedSessionID = sessionID;
 				createdSession = tab.sessionID === undefined;
@@ -306,9 +331,23 @@ export function useSendMessage({
 						isBusy: true,
 					};
 				});
+				commandSubmitted = true;
 				return await executeRetainedSubmission(tabID, attempt, store, false);
 			} catch (error) {
 				chatReportError('send.runtime-command.failed', error, { tabID, sessionID: preparedSessionID });
+				if (!commandSubmitted) {
+					updateTab(tabID, current => {
+						if (current.sessionID !== tab.sessionID) {
+							return current;
+						}
+						return {
+							...current,
+							pendingSubmission: undefined,
+							isBusy: current.runtimeStore?.getSnapshot().hasLiveWork ?? false,
+							runtimeError: error instanceof Error ? error.message : 'The message could not be prepared.',
+						};
+					});
+				}
 				const definitive =
 					error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
 
@@ -367,29 +406,86 @@ export function useSendMessage({
 		async (tabID: string): Promise<void> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			const attempt = tab?.retainedSubmission;
-			if (!tab || !attempt) {
-				throw new Error('There is no retained submission to retry.');
+			const recovery = attempt ?? tab?.submissionRecovery;
+			if (!tab || !recovery) {
+				throw new Error('There is no previous submission to check.');
+			}
+			if (buildingRef.current.has(tabID)) {
+				throw new Error('A submission is already being sent or recovered.');
 			}
 
-			const store = prepareSessionRuntimeForTab(tabID, attempt.sessionID);
+			buildingRef.current.add(tabID);
 			try {
-				const outcome = await workflowSessionAppAPI.getSessionCommandOutcome(attempt.sessionID, attempt.commandID);
-				if (outcome.found && outcome.receipt) {
-					const receipt = requireAcceptedWorkflowSessionCommand(outcome.receipt, 'Recover submission');
-					settleAcceptedSubmission(tabID, attempt, receipt, store, true);
+				const outcome = await workflowSessionAppAPI
+					.getSessionCommandOutcome(recovery.sessionID, recovery.commandID)
+					.catch((error: unknown) => {
+						chatReportError('send.command-outcome.failed', error, {
+							tabID,
+							sessionID: recovery.sessionID,
+							commandID: recovery.commandID,
+						});
+						if (!attempt) {
+							throw error;
+						}
+						return undefined;
+					});
+
+				if (outcome && (outcome.sessionID !== recovery.sessionID || outcome.commandID !== recovery.commandID)) {
+					throw new Error('The command outcome belongs to another submission.');
+				}
+				if (outcome?.found && outcome.receipt) {
+					const receipt = outcome.receipt;
+					if (
+						receipt.commandID !== recovery.commandID ||
+						(receipt.sessionID !== undefined && receipt.sessionID !== recovery.sessionID)
+					) {
+						throw new Error('The command receipt belongs to another submission.');
+					}
+					if (!receipt.accepted && !receipt.pending) {
+						updateTab(tabID, current =>
+							current.sessionID === recovery.sessionID
+								? {
+										...current,
+										retainedSubmission: undefined,
+										submissionRecovery: undefined,
+										pendingSubmission: undefined,
+										isBusy: current.runtimeStore?.getSnapshot().hasLiveWork ?? false,
+										preparationFailure: receipt.preparationFailure,
+									}
+								: current
+						);
+					}
+					const accepted = requireAcceptedWorkflowSessionCommand(receipt, 'Recover submission');
+					if (attempt) {
+						const store = prepareSessionRuntimeForTab(tabID, attempt.sessionID);
+						settleAcceptedSubmission(tabID, attempt, accepted, store, true);
+					} else {
+						updateTab(tabID, current =>
+							current.sessionID === recovery.sessionID && current.submissionRecovery?.commandID === recovery.commandID
+								? {
+										...current,
+										submissionRecovery: undefined,
+										runtimeError: undefined,
+										runtimeNotice: 'The previous submission was accepted.',
+									}
+								: current
+						);
+					}
 					return;
 				}
-			} catch (error) {
-				chatReportError('send.command-outcome.failed', error, {
-					tabID,
-					sessionID: attempt.sessionID,
-					commandID: attempt.commandID,
-				});
-			}
+				if (!tab || !attempt) {
+					throw new Error(
+						'The outcome is not yet known. The original input is not stored after reload, so it cannot be replayed from this tab.'
+					);
+				}
 
-			await executeRetainedSubmission(tabID, attempt, store, true);
+				const store = prepareSessionRuntimeForTab(tabID, attempt.sessionID);
+				await executeRetainedSubmission(tabID, attempt, store, true);
+			} finally {
+				buildingRef.current.delete(tabID);
+			}
 		},
-		[executeRetainedSubmission, prepareSessionRuntimeForTab, settleAcceptedSubmission, tabsRef]
+		[executeRetainedSubmission, prepareSessionRuntimeForTab, settleAcceptedSubmission, tabsRef, updateTab]
 	);
 
 	const stageContinuationForTab = useCallback(
@@ -510,9 +606,27 @@ export function useSendMessage({
 		async (tabID: string, messageID: string): Promise<boolean> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			const message = tab?.conversation.messages.find(candidate => candidate.id === messageID);
-			if (!tab?.sessionID || tab.isHydrating || message?.role !== RoleEnum.User) {
+			if (
+				!tab?.sessionID ||
+				tab.isHydrating ||
+				unavailable(tab) ||
+				buildingRef.current.has(tabID) ||
+				tab.retainedSubmission ||
+				tab.submissionRecovery ||
+				message?.role !== RoleEnum.User
+			) {
 				return false;
 			}
+			const request = Symbol(messageID);
+			editRequestsRef.current.set(tabID, request);
+			const isCurrent = () =>
+				editRequestsRef.current.get(tabID) === request &&
+				tabsRef.current.some(
+					candidate =>
+						candidate.tabId === tabID &&
+						candidate.sessionID === tab.sessionID &&
+						candidate.conversation.messages.some(item => item.id === messageID)
+				);
 
 			chatTrace('edit.draft.requested', {
 				tabID,
@@ -524,7 +638,7 @@ export function useSendMessage({
 			if (draft.sessionID !== tab.sessionID || draft.messageID !== messageID) {
 				throw new Error('The edit draft belongs to another message.');
 			}
-			if (!tabsRef.current.some(candidate => candidate.tabId === tabID && candidate.sessionID === draft.sessionID)) {
+			if (!isCurrent()) {
 				return false;
 			}
 
@@ -556,6 +670,9 @@ export function useSendMessage({
 						messageID,
 					});
 				}
+			}
+			if (!isCurrent()) {
+				return false;
 			}
 
 			if (textSource !== 'workflow-data' && !text.trim() && message.uiContent.trim()) {
@@ -623,17 +740,18 @@ export function useSendMessage({
 				workflowAttachmentRouteCount: Object.keys(workflowAttachmentRoutes).length,
 			});
 
-			if (loaded) {
+			if (loaded && isCurrent()) {
 				updateTab(tabID, current => ({ ...current, editingMessageId: messageID }));
 			}
 
-			return loaded;
+			return loaded && isCurrent();
 		},
 		[loadExternalMessageForTab, tabsRef, updateTab]
 	);
 
 	const cancelEditingForTab = useCallback(
 		(tabID: string) => {
+			editRequestsRef.current.delete(tabID);
 			updateTab(tabID, current => ({ ...current, editingMessageId: null }));
 		},
 		[updateTab]

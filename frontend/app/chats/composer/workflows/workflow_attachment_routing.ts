@@ -97,14 +97,6 @@ export function workflowAttachmentInputsFromComposer(args: {
 }): WorkflowAttachmentRoutingResult {
 	const destinations = args.destinations ?? [];
 
-	if (destinations.length === 0) {
-		return {
-			sharedSourceAttachments: args.sourceAttachments,
-			sharedAttachmentHandles: args.attachmentHandles,
-			workflowAttachments: [],
-		};
-	}
-
 	const defaultDestination = defaultWorkflowAttachmentDestination(destinations);
 	const sharedSourceAttachments: UIAttachment[] = [];
 	const sharedAttachmentHandles: AttachmentHandle[] = [];

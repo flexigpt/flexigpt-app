@@ -1456,7 +1456,7 @@ export class SessionRuntimeStore {
 
 		if (operation && !operation.suppressed) {
 			this.bindMessage(operation, message.id);
-			if (terminalMessage(message.status)) {
+			if (!operation.finalized && terminalMessage(message.status)) {
 				operation.source.replace(message.text ?? operation.source.getText(), operation.source.getThinking());
 				operation.completed = true;
 				operation.finalized = true;

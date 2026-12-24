@@ -24,6 +24,13 @@ interface RenderedInstructionSkillSource {
 	sourceTags?: string[];
 }
 
+export interface SystemPromptSnapshot {
+	includePreference: boolean | 'auto';
+	restoredPrompt: string | null;
+	dynamicSources: SystemInstructionSource[];
+	selectedKeys: string[];
+}
+
 export interface SystemPromptController {
 	modelDefaultPrompt: string;
 	instructionSources: SystemInstructionSource[];
@@ -47,6 +54,8 @@ export interface SystemPromptController {
 	resetForNewConversation(modelDefaultPrompt: string): void;
 	restoreConversationContext(modelDefaultPrompt: string, modelParam?: ModelParam): void;
 	restoreSessionConfiguration(configuration: SessionConfiguration): void;
+	captureSnapshot(): SystemPromptSnapshot;
+	restoreSnapshot(snapshot: SystemPromptSnapshot): void;
 }
 
 type IncludeModelDefaultPreference = boolean | 'auto';
@@ -347,6 +356,26 @@ export function useSystemPrompt(args: {
 		[setSelectedKeys]
 	);
 
+	const captureSnapshot = useCallback(
+		(): SystemPromptSnapshot => ({
+			includePreference,
+			restoredPrompt,
+			dynamicSources: structuredClone(dynamicSources),
+			selectedKeys: [...selectedKeysRef.current],
+		}),
+		[dynamicSources, includePreference, restoredPrompt]
+	);
+
+	const restoreSnapshot = useCallback(
+		(snapshot: SystemPromptSnapshot) => {
+			setIncludePreference(snapshot.includePreference);
+			setRestoredPrompt(snapshot.restoredPrompt);
+			setDynamicSources(structuredClone(snapshot.dynamicSources));
+			setSelectedKeys(snapshot.selectedKeys);
+		},
+		[setSelectedKeys]
+	);
+
 	return {
 		modelDefaultPrompt,
 		instructionSources: sources,
@@ -368,5 +397,7 @@ export function useSystemPrompt(args: {
 		resetForNewConversation,
 		restoreConversationContext,
 		restoreSessionConfiguration,
+		captureSnapshot,
+		restoreSnapshot,
 	};
 }

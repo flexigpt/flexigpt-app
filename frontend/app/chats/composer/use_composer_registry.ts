@@ -90,8 +90,8 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 					if (message) {
 						externalMessages.current.delete(tabId);
 						try {
-							await currentInput.loadExternalMessage(message.value);
-							message.resolve(isCurrent());
+							const applied = await currentInput.loadExternalMessage(message.value);
+							message.resolve(isCurrent() && applied);
 						} catch (error) {
 							message.reject(error);
 						}
@@ -255,6 +255,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	);
 
 	const resetComposerForNewConversation = useCallback(async (tabId: string) => {
+		running.current.delete(tabId);
 		configurations.current.get(tabId)?.resolve();
 		starters.current.get(tabId)?.resolve(false);
 		configurations.current.delete(tabId);

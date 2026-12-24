@@ -2,6 +2,7 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } 
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { areComparableValuesEqual } from '@/lib/obj_utils';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
@@ -17,6 +18,8 @@ import type {
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import type { ComposerContextSnapshot } from '@/chats/composer/editor/use_editor_context_state';
+import type { SystemPromptSnapshot } from '@/chats/composer/skills/use_system_prompt';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
@@ -55,22 +58,12 @@ function hasUnsubmittedComposerDraft(
 		(editorDraft?.attachmentDraft?.directoryGroups.length ?? 0) > 0 ||
 		(editorDraft?.attachmentHandles?.length ?? 0) > 0 ||
 		(editorDraft?.removedAttachmentHandles?.length ?? 0) > 0 ||
-		(editorDraft?.toolChoices?.length ?? 0) > 0 ||
-		(editorDraft?.toolSelectionIssues?.length ?? 0) > 0 ||
-		(editorDraft?.mcpContext?.servers?.length ?? 0) > 0 ||
-		(editorDraft?.mcpContext?.resources?.length ?? 0) > 0 ||
-		(editorDraft?.mcpContext?.resourceTemplates?.length ?? 0) > 0 ||
-		(editorDraft?.mcpContext?.prompts?.length ?? 0) > 0 ||
 		(editorDraft?.toolOutputs?.length ?? 0) > 0 ||
 		(editorDraft?.appContext?.length ?? 0) > 0 ||
-		(editorDraft?.enabledSkillRefs?.length ?? 0) > 0 ||
-		(editorDraft?.activeSkillRefs?.length ?? 0) > 0 ||
-		editorDraft?.workspaceSelection ||
 		editorDraft?.workflowResultSource ||
 		Object.keys(editorDraft?.workflowAttachmentRoutes ?? {}).length > 0 ||
 		workflowDraft.selectionChanged ||
-		workflowDraft.data !== undefined ||
-		workflowDraft.rawData.trim() ||
+		workflowDraft.origin === UIWorkflowInputOrigin.Edited ||
 		workflowDraft.destinationOverrides.length > 0 ||
 		workflowDraft.limits
 	);
@@ -96,7 +89,7 @@ export interface ComposerBoxHandle {
 	openMCPMenu(): void;
 	openWorkspaceMenu(): void;
 	loadWorkflowStarter(starter: ChatWorkflowStarter): Promise<boolean>;
-	loadExternalMessage(message: EditorExternalMessage): Promise<void>;
+	loadExternalMessage(message: EditorExternalMessage): Promise<boolean>;
 	setConversationToolsFromChoices(tools: UIToolStoreChoice[]): void;
 	setWebSearchFromChoices(tools: UIToolStoreChoice[]): void;
 	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
@@ -219,6 +212,14 @@ export const ComposerBox = memo(
 		const preEditWorkflowDraftRef = useRef<WorkflowSessionDraftSnapshot | undefined>(undefined);
 		const preEditEditorDraftRef = useRef<EditorExternalMessage | undefined>(undefined);
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
+		const preEditComposerStateRef = useRef<
+			| {
+					context: ComposerContextSnapshot;
+					prompt: SystemPromptSnapshot;
+					preferenceScope: UIWorkflowSessionPreferenceScope | undefined;
+			  }
+			| undefined
+		>(undefined);
 		const composerContext = useComposerContextState();
 		const [preferenceScopeOverride, setPreferenceScopeOverride] = useState<UIWorkflowSessionPreferenceScope>();
 		const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
@@ -236,6 +237,13 @@ export const ComposerBox = memo(
 		const continuationMode = inputMode === 'continuation';
 
 		const preferenceScope = preferenceScopeOverride ?? UIWorkflowSessionPreferenceScope.Execution;
+
+		const clearPreEditSnapshots = useCallback(() => {
+			preEditConfigurationRef.current = undefined;
+			preEditWorkflowDraftRef.current = undefined;
+			preEditEditorDraftRef.current = undefined;
+			preEditComposerStateRef.current = undefined;
+		}, []);
 
 		const openWorkflowInput = useCallback(() => {
 			setWorkflowSettingsOpen(false);
@@ -308,11 +316,10 @@ export const ComposerBox = memo(
 
 		const restoreComposerConfiguration = useCallback(
 			async (configuration: SessionConfiguration) => {
-				const restoreGeneration = restoreGuardRef.current.begin();
+				// The outer operation owns the generation. A nested restore
+				// must not invalidate the request that called it.
 				composerContext.restoreSessionConfiguration(configuration);
 				systemPrompt.restoreSessionConfiguration(configuration);
-
-				return restoreGeneration;
 			},
 			[composerContext, systemPrompt]
 		);
@@ -395,8 +402,36 @@ export const ComposerBox = memo(
 		]);
 
 		const loadExternalMessage = useCallback(
-			async (message: EditorExternalMessage): Promise<void> => {
+			async (message: EditorExternalMessage): Promise<boolean> => {
+				const editor = editorAreaRef.current;
+				if (!editor) {
+					throw new Error('The message composer is not mounted.');
+				}
+				if (!message.isEditing && preEditComposerStateRef.current) {
+					throw new Error('Finish or cancel the current message edit before opening another draft.');
+				}
+
 				const generation = restoreGuardRef.current.begin();
+				chatTrace('composer.external-message.restore.requested', {
+					tabID,
+					generation,
+					editingMessage: message.isEditing === true,
+					textLength: message.text.length,
+					attachmentHandleCount: message.attachmentHandles?.length ?? 0,
+				});
+
+				if (message.isEditing && !preEditComposerStateRef.current) {
+					preEditComposerStateRef.current = {
+						context: composerContext.captureSnapshot(),
+						prompt: systemPrompt.captureSnapshot(),
+						preferenceScope: preferenceScopeOverride,
+					};
+					preEditWorkflowDraftRef.current = workflowDraft.captureSnapshot();
+					preEditEditorDraftRef.current = editor.captureDraft();
+					preEditConfigurationRef.current = composerConfigurationRef.current
+						? structuredClone(composerConfigurationRef.current)
+						: undefined;
+				}
 				if (message.isEditing && message.sessionConfiguration) {
 					if (!preEditWorkflowDraftRef.current) {
 						preEditWorkflowDraftRef.current = workflowDraft.captureSnapshot();
@@ -411,7 +446,7 @@ export const ComposerBox = memo(
 					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
 					await restoreComposerConfiguration(message.sessionConfiguration);
 					if (!restoreGuardRef.current.isCurrent(generation)) {
-						return;
+						return false;
 					}
 				}
 
@@ -419,29 +454,33 @@ export const ComposerBox = memo(
 					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
 					await restoreComposerConfiguration(message.sessionConfiguration);
 					if (!restoreGuardRef.current.isCurrent(generation)) {
-						return;
+						return false;
 					}
 				}
 
-				await editorAreaRef.current?.loadExternalMessage(message);
+				await editor.loadExternalMessage(message);
 				if (!restoreGuardRef.current.isCurrent(generation)) {
-					return;
+					chatTrace('composer.external-message.restore.superseded', { tabID, generation });
+					return false;
 				}
 
-				if (message.isEditing) {
-					if (message.workflowDraft) {
-						// Restore selection, business input, destinations, and
-						// limits together. Separate state writes can otherwise
-						// apply input to the Workflow selected before the edit.
-						workflowDraft.restoreSnapshot(message.workflowDraft);
-					} else {
-						// Backward-compatible path for callers that still use
-						// the older individual restore fields.
-						workflowDraft.restoreData(message.workflowData);
-						workflowDraft.restoreDestinationOverrides(message.workflowDestinationOverrides ?? []);
-						workflowDraft.setLimits(message.workflowLimits);
-					}
-				} else if (message.workflowSelection || message.workflowData !== undefined) {
+				if (message.workflowDraft) {
+					// Restore selection, business input, destinations, and
+					// limits together. Separate state writes can otherwise
+					// apply input to the Workflow selected before the edit.
+					workflowDraft.restoreSnapshot(message.workflowDraft);
+				} else if (message.isEditing) {
+					// Backward-compatible path for callers that still use
+					// the older individual restore fields.
+					workflowDraft.restoreData(message.workflowData);
+					workflowDraft.restoreDestinationOverrides(message.workflowDestinationOverrides ?? []);
+					workflowDraft.setLimits(message.workflowLimits);
+				} else if (
+					message.workflowSelection ||
+					message.workflowData !== undefined ||
+					message.workflowDestinationOverrides !== undefined ||
+					message.workflowLimits !== undefined
+				) {
 					workflowDraft.restoreSnapshot({
 						selection: message.workflowSelection,
 						selectionExplicit: message.workflowSelection !== undefined,
@@ -454,39 +493,68 @@ export const ComposerBox = memo(
 						destinationOverrides: message.workflowDestinationOverrides ?? [],
 						limits: message.workflowLimits,
 					});
+				} else {
+					workflowDraft.clearSubmissionDraft();
 				}
+
+				const applied = editorAreaRef.current?.captureDraft();
+				chatTrace('composer.external-message.restore.applied', {
+					tabID,
+					generation,
+					editingMessage: message.isEditing === true,
+					requestedTextLength: message.text.length,
+					documentTextLength: applied?.text.length ?? 0,
+					attachmentHandleCount: applied?.attachmentHandles?.length ?? 0,
+				});
+				return true;
 			},
-			[restoreComposerConfiguration, workflowDraft, workflowSelection]
+			[
+				composerContext,
+				preferenceScopeOverride,
+				restoreComposerConfiguration,
+				systemPrompt,
+				tabID,
+				workflowDraft,
+				workflowSelection,
+			]
 		);
 
 		const cancelEditingAndRestoreComposer = useCallback(() => {
 			const previous = preEditConfigurationRef.current;
-			preEditConfigurationRef.current = undefined;
 			const workflowSnapshot = preEditWorkflowDraftRef.current;
 			const editorSnapshot = preEditEditorDraftRef.current;
-			preEditWorkflowDraftRef.current = undefined;
-			preEditEditorDraftRef.current = undefined;
+			const composerSnapshot = preEditComposerStateRef.current;
+			const generation = restoreGuardRef.current.begin();
 
-			if (workflowSnapshot) {
-				workflowDraft.restoreSnapshot(workflowSnapshot);
-			}
-			if (editorSnapshot) {
-				void editorAreaRef.current?.restoreDraft(editorSnapshot);
-			}
+			void (async () => {
+				const editor = editorAreaRef.current;
+				if (!editor) {
+					throw new Error('The message composer is not mounted.');
+				}
 
-			if (previous) {
-				composerConfigurationRef.current = structuredClone(previous);
-				void restoreComposerConfiguration(previous).catch((error: unknown) => {
-					console.error('Failed to restore Composer state after edit cancellation:', error);
-				});
-			}
-
-			onCancelEditing();
-		}, [onCancelEditing, restoreComposerConfiguration, workflowDraft]);
+				composerConfigurationRef.current = previous ? structuredClone(previous) : undefined;
+				if (composerSnapshot) {
+					composerContext.restoreSnapshot(composerSnapshot.context);
+					systemPrompt.restoreSnapshot(composerSnapshot.prompt);
+					setPreferenceScopeOverride(composerSnapshot.preferenceScope);
+				}
+				await editor.restoreDraft(editorSnapshot ?? { text: '' });
+				if (!restoreGuardRef.current.isCurrent(generation)) {
+					return;
+				}
+				if (workflowSnapshot) {
+					workflowDraft.restoreSnapshot(workflowSnapshot);
+				}
+				clearPreEditSnapshots();
+				onCancelEditing();
+			})().catch((error: unknown) => {
+				chatReportError('composer.edit.cancel-restore.failed', error, { tabID });
+			});
+		}, [clearPreEditSnapshots, composerContext, onCancelEditing, systemPrompt, tabID, workflowDraft]);
 
 		const resetComposerState = useCallback(() => {
 			restoreGuardRef.current.invalidate();
-			preEditConfigurationRef.current = undefined;
+			clearPreEditSnapshots();
 			composerConfigurationRef.current = undefined;
 			workflowDraft.reset();
 			preEditWorkflowDraftRef.current = undefined;
@@ -507,7 +575,7 @@ export const ComposerBox = memo(
 
 			const model = composerContext.resetForNewConversation();
 			systemPrompt.resetForNewConversation(model.systemPrompt);
-		}, [composerContext, systemPrompt, workflowDraft]);
+		}, [clearPreEditSnapshots, composerContext, systemPrompt, workflowDraft]);
 
 		const resetForNewConversation = useCallback(async () => {
 			resetComposerState();
@@ -558,7 +626,7 @@ export const ComposerBox = memo(
 				}
 
 				composerConfigurationRef.current = structuredClone(acceptedConfiguration);
-				preEditConfigurationRef.current = undefined;
+				clearPreEditSnapshots();
 				chatTrace('composer.submit.accepted', {
 					tabID,
 					sessionID,
@@ -567,6 +635,7 @@ export const ComposerBox = memo(
 				});
 			},
 			[
+				clearPreEditSnapshots,
 				composerContext.includePreviousMessages,
 				composerContext.modelOptions,
 				enrichWorkflowSubmissionPayload,
@@ -590,9 +659,8 @@ export const ComposerBox = memo(
 				getUIModelOption: () => composerContext.modelOptions,
 				resetEditor: () => editorAreaRef.current?.resetEditor(),
 				startNewRequestDraft: () => {
-					preEditConfigurationRef.current = undefined;
-					preEditWorkflowDraftRef.current = undefined;
-					preEditEditorDraftRef.current = undefined;
+					restoreGuardRef.current.invalidate();
+					clearPreEditSnapshots();
 					workflowDraft.clearSubmissionDraft();
 					editorAreaRef.current?.resetEditor();
 				},
@@ -620,32 +688,53 @@ export const ComposerBox = memo(
 				applyAttachmentsDrop: payload => editorAreaRef.current?.applyAttachmentsDrop(payload),
 				setSkillStateFromMessage: (enabled, active) => editorAreaRef.current?.setSkillStateFromMessage(enabled, active),
 				restoreSessionConfiguration: async configuration => {
+					const generation = restoreGuardRef.current.begin();
 					const editor = editorAreaRef.current;
+					if (!editor) {
+						throw new Error('The message composer is not mounted.');
+					}
 					const retainedEditorDraft = editor?.captureDraft();
 					const retainedWorkflowDraft = workflowDraft.captureSnapshot();
-					const restoreLocalDraft = hasUnsubmittedComposerDraft(retainedEditorDraft, retainedWorkflowDraft);
+					let retainLocalComposer =
+						preEditComposerStateRef.current !== undefined ||
+						hasUnsubmittedComposerDraft(retainedEditorDraft, retainedWorkflowDraft);
 
-					editor?.resetEditor();
+					if (!retainLocalComposer && composerConfigurationRef.current) {
+						try {
+							const currentConfiguration = await captureComposerConfiguration();
+							retainLocalComposer =
+								currentConfiguration === undefined ||
+								!areComparableValuesEqual(currentConfiguration, composerConfigurationRef.current);
+						} catch {
+							// Invalid local options are still authored input.
+							// A background restore must not discard them.
+							retainLocalComposer = true;
+						}
+					}
+					if (!restoreGuardRef.current.isCurrent(generation)) {
+						throw new Error('The composer configuration restore was superseded.');
+					}
+					if (retainLocalComposer) {
+						chatTrace('composer.configuration.restore.retained-local-draft', { tabID, generation });
+						return;
+					}
+
+					editor.resetEditor();
 					composerConfigurationRef.current = structuredClone(configuration);
-					preEditConfigurationRef.current = undefined;
+					clearPreEditSnapshots();
 
-					const generation = await restoreComposerConfiguration(configuration);
+					await restoreComposerConfiguration(configuration);
 					if (!restoreGuardRef.current.isCurrent(generation)) {
-						return;
+						throw new Error('The composer configuration restore was superseded.');
 					}
-					await editor?.restoreSessionConfiguration(configuration);
+					await editor.restoreSessionConfiguration(configuration);
 					if (!restoreGuardRef.current.isCurrent(generation)) {
-						return;
-					}
-
-					if (restoreLocalDraft && retainedEditorDraft) {
-						workflowDraft.restoreSnapshot(retainedWorkflowDraft);
-						await editor?.restoreDraft(retainedEditorDraft);
+						throw new Error('The composer configuration restore was superseded.');
 					}
 				},
 				acknowledgeRetainedSubmission: (configuration, draftIdentity) => {
 					composerConfigurationRef.current = structuredClone(configuration);
-					preEditConfigurationRef.current = undefined;
+					clearPreEditSnapshots();
 					const cleared = editorAreaRef.current?.acknowledgeSubmission(draftIdentity) ?? false;
 					if (cleared && !continuationMode) {
 						workflowDraft.clearSubmissionDraft();
@@ -654,12 +743,15 @@ export const ComposerBox = memo(
 				},
 			}),
 			[
+				captureComposerConfiguration,
+				clearPreEditSnapshots,
 				continuationMode,
 				composerContext,
 				loadExternalMessage,
 				resetForNewConversation,
 				resetComposerState,
 				restoreComposerConfiguration,
+				tabID,
 				workflowDraft,
 			]
 		);
