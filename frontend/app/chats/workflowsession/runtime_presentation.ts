@@ -18,14 +18,10 @@ import {
 	SessionWaitKind,
 	SessionWaitStatus,
 } from '@/appsdk/sessions/base_tool';
-import {
-	WorkflowActionKind,
-	WorkflowActionOwner,
-	WorkflowExecutionState,
-	WorkflowSessionClosingPhase,
-} from '@/appsdk/sessions/workflow';
+import { WorkflowActionKind, WorkflowExecutionState, WorkflowSessionClosingPhase } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
+import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
 import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
 import { WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflow_lifecycle';
 
@@ -101,32 +97,7 @@ export function runtimeResponseActions(
 	view: SessionRuntimeView,
 	response: WorkflowResponsePresentation
 ): WorkflowActionDescriptor[] {
-	const execution = view.executions.find(candidate => candidate.executionID === response.executionID);
-	const source = execution ? execution.actions : view.actions;
-	const callIDs = new Set((response.toolCalls ?? []).map(call => call.id));
-	const waitIDs = new Set((response.waits ?? []).map(wait => wait.id));
-
-	return source.filter(action => {
-		if (action.executionID && action.executionID !== response.executionID) {
-			return false;
-		}
-		if (action.workItemID) {
-			return action.workItemID === response.workItemID;
-		}
-		if (action.owner === WorkflowActionOwner.ToolCall) {
-			return action.toolCallID !== undefined && callIDs.has(action.toolCallID);
-		}
-		if (action.owner === WorkflowActionOwner.Wait) {
-			return action.waitID !== undefined && waitIDs.has(action.waitID);
-		}
-
-		// An unscoped Turn descriptor cannot identify a participant in a
-		// multi-response execution without exposing private Base Turn IDs.
-		if (action.owner === WorkflowActionOwner.Turn) {
-			return view.responses.filter(candidate => candidate.executionID === response.executionID).length === 1;
-		}
-		return false;
-	});
+	return scopedRuntimeActions(view, response.executionID, response.workItemID);
 }
 
 function toolStatus(state: SessionToolCallState): UIToolCallStatus {
@@ -282,16 +253,16 @@ export function projectRuntimeResponseToolActivity(
 		view.conversation.messages.flatMap(message => (message.uiToolOutputs ?? []).map(output => output.id))
 	);
 	const active = runtimeResponseIsActive(response);
-	const pendingCallIDs = new Set(
-		(response.waits ?? [])
-			.filter(wait => wait.status === SessionWaitStatus.Pending || wait.status === SessionWaitStatus.Resolving)
-			.flatMap(wait => (wait.toolCallID ? [wait.toolCallID] : []))
+	const openWaits = (response.waits ?? []).filter(
+		wait => wait.status === SessionWaitStatus.Pending || wait.status === SessionWaitStatus.Resolving
 	);
+	const waitFor = (call: SessionToolCall) =>
+		openWaits.find(wait => (wait.toolCallID ? wait.toolCallID === call.id : wait.id === call.waitID));
 	const calls = (response.toolCalls ?? []).filter(call => {
 		if (call.consumedByOperationID) {
 			return false;
 		}
-		if (active || pendingCallIDs.has(call.id)) {
+		if (active || waitFor(call)) {
 			return true;
 		}
 		const available = sessionToolCallActions(call, call.providerManaged ? [] : actions);
@@ -299,11 +270,21 @@ export function projectRuntimeResponseToolActivity(
 	});
 	const outputs = calls.flatMap(call => {
 		const result = call.results?.find(candidate => candidate.id === call.selectedResultID);
-		return result && !persistedResultIDs.has(result.id) ? [projectRuntimeToolResult(result, call)] : [];
+		return result && !persistedResultIDs.has(result.id)
+			? [{ ...projectRuntimeToolResult(result, call), responseTarget: target }]
+			: [];
 	});
 
 	return {
-		calls: calls.map(call => projectRuntimeToolCall(call, target, actions)),
+		calls: calls.map(call => ({
+			...projectRuntimeToolCall(call, target, actions),
+			// Do not revive a historical wait pointer after its wait settled.
+			waitID:
+				waitFor(call)?.id ??
+				(active && call.waitID && !(response.waits ?? []).some(wait => wait.id === call.waitID)
+					? call.waitID
+					: undefined),
+		})),
 		outputs,
 	};
 }
@@ -353,12 +334,13 @@ export function getRuntimeResponseComposerState(
 }
 
 export function manualRuntimeWorkItems(view: SessionRuntimeView): WorkflowManualWorkItem[] {
-	return view.executions.flatMap(execution =>
-		execution.workItems.flatMap(item => {
-			const execute = execution.actions.find(
+	return view.executions.flatMap(execution => {
+		const actions = scopedRuntimeActions(view, execution.executionID);
+		return execution.workItems.flatMap(item => {
+			const execute = actions.find(
 				action => action.kind === WorkflowActionKind.ExecuteWorkItem && action.workItemID === item.id
 			);
-			const retry = execution.actions.find(
+			const retry = actions.find(
 				action => action.kind === WorkflowActionKind.RetryWorkItem && action.workItemID === item.id
 			);
 
@@ -382,8 +364,8 @@ export function manualRuntimeWorkItems(view: SessionRuntimeView): WorkflowManual
 					retryDisabledReason: retry?.disabledReason,
 				},
 			];
-		})
-	);
+		});
+	});
 }
 
 export function runtimeClosingMessage(closing: SessionClosing | undefined): string | undefined {

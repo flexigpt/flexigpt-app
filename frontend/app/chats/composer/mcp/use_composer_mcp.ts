@@ -334,7 +334,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 			const key = mcpServerKey(server);
 			const current = optionsRef.current.find(option => optionKey(option) === key);
 
-			if (!current || current.runtime?.status !== MCPServerStatus.Ready || !current.runtime.snapshotDigest) {
+			if (!current || current.runtime?.status !== MCPServerStatus.Ready) {
 				return undefined;
 			}
 
@@ -372,6 +372,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 					mountedRef.current &&
 					lifetime === lifetimeRef.current &&
 					version === discoveryVersionsRef.current.get(key) &&
+					latest?.runtime?.status === MCPServerStatus.Ready &&
 					latest?.runtime?.generation === generation &&
 					latest.runtime.snapshotDigest === digest
 				);
@@ -562,6 +563,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 			}
 			const changed =
 				current.runtime?.generation !== view.runtime.generation ||
+				current.runtime?.status !== view.runtime.status ||
 				current.runtime?.snapshotDigest !== view.runtime.snapshotDigest;
 			if (changed) {
 				discoveryVersionsRef.current.set(key, (discoveryVersionsRef.current.get(key) ?? 0) + 1);
@@ -619,9 +621,8 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	);
 
 	const refreshRuntimeStates = useCallback(async () => {
-		const wasLoaded = catalogLoadedRef.current;
 		await loadDeclarationCatalog();
-		if (!mountedRef.current || !catalogLoadedRef.current || !wasLoaded) {
+		if (!mountedRef.current || !catalogLoadedRef.current || optionsRef.current.length === 0) {
 			return;
 		}
 		await refreshStatuses(optionsRef.current.map(option => option.runtimeServerID)).catch(() => undefined);
@@ -680,14 +681,11 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 					return;
 				}
 				let runtime = optionsRef.current.find(option => optionKey(option) === key)?.runtime;
-				if (!runtime) {
-					throw new Error('MCP runtime state is unavailable.');
-				}
-				if (runtime.status === MCPServerStatus.Ready) {
+				if (runtime?.status === MCPServerStatus.Ready) {
 					await loadDiscoveryForServer(server);
 					return;
 				}
-				if (runtime.status !== MCPServerStatus.Connecting) {
+				if (!runtime || runtime.status !== MCPServerStatus.Connecting) {
 					if (observeOnly) {
 						return;
 					}
@@ -740,7 +738,15 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 
 				await refreshServerStatus(server).catch(() => undefined);
 				await loadDiscoveryForServer(server, true);
-			})();
+			})().catch((cause: unknown) => {
+				if (!signal.aborted && mountedRef.current) {
+					patchOption(server, {
+						discoveryLoading: false,
+						discoveryError: getErrorMessage(cause, 'MCP connection failed. Reconnect or remove this server.'),
+					});
+				}
+				throw cause;
+			});
 
 			connectionPromisesRef.current.set(key, promise);
 
@@ -1176,10 +1182,36 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		0
 	);
 
-	const requiredArgumentMissingCount = countMissingRequiredMCPArguments([
-		...Object.values(selectedByServerKey).flatMap(selection => selection.selectedResourceTemplates),
-		...Object.values(selectedByServerKey).flatMap(selection => selection.selectedPrompts),
-	]);
+	let submissionIssue: string | undefined;
+	let requiredArgumentMissingCount = 0;
+	for (const selection of Object.values(selectedByServerKey)) {
+		const option = options.find(o => o.runtimeServerID === selection.server);
+		if (!option || !option.plugin.enabled || !option.server.enabled || !isServerOperational(option.server)) {
+			submissionIssue ??= loading
+				? 'Loading selected MCP servers.'
+				: 'Selected MCP server unavailable. Refresh the MCP menu or clear its selections.';
+			continue;
+		}
+		if (option.runtime?.status !== MCPServerStatus.Ready || !option.discoveryLoaded) {
+			submissionIssue ??=
+				option.runtime?.lastError ||
+				option.authHealth?.lastError ||
+				option.discoveryError ||
+				`${option.server.displayName}: connect the server, finish any authorization, and wait for discovery.`;
+		}
+		// Restored selections carry values, not necessarily argument definitions.
+		// A warm discovery cache must validate them too.
+		requiredArgumentMissingCount += countMissingRequiredMCPArguments([
+			...selection.selectedResourceTemplates.map(t => ({
+				arguments: option.resourceTemplates.find(d => d.uriTemplate === t.uriTemplate)?.arguments ?? t.arguments,
+				argumentValues: t.argumentValues,
+			})),
+			...selection.selectedPrompts.map(p => ({
+				arguments: option.prompts.find(d => d.promptName === p.promptName)?.arguments ?? p.arguments,
+				argumentValues: p.argumentValues,
+			})),
+		]);
+	}
 
 	return {
 		options,
@@ -1194,6 +1226,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		selectedPromptCount,
 		requiredArgumentMissingCount,
 		argumentsBlocked: requiredArgumentMissingCount > 0,
+		submissionIssue,
 		refreshAll,
 		refreshRuntimeStates,
 		refreshServer,

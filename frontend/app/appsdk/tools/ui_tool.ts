@@ -191,6 +191,8 @@ export interface UIToolCall {
 export interface UIToolOutput {
 	id: string;
 	callID: string;
+	/** Local inspection identity for a result not yet published in history. */
+	responseTarget?: WorkflowResponseTarget;
 	name: string;
 	displayName?: string;
 	description?: string;

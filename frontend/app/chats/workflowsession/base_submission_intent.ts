@@ -458,6 +458,17 @@ function preservedCollectionConfiguration(args: {
 	);
 	const tools = resolveCollectionIntent(previous?.tools, args.tools, sameToolOverrides);
 	const skills = resolveCollectionIntent(previous?.skills, args.skills, sameArtifactOverrides);
+	// Equal positive selections do not imply equal exclusions. For example,
+	// previous=[] and current=[Remove(templateSkill)] both project to [].
+	const retainedRemovals = new Set(
+		skills.values.filter(item => item.mode === SessionCollectionOverrideMode.Remove).map(item => item.key)
+	);
+	const skillValues = [
+		...skills.values,
+		...args.skills.filter(
+			item => item.mode === SessionCollectionOverrideMode.Remove && !retainedRemovals.has(item.key)
+		),
+	];
 	const activeSkills = resolveCollectionIntent(previous?.activeSkills, args.activeSkills, sameActiveSkillOverrides);
 	const mcp = resolveCollectionIntent(previous?.mcp, args.mcp, sameMCPOverrides);
 
@@ -492,7 +503,7 @@ function preservedCollectionConfiguration(args: {
 			: {}),
 		...(args.skills.length > 0 || previous?.skills !== undefined || previousPolicies?.skills !== undefined
 			? {
-					skills: skills.values,
+					skills: skillValues,
 				}
 			: {}),
 		...(args.activeSkills.length > 0 ||

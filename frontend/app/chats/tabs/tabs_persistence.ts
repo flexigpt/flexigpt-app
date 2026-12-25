@@ -37,6 +37,26 @@ export interface InitialChatsModel {
 	lastActivatedAtByTab: Record<string, number>;
 }
 
+function diskTab(tab: PersistedWorkflowSessionTabState): PersistedWorkflowSessionTabState {
+	const recovery = tab.submissionRecovery;
+	return {
+		tabId: tab.tabId,
+		sessionID: tab.sessionID,
+		...(recovery &&
+		recovery.sessionID === tab.sessionID &&
+		typeof recovery.commandID === 'string' &&
+		typeof recovery.createdAt === 'string'
+			? {
+					submissionRecovery: {
+						sessionID: recovery.sessionID,
+						commandID: recovery.commandID,
+						createdAt: recovery.createdAt,
+					},
+				}
+			: {}),
+	};
+}
+
 function readPersistedChatsPageState(): PersistedWorkflowSessionPageState | null {
 	if (!canUseStorage()) {
 		return null;
@@ -58,7 +78,20 @@ function readPersistedChatsPageState(): PersistedWorkflowSessionPageState | null
 			return null;
 		}
 
-		return parsed;
+		const clean: PersistedWorkflowSessionPageState = {
+			v: 1,
+			selectedTabId: parsed.selectedTabId,
+			tabs: parsed.tabs
+				.filter(tab => tab && typeof tab.tabId === 'string')
+				.map(t => {
+					return diskTab(t);
+				}),
+		};
+		// Scrub content-bearing identities written by the old v1 writer.
+		if (JSON.stringify(clean) !== raw) {
+			writePersistedChatsPageState(clean);
+		}
+		return clean;
 	} catch {
 		return null;
 	}
@@ -70,7 +103,14 @@ export function writePersistedChatsPageState(state: PersistedWorkflowSessionPage
 	}
 
 	try {
-		localStorage.setItem(CHAT_TABS_PERSIST_KEY, JSON.stringify(state));
+		localStorage.setItem(
+			CHAT_TABS_PERSIST_KEY,
+			JSON.stringify({
+				v: 1,
+				selectedTabId: state.selectedTabId,
+				tabs: state.tabs.map(diskTab),
+			})
+		);
 	} catch {
 		// ignore
 	}

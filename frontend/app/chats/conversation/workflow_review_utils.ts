@@ -2,8 +2,9 @@ import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_re
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { SessionWaitStatus } from '@/appsdk/sessions/base_tool';
 import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowActionKind, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
+import { WorkflowActionKind, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
+import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
 import { runtimeResponseActions, runtimeResponseTarget } from '@/chats/workflowsession/runtime_presentation';
 
 function title(value: string): string {
@@ -32,19 +33,26 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 			const waitActions = actions.filter(
 				action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === wait.id
 			);
-			const resolutions = waitActions[0]?.allowedResolutions ?? wait.allowedResolutions;
-			if (
-				(wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) ||
-				!resolutions?.length
-			) {
+			if (wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) {
 				continue;
 			}
+			const toolCallIDs = (response.toolCalls ?? [])
+				.filter(
+					call =>
+						!call.providerManaged &&
+						!call.consumedByOperationID &&
+						(wait.toolCallID ? call.id === wait.toolCallID : call.waitID === wait.id)
+				)
+				.map(call => call.id);
+			const target = runtimeResponseTarget(view.sessionID, response);
 
 			output.push({
 				key: JSON.stringify([uiSessionResponseKey(view.sessionID, response.executionID, response.workItemID), wait.id]),
 				sessionID: view.sessionID,
 				owner: WorkflowSessionReviewOwner.Response,
-				target: runtimeResponseTarget(view.sessionID, response),
+				target,
+				toolTarget: target,
+				toolCallIDs,
 				title: title(wait.kind),
 				summary: wait.summary,
 				inputSchema: wait.inputSchema,
@@ -60,14 +68,21 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 	}
 
 	for (const execution of view.executions) {
+		const actions = scopedRuntimeActions(view, execution.executionID);
 		for (const wait of execution.waits ?? []) {
-			const waitActions = execution.actions.filter(
+			const waitActions = actions.filter(
 				action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === wait.id
 			);
 			const resolutions = waitActions[0]?.allowedResolutions ?? wait.allowedResolutions;
+			const humanRequest = [
+				WorkflowWaitKind.Approval,
+				WorkflowWaitKind.Human,
+				WorkflowWaitKind.Manual,
+				WorkflowWaitKind.Recovery,
+			].includes(wait.kind);
 			if (
 				(wait.status !== WorkflowWaitStatus.Pending && wait.status !== WorkflowWaitStatus.Resolving) ||
-				!resolutions?.length
+				(!humanRequest && !resolutions?.length)
 			) {
 				continue;
 			}
@@ -94,9 +109,45 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 		}
 	}
 
-	return output.toSorted((left, right) => {
-		const leftTime = Date.parse(left.createdAt);
-		const rightTime = Date.parse(right.createdAt);
-		return (Number.isFinite(leftTime) ? leftTime : 0) - (Number.isFinite(rightTime) ? rightTime : 0);
-	});
+	// A published relation identifies two presentations of one dependency.
+	// Never infer this relationship from equal IDs in different namespaces.
+	const hidden = new Set<string>();
+	for (const relation of view.waitRelations ?? []) {
+		const base = output.find(
+			item =>
+				item.owner === WorkflowSessionReviewOwner.Response &&
+				item.target.executionID === relation.executionID &&
+				item.target.workItemID === relation.workItemID &&
+				item.waitID === relation.baseWaitID
+		);
+		const workflow = output.find(
+			item =>
+				item.owner === WorkflowSessionReviewOwner.Workflow &&
+				item.executionID === relation.executionID &&
+				item.workflowWait.workItemID === relation.workItemID &&
+				item.waitID === relation.workflowWaitID
+		);
+		if (!base || !workflow) {
+			continue;
+		}
+		const baseCanResolve =
+			workflowReviewAllowedResolutions(base).length > 0 && !base.actions?.some(action => !action.available);
+		const workflowCanResolve =
+			workflowReviewAllowedResolutions(workflow).length > 0 && !workflow.actions?.some(action => !action.available);
+		if (baseCanResolve || !workflowCanResolve) {
+			hidden.add(workflow.key);
+		} else {
+			workflow.toolTarget = base.toolTarget;
+			workflow.toolCallIDs = base.toolCallIDs;
+			hidden.add(base.key);
+		}
+	}
+
+	return output
+		.filter(item => !hidden.has(item.key))
+		.toSorted((left, right) => {
+			const leftTime = Date.parse(left.createdAt);
+			const rightTime = Date.parse(right.createdAt);
+			return (Number.isFinite(leftTime) ? leftTime : 0) - (Number.isFinite(rightTime) ? rightTime : 0);
+		});
 }

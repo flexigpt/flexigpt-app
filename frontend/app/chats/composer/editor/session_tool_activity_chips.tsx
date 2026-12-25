@@ -82,16 +82,25 @@ function RuntimeToolCallChip({
 				{humanizeWorkflowState(call.sessionState ?? call.status)}
 			</span>
 			{requiresApproval && onRequestApproval ? (
-				<button
-					type="button"
-					className="btn btn-ghost btn-xs text-warning gap-1 rounded-lg px-1 shadow-none"
-					onClick={onRequestApproval}
-					aria-label={`Approve and run Tool call: ${label}`}
-					title="Approve this request, run the Tool, and continue with its result."
-				>
-					<FiPlay size={13} />
-					Approve & run
-				</button>
+				<>
+					<button
+						type="button"
+						className="btn btn-ghost btn-xs text-warning rounded-lg"
+						onClick={onRequestApproval}
+						aria-label={`Review approval for Tool call: ${label}`}
+						title="Review allowed approval and denial choices. Do not request execution."
+					>
+						Review approval
+					</button>
+					<button
+						type="button"
+						className="btn btn-ghost btn-xs text-primary rounded-lg"
+						onClick={onRun}
+						aria-label={`Approve and run Tool call: ${label}`}
+					>
+						Approve &amp; run
+					</button>
+				</>
 			) : actions?.canExecute ? (
 				<button
 					type="button"
@@ -276,7 +285,11 @@ export function SessionToolActivityChips({
 
 			{runtimeOutputs.map(output => (
 				<ToolOutputChip
-					key={`session-output:${output.id}`}
+					key={
+						output.responseTarget
+							? `session-output:${workflowToolApprovalKey(output.responseTarget, output.id)}`
+							: `session-output:${output.id}`
+					}
 					output={output}
 					runtimeOwned={true}
 					onInspect={() => {

@@ -37,11 +37,12 @@ type PendingChatSubmissionStage = 'sending' | 'preparing' | 'ambiguous';
 export interface SubmissionRecoveryMetadata {
 	sessionID: SessionID;
 	commandID: string;
-	draftIdentity: string;
 	createdAt: string;
 }
 
 export interface RetainedChatSubmissionAttempt extends SubmissionRecoveryMetadata {
+	/** Content-bearing comparison key. Memory only. */
+	draftIdentity: string;
 	command: WorkflowApplySessionPreferencesAndSubmitCommand;
 	acceptedConfiguration: SessionConfiguration;
 	createdSession: boolean;

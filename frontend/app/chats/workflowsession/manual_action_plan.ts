@@ -44,6 +44,7 @@ function canApproveOnce(item: WorkflowSessionReviewItem): boolean {
 	const descriptor = item.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
 	return (
 		descriptor?.available !== false &&
+		(item.inputSchema === undefined || item.inputSchema === false) &&
 		workflowReviewAllowedResolutions(item).includes(SessionWaitResolution.ApproveOnce)
 	);
 }
@@ -78,15 +79,18 @@ export function getManualApprovalItems(items: WorkflowSessionReviewItem[]): Manu
 		if (!pendingApproval(item)) {
 			continue;
 		}
-		if (item.owner === WorkflowSessionReviewOwner.Response) {
-			if (item.baseWait.toolCallID) {
-				toolByCallKey.set(workflowToolApprovalKey(item.target, item.baseWait.toolCallID), item);
+		const target = item.toolTarget ?? (item.owner === WorkflowSessionReviewOwner.Response ? item.target : undefined);
+		const ids =
+			item.toolCallIDs ??
+			(item.owner === WorkflowSessionReviewOwner.Response && item.baseWait.toolCallID
+				? [item.baseWait.toolCallID]
+				: []);
+		if (target) {
+			for (const id of ids) {
+				toolByCallKey.set(workflowToolApprovalKey(target, id), item);
 			}
-		} else {
-			workflowByWorkItemKey.set(
-				`${item.sessionID}\u0000${item.executionID}\u0000${item.workflowWait.workItemID}`,
-				item
-			);
+		} else if (item.owner === WorkflowSessionReviewOwner.Workflow) {
+			workflowByWorkItemKey.set(workflowManualWorkItemKey({ ...item, workItemID: item.workflowWait.workItemID }), item);
 		}
 	}
 
@@ -98,6 +102,7 @@ export function createManualActionPlan(args: {
 	calls: UIToolCall[];
 	workItems: WorkflowManualWorkItem[];
 	approvalItems: ManualApprovalItems;
+	includeApprovals?: boolean;
 }): ManualActionPlan | undefined {
 	const responses = new Map<string, { target: WorkflowResponseTarget; callIDs: string[] }>();
 	const workflows = new Map<string, { sessionID: string; workItemIDs: string[] }>();
@@ -113,7 +118,7 @@ export function createManualActionPlan(args: {
 			call.providerManaged ||
 			call.consumedByOperationID ||
 			(call.automatic && !approval) ||
-			(!call.sessionActions?.canExecute && (!approval || !canApproveOnce(approval)))
+			(approval ? args.includeApprovals === false || !canApproveOnce(approval) : !call.sessionActions?.canExecute)
 		) {
 			continue;
 		}
@@ -124,14 +129,14 @@ export function createManualActionPlan(args: {
 			batch.callIDs.push(call.id);
 		}
 		responses.set(key, batch);
-		if (!call.sessionActions?.canExecute && approval) {
+		if (approval) {
 			approvals.set(approval.key, approval);
 		}
 	}
 
 	for (const item of args.workItems) {
 		const approval = args.approvalItems.workflowByWorkItemKey.get(workflowManualWorkItemKey(item));
-		if (!item.canExecute && (!approval || !canApproveOnce(approval))) {
+		if (approval ? args.includeApprovals === false || !canApproveOnce(approval) : !item.canExecute) {
 			continue;
 		}
 		const batch = workflows.get(item.executionID) ?? { sessionID: item.sessionID, workItemIDs: [] };
@@ -139,7 +144,7 @@ export function createManualActionPlan(args: {
 			batch.workItemIDs.push(item.workItemID);
 		}
 		workflows.set(item.executionID, batch);
-		if (!item.canExecute && approval) {
+		if (approval) {
 			approvals.set(approval.key, approval);
 		}
 	}

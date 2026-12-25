@@ -242,7 +242,9 @@ export function WorkflowSessionReviewModal({
 								Response accepted or saving. Waiting for runtime state.
 							</output>
 						) : resolutions.length === 0 ? (
-							<p className="text-base-content/60 text-sm">The runtime manages this dependency.</p>
+							<p className="text-base-content/60 text-sm">
+								No resolution is currently offered. Check the Tool actions or connection status.
+							</p>
 						) : null}
 						<p className="text-base-content/60 text-xs">
 							Approval does not change automatic execution preferences. Closing this view preserves the draft.

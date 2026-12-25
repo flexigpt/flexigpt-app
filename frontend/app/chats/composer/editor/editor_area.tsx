@@ -524,17 +524,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		[attachments]
 	);
 	const hasMissingAttachments = missingAttachments.length > 0;
+	const hasInvalidAttachments = attachments.some(attachment => attachment.isError || isAttachmentMissing(attachment));
 	const hasNewContinuationInput =
-		hasText ||
-		attachments.length > 0 ||
-		attachmentHandles.length > 0 ||
-		appContext.length > 0 ||
-		mcp.selectedServerCount > 0;
+		hasText || attachments.length > 0 || attachmentHandles.length > 0 || appContext.length > 0;
 	const continueAcceptedWithoutNewInput =
-		submissionMode === 'continuation' &&
-		hasContinuationToSend &&
-		acceptedContinuation !== undefined &&
-		!hasNewContinuationInput;
+		submissionMode === 'continuation' && hasContinuationToSend && !hasNewContinuationInput;
 	const acceptedContinuationSummary = acceptedContinuation
 		? [
 				acceptedContinuation.text !== undefined ? 'Text' : undefined,
@@ -966,6 +960,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	}, [getDraftIdentity, onSubmissionAccepted]);
 
 	const isSendButtonEnabled = useMemo(() => {
+		if (continueAcceptedWithoutNewInput) {
+			return !runtimeActionsLocked && !isSubmitting && !submissionBlockedReason;
+		}
 		if (
 			isInputLocked ||
 			isSubmitting ||
@@ -976,7 +973,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			toolArgsBlocked ||
 			webSearchBlocked ||
 			toolSelectionIssues.length > 0 ||
+			hasInvalidAttachments ||
 			toolOutputs.length > 0 ||
+			mcp.submissionIssue ||
 			mcp.argumentsBlocked
 		) {
 			return false;
@@ -987,21 +986,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		}
 
 		const hasAttachments = attachments.length > 0 || attachmentHandles.length > 0;
-		const hasOutputs = toolOutputs.length > 0;
 		const hasCapturedAppContext = appContext.length > 0;
-		const hasMCPContent = mcp.selectedServerCount > 0;
 		const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
 		const hasResultSource = workflowResultSource !== undefined;
 		const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
 
 		return (
-			hasAttachments ||
-			hasOutputs ||
-			hasCapturedAppContext ||
-			hasMCPContent ||
-			hasWorkflowData ||
-			hasResultSource ||
-			allowsEmptyWorkflowSubmission
+			hasAttachments || hasCapturedAppContext || hasWorkflowData || hasResultSource || allowsEmptyWorkflowSubmission
 		);
 	}, [
 		attachments.length,
@@ -1010,7 +1001,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		hasText,
 		isInputLocked,
 		isSubmitting,
-		mcp.selectedServerCount,
+		runtimeActionsLocked,
+		continueAcceptedWithoutNewInput,
+		hasInvalidAttachments,
+		mcp.submissionIssue,
 		toolOutputs.length,
 		appContext.length,
 		workflowInput?.allowsEmptySubmission,
@@ -1267,7 +1261,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const hasAttachmentsToSend = attachments.length > 0 || attachmentHandles.length > 0;
 			const hasToolOutputsToSend = finalToolOutputs.length > 0;
 			const hasCapturedAppContext = appContext.length > 0;
-			const hasMCPContentToSend = mcp.selectedServerCount > 0;
 			const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
 			const hasResultSource = workflowResultSource !== undefined;
 			const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
@@ -1277,13 +1270,12 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				!hasAttachmentsToSend &&
 				!hasToolOutputsToSend &&
 				!hasCapturedAppContext &&
-				!hasMCPContentToSend &&
 				!hasContinuationToSend &&
 				!hasWorkflowData &&
 				!hasResultSource &&
 				!allowsEmptyWorkflowSubmission
 			) {
-				setSubmitError('Nothing to send. Add text, attachments, tool outputs, or MCP context first.');
+				setSubmitError('Nothing to send. Add a message, attachment, app context, or workflow input.');
 				return;
 			}
 
@@ -1348,13 +1340,16 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	]);
 
 	const submitPrimaryAction = useCallback(() => {
+		if (!isSendButtonEnabled || isSubmittingRef.current) {
+			return;
+		}
 		if (continueAcceptedWithoutNewInput && onContinueAcceptedContinuation) {
 			onContinueAcceptedContinuation();
 			return;
 		}
 
 		void doSubmit();
-	}, [continueAcceptedWithoutNewInput, doSubmit, onContinueAcceptedContinuation]);
+	}, [continueAcceptedWithoutNewInput, doSubmit, isSendButtonEnabled, onContinueAcceptedContinuation]);
 
 	const handleSubmit: SubmitEventHandler<HTMLFormElement> = event => {
 		event.preventDefault();
@@ -1922,7 +1917,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const sendActionText =
 		submissionMode === 'continuation'
 			? continueAcceptedWithoutNewInput
-				? 'Continue response'
+				? 'Continue response with saved input/results'
 				: continuationCanContinue
 					? 'Send and continue'
 					: 'Stage input for pending Tools'
@@ -1963,25 +1958,27 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
-			<ComposerRuntimeActions
-				calls={runtimeActionsLocked || isSubmitting ? [] : sessionToolCalls}
-				workItems={runtimeActionsLocked || isSubmitting ? [] : workflowManualItems}
-				stagedAppContextUpdateCount={runtimeActionsLocked || isSubmitting ? 0 : stagedAppContextUpdateCount}
-				approvalToolCallKeys={approvalToolCallKeys}
-				approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
-				onRequestToolApproval={onRequestToolApproval}
-				onRequestWorkflowApproval={onRequestWorkflowApproval}
-				onRunCall={onRunSessionToolCall}
-				onRetryCall={onRetrySessionToolCall}
-				onSkipCall={onSkipSessionToolCall}
-				onUseError={onCompleteSessionToolCallAsError}
-				onInspectCall={call => {
-					setToolDetailsState({ kind: 'call', call });
-				}}
-				onExecuteWorkItem={onExecuteWorkflowWorkItem}
-				onRetryWorkItem={onRetryWorkflowWorkItem}
-				onDiscardStagedAppContext={onDiscardStagedAppContext}
-			/>
+			<fieldset disabled={runtimeActionsLocked || isSubmitting} className="m-0 min-w-0 shrink-0 border-0 p-0">
+				<ComposerRuntimeActions
+					calls={sessionToolCalls}
+					workItems={workflowManualItems}
+					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
+					approvalToolCallKeys={approvalToolCallKeys}
+					approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
+					onRequestToolApproval={onRequestToolApproval}
+					onRequestWorkflowApproval={onRequestWorkflowApproval}
+					onRunCall={onRunSessionToolCall}
+					onRetryCall={onRetrySessionToolCall}
+					onSkipCall={onSkipSessionToolCall}
+					onUseError={onCompleteSessionToolCallAsError}
+					onInspectCall={call => {
+						setToolDetailsState({ kind: 'call', call });
+					}}
+					onExecuteWorkItem={onExecuteWorkflowWorkItem}
+					onRetryWorkItem={onRetryWorkflowWorkItem}
+					onDiscardStagedAppContext={onDiscardStagedAppContext}
+				/>
+			</fieldset>
 			<form ref={formRef} noValidate onSubmit={handleSubmit} className="max-h-full">
 				{displayedError && preparationFailure?.message === displayedError ? (
 					<div className="mx-4 mt-3">
@@ -2014,6 +2011,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					<output className="alert alert-info mx-4 mt-3 mb-1 text-sm">
 						<span>{externalNotice}</span>
 					</output>
+				) : null}
+
+				{mcp.submissionIssue ? (
+					<output className="text-warning mx-4 mt-2 block text-xs">{mcp.submissionIssue}</output>
+				) : null}
+				{hasInvalidAttachments && !hasMissingAttachments ? (
+					<p className="text-warning mx-4 mt-2 text-xs">Remove unreadable or oversized attachments before sending.</p>
 				) : null}
 
 				{hasMissingAttachments ? (
@@ -2406,7 +2410,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						agentSkillsLoading={agentSkillsLoading}
 						agentSkillsError={agentSkillsError}
 						workspaceActiveSkillRefs={activeSkillRefs}
-						isInputLocked={workspaceControlsLocked || !isActive}
+						isInputLocked={workspaceControlsLocked || !isActive || !isVisible}
 						mcpState={mcp}
 						skillsLoadError={skillsLoadError}
 					/>

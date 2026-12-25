@@ -1,8 +1,8 @@
 import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
+import { composerCallNeedsAttention } from '@/chats/conversation/composer_attention';
 import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
-import { workflowToolApprovalKey } from '@/chats/workflowsession/manual_action_plan';
 import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
 
 interface ComposerRuntimeActionsProps {
@@ -40,16 +40,7 @@ export function ComposerRuntimeActions({
 	onRequestToolApproval,
 	onRequestWorkflowApproval,
 }: ComposerRuntimeActionsProps) {
-	const manualCalls = calls.filter(
-		call =>
-			(call.responseTarget !== undefined &&
-				approvalToolCallKeys.has(workflowToolApprovalKey(call.responseTarget, call.id))) ||
-			call.waitID ||
-			call.sessionActions?.canExecute ||
-			call.sessionActions?.canRetry ||
-			call.sessionActions?.canSkip ||
-			call.sessionActions?.canUseError
-	);
+	const manualCalls = calls.filter(call => composerCallNeedsAttention(call, approvalToolCallKeys));
 	const manualItems = workItems.filter(
 		item => approvalWorkflowWorkItemKeys.has(workflowManualWorkItemKey(item)) || item.canExecute || item.canRetry
 	);

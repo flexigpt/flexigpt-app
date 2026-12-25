@@ -291,6 +291,19 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		}
 	}, []);
 
+	const recoverRuntimeForTab = useCallback(async (tabId: string) => {
+		const tab = tabsRef.current.find(value => value.tabId === tabId);
+		const connection = connectionsRef.current.get(tabId);
+		if (!connection || connection.sessionID !== tab?.sessionID) {
+			throw new Error('The runtime is unavailable.');
+		}
+		// Explicit user recovery only. Do not turn response completion or receipt delivery into polling.
+		const read = await connection.hydrate(true);
+		if (!read.snapshot) {
+			throw new Error(read.message || 'No runtime snapshot is available.');
+		}
+	}, []);
+
 	const ensureTabLoaded = useCallback(
 		(tabId: string): Promise<void> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
@@ -300,6 +313,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 			const registered = connectionsRef.current.get(tabId);
 			const registeredView = registered?.store.getSnapshot();
+			if (registered?.sessionID === tab.sessionID && tab.isLoaded && !tab.isHydrating && !registeredView?.hydrated) {
+				// The initial read already finished without a usable snapshot.
+				// An initialization signal, listener recovery, or explicit user retry owns the next read.
+				return Promise.resolve();
+			}
 			const attemptKey = `${tab.sessionID}:${registeredView?.composerConfigurationVersion ?? 0}`;
 			if (
 				registered?.sessionID === tab.sessionID &&
@@ -770,6 +788,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		maxTabs: MAX_TABS,
 		preloadWorkflowStarter,
 		prepareSessionRuntimeForTab,
+		recoverRuntimeForTab,
 		discardPreparedSessionRuntimeForTab,
 	};
 }

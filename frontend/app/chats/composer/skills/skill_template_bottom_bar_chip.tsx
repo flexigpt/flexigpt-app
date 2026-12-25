@@ -480,6 +480,7 @@ function SkillTemplateRenderModalContent({
 		Object.fromEntries((item?.arguments ?? []).map(argument => [argument.name, argument.default ?? '']))
 	);
 	const resourceSelectionTouchedRef = useRef(false);
+	const editedArguments = useRef(new Set<string>());
 	const declaredArguments: SkillArgument[] | undefined = verifiedSource?.details.document.arguments ?? item?.arguments;
 	const sourceHasDeclaredArguments = verifiedSource !== null || item?.arguments !== undefined;
 	const templateHasArguments =
@@ -605,9 +606,14 @@ function SkillTemplateRenderModalContent({
 						load={() => loadSkillArtifactSource(item.ref, item.revision)}
 						onLoaded={loaded => {
 							setVerifiedSource(loaded);
-							setArgumentValues(
+							setArgumentValues(previous =>
 								Object.fromEntries(
-									(loaded.details.document.arguments ?? []).map(argument => [argument.name, argument.default ?? ''])
+									(loaded.details.document.arguments ?? []).map(argument => [
+										argument.name,
+										editedArguments.current.has(argument.name)
+											? (previous[argument.name] ?? '')
+											: (argument.default ?? ''),
+									])
 								)
 							);
 							if (!resourceSelectionTouchedRef.current) {
@@ -632,6 +638,7 @@ function SkillTemplateRenderModalContent({
 										disabled={formLocked}
 										onChange={event => {
 											const value = event.currentTarget.value;
+											editedArguments.current.add(argument.name);
 											setArgumentValues(previous => ({
 												...previous,
 												[argument.name]: value,

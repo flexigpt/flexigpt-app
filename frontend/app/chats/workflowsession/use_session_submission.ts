@@ -30,6 +30,7 @@ import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
 import {
+	getRuntimeResponseComposerState,
 	runtimeResponseIsGenerating,
 	runtimeResponseTarget,
 	selectedRuntimeResponse,
@@ -110,7 +111,13 @@ export function useSendMessage({
 						}
 					: undefined;
 				const view = store.getSnapshot();
-				const acknowledged = pendingChatSubmissionIsAcknowledged(pending, view.conversation.messages);
+				const observed =
+					receipt.executionID !== undefined &&
+					view.executions.some(execution => execution.executionID === receipt.executionID);
+				const acknowledged =
+					pendingChatSubmissionIsAcknowledged(pending, view.conversation.messages) ||
+					(observed && !pending?.messageIDs?.length && !pending?.text.trim());
+				const pendingExecutionID = observed ? undefined : receipt.executionID;
 
 				return {
 					...current,
@@ -122,16 +129,15 @@ export function useSendMessage({
 					composerConfigurationRestored: true,
 					editingMessageId: null,
 					activeExecutionID: receipt.executionID ?? current.activeExecutionID,
-					pendingExecutionID: view.executions.some(execution => execution.executionID === receipt.executionID)
-						? undefined
-						: receipt.executionID,
+					pendingExecutionID,
 					pendingSubmission: acknowledged ? undefined : pending,
 					retainedSubmission: undefined,
 					submissionRecovery: undefined,
 					runtimeError: undefined,
 					runtimeNotice: undefined,
 					preparationFailure: undefined,
-					isBusy: true,
+					isBusy:
+						!view.hydrated || view.hasLiveWork || Boolean(!acknowledged && pending) || Boolean(pendingExecutionID),
 				};
 			});
 
@@ -184,7 +190,6 @@ export function useSendMessage({
 							: {
 									sessionID: attempt.sessionID,
 									commandID: attempt.commandID,
-									draftIdentity: attempt.draftIdentity,
 									createdAt: attempt.createdAt,
 								},
 						isBusy: definitive ? (current.runtimeStore?.getSnapshot().hasLiveWork ?? false) : true,
@@ -335,7 +340,6 @@ export function useSendMessage({
 						submissionRecovery: {
 							sessionID,
 							commandID: attempt.commandID,
-							draftIdentity: attempt.draftIdentity,
 							createdAt: attempt.createdAt,
 						},
 						isBusy: true,
@@ -510,8 +514,15 @@ export function useSendMessage({
 			if (!tab?.sessionID || !store || unavailable(tab)) {
 				throw new Error('The continuation target is unavailable.');
 			}
-			const response = selectedRuntimeResponse(store.getSnapshot(), preferred);
-			if (!response) {
+			const view = store.getSnapshot();
+			const response = preferred ? selectedRuntimeResponse(view, preferred) : undefined;
+			if (
+				!response ||
+				!getRuntimeResponseComposerState(view, response).canStageContinuationInput ||
+				tab.editingMessageId ||
+				view.needsResync ||
+				!view.hydrated
+			) {
 				throw new Error('The continuation response is unavailable.');
 			}
 			if (buildingRef.current.has(tabID)) {
@@ -549,8 +560,8 @@ export function useSendMessage({
 					// the revision used by the subsequent Continue command.
 					void waitForRuntimeValue(
 						store,
-						view => {
-							const current = view.responses.find(
+						v => {
+							const current = v.responses.find(
 								item => item.executionID === target.executionID && item.workItemID === target.workItemID
 							);
 							return current &&
@@ -597,8 +608,15 @@ export function useSendMessage({
 		async (tabID: string, preferred?: WorkflowResponseTarget): Promise<void> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			const store = tab?.runtimeStore;
-			const response = store ? selectedRuntimeResponse(store.getSnapshot(), preferred) : undefined;
-			if (!tab?.sessionID || !store || !response) {
+			const response = store && preferred ? selectedRuntimeResponse(store.getSnapshot(), preferred) : undefined;
+			if (
+				!tab?.sessionID ||
+				!store ||
+				!response ||
+				unavailable(tab) ||
+				tab.editingMessageId ||
+				!getRuntimeResponseComposerState(store.getSnapshot(), response).canContinueWithoutDraft
+			) {
 				throw new Error('The continuation target is unavailable.');
 			}
 			await controlRuntimeResponse(

@@ -29,6 +29,8 @@ export async function controlRuntimeResponse(
 	if (
 		!view.hydrated ||
 		view.needsResync ||
+		view.closing ||
+		view.readState === UnifiedSessionReadState.Closing ||
 		view.readState === UnifiedSessionReadState.Deleted ||
 		view.readState === UnifiedSessionReadState.Unavailable
 	) {
@@ -114,6 +116,10 @@ export function waitForRuntimeValue<T>(
 			try {
 				const view = store.getSnapshot();
 				if (
+					!view.hydrated ||
+					view.needsResync ||
+					view.closing ||
+					view.readState === UnifiedSessionReadState.Closing ||
 					view.readState === UnifiedSessionReadState.Deleted ||
 					view.readState === UnifiedSessionReadState.Unavailable
 				) {

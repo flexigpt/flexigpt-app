@@ -28,6 +28,9 @@ interface WorkflowSessionReviewItemBase {
 	assigneeUsers?: string[];
 	assigneeRoles?: string[];
 	actions?: WorkflowActionDescriptor[];
+	/** Explicit public links only. A mirrored Workflow wait can own the resolution. */
+	toolTarget?: WorkflowResponseTarget;
+	toolCallIDs?: string[];
 }
 
 interface WorkflowSessionResponseReviewItem extends WorkflowSessionReviewItemBase {

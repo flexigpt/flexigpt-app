@@ -670,7 +670,7 @@ function ServerDiscoverySection({
 												server={template.server}
 												refType={UIMCPCompletionRefType.Resource}
 												name={template.uriTemplate}
-												item={selectedTemplate}
+												item={{ ...selectedTemplate, arguments: template.arguments ?? selectedTemplate.arguments }}
 												disabled={isInputLocked}
 												onValueChange={(argumentName, value) => {
 													state.setResourceTemplateArgumentValue(
@@ -736,7 +736,7 @@ function ServerDiscoverySection({
 												server={prompt.server}
 												refType={UIMCPCompletionRefType.Prompt}
 												name={prompt.promptName}
-												item={selectedPrompt}
+												item={{ ...selectedPrompt, arguments: prompt.arguments ?? selectedPrompt.arguments }}
 												disabled={isInputLocked}
 												onValueChange={(argumentName, value) => {
 													state.setPromptArgumentValue(
@@ -1129,7 +1129,7 @@ export function MCPBottomBarChip({
 		);
 	}, [dismissedOAuthKeys, manualOAuthModalOption, visibleOptions]);
 
-	const oauthModalOption = manualOAuthModalOption ?? autoOAuthModalOption;
+	const oauthModalOption = isInputLocked ? null : (manualOAuthModalOption ?? autoOAuthModalOption);
 	const dismissOAuthModal = () => {
 		if (oauthModalOption) {
 			setDismissedOAuthKeys(prev => new Set(prev).add(oauthDismissKey(oauthModalOption)));

@@ -44,6 +44,7 @@ import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';
+import { captureSnapshotActions } from '@/chats/workflowsession/runtime_action_scope';
 import {
 	projectRuntimeToolCall,
 	projectRuntimeToolResult,
@@ -114,6 +115,7 @@ export interface SessionRuntimeView {
 	executions: readonly WorkflowExecutionPresentation[];
 	apps: readonly WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
+	waitRelations?: UnifiedSessionSnapshot['presentation']['waitRelations'];
 	timeline: UnifiedTimelineItem[];
 	triggers: WorkflowTriggerRegistrationPresentation[];
 	destinationPreferences: WorkflowDestinationPreferenceSet[];
@@ -323,6 +325,7 @@ export class SessionRuntimeStore {
 	private foregroundExecutionID: string | undefined;
 	private closing: SessionClosing | undefined;
 	private actions: WorkflowActionDescriptor[] = [];
+	private waitRelations: UnifiedSessionSnapshot['presentation']['waitRelations'] = [];
 	private triggers: WorkflowTriggerRegistrationPresentation[] = [];
 	private destinationPreferences: WorkflowDestinationPreferenceSet[] = [];
 	private needsResync: SessionRuntimeResyncReason | undefined;
@@ -657,7 +660,8 @@ export class SessionRuntimeStore {
 			this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
 			this.composerConfigurationKey = JSON.stringify(this.composerConfiguration);
 			this.composerConfigurationVersion += 1;
-			this.actions = snapshot.presentation.actions;
+			this.actions = captureSnapshotActions(snapshot);
+			this.waitRelations = snapshot.presentation.waitRelations;
 			this.triggers = snapshot.triggers ?? [];
 			this.destinationPreferences = snapshot.destinationPreferences ?? [];
 
@@ -913,6 +917,9 @@ export class SessionRuntimeStore {
 				countChatDebugEvent('runtimeExecutionStateRegressions');
 			} else if (!sameValue(previous, event.execution)) {
 				this.executions.set(event.execution.executionID, event.execution);
+				// An execution upsert replaces its action list, including removals.
+				const id = event.execution.executionID;
+				this.actions = this.actions.filter(action => action.executionID !== id);
 				changed = true;
 				countChatDebugEvent('runtimeExecutionUpdates');
 			}
@@ -1023,7 +1030,9 @@ export class SessionRuntimeStore {
 				return existing;
 			}
 
-			const raw = [...this.rawMessages.values()].find(message => message.modelOperationID === event.responseID);
+			const raw = [...this.rawMessages.values()].find(
+				message => message.role === SessionMessageRole.Assistant && message.modelOperationID === event.responseID
+			);
 			if (raw && terminalMessage(raw.status)) {
 				const historical = this.createOperation(
 					event.executionID,
@@ -1110,13 +1119,14 @@ export class SessionRuntimeStore {
 	}
 
 	private responseActions(response: WorkflowResponsePresentation): WorkflowActionDescriptor[] {
-		// runtimeResponseActions treats execution presentation as the current
-		// authority instead of combining it with stale snapshot descriptors.
 		return runtimeResponseActions(
 			{
 				...this.snapshot,
 				actions: this.actions,
 				executions: [...this.executions.values()],
+				responses: [...this.responses.values()],
+				sessionRevision: this.sessionRevision,
+				workflowRevision: this.workflowRevision,
 			},
 			response
 		);
@@ -1582,7 +1592,7 @@ export class SessionRuntimeStore {
 		}
 
 		let operation = this.operationByMessage.get(message.id);
-		if (!operation && message.modelOperationID) {
+		if (!operation && message.role === SessionMessageRole.Assistant && message.modelOperationID) {
 			operation = [...this.operations].find(candidate => candidate.responseID === message.modelOperationID);
 		}
 
@@ -1851,6 +1861,7 @@ export class SessionRuntimeStore {
 			executions: [...this.executions.values()],
 			apps: [...this.apps.values()],
 			actions: this.actions,
+			waitRelations: this.waitRelations,
 			timeline: [...this.timeline.values()],
 			triggers: this.triggers,
 			destinationPreferences: this.destinationPreferences,
