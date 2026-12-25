@@ -50,6 +50,7 @@ export function WorkflowTurnActivity({
 		error: response.error,
 	};
 	const busy = recorded ? store.isResponseBusyForMessage(recorded.id) : false;
+	const operationFactsRequest = recorded ? store.getResponseOperationFactsRequestForMessage(message.id) : undefined;
 	const loadOperationFacts = useCallback(async () => {
 		const request = store.getResponseOperationFactsRequestForMessage(message.id);
 		if (!request) {
@@ -111,7 +112,7 @@ export function WorkflowTurnActivity({
 				isEditing={false}
 				deferRichRendering={false}
 				streamSource={store.getStreamSourceForMessage(message.id)}
-				onLoadOperationFacts={message.modelOperationID ? loadOperationFacts : undefined}
+				onLoadOperationFacts={operationFactsRequest ? loadOperationFacts : undefined}
 				responseTiming={runtime.responseTimingByMessageID.get(message.id)}
 			/>
 		</section>

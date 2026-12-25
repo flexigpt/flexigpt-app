@@ -11,7 +11,7 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { ReasoningContent } from '@/appsdk/models/inference';
-import type { SessionModelOperationFacts } from '@/appsdk/sessions/base';
+import type { OperationResolutionSummary, ResolutionItem, SessionModelOperationFacts } from '@/appsdk/sessions/base';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageAttachmentsBar } from '@/chats/messages/message_attachments_bar';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
@@ -89,6 +89,62 @@ function operationDuration(facts: SessionModelOperationFacts): string | undefine
 	const minutes = Math.floor(totalSeconds / 60);
 	const seconds = totalSeconds % 60;
 	return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+}
+
+function resolutionItemLabel(item: ResolutionItem): string {
+	return item.used?.displayName?.trim() || item.selected?.artifactID?.trim() || item.reason?.trim() || item.key;
+}
+
+function RecordedResolutionDetails({ resolution }: { resolution: OperationResolutionSummary }) {
+	const groups: Array<{ label: string; items: ResolutionItem[] }> = [
+		{ label: 'Model', items: resolution.model ? [resolution.model] : [] },
+		{ label: 'Agent', items: resolution.agent ? [resolution.agent] : [] },
+		{ label: 'Workspace', items: resolution.workspace ? [resolution.workspace] : [] },
+		{ label: 'Instructions', items: resolution.instructions ?? [] },
+		{ label: 'Tools', items: resolution.tools ?? [] },
+		{ label: 'Skills', items: resolution.skills ?? [] },
+		{ label: 'MCP', items: resolution.mcp ?? [] },
+		{ label: 'Attachments', items: resolution.attachments ?? [] },
+	].filter(group => group.items.length > 0);
+
+	if (groups.length === 0) {
+		return null;
+	}
+
+	return (
+		<details className="border-base-content/10 rounded-xl border p-3">
+			<summary className="cursor-pointer text-xs font-medium">Recorded resolution</summary>
+			<div className="mt-3 space-y-3">
+				{groups.map(group => (
+					<section key={group.label}>
+						<h3 className="text-base-content/70 text-[11px] font-semibold uppercase">{group.label}</h3>
+						<div className="mt-1 space-y-1">
+							{group.items.map((item, index) => (
+								<div
+									key={`${group.label}:${item.key}:${index}`}
+									className="bg-base-100 flex min-w-0 flex-wrap items-center gap-1 rounded-lg px-2 py-1 text-xs"
+								>
+									<span className="min-w-0 grow truncate">{resolutionItemLabel(item)}</span>
+									<span className="badge badge-ghost badge-xs">{humanizeOperationValue(item.state)}</span>
+									<span className="badge badge-ghost badge-xs">{humanizeOperationValue(item.owner)}</span>
+									{item.skill?.enabled ? <span className="badge badge-info badge-xs">Enabled</span> : null}
+									{item.skill?.active ? <span className="badge badge-success badge-xs">Active</span> : null}
+									{item.workspaceContext ? (
+										<span className="badge badge-ghost badge-xs">
+											{humanizeOperationValue(item.workspaceContext.outcome)}
+										</span>
+									) : null}
+									{item.reason ? (
+										<p className="text-base-content/60 w-full text-[11px] wrap-break-word">{item.reason}</p>
+									) : null}
+								</div>
+							))}
+						</div>
+					</section>
+				))}
+			</div>
+		</details>
+	);
 }
 
 function RecordedOperationFactsSection({
@@ -239,6 +295,8 @@ function RecordedOperationFactsSection({
 			{current.error ? <p className="text-error text-xs">{current.error.message}</p> : null}
 
 			<MessageAttachmentsBar isUser operationResolution={current.resolution} />
+
+			<RecordedResolutionDetails resolution={current.resolution} />
 
 			{current.toolChoices?.length ? (
 				<details className="border-base-content/10 rounded-xl border p-3">

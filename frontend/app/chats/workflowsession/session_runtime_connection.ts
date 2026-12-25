@@ -2,13 +2,18 @@ import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
-import type { SessionRuntimeEvent, UnifiedSessionReadResult } from '@/appsdk/sessions/workflow';
+import type {
+	SessionRuntimeEvent,
+	UnifiedSessionReadResult,
+	WorkflowResponseOperationFactsRequest,
+} from '@/appsdk/sessions/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { workflowResponseOperationFactsKey } from '@/appsdk/sessions/workflow';
 import { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 
 const MAX_READS_PER_RECOVERY = 8;
+const MAX_DEFERRED_OPERATION_FACTS = 256;
 
 /**
  * Owns listener attachment, initial hydration, and affected-Session recovery.
@@ -27,6 +32,7 @@ export class SessionRuntimeConnection {
 	private initializationSignals = 0;
 	private recoveryBlocked = false;
 	private readonly operationFactsRequests = new Map<string, Promise<void>>();
+	private readonly deferredOperationFactsEvents = new Map<string, SessionRuntimeEvent>();
 	private disposed = false;
 
 	constructor(
@@ -59,13 +65,16 @@ export class SessionRuntimeConnection {
 					try {
 						this.store.receive(event);
 						const current = this.store.getSnapshot();
-						if (
+						const accepted =
 							previousEventSequence < event.eventSequence &&
 							current.eventStreamID === event.eventStreamID &&
 							current.eventSequence === event.eventSequence &&
-							!current.needsResync
-						) {
+							!current.needsResync;
+
+						if (accepted) {
 							this.loadCompletedResponseOperationFacts(event);
+						} else {
+							this.deferCompletedResponseOperationFacts(event);
 						}
 					} catch (error) {
 						chatReportError('runtime.reducer.failed', error, {
@@ -116,21 +125,22 @@ export class SessionRuntimeConnection {
 		this.unsubscribeStore();
 		this.store.dispose();
 		this.operationFactsRequests.clear();
+		this.deferredOperationFactsEvents.clear();
 	}
 
-	private loadCompletedResponseOperationFacts(event: SessionRuntimeEvent): void {
+	private responseOperationFactsRequestFromCompletion(
+		event: SessionRuntimeEvent
+	): WorkflowResponseOperationFactsRequest | undefined {
 		if (
-			this.disposed ||
 			event.kind !== SessionRuntimeEventKind.ResponseCompleted ||
 			!event.executionID ||
 			!event.workItemID ||
-			!event.responseID ||
-			!this.store.getSnapshot().hydrated
+			!event.responseID
 		) {
-			return;
+			return undefined;
 		}
 
-		const request = {
+		return {
 			target: {
 				sessionID: event.sessionID,
 				executionID: event.executionID,
@@ -138,6 +148,80 @@ export class SessionRuntimeConnection {
 			},
 			operationID: event.responseID,
 		};
+	}
+
+	private deferCompletedResponseOperationFacts(event: SessionRuntimeEvent): void {
+		const request = this.responseOperationFactsRequestFromCompletion(event);
+		if (!request || this.disposed) {
+			return;
+		}
+
+		const current = this.store.getSnapshot();
+		if (
+			current.readState === UnifiedSessionReadState.Deleted ||
+			current.readState === UnifiedSessionReadState.Unavailable
+		) {
+			return;
+		}
+
+		if (
+			current.hydrated &&
+			!current.needsResync &&
+			current.eventStreamID === event.eventStreamID &&
+			current.eventSequence >= event.eventSequence
+		) {
+			// This was a duplicate event. The accepted event either already
+			// requested facts or the snapshot already represents later state.
+			return;
+		}
+
+		const key = workflowResponseOperationFactsKey(request.target, request.operationID);
+		this.deferredOperationFactsEvents.delete(key);
+		this.deferredOperationFactsEvents.set(key, event);
+
+		while (this.deferredOperationFactsEvents.size > MAX_DEFERRED_OPERATION_FACTS) {
+			const oldest = this.deferredOperationFactsEvents.keys().next().value;
+			if (oldest === undefined) {
+				break;
+			}
+			this.deferredOperationFactsEvents.delete(oldest);
+		}
+	}
+
+	private flushDeferredOperationFacts(): void {
+		const current = this.store.getSnapshot();
+
+		if (
+			current.readState === UnifiedSessionReadState.Deleted ||
+			current.readState === UnifiedSessionReadState.Unavailable
+		) {
+			this.deferredOperationFactsEvents.clear();
+			return;
+		}
+		if (!current.hydrated || current.needsResync) {
+			return;
+		}
+
+		for (const [key, event] of this.deferredOperationFactsEvents) {
+			if (event.eventStreamID !== current.eventStreamID) {
+				this.deferredOperationFactsEvents.delete(key);
+				continue;
+			}
+			if (event.eventSequence > current.eventSequence) {
+				continue;
+			}
+
+			this.deferredOperationFactsEvents.delete(key);
+			this.loadCompletedResponseOperationFacts(event);
+		}
+	}
+
+	private loadCompletedResponseOperationFacts(event: SessionRuntimeEvent): void {
+		const request = this.responseOperationFactsRequestFromCompletion(event);
+		if (!request || this.disposed || !this.store.getSnapshot().hydrated) {
+			return;
+		}
+
 		const key = workflowResponseOperationFactsKey(request.target, request.operationID);
 
 		if (this.store.getResponseOperationFacts(request) !== undefined || this.operationFactsRequests.has(key)) {
@@ -153,19 +237,19 @@ export class SessionRuntimeConnection {
 			})
 			.catch((error: unknown) => {
 				const current = this.store.getSnapshot();
-				const response = this.store.getResponse(event.executionID ?? '', event.workItemID ?? '');
+				const response = this.store.getResponse(request.target.executionID, request.target.workItemID);
 				const stale =
 					this.disposed ||
 					current.readState === UnifiedSessionReadState.Deleted ||
 					current.readState === UnifiedSessionReadState.Unavailable ||
-					response?.responseID !== event.responseID;
+					response?.responseID !== request.operationID;
 
 				if (!stale) {
 					chatReportError('runtime.operation-facts.live-read.failed', error, {
-						sessionID: event.sessionID,
-						executionID: event.executionID,
-						workItemID: event.workItemID,
-						operationID: event.responseID,
+						sessionID: request.target.sessionID,
+						executionID: request.target.executionID,
+						workItemID: request.target.workItemID,
+						operationID: request.operationID,
 					});
 				}
 			})
@@ -303,6 +387,7 @@ export class SessionRuntimeConnection {
 			}
 
 			this.recoveryBlocked = false;
+			this.flushDeferredOperationFacts();
 			return read;
 		}
 

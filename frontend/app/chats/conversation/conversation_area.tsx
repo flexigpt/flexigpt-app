@@ -152,6 +152,7 @@ interface MessageRowProps extends Omit<
 	tabId: string;
 	executionID?: string;
 	onEditMessage: (tabId: string, messageID: string) => void;
+	operationFactsAvailable: boolean;
 	onLoadOperationFactsForMessage: (tabId: string, messageID: string) => Promise<SessionModelOperationFacts | undefined>;
 	onInspectExecution: (tabId: string, executionID: string) => void;
 }
@@ -160,6 +161,7 @@ const MessageRow = memo(function MessageRow({
 	tabId,
 	executionID,
 	onEditMessage,
+	operationFactsAvailable,
 	onInspectExecution,
 	onLoadOperationFactsForMessage,
 	...props
@@ -183,7 +185,7 @@ const MessageRow = memo(function MessageRow({
 			{...props}
 			onEdit={edit}
 			onInspectWorkflow={executionID ? inspect : undefined}
-			onLoadOperationFacts={props.message.modelOperationID ? loadOperationFacts : undefined}
+			onLoadOperationFacts={operationFactsAvailable ? loadOperationFacts : undefined}
 		/>
 	);
 });
@@ -1569,6 +1571,10 @@ function ConversationAreaInner(
 					deferRichRendering={deferred}
 					diffPathCache={EMPTY_DIFF_PATH_CACHE}
 					diffPathCacheReady
+					operationFactsAvailable={
+						message.operationFacts !== undefined ||
+						store?.getResponseOperationFactsRequestForMessage(message.id) !== undefined
+					}
 					onLoadOperationFactsForMessage={loadOperationFactsForMessage}
 					onEditMessage={edit}
 					executionID={executionID}
