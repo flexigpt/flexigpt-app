@@ -144,7 +144,20 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	const activeSkillRefsRef = useRef<ArtifactRef[]>([]);
 	const workspaceSkillRefKeysRef = useRef<Set<string>>(new Set());
 	const selectionPinsRef = useRef(new SkillSelectionPins());
-	const [pinVersion, setPinVersion] = useState(0);
+	const [pinnedEnabledSkillKeys, setPinnedEnabledSkillKeys] = useState<ReadonlySet<string>>(() => new Set());
+	const [pinnedActiveSkillKeys, setPinnedActiveSkillKeys] = useState<ReadonlySet<string>>(() => new Set());
+
+	const syncPinnedSkillKeys = useCallback(() => {
+		const pins = selectionPinsRef.current.capture();
+		const nextEnabledSkillKeys = new Set(pins.enabled.map(pin => skillRefKey(pin)));
+		const nextActiveSkillKeys = new Set(pins.active.map(pin => skillRefKey(pin)));
+		setPinnedEnabledSkillKeys(previous =>
+			stringSetsEqual(previous, nextEnabledSkillKeys) ? previous : nextEnabledSkillKeys
+		);
+		setPinnedActiveSkillKeys(previous =>
+			stringSetsEqual(previous, nextActiveSkillKeys) ? previous : nextActiveSkillKeys
+		);
+	}, []);
 
 	const runtimeResolvedSkills = useMemo(() => composerSkills.filter(skill => skill.runtimeResolved), [composerSkills]);
 
@@ -209,21 +222,17 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	const installedEnabledSkillRefs = useMemo(
 		() =>
 			enabledSkillRefs.filter(
-				// oxlint-disable-next-line react/refs
-				ref => !workspaceSkillRefKeys.has(skillRefKey(ref)) || selectionPinsRef.current.hasEnabled(ref)
+				ref => !workspaceSkillRefKeys.has(skillRefKey(ref)) || pinnedEnabledSkillKeys.has(skillRefKey(ref))
 			),
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[enabledSkillRefs, pinVersion, workspaceSkillRefKeys]
+		[enabledSkillRefs, pinnedEnabledSkillKeys, workspaceSkillRefKeys]
 	);
 
 	const installedActiveSkillRefs = useMemo(
 		() =>
 			activeSkillRefs.filter(
-				// oxlint-disable-next-line react/refs
-				ref => !workspaceSkillRefKeys.has(skillRefKey(ref)) || selectionPinsRef.current.hasActive(ref)
+				ref => !workspaceSkillRefKeys.has(skillRefKey(ref)) || pinnedActiveSkillKeys.has(skillRefKey(ref))
 			),
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[activeSkillRefs, pinVersion, workspaceSkillRefKeys]
+		[activeSkillRefs, pinnedActiveSkillKeys, workspaceSkillRefKeys]
 	);
 
 	const applySkillSelectionState = useCallback(
@@ -253,8 +262,9 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			updateEnabledSkillRefsState(nextEnabled);
 			updateActiveSkillRefsState(nextActive);
 			selectionPinsRef.current.retain(nextEnabled, nextActive);
+			syncPinnedSkillKeys();
 		},
-		[updateActiveSkillRefsState, updateEnabledSkillRefsState, updateWorkspaceSkillRefKeysState]
+		[syncPinnedSkillKeys, updateActiveSkillRefsState, updateEnabledSkillRefsState, updateWorkspaceSkillRefKeysState]
 	);
 
 	const applyWorkspaceSkillSelectionState = useCallback(
@@ -378,7 +388,6 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		);
 		selectionPinsRef.current.restore({ enabled: [], active: [] });
 		void applySkillSelectionState(nextEnabled, nextActive);
-		setPinVersion(version => version + 1);
 	}, [applySkillSelectionState]);
 
 	const selectionForRef = useCallback(
@@ -417,7 +426,6 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			const workspaceEnabled = enabledSkillRefsRef.current.filter(ref => workspaceKeys.has(skillRefKey(ref)));
 			selectionPinsRef.current.restore({ enabled, active });
 			await applySkillSelectionState(normalizeSkillRefs([...workspaceEnabled, ...enabled]), normalizeSkillRefs(active));
-			setPinVersion(version => version + 1);
 		},
 		[applySkillSelectionState]
 	);
@@ -437,7 +445,6 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			selectionPinsRef.current.restore(snapshot.pins);
 			updateWorkspaceSkillRefKeysState(new Set(snapshot.workspaceKeys));
 			await applySkillSelectionState(structuredClone(snapshot.enabled), structuredClone(snapshot.active));
-			setPinVersion(version => version + 1);
 		},
 		[applySkillSelectionState, updateWorkspaceSkillRefKeysState]
 	);

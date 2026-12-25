@@ -1,4 +1,3 @@
-// oxlint-disable react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { FiCode } from 'react-icons/fi';
@@ -147,6 +146,77 @@ function RecordedResolutionDetails({ resolution }: { resolution: OperationResolu
 	);
 }
 
+interface OperationFactsLoadResult {
+	messageID: string;
+	loadFacts: () => Promise<SessionModelOperationFacts | undefined>;
+	facts?: SessionModelOperationFacts;
+	error?: string;
+}
+
+function RecordedOperationFactsLoader({
+	messageID,
+	loadFacts,
+}: {
+	messageID: string;
+	loadFacts: () => Promise<SessionModelOperationFacts | undefined>;
+}) {
+	const [result, setResult] = useState<OperationFactsLoadResult>();
+	const current = result?.messageID === messageID && result.loadFacts === loadFacts ? result : undefined;
+
+	useEffect(() => {
+		let active = true;
+		let facts: SessionModelOperationFacts | undefined = undefined;
+		void (async () => {
+			try {
+				facts = await loadFacts();
+				if (!active) {
+					return;
+				}
+				setResult({
+					messageID,
+					loadFacts,
+					facts,
+					...(facts
+						? {}
+						: {
+								error: 'Recorded operation details are unavailable. The response may have been replaced or deleted.',
+							}),
+				});
+			} catch (cause) {
+				if (!active) {
+					return;
+				}
+				setResult({
+					messageID,
+					loadFacts,
+					error: cause instanceof Error ? cause.message : 'Recorded operation details could not be loaded.',
+				});
+			}
+		})();
+
+		return () => {
+			active = false;
+		};
+	}, [loadFacts, messageID]);
+
+	if (current?.facts) {
+		return <RecordedOperationFactsDetails facts={current.facts} />;
+	}
+
+	return (
+		<section className="border-base-300 mb-4 rounded-2xl border p-4">
+			<div className="mb-2 text-sm font-semibold">Recorded operation details</div>
+			{current ? (
+				<p className="text-warning text-xs">{current.error ?? 'Recorded operation details could not be loaded.'}</p>
+			) : (
+				<output className="text-base-content/70 text-xs" aria-live="polite">
+					Loading recorded operation details...
+				</output>
+			)}
+		</section>
+	);
+}
+
 function RecordedOperationFactsSection({
 	messageID,
 	facts,
@@ -156,79 +226,17 @@ function RecordedOperationFactsSection({
 	facts?: SessionModelOperationFacts;
 	loadFacts?: () => Promise<SessionModelOperationFacts | undefined>;
 }) {
-	const [loadedFacts, setLoadedFacts] = useState<SessionModelOperationFacts>();
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string>();
-
-	useEffect(() => {
-		let active = true;
-
-		if (facts) {
-			setLoadedFacts(facts);
-			setLoading(false);
-			setError(undefined);
-			return () => {
-				active = false;
-			};
-		}
-
-		setLoadedFacts(undefined);
-		if (!loadFacts) {
-			return () => {
-				active = false;
-			};
-		}
-
-		setLoading(true);
-		setError(undefined);
-		void loadFacts()
-			.then(next => {
-				if (!active) {
-					return;
-				}
-				// oxlint-disable-next-line promise/no-callback-in-promise
-				setLoadedFacts(next);
-				if (!next) {
-					setError('Recorded operation details are unavailable. The response may have been replaced or deleted.');
-				}
-			})
-			.catch((cause: unknown) => {
-				if (active) {
-					setError(cause instanceof Error ? cause.message : 'Recorded operation details could not be loaded.');
-				}
-			})
-			.finally(() => {
-				if (active) {
-					setLoading(false);
-				}
-			});
-
-		return () => {
-			active = false;
-		};
-	}, [facts, loadFacts, messageID]);
-
-	const current = facts ?? loadedFacts;
-
-	if (!current && !loadFacts) {
+	if (facts) {
+		return <RecordedOperationFactsDetails facts={facts} />;
+	}
+	if (!loadFacts) {
 		return null;
 	}
 
-	if (!current) {
-		return (
-			<section className="border-base-300 mb-4 rounded-2xl border p-4">
-				<div className="mb-2 text-sm font-semibold">Recorded operation details</div>
-				{loading ? (
-					<output className="text-base-content/70 text-xs" aria-live="polite">
-						Loading recorded operation details...
-					</output>
-				) : (
-					<p className="text-warning text-xs">{error}</p>
-				)}
-			</section>
-		);
-	}
+	return <RecordedOperationFactsLoader key={messageID} messageID={messageID} loadFacts={loadFacts} />;
+}
 
+function RecordedOperationFactsDetails({ facts: current }: { facts: SessionModelOperationFacts }) {
 	const model = operationModelLabel(current);
 	const duration = operationDuration(current);
 	const usage = current.usage;

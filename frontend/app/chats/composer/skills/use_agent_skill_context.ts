@@ -27,19 +27,24 @@ interface AgentSkillResult {
 	error?: string;
 }
 
+interface AgentSkillSelectionInputs {
+	entryBindings: NonNullable<WorkflowSessionDraft['entry']>['bindings'] | undefined;
+	selectedBindings: NonNullable<WorkflowSessionDraft['selection']>['bindings'] | undefined;
+}
+
 function artifactKey(ref: ArtifactRef): string {
 	return JSON.stringify([ref.rootID, ref.artifactID]);
 }
 
-function selectedAgents(draft: Pick<WorkflowSessionDraft, 'entry' | 'selection'>): SelectedAgent[] {
+function selectedAgents({ entryBindings, selectedBindings }: AgentSkillSelectionInputs): SelectedAgent[] {
 	const agents = new Map<string, SelectedAgent>();
 
-	for (const binding of draft.entry?.bindings ?? []) {
+	for (const binding of entryBindings ?? []) {
 		if (binding.targetFamily !== WorkflowBindingTargetFamily.Agent) {
 			continue;
 		}
 
-		const explicit = draft.selection?.bindings?.[binding.key];
+		const explicit = selectedBindings?.[binding.key];
 		const effective = binding.effective ?? binding.default;
 		const ref = explicit ?? effective?.selection;
 		if (!ref) {
@@ -63,9 +68,12 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 	loading: boolean;
 	error?: string;
 } {
-	// This is exlpicit internal changes only in memo deps.
-	// oxlint-disable-next-line react-hooks/exhaustive-deps
-	const requestJSON = useMemo(() => JSON.stringify(selectedAgents(draft)), [draft.entry?.bindings, draft.selection]);
+	const entryBindings = draft.entry?.bindings;
+	const selectedBindings = draft.selection?.bindings;
+	const requestJSON = useMemo(
+		() => JSON.stringify(selectedAgents({ entryBindings, selectedBindings })),
+		[entryBindings, selectedBindings]
+	);
 	const requestAgents = useMemo(() => JSON.parse(requestJSON) as SelectedAgent[], [requestJSON]);
 	const [result, setResult] = useState<AgentSkillResult>();
 

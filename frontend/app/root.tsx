@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
 	isRouteErrorResponse,
@@ -93,6 +93,37 @@ function domReady() {
 async function loadWailsRuntime(): Promise<void> {
 	await import('@wailsio/runtime');
 }
+
+function createCrashCountStore() {
+	let crashCount = 0;
+	const listeners = new Set<() => void>();
+
+	const publish = (nextCrashCount: number) => {
+		if (crashCount === nextCrashCount) {
+			return;
+		}
+
+		crashCount = nextCrashCount;
+		for (const listener of listeners) {
+			listener();
+		}
+	};
+
+	const subscribe = (listener: () => void) => {
+		listeners.add(listener);
+		return () => {
+			listeners.delete(listener);
+		};
+	};
+
+	return {
+		getSnapshot: () => crashCount,
+		publish,
+		subscribe,
+	};
+}
+
+const getServerCrashCount = () => 0;
 
 // oxlint-disable-next-line react/only-export-components
 export async function clientLoader() {
@@ -203,7 +234,8 @@ export default function Root() {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 	const navigate = useNavigate();
-	const [crashCount, setCrashCount] = useState(0);
+	const [crashCountStore] = useState(() => createCrashCountStore());
+	const crashCount = useSyncExternalStore(crashCountStore.subscribe, crashCountStore.getSnapshot, getServerCrashCount);
 
 	useEffect(() => {
 		const isNotFound = isRouteErrorResponse(error) && error.status === 404;
@@ -211,13 +243,11 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 			return;
 		}
 
-		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-		setCrashCount(recordFrontendCrash('react_router.root_error_boundary'));
-
+		crashCountStore.publish(recordFrontendCrash('react_router.root_error_boundary'));
 		reportFrontendError(error, {
 			phase: 'react_router.root_error_boundary',
 		});
-	}, [error]);
+	}, [crashCountStore, error]);
 
 	let title = 'Something went wrong';
 	let message = 'This page hit an unexpected error.';

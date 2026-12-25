@@ -156,11 +156,10 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		mounted.current = true;
 		const pendingConfigurations = configurations.current;
 		const pendingStarters = starters.current;
+		const pendingExternalMessages = externalMessages.current;
 
 		return () => {
 			mounted.current = false;
-			// oxlint-disable-next-line react-hooks/exhaustive-deps
-			const ec = externalMessages.current;
 			if (timer.current !== undefined) {
 				window.clearTimeout(timer.current);
 				timer.current = undefined;
@@ -172,13 +171,13 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 				request.resolve(false);
 			}
 
-			for (const request of ec.values()) {
+			for (const request of pendingExternalMessages.values()) {
 				request.resolve(false);
 			}
 			pendingConfigurations.clear();
 			pendingStarters.clear();
 
-			ec.clear();
+			pendingExternalMessages.clear();
 		};
 	}, []);
 

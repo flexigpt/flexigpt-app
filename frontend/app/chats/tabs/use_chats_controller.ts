@@ -405,6 +405,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		const generation = lifecycleGenerationRef.current + 1;
 		lifecycleGenerationRef.current = generation;
 		aliveRef.current = true;
+		const connections = connectionsRef.current;
+		const loads = loadsRef.current;
+		const composerRestoreAttempts = composerRestoreAttemptsRef.current;
 
 		const deferredTeardown = deferredRuntimeTeardownRef.current;
 		if (deferredTeardown) {
@@ -428,16 +431,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				}
 
 				clearTimeout(searchRefreshTimerRef.current);
-				// oxlint-disable-next-line react-hooks/exhaustive-deps
-				for (const connection of connectionsRef.current.values()) {
+				for (const connection of connections.values()) {
 					connection.dispose();
 				}
-				// oxlint-disable-next-line react-hooks/exhaustive-deps
-				connectionsRef.current.clear();
-				// oxlint-disable-next-line react-hooks/exhaustive-deps
-				loadsRef.current.clear();
-				// oxlint-disable-next-line react-hooks/exhaustive-deps
-				composerRestoreAttemptsRef.current.clear();
+				connections.clear();
+				loads.clear();
+				composerRestoreAttempts.clear();
 			}, 0);
 
 			deferredRuntimeTeardownRef.current = {
@@ -450,6 +449,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	useEffect(() => {
 		selectedTabIdRef.current = selectedTabId;
 		lastActivatedRef.current.set(selectedTabId, Date.now());
+		// Ariakit can change selection outside `selectTab`; retain the composer instance
+		// after this synchronization. This historical state cannot derive from `selectedTabId`.
 		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
 		setMountedInputTabIds(previous => (previous.has(selectedTabId) ? previous : new Set([...previous, selectedTabId])));
 	}, [selectedTabId]);

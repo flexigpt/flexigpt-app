@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
 import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
@@ -214,41 +214,97 @@ function terminalStateMessage(message: UIConversationMessage): string | null {
 }
 
 const MCP_APP_VIEW_PRELOAD_MARGIN = '768px 0px';
+function createViewportEntryStore() {
+	let host: HTMLDivElement | null = null;
+	let observer: IntersectionObserver | undefined;
+	let hasEnteredViewport = false;
+	const listeners = new Set<() => void>();
 
-const DeferredMCPAppView = memo(function DeferredMCPAppView(props: ComponentProps<typeof MCPAppView>) {
-	const hostRef = useRef<HTMLDivElement | null>(null);
-	const [hasEnteredViewport, setHasEnteredViewport] = useState(false);
+	const stopObserving = () => {
+		observer?.disconnect();
+		observer = undefined;
+	};
 
-	useEffect(() => {
-		if (hasEnteredViewport) {
+	const notify = () => {
+		for (const listener of listeners) {
+			listener();
+		}
+	};
+
+	const observe = () => {
+		const observedHost = host;
+		if (
+			hasEnteredViewport ||
+			!observedHost ||
+			observer ||
+			listeners.size === 0 ||
+			typeof IntersectionObserver === 'undefined'
+		) {
 			return;
 		}
 
-		const host = hostRef.current;
-		if (!host || typeof IntersectionObserver === 'undefined') {
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription
-			setHasEnteredViewport(true);
-			return;
-		}
-
-		const observer = new IntersectionObserver(
+		const nextObserver = new IntersectionObserver(
 			entries => {
-				if (entries.some(entry => entry.isIntersecting)) {
-					setHasEnteredViewport(true);
-					observer.disconnect();
+				if (observer !== nextObserver || !entries.some(entry => entry.isIntersecting)) {
+					return;
 				}
+				hasEnteredViewport = true;
+				stopObserving();
+				notify();
 			},
 			{ rootMargin: MCP_APP_VIEW_PRELOAD_MARGIN }
 		);
 
-		observer.observe(host);
+		observer = nextObserver;
+		nextObserver.observe(observedHost);
+	};
+
+	const setHost = (nextHost: HTMLDivElement | null) => {
+		if (host === nextHost) {
+			return;
+		}
+
+		const wasEnteredViewport = hasEnteredViewport;
+		stopObserving();
+		host = nextHost;
+		if (!host) {
+			return;
+		}
+
+		hasEnteredViewport = typeof IntersectionObserver === 'undefined';
+		if (hasEnteredViewport !== wasEnteredViewport) {
+			notify();
+		}
+		observe();
+	};
+
+	const subscribe = (onStoreChange: () => void) => {
+		listeners.add(onStoreChange);
+		observe();
+
 		return () => {
-			observer.disconnect();
+			listeners.delete(onStoreChange);
+			if (listeners.size === 0) {
+				stopObserving();
+			}
 		};
-	}, [hasEnteredViewport]);
+	};
+
+	return { getSnapshot: () => hasEnteredViewport, setHost, subscribe };
+}
+
+const getServerViewportEntrySnapshot = () => false;
+
+const DeferredMCPAppView = memo(function DeferredMCPAppView(props: ComponentProps<typeof MCPAppView>) {
+	const [viewportEntryStore] = useState(() => createViewportEntryStore());
+	const hasEnteredViewport = useSyncExternalStore(
+		viewportEntryStore.subscribe,
+		viewportEntryStore.getSnapshot,
+		getServerViewportEntrySnapshot
+	);
 
 	return (
-		<div ref={hostRef} className="min-h-10">
+		<div ref={viewportEntryStore.setHost} className="min-h-10">
 			{hasEnteredViewport ? (
 				<MCPAppView {...props} />
 			) : (

@@ -247,6 +247,8 @@ const MarkdownDocument = memo(function MarkdownDocument({
 		}
 		return [
 			...base,
+			// The Markdown parser invokes this callback while it builds the tree during render.
+			// The ref stages inventory for the layout effect; state here would schedule a render from the parser.
 			// oxlint-disable-next-line react/refs
 			createMessageDiffInventoryPlugin(sources => {
 				inventoryRef.current = sources;

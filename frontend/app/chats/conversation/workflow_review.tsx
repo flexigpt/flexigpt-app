@@ -79,6 +79,8 @@ export function WorkflowSessionReviewModal({
 
 	useEffect(() => {
 		if (isOpen && focusItemKey) {
+			// This prop is a one-time navigation request. State must retain a user selection
+			// made after focus, so it cannot be derived directly from `focusItemKey`.
 			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
 			setSelectedKey(focusItemKey);
 		}

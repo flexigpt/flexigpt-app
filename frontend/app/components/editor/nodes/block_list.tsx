@@ -43,9 +43,8 @@ export const BlockList: RenderNodeWrapper = props => {
 		return;
 	}
 
-	// oxlint-disable-next-line no-shadow
-	return function p(props) {
-		return <List {...props} />;
+	return function p(pr) {
+		return <List {...pr} />;
 	};
 };
 

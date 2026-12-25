@@ -413,6 +413,7 @@ function ConversationAreaInner(
 
 	const tabExists = useCallback((id: string) => tabsRef.current.some(tab => tab.tabId === id), [tabsRef]);
 	const inputs = useInputRegistry({ tabExists });
+	const { disposeInputRuntime, restoreSessionConfiguration } = inputs;
 
 	const loadOperationFactsForMessage = useCallback(
 		async (ownerTabId: string, messageID: string): Promise<SessionModelOperationFacts | undefined> => {
@@ -552,6 +553,7 @@ function ConversationAreaInner(
 		messageNavigationCount: timeline.filter(item => item.kind === 'message').length,
 		initialScrollTopByTab,
 	});
+	const { disposeScrollRuntime, scrollActivePageBy } = scroll;
 	const acknowledgeRetainedSubmission = useCallback(
 		(tabID: string, configuration: SessionConfiguration, draftIdentity: string) =>
 			inputs.inputRefs.current.get(tabID)?.acknowledgeRetainedSubmission(configuration, draftIdentity) ?? false,
@@ -568,6 +570,7 @@ function ConversationAreaInner(
 		discardPreparedSessionRuntimeForTab,
 		acknowledgeRetainedSubmissionForTab: acknowledgeRetainedSubmission,
 	});
+	const { beginEditMessageForTab } = submission;
 
 	const run = useCallback(
 		(action: () => Promise<unknown>, ownerTabId = tabId) => {
@@ -1015,8 +1018,7 @@ function ConversationAreaInner(
 			}
 			setContinuationTargetForTab(tabId, target);
 			setVisible(tabId, true);
-			void inputs
-				.restoreSessionConfiguration(tabId, runtimeResponseConfiguration(owner.store.getSnapshot(), response))
+			void restoreSessionConfiguration(tabId, runtimeResponseConfiguration(owner.store.getSnapshot(), response))
 				.then(() => {
 					focus(tabId);
 				})
@@ -1024,8 +1026,7 @@ function ConversationAreaInner(
 					chatReportError('runtime.continuation.restore.failed', error);
 				});
 		},
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[focus, inputs.restoreSessionConfiguration, requireRuntime, setContinuationTargetForTab, setVisible, tabId]
+		[focus, requireRuntime, restoreSessionConfiguration, setContinuationTargetForTab, setVisible, tabId]
 	);
 	const setAutomation = useCallback(
 		async (enabled: boolean) => {
@@ -1161,7 +1162,7 @@ function ConversationAreaInner(
 		[requireRuntime, tabId]
 	);
 
-	const useResult = useCallback(
+	const loadExecutionResultIntoMessage = useCallback(
 		async (executionID: string) => {
 			const owner = requireRuntime(tabId);
 			const execution = owner.store.getExecution(executionID);
@@ -1348,6 +1349,8 @@ function ConversationAreaInner(
 		const previous = seenAttention.current.get(tabId);
 		seenAttention.current.set(tabId, attentionKey);
 		if (!hydrating && attentionKey && previous !== attentionKey) {
+			// A changed attention key is a one-time imperative reveal. Composer visibility
+			// remains user-controlled, so it cannot be derived from the current key.
 			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 			setVisible(tabId, true);
 		}
@@ -1429,31 +1432,29 @@ function ConversationAreaInner(
 				return;
 			}
 			event.preventDefault();
-			scroll.scrollActivePageBy(event.key === 'PageDown' ? 1 : -1);
+			scrollActivePageBy(event.key === 'PageDown' ? 1 : -1);
 		};
 		window.addEventListener('keydown', listener);
 		return () => {
 			window.removeEventListener('keydown', listener);
 		};
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, [scroll.scrollActivePageBy]);
+	}, [scrollActivePageBy]);
 
 	const disposeTabRuntime = useCallback(
 		(id: string) => {
-			inputs.disposeInputRuntime(id);
+			disposeInputRuntime(id);
 			for (const [key, pending] of operationFactsLoadsRef.current) {
 				if (pending.tabId === id) {
 					operationFactsLoadsRef.current.delete(key);
 				}
 			}
 			setContinuationTargetForTab(id);
-			scroll.disposeScrollRuntime(id);
+			disposeScrollRuntime(id);
 			disposeDiffApplyControllerCaches(id);
 			disposeConversationDiffPathCaches(id);
 			seenAttention.current.delete(id);
 		},
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[inputs.disposeInputRuntime, scroll.disposeScrollRuntime]
+		[disposeInputRuntime, disposeScrollRuntime, setContinuationTargetForTab]
 	);
 	useImperativeHandle(
 		ref,
@@ -1463,7 +1464,7 @@ function ConversationAreaInner(
 			hideComposer: id => {
 				setVisible(id, false);
 			},
-			restoreComposerFromSessionConfiguration: inputs.restoreSessionConfiguration,
+			restoreComposerFromSessionConfiguration: restoreSessionConfiguration,
 			applyWorkflowStarter: inputs.applyWorkflowStarterToComposer,
 			focusInput: focus,
 			openTemplateMenu: id => {
@@ -1513,7 +1514,7 @@ function ConversationAreaInner(
 			focus,
 			inputs.applyWorkflowStarterToComposer,
 			inputs.resetComposerForNewConversation,
-			inputs.restoreSessionConfiguration,
+			restoreSessionConfiguration,
 			requestStopForTab,
 			reveal,
 			scroll.getScrollTopByTabSnapshot,
@@ -1532,14 +1533,13 @@ function ConversationAreaInner(
 	const edit = useCallback(
 		(id: string, messageID: string) => {
 			run(async () => {
-				if (await submission.beginEditMessageForTab(id, messageID)) {
+				if (await beginEditMessageForTab(id, messageID)) {
 					setContinuationTargetForTab(id);
 					focus(id);
 				}
 			}, id);
 		},
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[focus, run, setContinuationTargetForTab, submission.beginEditMessageForTab]
+		[beginEditMessageForTab, focus, run, setContinuationTargetForTab]
 	);
 	const renderItem = useCallback(
 		(item: WorkflowTimelineItem, next: UIConversationMessage | undefined, deferred: boolean) => {
@@ -2045,8 +2045,7 @@ function ConversationAreaInner(
 						run(() => retryWorkflowItem(item));
 					}}
 					onUseResultInMessage={() => {
-						// oxlint-disable-next-line react-hooks/rules-of-hooks
-						run(() => useResult(inspected.executionID));
+						run(() => loadExecutionResultIntoMessage(inspected.executionID));
 					}}
 					onPublishResult={() => {
 						run(() => publishResult(inspected.executionID));

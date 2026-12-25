@@ -188,6 +188,9 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_H
 		]
 	);
 	const appLabel = instance.displayName?.trim() || 'MCP App';
+	const unavailableError = instance.session.available
+		? undefined
+		: instance.session.unavailableReason || 'The originating App route is unavailable.';
 
 	const settleResult = useCallback((callID: string, result: MCPAppToolCallResult) => {
 		const pending = pendingResultsRef.current.get(callID);
@@ -282,8 +285,6 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_H
 
 	useEffect(() => {
 		if (!instance.session.available) {
-			// oxlint-disable-next-line react/set-state-in-effect
-			setError(instance.session.unavailableReason || 'The originating App route is unavailable.');
 			return;
 		}
 
@@ -339,15 +340,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_H
 		return () => {
 			active = false;
 		};
-	}, [
-		instance.callID,
-		instance.resourceUri,
-		instance.session.available,
-		instance.session.unavailableReason,
-		settleResult,
-		target,
-		viewID,
-	]);
+	}, [instance.callID, instance.resourceUri, instance.session.available, settleResult, target, viewID]);
 
 	const askApproval = useCallback((request: ApprovalRequest): Promise<boolean> => {
 		if (!mountedRef.current || approvalResolverRef.current) {
@@ -596,11 +589,12 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_H
 		}
 	};
 
-	if (error) {
+	const displayedError = unavailableError ?? error;
+	if (displayedError) {
 		return (
 			<div className="alert alert-warning rounded-2xl text-sm" role="alert">
 				<FiAlertTriangle size={14} aria-hidden="true" />
-				<span>MCP App is unavailable: {error}</span>
+				<span>MCP App is unavailable: {displayedError}</span>
 			</div>
 		);
 	}
