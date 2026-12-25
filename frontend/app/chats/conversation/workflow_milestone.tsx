@@ -23,7 +23,7 @@ interface WorkflowActivityCardProps {
 export function WorkflowActivityCard({ activity, children, onInspectExecution }: WorkflowActivityCardProps) {
 	return (
 		<article
-			className="border-base-content/15 mx-1 my-2 rounded-xl border px-3 py-2 text-sm"
+			className="border-base-content/15 m-auto max-w-[90%] rounded-xl border px-4 py-2 text-sm"
 			data-workflow-activity-card={activity.origin}
 		>
 			<div className="flex flex-wrap items-center gap-2">

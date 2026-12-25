@@ -67,7 +67,7 @@ export function ButtonScrollToTop({
 				}
 				onScrollToTop();
 			}}
-			className={`${className} transition-opacity duration-150 ${show ? 'visible opacity-100' : 'pointer-events-none invisible opacity-0'}`}
+			className={`${className} transition-opacity duration-150 ${show ? 'visible' : 'pointer-events-none invisible opacity-0'}`}
 			{...props}
 		>
 			<FiChevronsUp size={iconSize} />
