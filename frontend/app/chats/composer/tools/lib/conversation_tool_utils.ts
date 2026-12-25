@@ -72,6 +72,7 @@ export function mergeConversationToolsWithNewChoices(
 		if (index !== undefined) {
 			next[index] = {
 				...next[index],
+				enabled: true,
 				toolStoreChoice: choice,
 			};
 		} else {

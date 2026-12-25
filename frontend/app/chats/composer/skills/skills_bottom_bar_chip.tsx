@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
 	FiAlertCircle,
 	FiCheck,
@@ -280,6 +280,14 @@ export function SkillsBottomBarChip({
 	const [viewedSkillSubject, setViewedSkillSubject] = useState<SkillDetailsSubject | null>(null);
 	const [viewedInstructionSource, setViewedInstructionSource] = useState<InstructionSourceDetails | null>(null);
 
+	const instructionVersionRef = useRef(0);
+	useLayoutEffect(() => {
+		instructionVersionRef.current += 1;
+		return () => {
+			instructionVersionRef.current += 1;
+		};
+	}, [isInputLocked]);
+
 	useEffect(() => {
 		if (isInputLocked) {
 			store.hide();
@@ -521,6 +529,10 @@ export function SkillsBottomBarChip({
 	};
 
 	const addAsInstructions = async (item: ComposerSkillCatalogItem) => {
+		if (isInputLocked) {
+			return;
+		}
+		const version = instructionVersionRef.current;
 		const ref = skillRef(item);
 		const identity = `skill-instructions:${skillRefKey(ref)}`;
 		const existingSource = systemPrompt.instructionSources.find(source => source.identityKey === identity);
@@ -546,6 +558,9 @@ export function SkillsBottomBarChip({
 				builtIn: item.builtIn,
 				managed: item.managed,
 			});
+			if (instructionVersionRef.current !== version) {
+				return;
+			}
 
 			// This mode is deliberately text-only. Moving a Skill into the
 			// system-instruction channel must remove it from Skill-session state.
@@ -558,7 +573,9 @@ export function SkillsBottomBarChip({
 				sourceTags: source.tags,
 			});
 		} catch (cause) {
-			setActionError(cause instanceof Error ? cause.message : 'Instructions could not be copied.');
+			if (instructionVersionRef.current === version) {
+				setActionError(cause instanceof Error ? cause.message : 'Instructions could not be copied.');
+			}
 		}
 	};
 

@@ -24,10 +24,8 @@ export function useAttachmentsDropTarget({
 			const tabId = selectedTabIdRef.current;
 
 			if (!tabId || !tabExists(tabId)) {
-				queuePendingDrop(tabId, payload);
-				window.setTimeout(() => {
-					flushPendingDrops();
-				}, 50);
+				// A drop must retain a valid owner. Never queue it under an
+				// empty or disposed tab identity.
 				return;
 			}
 

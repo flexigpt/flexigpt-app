@@ -7,8 +7,14 @@ import type {
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionWaitKind, SessionWaitResolution, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
 import { uiSessionResponseKey, uiSessionToolCallKey } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowWaitKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
+import {
+	WorkflowActionKind,
+	WorkflowWaitKind,
+	WorkflowWaitResolution,
+	WorkflowWaitStatus,
+} from '@/appsdk/sessions/workflow';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
+import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
 
 export interface ManualActionPlan {
@@ -35,9 +41,11 @@ function pendingApproval(item: WorkflowSessionReviewItem): boolean {
 }
 
 function canApproveOnce(item: WorkflowSessionReviewItem): boolean {
-	return item.owner === WorkflowSessionReviewOwner.Response
-		? item.baseWait.allowedResolutions?.includes(SessionWaitResolution.ApproveOnce) === true
-		: item.workflowWait.allowedResolutions?.includes(WorkflowWaitResolution.ApproveOnce) === true;
+	const descriptor = item.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
+	return (
+		descriptor?.available !== false &&
+		workflowReviewAllowedResolutions(item).includes(SessionWaitResolution.ApproveOnce)
+	);
 }
 
 export function approvalResolutionWasAccepted(action: WorkflowSessionReviewAction): boolean {
@@ -103,7 +111,8 @@ export function createManualActionPlan(args: {
 		if (
 			!target ||
 			call.providerManaged ||
-			call.automatic ||
+			call.consumedByOperationID ||
+			(call.automatic && !approval) ||
 			(!call.sessionActions?.canExecute && (!approval || !canApproveOnce(approval)))
 		) {
 			continue;

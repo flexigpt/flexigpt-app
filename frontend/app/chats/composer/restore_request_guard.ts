@@ -6,6 +6,10 @@
 export class RestoreRequestGuard {
 	private generation = 0;
 
+	capture(): number {
+		return this.generation;
+	}
+
 	begin(): number {
 		this.generation += 1;
 		return this.generation;

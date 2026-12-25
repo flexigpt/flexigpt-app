@@ -91,7 +91,7 @@ import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
 import { useComposerToolConfig } from '@/chats/composer/tools/use_composer_tool_config';
 import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
 import { useTools } from '@/chats/composer/tools/use_tool';
-import { buildWebSearchChoicesForSubmit } from '@/chats/composer/tools/websearch_utils';
+import { buildWebSearchChoicesForSubmit, getWebSearchConfiguration } from '@/chats/composer/tools/websearch_utils';
 import { workflowAttachmentInputsFromComposer } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
@@ -122,7 +122,7 @@ export interface EditorAreaHandle {
 	setMCPContextFromMessage: (context?: UIMCPConversationContext) => void;
 	clearMCPContext: () => void;
 	setWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
-	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
+	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => boolean;
 	setSkillStateFromMessage: (enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]) => void;
 	setWorkspaceSelectionFromMessage: (selection?: WorkspaceConversationSelection) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => Promise<void>;
@@ -138,11 +138,12 @@ interface EditorAreaProps {
 	isActive: boolean;
 	isVisible: boolean;
 	isInputLocked: boolean;
+	runtimeActionsLocked?: boolean;
 	externalError?: string;
 	externalNotice?: string;
 	preparationFailure?: WorkflowSessionPreparationFailure;
 	onDismissExternalError?: () => void;
-	submissionContextKey?: string;
+	getSubmissionContextKey?: () => string;
 	submissionBlockedReason?: string;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
@@ -235,11 +236,12 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	{
 		isGenerating,
 		isInputLocked: inputLocked,
+		runtimeActionsLocked = inputLocked,
 		externalError,
 		externalNotice,
 		preparationFailure,
 		onDismissExternalError,
-		submissionContextKey,
+		getSubmissionContextKey,
 		submissionBlockedReason,
 		isActive,
 		isVisible,
@@ -290,6 +292,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const externalMessageRestoreVersionRef = useRef(0);
 	const sessionConfigurationRestoreVersionRef = useRef(0);
 	const isInputLocked = inputLocked || externalMessageRestorePending;
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const isSubmittingRef = useRef(false);
+	const [draftEpoch, setDraftEpoch] = useState(0);
 	const hasContinuationToSend = submissionMode === 'continuation' && canContinueWithoutDraft && !editingMessageId;
 
 	const {
@@ -362,12 +367,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		loadAttachmentsFromMessage,
 	} = useComposerAttachments({
 		isBusy: isGenerating,
+		isInputLocked: isInputLocked || isSubmitting,
 		focusEditorAtEnd,
 	});
 
 	const [submitError, setSubmitError] = useState<string | undefined>(undefined);
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const isSubmittingRef = useRef(false);
 	const submitVisualFrameRef = useRef<number | null>(null);
 	const reportedComposerErrorRef = useRef<string | undefined>(undefined);
 
@@ -478,6 +482,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const {
 		conversationToolsState,
+		getSelectionRevision: getToolSelectionRevision,
 		setConversationToolsState,
 		webSearchTemplates,
 		setWebSearchTemplates,
@@ -489,6 +494,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	} = useComposerToolConfig({
 		getAttachedToolEntries: getAttachedToolEntriesSnapshot,
 	});
+
+	const webSearchBlocked = getWebSearchConfiguration(webSearchTemplates, toolCatalog.data, toolCatalog.ready).blocked;
 
 	const handleOpenConversationToolDetails = useCallback((entry: ConversationToolStateEntry) => {
 		setToolDetailsState({ kind: 'choice', choice: entry.toolStoreChoice });
@@ -578,10 +585,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const handleInsertTemplateText = useCallback(
 		(text: string) => {
-			insertPlainTextAsSingleBlock(editor, text);
+			insertPlainTextAsSingleBlock(editor.tf, text);
 			focusEditorAtEnd();
 		},
-		[editor, focusEditorAtEnd]
+		[editor.tf, focusEditorAtEnd]
 	);
 
 	const attachApprovedTemplateResourcePaths = useCallback(
@@ -911,18 +918,16 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const getDraftIdentity = useCallback(
 		() =>
 			JSON.stringify({
-				submissionContextKey,
+				submissionContextKey: getSubmissionContextKey?.(),
+				restoreVersion: externalMessageRestoreVersionRef.current,
 				document: editor.children,
-				attachments,
-				attachmentHandles,
-				removedStandaloneAttachments,
-				directoryGroups,
-				removedAttachmentHandles,
+				attachmentDraft: captureAttachmentDraft(),
+				attachmentHandles: attachmentHandlesRef.current,
+				removedAttachmentHandles: removedAttachmentHandlesRef.current,
 				workflowAttachmentRoutes,
 				workflowResultSource,
-				tools: conversationToolsState,
-				webSearch: webSearchTemplates,
-				mcp: mcp.mcpContext,
+				toolsRevision: getToolSelectionRevision(),
+				mcpRevision: mcp.getSelectionRevision(),
 				toolOutputs,
 				appContext,
 				enabledSkills: getCurrentInstalledEnabledSkillRefs(),
@@ -936,18 +941,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		// Preparation updates are backend-readiness updates. They must not
 		// make an unchanged authored draft look newer than an accepted send.
 		[
-			submissionContextKey,
+			getSubmissionContextKey,
 			editor,
-			attachments,
-			attachmentHandles,
-			directoryGroups,
-			removedAttachmentHandles,
-			removedStandaloneAttachments,
+			captureAttachmentDraft,
 			workflowAttachmentRoutes,
 			workflowResultSource,
-			conversationToolsState,
-			webSearchTemplates,
-			mcp.mcpContext,
+			getToolSelectionRevision,
+			mcp,
 			toolOutputs,
 			appContext,
 			getCurrentInstalledEnabledSkillRefs,
@@ -958,10 +958,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		]
 	);
 	const getDraftIdentityRef = useRef(getDraftIdentity);
+	const submissionAcceptedRef = useRef(onSubmissionAccepted);
 
 	useLayoutEffect(() => {
 		getDraftIdentityRef.current = getDraftIdentity;
-	}, [getDraftIdentity]);
+		submissionAcceptedRef.current = onSubmissionAccepted;
+	}, [getDraftIdentity, onSubmissionAccepted]);
+
 	const isSendButtonEnabled = useMemo(() => {
 		if (
 			isInputLocked ||
@@ -971,7 +974,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			externalMessageRestoreFailed ||
 			workspace.blockingError ||
 			toolArgsBlocked ||
+			webSearchBlocked ||
 			toolSelectionIssues.length > 0 ||
+			toolOutputs.length > 0 ||
 			mcp.argumentsBlocked
 		) {
 			return false;
@@ -1016,6 +1021,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		externalMessageRestoreFailed,
 		workspace.blockingError,
 		toolArgsBlocked,
+		webSearchBlocked,
 		toolSelectionIssues.length,
 		mcp.argumentsBlocked,
 	]);
@@ -1081,6 +1087,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const clearComposerTransientState = useCallback(
 		(invalidateExternalRestore = true) => {
+			setDraftEpoch(current => current + 1);
 			if (invalidateExternalRestore) {
 				externalMessageRestoreVersionRef.current += 1;
 				isLoadingExternalMessageRef.current = false;
@@ -1122,6 +1129,23 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		clearComposerTransientState();
 		resetEditorDocument();
 	}, [clearComposerTransientState, resetEditorDocument]);
+
+	const acknowledgeSubmission = useCallback(
+		(identity: string): boolean => {
+			if (getDraftIdentityRef.current() !== identity) {
+				return false;
+			}
+
+			const choices = getAttachedTools(editor).map(choice => uiToolChoiceToToolStoreChoice(choice));
+			resetEditor();
+			clearPreEditSnapshot();
+			if (choices.length > 0) {
+				setConversationToolsState(previous => mergeConversationToolsWithNewChoices(previous, choices));
+			}
+			return true;
+		},
+		[clearPreEditSnapshot, editor, resetEditor, setConversationToolsState]
+	);
 
 	const captureSubmissionPayload = useCallback(
 		(draftIdentity = ''): EditorSubmitPayload => {
@@ -1233,7 +1257,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		const submittedAt = new Date().toISOString();
 		let didSend = false;
 		let submissionStarted = false;
-		let submittedToolChoices: UIToolStoreChoice[] | null = null;
 		let submittedDraftIdentity: string | undefined;
 
 		try {
@@ -1282,7 +1305,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				draftIdentityLength: submittedDraftIdentity.length,
 			});
 			setSubmitError(undefined);
-			submittedToolChoices = payload.finalToolChoices;
 			didSend = true;
 		} catch (error: unknown) {
 			chatReportError('editor.submit.failed', error, {
@@ -1296,22 +1318,14 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		} finally {
 			setSubmitting(false);
 
-			if (didSend && submittedDraftIdentity !== undefined && getDraftIdentityRef.current() === submittedDraftIdentity) {
-				resetEditor();
-				clearPreEditSnapshot();
-
-				if (submittedToolChoices && submittedToolChoices.length > 0) {
-					setConversationToolsState(previous =>
-						mergeConversationToolsWithNewChoices(previous, submittedToolChoices as UIToolStoreChoice[])
-					);
-				}
-				onSubmissionAccepted?.();
+			if (didSend && submittedDraftIdentity !== undefined && acknowledgeSubmission(submittedDraftIdentity)) {
+				submissionAcceptedRef.current?.();
 			}
 		}
 	}, [
+		acknowledgeSubmission,
 		attachments,
 		attachmentHandles,
-		clearPreEditSnapshot,
 		captureSubmissionPayload,
 		workflowResultSource,
 		closeAllMenus,
@@ -1321,12 +1335,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isSendButtonEnabled,
 		mcp,
 		onSubmit,
-		onSubmissionAccepted,
 		onSubmissionFailed,
 		onSubmissionStarted,
 		onDismissExternalError,
-		resetEditor,
-		setConversationToolsState,
 		setSubmitting,
 		toolOutputs,
 		appContext,
@@ -1598,6 +1609,22 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	);
 	const loadExternalMessage = useCallback(
 		async (incoming: EditorExternalMessage): Promise<boolean> => {
+			if (incoming.appendToDraft) {
+				if (isInputLocked || isSubmittingRef.current) {
+					throw new Error('The composer is busy. The App message was not added.');
+				}
+				const end = editor.api.end([]);
+				if (!end) {
+					throw new Error('The composer document is unavailable.');
+				}
+				const separator = editor.api.string([]).length > 0 ? '\n\n' : '';
+				editor.tf.select(end);
+				insertPlainTextAsSingleBlock(editor.tf, `${separator}${incoming.text}`);
+				handleEditorDocumentChange();
+				focusEditorAtEnd();
+				return true;
+			}
+
 			const restoreVersion = ++externalMessageRestoreVersionRef.current;
 			sessionConfigurationRestoreVersionRef.current += 1;
 			const isCurrent = () => externalMessageRestoreVersionRef.current === restoreVersion;
@@ -1767,6 +1794,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 		},
 		[
+			isInputLocked,
+			handleEditorDocumentChange,
+			focusEditorAtEnd,
 			applyConversationToolsFromChoices,
 			applySkillSelectionState,
 			applyWebSearchFromChoices,
@@ -1788,6 +1818,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			webSearchTemplates,
 			workspace,
 			editor.api,
+			editor.tf,
 		]
 	);
 	useImperativeHandle(
@@ -1836,7 +1867,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			clearMCPContext: () => {
 				mcp.clear();
 			},
-			applyAttachmentsDrop,
+			applyAttachmentsDrop: payload => !isInputLocked && !isSubmittingRef.current && applyAttachmentsDrop(payload),
 			setSkillStateFromMessage: (enabledRefs, activeRefs) => {
 				void applySkillSelectionState(enabledRefs, activeRefs);
 			},
@@ -1852,16 +1883,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					throw new Error('The local composer draft restore was superseded.');
 				}
 			},
-			acknowledgeSubmission: identity => {
-				if (getDraftIdentityRef.current() !== identity) {
-					return false;
-				}
-				resetEditor();
-				clearPreEditSnapshot();
-				return true;
-			},
+			acknowledgeSubmission,
 		}),
 		[
+			acknowledgeSubmission,
+			isInputLocked,
 			applyConversationToolsFromChoices,
 			applyAttachmentsDrop,
 			captureDraft,
@@ -1904,8 +1930,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				? 'Replace and start'
 				: (workflowInput?.submitLabel ?? 'Send message');
 
-	const erroredToolOutputsReadyToSubmit =
-		toolOutputs.some(output => output.isError && !output.isSkipped) && !isInputLocked;
 	const submitVisibleError = userVisibleError(submitError);
 	const externalVisibleError = userVisibleError(externalError);
 	const preparationVisibleError = userVisibleError(preparationFailure?.message);
@@ -1940,9 +1964,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
 			<ComposerRuntimeActions
-				calls={isInputLocked ? [] : sessionToolCalls}
-				workItems={isInputLocked ? [] : workflowManualItems}
-				stagedAppContextUpdateCount={isInputLocked ? 0 : stagedAppContextUpdateCount}
+				calls={runtimeActionsLocked || isSubmitting ? [] : sessionToolCalls}
+				workItems={runtimeActionsLocked || isSubmitting ? [] : workflowManualItems}
+				stagedAppContextUpdateCount={runtimeActionsLocked || isSubmitting ? 0 : stagedAppContextUpdateCount}
 				approvalToolCallKeys={approvalToolCallKeys}
 				approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
 				onRequestToolApproval={onRequestToolApproval}
@@ -2057,10 +2081,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					</div>
 				) : null}
 
-				{!submitError && erroredToolOutputsReadyToSubmit ? (
+				{toolOutputs.length > 0 ? (
 					<output className="alert alert-warning mx-4 mt-3 mb-1 flex items-start gap-2 text-sm">
 						<FiTool size={16} className="mt-0.5" />
-						<span>A carried Tool result contains an error. Submit it to the model or remove it before sending.</span>
+						<span>Remove carried Tool results before sending. Runtime results remain owned by their response.</span>
 					</output>
 				) : null}
 
@@ -2077,6 +2101,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										type="button"
 										className="btn btn-circle btn-neutral btn-xs shrink-0"
 										onClick={handleCancelEditing}
+										disabled={isSubmitting || externalMessageRestorePending}
 										title="Cancel Edit"
 									>
 										<FiX size={14} />
@@ -2222,7 +2247,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 									<button
 										type="button"
 										className="btn btn-circle btn-warning btn-sm shrink-0"
-										disabled={isInputLocked || isSubmitting}
+										disabled={runtimeActionsLocked || isSubmitting}
 										onClick={onOpenReview}
 										aria-label={`Review ${reviewItemCount} pending requests`}
 									>
@@ -2242,7 +2267,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 									<button
 										type="button"
 										className="btn btn-circle btn-neutral btn-sm shrink-0"
-										disabled={isInputLocked || isSubmitting}
+										disabled={runtimeActionsLocked || isSubmitting}
 										onClick={() => {
 											onFastForward();
 										}}
@@ -2314,6 +2339,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					</div>
 
 					<EditorBottomBar
+						draftEpoch={draftEpoch}
 						onAttachFiles={handleAttachFiles}
 						onAttachDirectory={handleAttachDirectory}
 						onAttachURL={handleAttachURL}

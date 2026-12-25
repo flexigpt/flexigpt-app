@@ -17,6 +17,7 @@ import { SessionWaitResolution, SessionWaitStatus } from '@/appsdk/sessions/base
 import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
 import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
+import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 
 interface WorkflowSessionReviewModalProps {
@@ -99,11 +100,7 @@ export function WorkflowSessionReviewModal({
 			: selected.workflowWait.status === WorkflowWaitStatus.Resolving;
 	const resolving = authoritativeResolving || accepted.has(selected.key) || resolvingKey === selected.key;
 	const raw = drafts[selected.key] ?? '';
-	const declared = descriptor?.allowedResolutions?.length
-		? descriptor.allowedResolutions
-		: selected.owner === WorkflowSessionReviewOwner.Response
-			? (selected.baseWait.allowedResolutions ?? [])
-			: (selected.workflowWait.allowedResolutions ?? []);
+	const declared = workflowReviewAllowedResolutions(selected);
 	const resolutions = declared.filter(value =>
 		selected.owner === WorkflowSessionReviewOwner.Response
 			? Object.values(SessionWaitResolution).some(candidate => candidate === value)

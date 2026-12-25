@@ -153,6 +153,13 @@ function ToolUserArgsModalContent({
 			return;
 		}
 
+		try {
+			JSON.parse(raw);
+		} catch {
+			setError('Tool options must be valid JSON.');
+			return;
+		}
+
 		onSave(raw);
 		requestClose();
 	};

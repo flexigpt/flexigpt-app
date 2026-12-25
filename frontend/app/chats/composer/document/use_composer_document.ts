@@ -494,7 +494,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 				return;
 			}
 
-			insertPlainTextAsSingleBlock(currentEditor, text);
+			insertPlainTextAsSingleBlock(currentEditor.tf, text);
 			syncDocumentDerivedState();
 			scheduleAutoChunk();
 			scrollEditorSelectionIntoView();

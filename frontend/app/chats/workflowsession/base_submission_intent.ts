@@ -102,7 +102,7 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): ToolOverride[] 
 
 	for (const choice of payload.finalToolChoices) {
 		if (!choice.target.artifact) {
-			continue;
+			throw new Error('A selected Tool has no durable Artifact identity. Remove and reselect it before sending.');
 		}
 
 		const key = toolIdentityKey(choice.target);
@@ -335,7 +335,7 @@ function mcpOverridesFromPayload(payload: EditorSubmitPayload): MCPServerOverrid
 	return context.servers.flatMap(serverSelection => {
 		const artifact = serverSelection.artifact;
 		if (!artifact) {
-			return [];
+			throw new Error('A selected MCP server has no durable Artifact identity. Remove and reselect it before sending.');
 		}
 
 		const selection: MCPServerSelection = {
@@ -515,6 +515,9 @@ export async function buildBaseSessionSubmissionIntent(
 	payload: EditorSubmitPayload,
 	model: UIModelOption
 ): Promise<BaseSessionSubmissionIntent> {
+	if (payload.unresolvedToolSelections?.length) {
+		throw new Error('Resolve unavailable Tool selections before sending.');
+	}
 	if (payload.toolOutputs.length > 0) {
 		throw new Error(
 			'Carried Tool results cannot be submitted as new message input. Remove them from this draft. Runtime Tool results remain attached to their owning response.'

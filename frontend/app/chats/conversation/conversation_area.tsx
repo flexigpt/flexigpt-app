@@ -70,6 +70,7 @@ import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessi
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
+import { composerAttentionKey, ComposerAttentionTracker } from '@/chats/conversation/composer_attention';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
 import { projectRuntimeConversationTimeline } from '@/chats/conversation/conversation_timeline';
@@ -723,10 +724,11 @@ function ConversationAreaInner(
 					const available = calls
 						.filter(call => batch.callIDs.includes(call.id) && call.sessionActions?.canExecute)
 						.map(call => call.id);
-					const settled = batch.callIDs.every(id => {
+					const readyOrSettled = batch.callIDs.every(id => {
 						const call = response.toolCalls?.find(candidate => candidate.id === id);
 						return (
 							!call ||
+							available.includes(id) ||
 							call.consumedByOperationID ||
 							call.state === SessionToolCallState.Resolved ||
 							call.state === SessionToolCallState.Observed ||
@@ -734,7 +736,7 @@ function ConversationAreaInner(
 							call.state === SessionToolCallState.ExecutionQueued
 						);
 					});
-					return available.length > 0 || settled || !waitForApproval ? available : undefined;
+					return readyOrSettled || !waitForApproval ? available : undefined;
 				};
 				const ids = selectCalls() ?? (await waitForRuntimeValue(owner.store, selectCalls, 'approved Tool actions'));
 				if (ids.length > 0) {
@@ -770,10 +772,11 @@ function ConversationAreaInner(
 								action.kind === WorkflowActionKind.ExecuteWorkItem && action.workItemID === id && action.available
 						)
 					);
-					const settled = batch.workItemIDs.every(id => {
+					const readyOrSettled = batch.workItemIDs.every(id => {
 						const item = execution.workItems.find(candidate => candidate.id === id);
 						return (
 							!item ||
+							ids.includes(id) ||
 							[
 								WorkflowWorkItemState.Completed,
 								WorkflowWorkItemState.Cancelled,
@@ -782,7 +785,7 @@ function ConversationAreaInner(
 							].includes(item.state)
 						);
 					});
-					return ids.length > 0 || settled || !waitForApproval ? ids : undefined;
+					return readyOrSettled || !waitForApproval ? ids : undefined;
 				};
 				const ids = selectItems() ?? (await waitForRuntimeValue(owner.store, selectItems, 'approved Workflow actions'));
 				if (ids.length > 0) {
@@ -1323,38 +1326,17 @@ function ConversationAreaInner(
 		);
 	}, [requireRuntime, tabId]);
 
-	const attentionKey = [
-		...allCalls
-			.filter(
-				call =>
-					(call.responseTarget !== undefined &&
-						toolApprovalKeys.has(workflowToolApprovalKey(call.responseTarget, call.id))) ||
-					call.sessionActions?.canExecute ||
-					call.sessionActions?.canRetry ||
-					call.sessionActions?.canSkip ||
-					call.sessionActions?.canUseError
-			)
-			.map(call => `tool:${call.id}`),
-		...reviewItems.map(item => item.key),
-		...workflowItems
-			.filter(item => item.canExecute || item.canRetry)
-			.map(i => {
-				return workflowManualWorkItemKey(i);
-			}),
-	]
-		.toSorted()
-		.join('\u0000');
-	const seenAttention = useRef(new Map<string, string>());
+	const attentionKey = composerAttentionKey(allCalls, toolApprovalKeys, reviewItems, workflowItems);
+	const seenAttention = useRef(new ComposerAttentionTracker());
+	const attentionReady = runtime.hydrated && !runtime.needsResync && !closed;
 	useEffect(() => {
-		const previous = seenAttention.current.get(tabId);
-		seenAttention.current.set(tabId, attentionKey);
-		if (!hydrating && attentionKey && previous !== attentionKey) {
+		if (seenAttention.current.observe(tabId, attentionKey, attentionReady)) {
 			// A changed attention key is a one-time imperative reveal. Composer visibility
 			// remains user-controlled, so it cannot be derived from the current key.
 			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 			setVisible(tabId, true);
 		}
-	}, [attentionKey, hydrating, setVisible, tabId]);
+	}, [attentionKey, attentionReady, setVisible, tabId]);
 
 	const hasDeclaredWorkflowTriggers =
 		hasWorkflowSelection &&
@@ -1381,7 +1363,10 @@ function ConversationAreaInner(
 			}
 			return applied;
 		},
-		queuePendingDrop: inputs.queuePendingDrop,
+		queuePendingDrop: (id, payload) => {
+			inputs.queuePendingDrop(id, payload);
+			setVisible(id, true);
+		},
 		flushPendingDrops: inputs.flushPendingDrops,
 	});
 
@@ -1393,22 +1378,26 @@ function ConversationAreaInner(
 			if (!text || !sessionID) {
 				return;
 			}
-			void (async () => {
+			const application = (async (): Promise<boolean> => {
 				const id =
 					tabsRef.current.find(tab => tab.sessionID === sessionID)?.tabId ??
 					(await openSessionForMCPAppMessage(sessionID));
 				if (id) {
-					const done = await inputs.loadExternalMessageForTab(id, { text });
+					const done = await inputs.loadExternalMessageForTab(id, { text, appendToDraft: true });
 					if (done) {
 						setVisible(id, true);
 						if (selectedTabIdRef.current === id) {
 							focus(id);
 						}
 					}
+					return done;
 				}
+				return false;
 			})().catch((error: unknown) => {
 				chatReportError('runtime.app-draft.failed', error);
+				return false;
 			});
+			detail.accept?.(application);
 		};
 		window.addEventListener(MCP_APP_UI_MESSAGE_EVENT, listener);
 		return () => {
@@ -1873,6 +1862,7 @@ function ConversationAreaInner(
 									inputMode={continuationPinned && !tab.editingMessageId ? 'continuation' : 'message'}
 									isGenerating={runtimeResponseIsGenerating(response)}
 									isHydrating={tab.isHydrating || !tab.isLoaded}
+									runtimeActionsLocked={!view?.hydrated || Boolean(view.needsResync) || admissionClosed(tab)}
 									isAdmissionClosed={admissionClosed(tab)}
 									conversationError={actionError?.tabId === tab.tabId ? actionError.message : tab.runtimeError}
 									conversationNotice={tab.runtimeNotice}
@@ -1916,7 +1906,7 @@ function ConversationAreaInner(
 											run(() => submission.continueAcceptedContinuationForTab(tab.tabId, target));
 										}
 									}}
-									sessionToolCalls={activity.calls}
+									sessionToolCalls={isActive ? allCalls : activity.calls}
 									sessionToolOutputs={activity.outputs}
 									approvalToolCallKeys={isActive ? toolApprovalKeys : EMPTY_IDS}
 									approvalWorkflowWorkItemKeys={isActive ? workflowApprovalKeys : EMPTY_IDS}

@@ -157,7 +157,7 @@ export interface MCPAppRouterDeps {
 	/** Returns true if the user approves opening this URL. */
 	requestOpenLinkApproval: (url: string) => Promise<boolean>;
 	requestUIMessageApproval?: (message: MCPAppUIMessage) => Promise<boolean>;
-	onUIMessage?: (message: MCPAppUIMessage) => void;
+	onUIMessage?: (message: MCPAppUIMessage) => Promise<boolean> | boolean;
 	requestModelContextUpdateApproval?: (update: MCPAppModelContextUpdatePayload) => Promise<boolean>;
 }
 
@@ -322,7 +322,13 @@ export class MCPAppRPCRouter {
 			return errorResp(req.id, JSONRPC_ERR_BLOCKED_BY_POLICY, 'MCP App view is no longer active');
 		}
 
-		this.deps.onUIMessage?.(message);
+		if (!(await this.deps.onUIMessage?.(message))) {
+			return errorResp(
+				req.id,
+				JSONRPC_ERR_BLOCKED_BY_POLICY,
+				'The composer could not accept this draft message. Finish the current edit or operation and retry.'
+			);
+		}
 		return { jsonrpc: '2.0', id: req.id, result: {} };
 	}
 

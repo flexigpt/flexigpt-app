@@ -404,7 +404,7 @@ export function DirectoryChip({
 												onClick={() => {
 													restoreToDirectory([attachment]);
 												}}
-												disabled={disabled}
+												disabled={disabled || !canRestore}
 												title={canRestore ? 'Attach this file again' : 'The file limit is full'}
 												aria-label={`Attach ${relativePath} again`}
 											>
@@ -510,7 +510,7 @@ export function DirectoryChip({
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs text-error rounded-lg"
-								disabled={matchingAttached.length === 0}
+								disabled={disabled || matchingAttached.length === 0}
 								onClick={() => {
 									removeFromDirectory(matchingAttached);
 								}}

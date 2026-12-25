@@ -1,5 +1,5 @@
 import type { RefObject, SubmitEventHandler } from 'react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiEye, FiFile, FiFilePlus, FiPaperclip } from 'react-icons/fi';
 
 import type { MenuStore } from '@ariakit/react';
@@ -922,6 +922,7 @@ function SkillTemplateBottomBarChipInner({
 	);
 	const templateCatalogRefreshAttemptedRef = useRef(false);
 	const inputLockedRef = useRef(isInputLocked);
+	const insertionVersionRef = useRef(0);
 
 	useEffect(() => {
 		const refresh = onRefresh;
@@ -939,12 +940,17 @@ function SkillTemplateBottomBarChipInner({
 		})();
 	}, [loading, onRefresh, open]);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		inputLockedRef.current = isInputLocked;
+		insertionVersionRef.current += 1;
 
 		if (isInputLocked) {
 			store.hide();
 		}
+		return () => {
+			inputLockedRef.current = true;
+			insertionVersionRef.current += 1;
+		};
 	}, [isInputLocked, store]);
 
 	const handleInsertRendered = useCallback(
@@ -955,6 +961,8 @@ function SkillTemplateBottomBarChipInner({
 			if (inputLockedRef.current) {
 				throw new Error('Composer input is locked.');
 			}
+			const version = insertionVersionRef.current;
+			const canApply = () => !inputLockedRef.current && insertionVersionRef.current === version;
 
 			const rendered = await skillAppAPI.prepareUserMessageSkillTemplate({
 				// Template insertion is prepared before a Session admission.
@@ -969,13 +977,16 @@ function SkillTemplateBottomBarChipInner({
 				arguments: request.arguments,
 			});
 
-			if (inputLockedRef.current) {
+			if (!canApply()) {
 				throw new Error(
 					'Template prepared, but the Composer became locked before insertion. Try again when it is available.'
 				);
 			}
 
 			await onInsertTemplateText(rendered.text);
+			if (!canApply()) {
+				throw new Error('The composer changed before template insertion could finish.');
+			}
 			onTemplateRendered(item.ref);
 
 			const requestedResourcePaths = selectVerifiedTemplateResourcePaths(
@@ -986,10 +997,7 @@ function SkillTemplateBottomBarChipInner({
 
 			if (requestedResourcePaths.length > 0) {
 				try {
-					const attachmentResult = await onAttachApprovedTemplateResourcePaths(
-						requestedResourcePaths,
-						() => !inputLockedRef.current
-					);
+					const attachmentResult = await onAttachApprovedTemplateResourcePaths(requestedResourcePaths, canApply);
 
 					if (!attachmentResult) {
 						resourceAttachmentWarnings = ['Selected template resources could not be prepared for attachment.'];
@@ -1004,7 +1012,7 @@ function SkillTemplateBottomBarChipInner({
 				}
 			}
 
-			if (inputLockedRef.current) {
+			if (!canApply()) {
 				resourceAttachmentWarnings = [
 					...(resourceAttachmentWarnings ?? []),
 					'Template text was inserted, but the Composer became locked before all selected resources could be attached.',

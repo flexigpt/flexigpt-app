@@ -1,4 +1,4 @@
-import type { TText, Value } from 'platejs';
+import type { EditorTransforms, TText, Value } from 'platejs';
 import type { PlateEditor } from 'platejs/react';
 import { NodeApi } from 'platejs';
 
@@ -123,11 +123,14 @@ function expandTabsToSpaces(line: string, tabSize = 2) {
 	return out;
 }
 
-export function insertPlainTextAsSingleBlock(ed: PlateEditor | null | undefined, text: string, tabSize = 2) {
-	if (!ed) {
+export function insertPlainTextAsSingleBlock(
+	editorTransform: EditorTransforms | null | undefined,
+	text: string,
+	tabSize = 2
+) {
+	if (!editorTransform) {
 		return;
 	}
-	const editor = ed;
 
 	// Normalize line endings
 	const normalized = text.replaceAll(/\r\n?/g, '\n');
@@ -141,10 +144,10 @@ export function insertPlainTextAsSingleBlock(ed: PlateEditor | null | undefined,
 		: normalized;
 
 	// Single transform instead of O(number of lines)
-	editor.tf.withoutNormalizing(() => {
-		editor.tf.insertText(expanded);
+	editorTransform.withoutNormalizing(() => {
+		editorTransform.insertText(expanded);
 		// optional: only useful if you might be replacing a range selection
-		editor.tf.collapse({ edge: 'end' });
+		editorTransform.collapse({ edge: 'end' });
 	});
 }
 

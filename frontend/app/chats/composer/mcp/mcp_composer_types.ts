@@ -49,6 +49,7 @@ export interface MCPComposerServerSelection {
 
 export interface UseComposerMCPResult {
 	options: MCPComposerServerOption[];
+	getSelectionRevision: () => number;
 	loading: boolean;
 	error?: string;
 	selectedByServerKey: Record<string, MCPComposerServerSelection>;

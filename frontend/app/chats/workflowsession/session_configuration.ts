@@ -27,7 +27,7 @@ export function sessionArtifactSelectionsFromOverrides(
 	let replacementStarted = false;
 
 	const put = (key: string, selection: SessionArtifactSelection) => {
-		if (!byKey.has(key)) {
+		if (!order.includes(key)) {
 			order.push(key);
 		}
 		byKey.set(key, selection);
@@ -121,7 +121,7 @@ export function sessionToolOverridesFromOverrides(overrides: readonly ToolOverri
 		if (!override.value) {
 			continue;
 		}
-		if (!byKey.has(override.key)) {
+		if (!order.includes(override.key)) {
 			order.push(override.key);
 		}
 		byKey.set(override.key, override);
@@ -164,7 +164,7 @@ export function sessionMCPSelectionsFromOverrides(
 		if (!override.value) {
 			continue;
 		}
-		if (!byKey.has(override.key)) {
+		if (!order.includes(override.key)) {
 			order.push(override.key);
 		}
 		byKey.set(override.key, override.value);

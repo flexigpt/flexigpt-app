@@ -455,7 +455,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_H
 				},
 				requestUIMessageApproval: message => askApproval({ kind: 'message', message }),
 				onUIMessage: message => {
-					dispatchMCPAppUIMessage(instance, message);
+					return dispatchMCPAppUIMessage(instance, message);
 				},
 				requestModelContextUpdateApproval: update =>
 					instance.requireContextUpdateApproval === false

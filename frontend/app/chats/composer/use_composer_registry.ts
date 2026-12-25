@@ -52,6 +52,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 			const token = Symbol(tabId);
 			running.current.set(tabId, token);
 			const isCurrent = () => mounted.current && tabExists(tabId) && running.current.get(tabId) === token;
+			let waitingForInput = false;
 
 			try {
 				while (isCurrent()) {
@@ -100,9 +101,14 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 
 					const pendingDrops = drops.current.get(tabId);
 					if (pendingDrops?.length) {
-						drops.current.delete(tabId);
-						for (const payload of pendingDrops) {
-							currentInput.applyAttachmentsDrop(payload);
+						if (!currentInput.applyAttachmentsDrop(pendingDrops[0])) {
+							waitingForInput = true;
+							break;
+						}
+						if (pendingDrops.length === 1) {
+							drops.current.delete(tabId);
+						} else {
+							drops.current.set(tabId, pendingDrops.slice(1));
 						}
 						continue;
 					}
@@ -118,7 +124,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 					starters.current.has(tabId) ||
 					externalMessages.current.has(tabId) ||
 					drops.current.has(tabId);
-				if (mounted.current && tabExists(tabId) && inputRefs.current.has(tabId) && hasQueuedWork) {
+				if (!waitingForInput && mounted.current && tabExists(tabId) && inputRefs.current.has(tabId) && hasQueuedWork) {
 					queueMicrotask(() => {
 						void flushTabWork(tabId);
 					});
@@ -201,15 +207,24 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		[scheduleFlush]
 	);
 
-	const tryApplyDropToTab = useCallback((tabId: string, payload: AttachmentsDroppedPayload): boolean => {
-		const input = inputRefs.current.get(tabId);
-		if (!input) {
-			return false;
-		}
-
-		input.applyAttachmentsDrop(payload);
-		return true;
-	}, []);
+	const tryApplyDropToTab = useCallback(
+		(tabId: string, payload: AttachmentsDroppedPayload): boolean => {
+			const input = inputRefs.current.get(tabId);
+			if (
+				!input ||
+				!tabExists(tabId) ||
+				running.current.has(tabId) ||
+				configurations.current.has(tabId) ||
+				starters.current.has(tabId) ||
+				externalMessages.current.has(tabId) ||
+				drops.current.has(tabId)
+			) {
+				return false;
+			}
+			return input.applyAttachmentsDrop(payload);
+		},
+		[tabExists]
+	);
 
 	const restoreSessionConfiguration = useCallback(
 		(tabId: string, configuration: SessionConfiguration): Promise<void> => {

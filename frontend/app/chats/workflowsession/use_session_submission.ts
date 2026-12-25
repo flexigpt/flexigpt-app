@@ -89,6 +89,15 @@ export function useSendMessage({
 			store: SessionRuntimeStore,
 			acknowledgeDraft: boolean
 		) => {
+			const owner = tabsRef.current.find(tab => tab.tabId === tabID);
+			if (
+				owner?.sessionID !== attempt.sessionID ||
+				owner.retainedSubmission?.commandID !== attempt.commandID ||
+				owner.runtimeStore !== store
+			) {
+				return;
+			}
+
 			updateTab(tabID, current => {
 				if (current.sessionID !== attempt.sessionID || current.retainedSubmission?.commandID !== attempt.commandID) {
 					return current;
@@ -131,7 +140,7 @@ export function useSendMessage({
 			}
 			scrollTabToBottomSoon(tabID);
 		},
-		[acknowledgeRetainedSubmissionForTab, scrollTabToBottomSoon, updateTab]
+		[acknowledgeRetainedSubmissionForTab, scrollTabToBottomSoon, tabsRef, updateTab]
 	);
 
 	const executeRetainedSubmission = useCallback(
@@ -220,6 +229,7 @@ export function useSendMessage({
 			}
 
 			buildingRef.current.add(tabID);
+			editRequestsRef.current.delete(tabID);
 			let preparedSessionID: string | undefined;
 			let createdSession = false;
 			let commandSubmitted = false;
@@ -509,6 +519,7 @@ export function useSendMessage({
 			}
 
 			buildingRef.current.add(tabID);
+			editRequestsRef.current.delete(tabID);
 			try {
 				const submission = await buildBaseSessionSubmissionIntent(payload, options);
 				const target = runtimeResponseTarget(tab.sessionID, response);
@@ -621,6 +632,7 @@ export function useSendMessage({
 			editRequestsRef.current.set(tabID, request);
 			const isCurrent = () =>
 				editRequestsRef.current.get(tabID) === request &&
+				!buildingRef.current.has(tabID) &&
 				tabsRef.current.some(
 					candidate =>
 						candidate.tabId === tabID &&

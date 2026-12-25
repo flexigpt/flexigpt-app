@@ -30,6 +30,8 @@ import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/us
 
 export interface EditorExternalMessage {
 	text: string;
+	/** Append approved App text without replacing the existing draft. */
+	appendToDraft?: boolean;
 	/** Local-only snapshots. These values never enter a Session command. */
 	editorDocument?: Value;
 	conversationToolsState?: ConversationToolStateEntry[];

@@ -92,7 +92,7 @@ export interface ComposerBoxHandle {
 	loadExternalMessage(message: EditorExternalMessage): Promise<boolean>;
 	setConversationToolsFromChoices(tools: UIToolStoreChoice[]): void;
 	setWebSearchFromChoices(tools: UIToolStoreChoice[]): void;
-	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
+	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): boolean;
 	setSkillStateFromMessage(enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]): void;
 	restoreSessionConfiguration(configuration: SessionConfiguration): Promise<void>;
 	acknowledgeRetainedSubmission(configuration: SessionConfiguration, draftIdentity: string): boolean;
@@ -114,6 +114,7 @@ interface ComposerBoxProps {
 	continuationTargetLabel?: string;
 	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
+	runtimeActionsLocked?: boolean;
 	conversationError?: string;
 	conversationNotice?: string;
 	preparationFailure?: WorkflowSessionPreparationFailure;
@@ -169,6 +170,7 @@ export const ComposerBox = memo(
 			acceptedContinuation,
 			isAdmissionClosed = false,
 			isHydrating,
+			runtimeActionsLocked = isHydrating || isAdmissionClosed,
 			conversationError,
 			conversationNotice,
 			preparationFailure,
@@ -410,6 +412,9 @@ export const ComposerBox = memo(
 				if (!message.isEditing && preEditComposerStateRef.current) {
 					throw new Error('Finish or cancel the current message edit before opening another draft.');
 				}
+				if (message.appendToDraft) {
+					return editor.loadExternalMessage(message);
+				}
 
 				const generation = restoreGuardRef.current.begin();
 				chatTrace('composer.external-message.restore.requested', {
@@ -573,6 +578,7 @@ export const ComposerBox = memo(
 					throw new Error('This conversation is closing or unavailable for new messages.');
 				}
 
+				const generation = restoreGuardRef.current.capture();
 				const workflowPayload = enrichWorkflowSubmissionPayload(payload);
 				chatTrace('composer.submit.to-send', {
 					tabID,
@@ -607,8 +613,10 @@ export const ComposerBox = memo(
 					throw new Error('The message was not accepted. Your draft has been kept.');
 				}
 
-				composerConfigurationRef.current = structuredClone(acceptedConfiguration);
-				clearPreEditSnapshots();
+				if (restoreGuardRef.current.isCurrent(generation)) {
+					composerConfigurationRef.current = structuredClone(acceptedConfiguration);
+					clearPreEditSnapshots();
+				}
 				chatTrace('composer.submit.accepted', {
 					tabID,
 					sessionID,
@@ -667,10 +675,10 @@ export const ComposerBox = memo(
 				loadExternalMessage,
 				setConversationToolsFromChoices: tools => editorAreaRef.current?.setConversationToolsFromChoices(tools),
 				setWebSearchFromChoices: tools => editorAreaRef.current?.setWebSearchFromChoices(tools),
-				applyAttachmentsDrop: payload => editorAreaRef.current?.applyAttachmentsDrop(payload),
+				applyAttachmentsDrop: payload => editorAreaRef.current?.applyAttachmentsDrop(payload) ?? false,
 				setSkillStateFromMessage: (enabled, active) => editorAreaRef.current?.setSkillStateFromMessage(enabled, active),
 				restoreSessionConfiguration: async configuration => {
-					const generation = restoreGuardRef.current.begin();
+					const generation = restoreGuardRef.current.capture();
 					const editor = editorAreaRef.current;
 					if (!editor) {
 						throw new Error('The message composer is not mounted.');
@@ -701,16 +709,17 @@ export const ComposerBox = memo(
 						return;
 					}
 
+					const restoreGeneration = restoreGuardRef.current.begin();
 					editor.resetEditor();
 					composerConfigurationRef.current = structuredClone(configuration);
 					clearPreEditSnapshots();
 
 					await restoreComposerConfiguration(configuration);
-					if (!restoreGuardRef.current.isCurrent(generation)) {
+					if (!restoreGuardRef.current.isCurrent(restoreGeneration)) {
 						throw new Error('The composer configuration restore was superseded.');
 					}
 					await editor.restoreSessionConfiguration(configuration);
-					if (!restoreGuardRef.current.isCurrent(generation)) {
+					if (!restoreGuardRef.current.isCurrent(restoreGeneration)) {
 						throw new Error('The composer configuration restore was superseded.');
 					}
 				},
@@ -800,21 +809,20 @@ export const ComposerBox = memo(
 					externalNotice={conversationNotice}
 					preparationFailure={preparationFailure}
 					onDismissExternalError={onDismissConversationError}
-					submissionContextKey={JSON.stringify({
-						model: composerContext.modelOptions.model,
-						modelRevision: composerContext.modelOptions.modelArtifactRevision,
-						modelDigest: composerContext.modelOptions.modelDefinitionDigest,
-						requestPatch: composerContext.modelOptions.requestPatch,
-						modelSource: composerContext.modelSelectionSource,
-						history: composerContext.historySelection,
-						workflow: workflowDraft.selection,
-						rawData: workflowDraft.rawData,
-						data: workflowDraft.data,
-						destinations: workflowDraft.destinationOverrides,
-						limits: workflowDraft.limits,
-						preferenceScope,
-					})}
-					isInputLocked={isHydrating || isAdmissionClosed}
+					getSubmissionContextKey={() =>
+						JSON.stringify({
+							model: composerContext.modelOptions.model,
+							modelRevision: composerContext.modelOptions.modelArtifactRevision,
+							modelDigest: composerContext.modelOptions.modelDefinitionDigest,
+							requestPatch: composerContext.modelOptions.requestPatch,
+							modelSource: composerContext.modelSelectionSource,
+							history: composerContext.historySelection,
+							workflowDraftRevision: workflowDraft.getDraftRevision(),
+							preferenceScope,
+						})
+					}
+					isInputLocked={isHydrating || isAdmissionClosed || !composerContext.modelOptionsLoaded}
+					runtimeActionsLocked={runtimeActionsLocked}
 					submissionBlockedReason={
 						continuationTargetStale
 							? 'The selected participant response is no longer current. Start a new workflow message or reopen the participant response.'

@@ -242,7 +242,7 @@ export function SessionToolActivityChips({
 		<>
 			{visibleRuntimeCalls.map(call => (
 				<RuntimeToolCallChip
-					key={`session-call:${call.id}`}
+					key={call.responseTarget ? workflowToolApprovalKey(call.responseTarget, call.id) : `session-call:${call.id}`}
 					call={call}
 					onRun={() => {
 						onRunCall(call);

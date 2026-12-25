@@ -66,7 +66,8 @@ export function Layout({ children }: { children: ReactNode }) {
 				<Meta />
 				<Links />
 			</head>
-			<body className="m-0 h-full overflow-hidden p-0 antialiased">
+			{/* The desktop host can apply a resize cursor to body before client hydration. */}
+			<body suppressHydrationWarning className="m-0 h-full overflow-hidden p-0 antialiased">
 				{children}
 				<ScrollRestoration />
 				<Scripts />

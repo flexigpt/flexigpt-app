@@ -272,7 +272,7 @@ export function projectRuntimeResponseToolActivity(
 	view: SessionRuntimeView,
 	response: WorkflowResponsePresentation | undefined
 ): { calls: UIToolCall[]; outputs: UIToolOutput[] } {
-	if (!response || !runtimeResponseIsActive(response)) {
+	if (!response) {
 		return { calls: [], outputs: [] };
 	}
 
@@ -281,7 +281,22 @@ export function projectRuntimeResponseToolActivity(
 	const persistedResultIDs = new Set(
 		view.conversation.messages.flatMap(message => (message.uiToolOutputs ?? []).map(output => output.id))
 	);
-	const calls = (response.toolCalls ?? []).filter(call => !call.consumedByOperationID);
+	const active = runtimeResponseIsActive(response);
+	const pendingCallIDs = new Set(
+		(response.waits ?? [])
+			.filter(wait => wait.status === SessionWaitStatus.Pending || wait.status === SessionWaitStatus.Resolving)
+			.flatMap(wait => (wait.toolCallID ? [wait.toolCallID] : []))
+	);
+	const calls = (response.toolCalls ?? []).filter(call => {
+		if (call.consumedByOperationID) {
+			return false;
+		}
+		if (active || pendingCallIDs.has(call.id)) {
+			return true;
+		}
+		const available = sessionToolCallActions(call, call.providerManaged ? [] : actions);
+		return available.canExecute || available.canRetry || available.canSkip || available.canUseError;
+	});
 	const outputs = calls.flatMap(call => {
 		const result = call.results?.find(candidate => candidate.id === call.selectedResultID);
 		return result && !persistedResultIDs.has(result.id) ? [projectRuntimeToolResult(result, call)] : [];

@@ -355,6 +355,8 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					isBusy={isBusy}
 					reasoningContents={reasoningContents}
 					showReasoningAtTop
+					operationFacts={operationFacts}
+					loadOperationFacts={onLoadOperationFacts}
 					detailsContent={detailsContent}
 					onInspectWorkflow={onInspectWorkflow}
 					workflowActivity={workflowActivity}

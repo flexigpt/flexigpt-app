@@ -10,6 +10,16 @@ function title(value: string): string {
 	return `${value.replaceAll(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, letter => letter.toUpperCase())} request`;
 }
 
+export function workflowReviewAllowedResolutions(item: WorkflowSessionReviewItem): readonly string[] {
+	const descriptor = item.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
+	if (descriptor?.allowedResolutions !== undefined) {
+		return descriptor.allowedResolutions;
+	}
+	return item.owner === WorkflowSessionReviewOwner.Response
+		? (item.baseWait.allowedResolutions ?? [])
+		: (item.workflowWait.allowedResolutions ?? []);
+}
+
 export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): WorkflowSessionReviewItem[] {
 	const output: WorkflowSessionReviewItem[] = [];
 
@@ -19,9 +29,13 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 		const actions = runtimeResponseActions(view, response);
 
 		for (const wait of response.waits ?? []) {
+			const waitActions = actions.filter(
+				action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === wait.id
+			);
+			const resolutions = waitActions[0]?.allowedResolutions ?? wait.allowedResolutions;
 			if (
 				(wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) ||
-				!wait.allowedResolutions?.length
+				!resolutions?.length
 			) {
 				continue;
 			}
@@ -40,16 +54,20 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 				workflowDisplayName: execution?.workflow?.workflowName,
 				participantDisplayName: step?.displayName,
 				baseWait: wait,
-				actions: actions.filter(action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === wait.id),
+				actions: waitActions,
 			});
 		}
 	}
 
 	for (const execution of view.executions) {
 		for (const wait of execution.waits ?? []) {
+			const waitActions = execution.actions.filter(
+				action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === wait.id
+			);
+			const resolutions = waitActions[0]?.allowedResolutions ?? wait.allowedResolutions;
 			if (
 				(wait.status !== WorkflowWaitStatus.Pending && wait.status !== WorkflowWaitStatus.Resolving) ||
-				!wait.allowedResolutions?.length
+				!resolutions?.length
 			) {
 				continue;
 			}
@@ -71,9 +89,7 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 				assigneeUsers: wait.assignees?.users,
 				assigneeRoles: wait.assignees?.roles,
 				workflowWait: wait,
-				actions: execution.actions.filter(
-					action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === wait.id
-				),
+				actions: waitActions,
 			});
 		}
 	}

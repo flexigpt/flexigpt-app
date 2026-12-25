@@ -54,6 +54,7 @@ export interface WorkflowSessionDraftSnapshot {
 
 export interface WorkflowSessionDraft {
 	options: WorkflowCatalogOption[];
+	getDraftRevision: () => number;
 	entry?: WorkflowEntryDescription;
 	selection?: WorkflowSelectionRequest;
 	selectedOption?: WorkflowCatalogOption;
@@ -92,7 +93,6 @@ export interface WorkflowSessionDraft {
 }
 
 interface WorkflowSelectionDraft {
-	baseKey: string;
 	selection?: WorkflowSelectionRequest;
 }
 
@@ -166,9 +166,11 @@ export function useWorkflowSessionDraft(
 	const entryRequestRef = useRef(0);
 	const catalogRequestRef = useRef(0);
 	const requestedSelectionRef = useRef<WorkflowSelectionRequest | undefined>(undefined);
+	const draftRevisionRef = useRef(0);
+	const getDraftRevision = useCallback(() => draftRevisionRef.current, []);
 
 	const persistedKey = workflowSelectionKey(persistedSelection);
-	const localSelectionApplies = localSelection?.baseKey === persistedKey;
+	const localSelectionApplies = localSelection !== undefined;
 	const requestedSelection = localSelectionApplies ? localSelection?.selection : persistedSelection;
 	const requestedKey = workflowSelectionKey(requestedSelection);
 	const inputKey = draftInputKey(requestedSelection, resetGeneration);
@@ -318,18 +320,17 @@ export function useWorkflowSessionDraft(
 				: deriveWorkflowAdditionalInputState(entryInput, currentDraft.origin);
 
 	const setLimits = useCallback((next: WorkflowSubmissionLimits | undefined) => {
+		draftRevisionRef.current += 1;
 		setLimitsState(compactWorkflowSubmissionLimits(next));
 	}, []);
 
 	const selectWorkflow = useCallback(
 		(next?: WorkflowSelectionRequest) => {
+			draftRevisionRef.current += 1;
 			if (workflowSelectionKey(next) === persistedKey) {
 				setLocalSelection(undefined);
 			} else {
-				setLocalSelection({
-					baseKey: persistedKey,
-					...(next ? { selection: structuredClone(next) } : {}),
-				});
+				setLocalSelection(next ? { selection: structuredClone(next) } : {});
 			}
 			setInputModalOpen(false);
 		},
@@ -387,6 +388,7 @@ export function useWorkflowSessionDraft(
 
 	const setData = useCallback(
 		(value: unknown) => {
+			draftRevisionRef.current += 1;
 			commitInput({
 				key: inputKey,
 				...(value === undefined ? {} : { value }),
@@ -399,6 +401,7 @@ export function useWorkflowSessionDraft(
 
 	const setRawData = useCallback(
 		(raw: string) => {
+			draftRevisionRef.current += 1;
 			if (!raw.trim()) {
 				commitInput({ ...emptyInputDraft(inputKey), raw });
 				return;
@@ -429,6 +432,7 @@ export function useWorkflowSessionDraft(
 	);
 
 	const resetData = useCallback(() => {
+		draftRevisionRef.current += 1;
 		const value = entry?.input?.defaultValue;
 		commitInput({
 			key: inputKey,
@@ -444,17 +448,18 @@ export function useWorkflowSessionDraft(
 		return {
 			...(selection ? { selection: structuredClone(selection) } : {}),
 			selectionExplicit: true,
-			selectionChanged: localSelectionApplies,
+			selectionChanged: localSelectionApplies && requestedKey !== persistedKey,
 			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
 			rawData: draft.raw,
 			origin: draft.origin,
 			destinationOverrides: structuredClone(destinationOverrides),
 			...(limits ? { limits: structuredClone(limits) } : {}),
 		};
-	}, [destinationOverrides, inputKey, limits, localSelectionApplies, selection]);
+	}, [destinationOverrides, inputKey, limits, localSelectionApplies, persistedKey, requestedKey, selection]);
 
 	const restoreSnapshot = useCallback(
 		(snapshot: WorkflowSessionDraftSnapshot) => {
+			draftRevisionRef.current += 1;
 			const nextSelection =
 				snapshot.selectionExplicit === true
 					? snapshot.selection
@@ -472,14 +477,7 @@ export function useWorkflowSessionDraft(
 				raw: snapshot.rawData,
 				origin: snapshot.origin,
 			});
-			setLocalSelection(
-				nextKey === persistedKey
-					? undefined
-					: {
-							baseKey: persistedKey,
-							...(nextSelection ? { selection: nextSelection } : {}),
-						}
-			);
+			setLocalSelection(nextKey === persistedKey ? undefined : nextSelection ? { selection: nextSelection } : {});
 			setDestinationOverridesState(structuredClone(snapshot.destinationOverrides));
 			setLimitsState(compactWorkflowSubmissionLimits(snapshot.limits));
 			setInputModalOpen(false);
@@ -488,6 +486,7 @@ export function useWorkflowSessionDraft(
 	);
 
 	const setDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
+		draftRevisionRef.current += 1;
 		setDestinationOverridesState(structuredClone(overrides));
 	}, []);
 
@@ -499,6 +498,7 @@ export function useWorkflowSessionDraft(
 	);
 
 	const clearDestinationOverrides = useCallback(() => {
+		draftRevisionRef.current += 1;
 		setDestinationOverridesState([]);
 	}, []);
 
@@ -508,6 +508,7 @@ export function useWorkflowSessionDraft(
 				return;
 			}
 
+			draftRevisionRef.current += 1;
 			const savedByKey = new Map(
 				saved.map(override => [JSON.stringify(override.destination), JSON.stringify(override)] as const)
 			);
@@ -529,6 +530,7 @@ export function useWorkflowSessionDraft(
 	}, [resetData]);
 
 	const reset = useCallback(() => {
+		draftRevisionRef.current += 1;
 		setLocalSelection(undefined);
 		setInputModalOpen(false);
 		commitInput(emptyInputDraft(''));
@@ -577,6 +579,7 @@ export function useWorkflowSessionDraft(
 
 	return {
 		options,
+		getDraftRevision,
 		entry,
 		selection,
 		selectedOption,

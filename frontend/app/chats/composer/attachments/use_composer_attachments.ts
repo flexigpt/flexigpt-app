@@ -1,5 +1,5 @@
 import type { SetStateAction } from 'react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { resolveStateUpdate } from '@/lib/hook_utils';
 
@@ -156,6 +156,7 @@ function moveAttachmentsToDirectoryRemoved(
 
 interface UseComposerAttachmentsArgs {
 	isBusy: boolean;
+	isInputLocked?: boolean;
 	focusEditorAtEnd: () => void;
 }
 
@@ -193,7 +194,7 @@ interface UseComposerAttachmentsResult {
 	restoreStandaloneAttachments: (attachments: UIAttachment[]) => void;
 	restoreDirectoryAttachments: (groupId: string, attachments: UIAttachment[]) => void;
 	removeOverflowDir: (groupId: string, dirPath: string) => void;
-	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
+	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => boolean;
 	clearAttachments: () => void;
 	captureAttachmentDraft: () => ComposerAttachmentDraft;
 	restoreAttachmentDraft: (draft: ComposerAttachmentDraft) => void;
@@ -204,6 +205,7 @@ interface UseComposerAttachmentsResult {
 
 export function useComposerAttachments({
 	isBusy,
+	isInputLocked = false,
 	focusEditorAtEnd,
 }: UseComposerAttachmentsArgs): UseComposerAttachmentsResult {
 	const [attachments, setAttachmentsState] = useState<UIAttachment[]>([]);
@@ -212,6 +214,22 @@ export function useComposerAttachments({
 	const attachmentsRef = useRef<UIAttachment[]>([]);
 	const removedStandaloneAttachmentsRef = useRef<UIAttachment[]>([]);
 	const directoryGroupsRef = useRef<DirectoryAttachmentGroup[]>([]);
+	const draftVersionRef = useRef(0);
+	const inputLockedRef = useRef(isInputLocked);
+
+	useLayoutEffect(() => {
+		inputLockedRef.current = isInputLocked;
+		draftVersionRef.current += 1;
+		return () => {
+			inputLockedRef.current = true;
+			draftVersionRef.current += 1;
+		};
+	}, [isInputLocked]);
+
+	const captureRequest = useCallback(() => {
+		const version = draftVersionRef.current;
+		return () => !inputLockedRef.current && draftVersionRef.current === version;
+	}, []);
 
 	const setAttachments = useCallback((update: SetStateAction<UIAttachment[]>) => {
 		const next = resolveStateUpdate(update, attachmentsRef.current);
@@ -232,6 +250,7 @@ export function useComposerAttachments({
 	}, []);
 
 	const clearAttachments = useCallback(() => {
+		draftVersionRef.current += 1;
 		setAttachments([]);
 		setRemovedStandaloneAttachments([]);
 		setDirectoryGroups([]);
@@ -248,6 +267,7 @@ export function useComposerAttachments({
 
 	const restoreAttachmentDraft = useCallback(
 		(draft: ComposerAttachmentDraft) => {
+			draftVersionRef.current += 1;
 			const restored = structuredClone(draft);
 
 			setAttachments(restored.attachments);
@@ -259,6 +279,7 @@ export function useComposerAttachments({
 
 	const loadAttachmentsFromMessage = useCallback(
 		(incomingAttachments: Attachment[] | null | undefined) => {
+			draftVersionRef.current += 1;
 			setRemovedStandaloneAttachments([]);
 			setAttachments(() => {
 				if (!incomingAttachments || incomingAttachments.length === 0) {
@@ -490,18 +511,29 @@ export function useComposerAttachments({
 	);
 
 	const attachFiles = useCallback(async () => {
+		const canApply = captureRequest();
+		if (!canApply()) {
+			return;
+		}
 		let results: Attachment[];
 		try {
 			results = await attachmentAppAPI.openMultipleFilesAsAttachments(true);
 		} catch {
 			return;
 		}
+		if (!canApply()) {
+			return;
+		}
 
 		applyFileAttachments(results);
 		focusEditorAtEnd();
-	}, [applyFileAttachments, focusEditorAtEnd]);
+	}, [applyFileAttachments, captureRequest, focusEditorAtEnd]);
 
 	const attachDirectory = useCallback(async () => {
+		const canApply = captureRequest();
+		if (!canApply()) {
+			return;
+		}
 		let result: DirectoryAttachmentsResult;
 		try {
 			result = await attachmentAppAPI.openDirectoryAsAttachments(MAX_DIRECTORY_FILES_TO_SCAN);
@@ -509,20 +541,24 @@ export function useComposerAttachments({
 			// Backend canceled or errored; nothing to do.
 			return;
 		}
+		if (!canApply()) {
+			return;
+		}
 
 		applyDirectoryAttachments(result);
 		focusEditorAtEnd();
-	}, [applyDirectoryAttachments, focusEditorAtEnd]);
+	}, [applyDirectoryAttachments, captureRequest, focusEditorAtEnd]);
 
 	const attachURL = useCallback(
 		async (rawUrl: string) => {
 			const trimmed = rawUrl.trim();
-			if (!trimmed) {
+			const canApply = captureRequest();
+			if (!trimmed || !canApply()) {
 				return;
 			}
 
 			const bAtt = await attachmentAppAPI.openURLAsAttachment(trimmed);
-			if (!bAtt) {
+			if (!bAtt || !canApply()) {
 				return;
 			}
 			const att = buildUIAttachmentForURL(bAtt);
@@ -545,7 +581,7 @@ export function useComposerAttachments({
 				focusEditorAtEnd();
 			}
 		},
-		[focusEditorAtEnd, isBusy, setAttachments, setRemovedStandaloneAttachments]
+		[captureRequest, focusEditorAtEnd, isBusy, setAttachments, setRemovedStandaloneAttachments]
 	);
 
 	const attachPathsAsAttachments = useCallback(
@@ -562,9 +598,13 @@ export function useComposerAttachments({
 				return undefined;
 			}
 
-			assertPathAttachmentApplicationAllowed(options);
+			const requestIsCurrent = captureRequest();
+			const guardedOptions: AttachPathsAsAttachmentsOptions = {
+				canApply: () => requestIsCurrent() && (options.canApply?.() ?? true),
+			};
+			assertPathAttachmentApplicationAllowed(guardedOptions);
 			const result = await attachmentAppAPI.getPathsAsAttachments(cleanPaths, maxFilesPerDir);
-			assertPathAttachmentApplicationAllowed(options);
+			assertPathAttachmentApplicationAllowed(guardedOptions);
 
 			applyFileAttachments(result.fileAttachments ?? []);
 			for (const dirResult of result.dirAttachments ?? []) {
@@ -576,7 +616,7 @@ export function useComposerAttachments({
 			}
 			return result;
 		},
-		[applyDirectoryAttachments, applyFileAttachments, focusEditorAtEnd, isBusy]
+		[applyDirectoryAttachments, applyFileAttachments, captureRequest, focusEditorAtEnd, isBusy]
 	);
 
 	const changeAttachmentMode = useCallback(
@@ -871,6 +911,9 @@ export function useComposerAttachments({
 
 	const applyAttachmentsDrop = useCallback(
 		(payload: AttachmentsDroppedPayload) => {
+			if (inputLockedRef.current) {
+				return false;
+			}
 			applyFileAttachments(payload.files ?? []);
 			for (const dir of payload.directories ?? []) {
 				applyDirectoryAttachments(dir);
@@ -880,6 +923,7 @@ export function useComposerAttachments({
 			if (!isBusy) {
 				focusEditorAtEnd();
 			}
+			return true;
 		},
 		[applyDirectoryAttachments, applyFileAttachments, focusEditorAtEnd, isBusy]
 	);

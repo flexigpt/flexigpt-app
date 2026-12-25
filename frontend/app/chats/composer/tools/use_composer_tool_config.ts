@@ -23,6 +23,7 @@ interface UseComposerToolConfigArgs {
 
 export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToolConfigArgs): {
 	conversationToolsState: ConversationToolStateEntry[];
+	getSelectionRevision: () => number;
 	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
 	webSearchTemplates: WebSearchChoiceTemplate[];
 	setWebSearchTemplates: Dispatch<SetStateAction<WebSearchChoiceTemplate[]>>;
@@ -38,6 +39,8 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 	const [webSearchTemplates, setWebSearchTemplatesRaw] = useState<WebSearchChoiceTemplate[]>([]);
 	const webSearchRef = useRef<WebSearchChoiceTemplate[]>([]);
 	const [attachedBlocked, setAttachedBlocked] = useState(false);
+	const selectionRevisionRef = useRef(0);
+	const getSelectionRevision = useCallback(() => selectionRevisionRef.current, []);
 
 	const resolvedCacheRef = useRef(new Map<string, ResolvedToolView>());
 	const inFlightRef = useRef(new Set<string>());
@@ -120,6 +123,7 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 
 	const setConversationToolsState = useCallback<Dispatch<SetStateAction<ConversationToolStateEntry[]>>>(
 		update => {
+			selectionRevisionRef.current += 1;
 			const next = primeFromCache(resolveStateUpdate(update, conversationRef.current));
 			commitConversation(next);
 			hydrateMissing(next);
@@ -133,6 +137,7 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 		if (areComparableValuesEqual(previous, next)) {
 			return;
 		}
+		selectionRevisionRef.current += 1;
 		webSearchRef.current = next;
 		setWebSearchTemplatesRaw(next);
 	}, []);
@@ -189,6 +194,7 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 
 	return {
 		conversationToolsState,
+		getSelectionRevision,
 		setConversationToolsState,
 		webSearchTemplates,
 		setWebSearchTemplates,

@@ -210,6 +210,8 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	const lifetimeRef = useRef(0);
 	const catalogLoadedRef = useRef(false);
 	const catalogPromiseRef = useRef<Promise<void> | undefined>(undefined);
+	const selectionRevisionRef = useRef(0);
+	const getSelectionRevision = useCallback(() => selectionRevisionRef.current, []);
 
 	useEffect(() => {
 		mountedRef.current = true;
@@ -231,8 +233,14 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	}, []);
 
 	const commitSelectedByServerKey = useCallback(
-		(updater: (previous: Record<string, MCPComposerServerSelection>) => Record<string, MCPComposerServerSelection>) => {
+		(
+			updater: (previous: Record<string, MCPComposerServerSelection>) => Record<string, MCPComposerServerSelection>,
+			recordsIntent = true
+		) => {
 			const next = updater(selectedByServerKeyRef.current);
+			if (recordsIntent && next !== selectedByServerKeyRef.current) {
+				selectionRevisionRef.current += 1;
+			}
 			selectedByServerKeyRef.current = next;
 			setSelectedByServerKey(next);
 		},
@@ -490,7 +498,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 							}),
 						},
 					};
-				});
+				}, false);
 
 				return errors.length === 0
 					? {
@@ -1134,11 +1142,13 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	);
 
 	const clear = useCallback(() => {
+		selectionRevisionRef.current += 1;
 		selectedByServerKeyRef.current = {};
 		setSelectedByServerKey({});
 	}, []);
 
 	const restoreContext = useCallback((context?: UIMCPConversationContext) => {
+		selectionRevisionRef.current += 1;
 		const next = mcpContextToSelectionMap(context);
 		selectedByServerKeyRef.current = next;
 		setSelectedByServerKey(next);
@@ -1173,6 +1183,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 
 	return {
 		options,
+		getSelectionRevision,
 		loading,
 		error,
 		selectedByServerKey,

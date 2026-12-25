@@ -108,6 +108,10 @@ function cloneSelection(
 			...ref,
 			artifact: { ...ref.artifact },
 		})),
+		mcpRefs: selection.mcpRefs?.map(ref => ({
+			...ref,
+			artifact: { ...ref.artifact },
+		})),
 	};
 }
 
@@ -212,7 +216,7 @@ function applyArtifactOverrides(
 		}
 
 		const key = artifactRefKey(override.value);
-		if (!byKey.has(key)) {
+		if (!order.includes(key)) {
 			order.push(key);
 		}
 		byKey.set(key, {
@@ -258,7 +262,7 @@ function applyMCPOverrides(
 			continue;
 		}
 		const key = artifactRefKey(override.value.server);
-		if (!byKey.has(key)) {
+		if (!order.includes(key)) {
 			order.push(key);
 		}
 		byKey.set(key, {

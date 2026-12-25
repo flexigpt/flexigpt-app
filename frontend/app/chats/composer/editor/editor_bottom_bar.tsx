@@ -30,6 +30,7 @@ import { ToolsBottomBarChip } from '@/chats/composer/tools/tools_bottom_bar_chip
 import { WorkspaceBottomBarChip } from '@/chats/composer/workspaces/workspace_bottom_bar_chip';
 
 interface EditorBottomBarProps {
+	draftEpoch: number;
 	onAttachFiles: () => Promise<void> | void;
 	onAttachDirectory: () => Promise<void> | void;
 	onAttachURL: (url: string) => Promise<void> | void;
@@ -103,6 +104,7 @@ interface EditorBottomBarProps {
 }
 
 export const EditorBottomBar = memo(function EditorBottomBar({
+	draftEpoch,
 	onAttachFiles,
 	onAttachDirectory,
 	onAttachURL,
@@ -211,6 +213,7 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 					/>
 
 					<SkillsBottomBarChip
+						key={`skills:${draftEpoch}`}
 						store={skillsMenuState}
 						shortcut={shortcutLabels.skills}
 						allSkills={allSkills}
@@ -231,6 +234,7 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 					/>
 
 					<SkillTemplateBottomBarChip
+						key={`templates:${draftEpoch}`}
 						store={templateMenuState}
 						buttonRef={templateButtonRef}
 						shortcut={shortcutLabels.templates}
