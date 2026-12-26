@@ -653,6 +653,7 @@ export interface Execution {
     "sessionID": basesession$0.SessionID;
     "origin"?: WorkflowExecutionOrigin | null;
     "revision": basesession$0.Revision;
+    "replacementMessageID"?: basesession$0.MessageID;
     "state": ExecutionState;
     "createdAt": string;
     "updatedAt": string;
@@ -1146,6 +1147,7 @@ export interface RuntimeEvent {
     "sessionID": basesession$0.SessionID;
     "executionID"?: ExecutionID;
     "workItemID"?: WorkItemID;
+    "replacementMessageID"?: basesession$0.MessageID;
 
     /**
      * EventStreamID changes when Workflow Runtime restarts. EventSequence is
@@ -1202,6 +1204,7 @@ export enum RuntimeEventKind {
     RuntimeEventSessionCreated = "sessionCreated",
     RuntimeEventSessionChanged = "sessionChanged",
     RuntimeEventSessionDeleted = "sessionDeleted",
+    RuntimeEventConversationReplaced = "conversationReplaced",
     RuntimeEventConversationMessageAdded = "conversationMessageAdded",
     RuntimeEventExecutionChanged = "executionChanged",
     RuntimeEventWorkChanged = "workChanged",
@@ -1215,6 +1218,20 @@ export enum RuntimeEventKind {
     RuntimeEventResponseAppToolResult = "responseAppToolResult",
     RuntimeEventResyncRequired = "resyncRequired",
 };
+
+/**
+ * RuntimeEventReplayResult returns events after one public delivery cursor.
+ * Available is false when the cursor belongs to another stream, history has
+ * expired, or Runtime has already declared a resynchronization requirement.
+ */
+export interface RuntimeEventReplayResult {
+    "sessionID": basesession$0.SessionID;
+    "eventStreamID": string;
+    "afterEventSequence": number;
+    "latestEventSequence": number;
+    "available": boolean;
+    "events"?: RuntimeEvent[] | null;
+}
 
 export interface SanitizedError {
     "code": string;
@@ -2315,6 +2332,7 @@ export interface WorkflowInvocation {
     "destinationOverrides"?: WorkflowDestinationOverride[] | null;
     "turnLimits"?: basesession$0.TurnLimits | null;
     "executionLimits"?: ExecutionBudget | null;
+    "attachments"?: WorkflowAttachmentInput[] | null;
 }
 
 export interface WorkflowLLMInstruction {

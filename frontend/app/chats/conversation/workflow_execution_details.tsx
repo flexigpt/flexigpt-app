@@ -96,6 +96,9 @@ export function WorkflowExecutionDetailsModal({
 								{execution.invocation.executionLimits ? (
 									<WorkflowValue value={execution.invocation.executionLimits} label="Accepted execution limits" />
 								) : null}
+								{execution.invocation.attachments?.length ? (
+									<WorkflowValue value={execution.invocation.attachments} label="Accepted workflow attachments" />
+								) : null}
 							</div>
 						</details>
 					) : null}

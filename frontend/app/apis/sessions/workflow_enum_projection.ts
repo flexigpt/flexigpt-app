@@ -104,9 +104,19 @@ const workflowExecutionDisplayEnumSchema = objectField({
 	destinations: arrayField(workflowDestinationDisplayEnumSchema),
 });
 
+const workflowAttachmentInputEnumSchema = objectField({
+	attachments: arrayField(
+		objectField({
+			mode: enumField(AttachmentContentBlockMode),
+			kind: optionalEnumField(AttachmentKind),
+		})
+	),
+});
+
 const workflowInvocationEnumSchema = objectField({
 	configuration: sessionConfigurationEnumSchema,
 	destinationOverrides: arrayField(workflowDestinationOverrideEnumSchema),
+	attachments: arrayField(workflowAttachmentInputEnumSchema),
 });
 
 const workflowTriggerInvocationEnumSchema = objectField({
@@ -218,15 +228,6 @@ const sessionLifecycleReadResultEnumSchema = objectField({
 const sessionCommandOutcomeReadResultEnumSchema = objectField({
 	state: enumField(UnifiedSessionReadState),
 	receipt: workflowSessionReceiptEnumSchema,
-});
-
-const workflowAttachmentInputEnumSchema = objectField({
-	attachments: arrayField(
-		objectField({
-			mode: enumField(AttachmentContentBlockMode),
-			kind: optionalEnumField(AttachmentKind),
-		})
-	),
 });
 
 const workflowExecutionReuseDraftEnumSchema = objectField({

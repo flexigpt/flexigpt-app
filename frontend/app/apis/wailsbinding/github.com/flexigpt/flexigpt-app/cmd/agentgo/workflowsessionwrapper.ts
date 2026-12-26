@@ -83,6 +83,15 @@ export function GetConversation(sessionID: basesession$0.SessionID): $Cancellabl
 }
 
 /**
+ * GetRuntimeEventsSince returns a contiguous replay when the public event
+ * cursor remains retained. A caller must read a new snapshot when Available
+ * is false.
+ */
+export function GetRuntimeEventsSince(sessionID: basesession$0.SessionID, eventStreamID: string, afterEventSequence: number): $CancellablePromise<workflowsession$0.RuntimeEventReplayResult> {
+    return $Call.ByName("main.WorkflowSessionWrapper.GetRuntimeEventsSince", sessionID, eventStreamID, afterEventSequence);
+}
+
+/**
  * GetSessionCommandOutcome returns one persisted Workflow command receipt
  * without hydrating conversation or execution data.
  */

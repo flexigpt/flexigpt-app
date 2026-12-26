@@ -708,6 +708,8 @@ export interface ModelOperation {
     "reusesConversationInput"?: boolean;
     "streamedText"?: string;
     "streamedThinking"?: string;
+    "assistantMessageID"?: MessageID;
+    "assistantMessageStatus"?: string;
     "protocolOutputs"?: jsonutil$0.CanonicalValue[] | null;
     "toolCallIDs"?: ToolCallID[] | null;
     "error"?: OperationError | null;
@@ -1502,6 +1504,8 @@ export enum TurnOwnerCategory {
 export interface TurnSnapshot {
     "sessionID": SessionID;
     "sessionRevision": Revision;
+    "sessionEventSequence": number;
+    "conversationBoundary": ConversationBoundary;
     "turn": Turn;
 }
 

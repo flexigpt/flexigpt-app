@@ -149,7 +149,6 @@ interface Props {
 	getConversationForExport: () => Promise<string>;
 	prepareSessionRuntimeForTab: (id: string, sessionID: string) => SessionRuntimeStore;
 	discardPreparedSessionRuntimeForTab: (id: string, sessionID: string) => void;
-	recoverRuntimeForTab: (id: string) => Promise<void>;
 }
 
 interface HistoryDraft {
@@ -254,7 +253,6 @@ export const ConversationArea = memo(
 			getConversationForExport,
 			prepareSessionRuntimeForTab,
 			discardPreparedSessionRuntimeForTab,
-			recoverRuntimeForTab,
 		},
 		ref
 	) {
@@ -323,14 +321,7 @@ export const ConversationArea = memo(
 			tab?.pendingSubmission?.stage !== 'sending'
 		);
 		const locked = !ready || busy;
-		const { exhausted, forget } = useComposerAttention(
-			selectedTabId,
-			store,
-			scope,
-			ready,
-			recoverRuntimeForTab,
-			setVisible
-		);
+		const { exhausted, forget } = useComposerAttention(selectedTabId, store, scope, ready, setVisible);
 		const [issue, setIssue] = useState<{ id: string; store?: SessionRuntimeStore; message: string }>();
 		const [review, setReview] = useState<{ store: SessionRuntimeStore; episode: string; keys: string[] }>();
 		const [details, setDetails] = useState<{ store: SessionRuntimeStore; id: string }>();
@@ -338,7 +329,43 @@ export const ConversationArea = memo(
 		const [triggerSession, setTriggerSession] = useState<string>();
 		const [stop, setStop] = useState<{ store: SessionRuntimeStore; target: ComposerScopeTarget }>();
 		const [triggerInfo, setTriggerInfo] = useState<{ key: string; declared: boolean }>();
+		const observedConversationEpochRef = useRef<{ sessionID: string; epoch: number } | undefined>(undefined);
 		const key = JSON.stringify([view.sessionID, workflowSelectionKey(view.selection)]);
+
+		useEffect(() => {
+			if (!store || !view.hydrated || !view.sessionID || view.conversationEpoch === undefined) {
+				return;
+			}
+
+			const previous = observedConversationEpochRef.current;
+			const replaced = previous?.sessionID === view.sessionID && previous.epoch !== view.conversationEpoch;
+
+			observedConversationEpochRef.current = {
+				sessionID: view.sessionID,
+				epoch: view.conversationEpoch,
+			};
+
+			if (!replaced) {
+				return;
+			}
+
+			forget(selectedTabId);
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
+			setPins(previousPins => ({ ...previousPins, [selectedTabId]: undefined }));
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+			setIssue(undefined);
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+			setReview(undefined);
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+			setDetails(undefined);
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+			setHistory(undefined);
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+			setStop(undefined);
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+			setTriggerSession(undefined);
+		}, [forget, selectedTabId, store, view.conversationEpoch, view.hydrated, view.sessionID]);
+
 		useEffect(() => {
 			if (!view.sessionID || !view.hydrated) {
 				return;

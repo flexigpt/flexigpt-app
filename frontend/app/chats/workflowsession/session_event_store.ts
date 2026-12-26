@@ -13,6 +13,7 @@ import type {
 import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
 import type {
+	RuntimeEventReplayResult,
 	SessionClosing,
 	SessionRuntimeEvent,
 	UnifiedSessionReadResult,
@@ -579,6 +580,87 @@ export class SessionRuntimeStore {
 			this.markDeleted(new Date().toISOString());
 		}
 		this.publish();
+	}
+
+	/**
+	 * Applies a backend-validated contiguous replay without rebuilding the
+	 * Session from a full snapshot. Events observed while replay was in flight
+	 * remain buffered and are applied after the retained replay.
+	 */
+	public applyRuntimeEventReplay(replay: RuntimeEventReplayResult): boolean {
+		if (
+			this.destroyed ||
+			!this.hydrated ||
+			this.readState === UnifiedSessionReadState.Deleted ||
+			!replay.available ||
+			replay.sessionID !== this.sessionID ||
+			replay.eventStreamID !== this.eventStreamID ||
+			replay.afterEventSequence !== this.eventSequence ||
+			replay.latestEventSequence < replay.afterEventSequence
+		) {
+			return false;
+		}
+
+		const events = replay.events ?? [];
+		let expectedSequence = replay.afterEventSequence + 1;
+		for (const event of events) {
+			if (
+				event.sessionID !== this.sessionID ||
+				event.eventStreamID !== this.eventStreamID ||
+				event.eventSequence !== expectedSequence
+			) {
+				return false;
+			}
+			expectedSequence += 1;
+		}
+		if (expectedSequence - 1 !== replay.latestEventSequence) {
+			return false;
+		}
+
+		const buffered = this.bufferedEvents.splice(0);
+		changeChatDebugGauge('runtimeSessionBufferedEvents', -buffered.length);
+		this.reading = false;
+		this.needsResync = undefined;
+
+		const restoreBuffered = (items: readonly BufferedEvent[], start: number) => {
+			for (let index = start; index < items.length; index += 1) {
+				this.buffer(items[index]);
+			}
+		};
+
+		for (let index = 0; index < events.length; index += 1) {
+			this.acceptEvent({
+				event: events[index],
+				receivedAt: this.receivedEvents,
+			});
+			if (this.needsResync) {
+				restoreBuffered(
+					events.slice(index + 1).map(event => ({
+						event,
+						receivedAt: this.receivedEvents,
+					})),
+					0
+				);
+				restoreBuffered(buffered, 0);
+				this.publish();
+				return false;
+			}
+		}
+
+		const pending = [...buffered].toSorted(
+			(left, right) => left.event.eventSequence - right.event.eventSequence || left.receivedAt - right.receivedAt
+		);
+		for (let index = 0; index < pending.length; index += 1) {
+			this.acceptEvent(pending[index]);
+			if (this.needsResync) {
+				restoreBuffered(pending, index + 1);
+				this.publish();
+				return false;
+			}
+		}
+
+		this.publish();
+		return true;
 	}
 
 	public requestResync(reason: SessionRuntimeResyncReason): void {
@@ -1239,6 +1321,19 @@ export class SessionRuntimeStore {
 		}
 
 		const key = this.responseKey(event.executionID, event.workItemID);
+		const represented = this.responses.get(key);
+		const coveredByNewerResponse =
+			represented !== undefined &&
+			event.responseSequence !== undefined &&
+			(event.responseSequence < represented.responseSequence ||
+				(event.responseSequence === represented.responseSequence &&
+					event.responseID !== undefined &&
+					represented.responseID !== undefined &&
+					event.responseID !== represented.responseID));
+		if (coveredByNewerResponse) {
+			return false;
+		}
+
 		if (!this.responses.has(key)) {
 			this.responses.set(key, {
 				executionID: event.executionID,
@@ -1295,9 +1390,7 @@ export class SessionRuntimeStore {
 			return;
 		}
 
-		const previous = operation.messageID ? this.uiMessages.get(operation.messageID) : undefined;
 		const id = completed.messageID ?? operation.messageID ?? `runtime-response:${operation.key}`;
-		const durable = this.uiMessages.get(id);
 		const status = completed.messageStatus
 			? messageStatus(completed.messageStatus)
 			: completed.error
@@ -1328,19 +1421,12 @@ export class SessionRuntimeStore {
 			}
 		}
 
-		const raw: ConversationMessage = {
-			...this.rawMessages.get(id),
-			id,
-			createdAt: durable?.createdAt ?? previous?.createdAt ?? operation.startedAt,
-			role: SessionMessageRole.Assistant,
-			status,
-			text: completed.text,
-			modelOperationID: operation.responseID ?? durable?.modelOperationID,
-			error: completed.error,
-		};
-		this.rawMessages.set(id, raw);
-		this.putMessageTimeline(raw);
-		this.upsertUIMessage(this.projectMessage(raw, previous ?? durable));
+		// ResponseCompleted finalizes the stream only. The backend emits the
+		// durable assistant message separately through event.message. Keep a
+		// transient operation row visible until that upsert arrives, but do not
+		// manufacture a durable history message or timeline item here.
+		this.ensureOperationRow(operation);
+		this.refreshOperationRow(operation);
 		countChatDebugEvent('runtimeResponseCompleted');
 	}
 
@@ -1426,42 +1512,154 @@ export class SessionRuntimeStore {
 		return true;
 	}
 
-	private applyConversationEpoch(event: SessionRuntimeEvent): boolean {
-		const next = event.session.conversationEpoch;
-		if (this.conversationEpoch !== undefined && next <= this.conversationEpoch) {
-			return true;
+	private discardOperation(operation: ResponseOperation): void {
+		if (!this.operations.delete(operation)) {
+			return;
 		}
 
+		operation.source.dispose();
+		changeChatDebugGauge('runtimeSessionStreamSources', -1);
+
+		if (operation.responseID) {
+			const key = this.identityKey(operation.targetKey, operation.responseID);
+			if (this.operationByIdentity.get(key) === operation) {
+				this.operationByIdentity.delete(key);
+			}
+		}
+		if (this.currentOperation.get(operation.targetKey) === operation) {
+			this.currentOperation.delete(operation.targetKey);
+		}
+		if (operation.messageID) {
+			if (this.operationByMessage.get(operation.messageID) === operation) {
+				this.operationByMessage.delete(operation.messageID);
+			}
+			this.responseTiming.delete(operation.messageID);
+		}
+	}
+
+	private discardExecutionState(executionIDs: ReadonlySet<string>): void {
+		if (executionIDs.size === 0) {
+			return;
+		}
+
+		const responseKeys = new Set<string>();
+		for (const [key, response] of this.responses) {
+			if (executionIDs.has(response.executionID)) {
+				this.responses.delete(key);
+				responseKeys.add(key);
+			}
+		}
+		for (const [operationID, targetKey] of this.responseKeyByOperationID) {
+			if (responseKeys.has(targetKey)) {
+				this.responseKeyByOperationID.delete(operationID);
+			}
+		}
+		for (const operation of this.operations) {
+			if (executionIDs.has(operation.executionID)) {
+				this.discardOperation(operation);
+			}
+		}
+		for (const executionID of executionIDs) {
+			this.executions.delete(executionID);
+		}
+
+		const appInstanceIDs = new Set<string>();
+		for (const [appInstanceID, app] of this.apps) {
+			if (executionIDs.has(app.executionID)) {
+				this.apps.delete(appInstanceID);
+				appInstanceIDs.add(appInstanceID);
+			}
+		}
+		for (const [key, result] of this.appResults) {
+			if (appInstanceIDs.has(result.appInstanceID)) {
+				this.appResults.delete(key);
+			}
+		}
+		for (const [key, facts] of this.responseOperationFacts) {
+			if (executionIDs.has(facts.executionID)) {
+				this.responseOperationFacts.delete(key);
+			}
+		}
+		for (const [key, hint] of this.announced) {
+			if (executionIDs.has(hint.executionID)) {
+				this.announced.delete(key);
+			}
+		}
+		for (const [messageID, origin] of this.messageOrigins) {
+			if (executionIDs.has(origin.executionID)) {
+				this.messageOrigins.delete(messageID);
+			}
+		}
+		for (const [messageID, executionID] of this.executionByMessage) {
+			if (executionIDs.has(executionID)) {
+				this.executionByMessage.delete(messageID);
+			}
+		}
+		for (const [key, item] of this.timeline) {
+			if (item.activity?.executionID && executionIDs.has(item.activity.executionID)) {
+				this.timeline.delete(key);
+			}
+		}
+		this.actions = this.actions.filter(action => !action.executionID || !executionIDs.has(action.executionID));
+	}
+
+	private applyConversationEpoch(event: SessionRuntimeEvent): boolean {
+		const next = event.session.conversationEpoch;
 		const replacementID =
+			event.replacementMessageID ??
 			event.execution?.replacementMessageID ??
 			(event.session.foregroundExecutionID
 				? this.executions.get(event.session.foregroundExecutionID)?.replacementMessageID
 				: undefined);
 
 		if (!replacementID) {
-			return this.conversationEpoch === undefined;
+			return (
+				event.kind !== SessionRuntimeEventKind.ConversationReplaced &&
+				(this.conversationEpoch === undefined || next <= this.conversationEpoch)
+			);
+		}
+		if (this.conversationEpoch !== undefined && next < this.conversationEpoch) {
+			return true;
 		}
 
 		const index = this.conversation.messages.findIndex(message => message.id === replacementID);
 		if (index < 0) {
-			return this.conversationEpoch === undefined;
+			return false;
 		}
 
 		const removed = this.conversation.messages.slice(index);
+		const discardedExecutionIDs = new Set<string>();
+		const discardedOperations = new Set<ResponseOperation>();
+		const previousForegroundExecutionID = this.foregroundExecutionID;
+
+		if (previousForegroundExecutionID && previousForegroundExecutionID !== event.session.foregroundExecutionID) {
+			discardedExecutionIDs.add(previousForegroundExecutionID);
+		}
+
 		for (const message of removed) {
 			this.suppressedMessageIDs.add(message.id);
+
+			const operation = this.operationByMessage.get(message.id);
+			if (operation) {
+				discardedOperations.add(operation);
+				discardedExecutionIDs.add(operation.executionID);
+			}
+
+			const executionID = this.executionByMessage.get(message.id) ?? this.messageOrigins.get(message.id)?.executionID;
+			if (executionID) {
+				discardedExecutionIDs.add(executionID);
+			}
+
 			this.rawMessages.delete(message.id);
 			this.timeline.delete(`message:${message.id}`);
 			this.executionByMessage.delete(message.id);
 			this.messageOrigins.delete(message.id);
-
-			const operation = this.operationByMessage.get(message.id);
-			if (operation) {
-				operation.suppressed = true;
-				operation.completed = true;
-			}
-			this.operationByMessage.delete(message.id);
 			this.responseTiming.delete(message.id);
+		}
+
+		this.discardExecutionState(discardedExecutionIDs);
+		for (const operation of discardedOperations) {
+			this.discardOperation(operation);
 		}
 		this.replaceMessages(this.conversation.messages.slice(0, index));
 		return true;

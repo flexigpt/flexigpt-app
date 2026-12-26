@@ -46,6 +46,8 @@ const counters = {
 	runtimeCommandUnknownOutcomes: 0,
 	runtimeTriggerReads: 0,
 	runtimeSearchDeletions: 0,
+	runtimeSessionReplayRecoveries: 0,
+	runtimeSessionReplayFallbackReads: 0,
 	legacyTurnReads: 0,
 	legacyWorkflowSessionReads: 0,
 	markdownInventoryPasses: 0,

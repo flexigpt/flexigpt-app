@@ -14,6 +14,7 @@ import type { ConversationSearchHandle } from '@/chats/search/conversation_searc
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
+import { RoleEnum } from '@/appsdk/models/inference';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/workflow';
@@ -22,6 +23,7 @@ import {
 	isScratchTab,
 	MAX_TABS,
 	normalizeTabsForInvariants,
+	pendingChatSubmissionExpectsDurableMessage,
 	pendingChatSubmissionIsAcknowledged,
 	sanitizeConversationTitle,
 	toTimestampMap,
@@ -216,14 +218,33 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							return tab;
 						}
 						const executionObserved =
-							tab.pendingExecutionID !== undefined &&
-							view.executions.some(execution => execution.executionID === tab.pendingExecutionID);
+							(tab.pendingSubmission?.expectedExecutionID ?? tab.pendingExecutionID) !== undefined &&
+							view.executions.some(
+								execution =>
+									execution.executionID === (tab.pendingSubmission?.expectedExecutionID ?? tab.pendingExecutionID)
+							);
+						const expectedExecutionID = tab.pendingSubmission?.expectedExecutionID ?? tab.pendingExecutionID;
+						const durableMessageObserved = Boolean(
+							tab.pendingSubmission &&
+							tab.pendingSubmission.stage === 'preparing' &&
+							pendingChatSubmissionExpectsDurableMessage(tab.pendingSubmission) &&
+							expectedExecutionID &&
+							view.conversation.messages
+								.slice(Math.max(0, tab.pendingSubmission.authoritativeMessageCount))
+								.some(
+									message =>
+										message.role === RoleEnum.User && store.getExecutionIDForMessage(message.id) === expectedExecutionID
+								)
+						);
 						const acknowledged =
 							pendingChatSubmissionIsAcknowledged(tab.pendingSubmission, view.conversation.messages) ||
-							(executionObserved &&
-								tab.pendingSubmission?.stage === 'preparing' &&
-								!tab.pendingSubmission.text.trim() &&
-								!tab.pendingSubmission.messageIDs?.length);
+							durableMessageObserved ||
+							Boolean(
+								tab.pendingSubmission &&
+								tab.pendingSubmission.stage === 'preparing' &&
+								!pendingChatSubmissionExpectsDurableMessage(tab.pendingSubmission) &&
+								executionObserved
+							);
 						const pendingSubmission = acknowledged ? undefined : tab.pendingSubmission;
 						const pendingTitle = tab.pendingTitle?.title === view.conversation.title ? undefined : tab.pendingTitle;
 						const configurationChanged =
@@ -285,15 +306,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			connection.dispose();
 			connectionsRef.current.delete(tabId);
 		}
-	}, []);
-
-	const recoverRuntimeForTab = useCallback(async (tabId: string) => {
-		const tab = tabsRef.current.find(value => value.tabId === tabId);
-		const connection = connectionsRef.current.get(tabId);
-		if (!connection || connection.sessionID !== tab?.sessionID) {
-			return;
-		}
-		await connection.readPendingActions();
 	}, []);
 
 	const ensureTabLoaded = useCallback(
@@ -780,7 +792,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		maxTabs: MAX_TABS,
 		preloadWorkflowStarter,
 		prepareSessionRuntimeForTab,
-		recoverRuntimeForTab,
 		discardPreparedSessionRuntimeForTab,
 	};
 }

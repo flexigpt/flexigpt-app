@@ -11,7 +11,7 @@ import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
 import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
-import type { SessionRuntimeEvent } from '@/appsdk/sessions/workflow';
+import type { RuntimeEventReplayResult, SessionRuntimeEvent } from '@/appsdk/sessions/workflow';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 
 interface RuntimeObserver {
@@ -40,6 +40,11 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 
 	public readonly createSession = runtime.createSession;
 	public readonly getRuntimeSessionReadResult = runtime.getRuntimeSessionReadResult;
+	public readonly getRuntimeEventsSince: (
+		sessionID: SessionID,
+		eventStreamID: string,
+		afterEventSequence: number
+	) => Promise<RuntimeEventReplayResult> = runtime.getRuntimeEventsSince;
 	public readonly getSessionLifecycleReadResult = runtime.getSessionLifecycleReadResult;
 	public readonly getSessionCommandOutcome = runtime.getSessionCommandOutcome;
 	public readonly prepareMessageEditDraft = runtime.prepareMessageEditDraft;

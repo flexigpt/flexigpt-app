@@ -2,21 +2,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import type { PendingComposer } from '@/chats/workflowsession/manual_action_plan';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
-import { reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 
 interface Budget {
 	key: string;
-	count: number;
-	flight?: Promise<void>;
 	done: boolean;
 }
+
+const ACTION_PUBLICATION_GRACE_MS = 750;
 
 export function useComposerAttention(
 	tabID: string,
 	store: SessionRuntimeStore | undefined,
 	scope: PendingComposer,
 	ready: boolean,
-	read: (id: string) => Promise<void>,
 	reveal: (id: string, visible: boolean) => void
 ) {
 	const budgets = useRef(new WeakMap<SessionRuntimeStore, Budget>());
@@ -38,64 +36,43 @@ export function useComposerAttention(
 		}
 		let budget = budgets.current.get(store);
 		if (!budget || budget.key !== key) {
-			budget = { key, count: 0, done: false };
+			budget = { key, done: false };
 			budgets.current.set(store, budget);
 		}
 		const entry = budget;
 		let stopped = false;
-		let timer: ReturnType<typeof setTimeout>;
+
 		const current = () =>
 			!stopped &&
 			live.current.store === store &&
 			live.current.ready &&
 			live.current.key === key &&
 			budgets.current.get(store) === entry;
-		const advance = async () => {
+
+		if (entry.done) {
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription
+			setExhaustion({ store, key });
+			return;
+		}
+
+		// Runtime events are authoritative after initial hydration. Do not
+		// convert a temporarily unpublished action into a full Session read.
+		// The reducer updates immediately when the missing action arrives.
+		const timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
 			if (!current()) {
 				return;
 			}
-			if (entry.flight) {
-				await entry.flight;
-			} else if (entry.count < 3) {
-				entry.count++;
-				entry.flight = read(tabID)
-					.catch((error: unknown) => {
-						// Missing descriptors are not errors. A failed transport
-						// read is diagnostic only; do not put it in the composer.
-						if (entry.count === 3) {
-							reportChatFailure('chat.pending-actions.read.failed', error, { tabID });
-						}
-					})
-					.finally(() => {
-						entry.flight = undefined;
-						if (entry.count === 3) {
-							entry.done = true;
-						}
-					});
-				await entry.flight;
-			}
-			if (!current()) {
-				return;
-			}
-			if (entry.done) {
-				setExhaustion({ store, key });
-			} else {
-				timer = setTimeout(() => {
-					void advance();
-				}, 250);
-			}
-		};
-		timer = setTimeout(
-			() => {
-				void advance();
-			},
-			entry.done ? 0 : 250
-		);
+			entry.done = true;
+			setExhaustion({ store, key });
+		}, ACTION_PUBLICATION_GRACE_MS);
+
 		return () => {
 			stopped = true;
-			clearTimeout(timer);
+			if (timer !== undefined) {
+				clearTimeout(timer);
+			}
 		};
-	}, [read, ready, scope.missingKey, store, tabID]);
+	}, [ready, scope.missingKey, store]);
 
 	const exhausted = Boolean(
 		store &&

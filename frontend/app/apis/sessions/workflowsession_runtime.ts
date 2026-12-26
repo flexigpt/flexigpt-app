@@ -3,6 +3,7 @@ import { chatReportError } from '@/lib/chat_trace';
 import { enumToWails, fromWails, goBytesToWails, jsonTextFromWails, toWails } from '@/apis/apiutils/transport';
 import {
 	workflowResponseOperationFactsFromWails,
+	workflowRuntimeEventReplayResultFromWails,
 	workflowSessionBindingOptionsFromWails,
 	workflowSessionCatalogOptionsFromWails,
 	workflowSessionCommandOutcomeReadResultFromWails,
@@ -34,6 +35,7 @@ import {
 	EditAndResend,
 	ExecuteDirectTool,
 	ExecuteWorkItems,
+	GetRuntimeEventsSince,
 	GetSessionCommandOutcome,
 	GetSessionLifecycleReadResult,
 	GetSessionReadResult,
@@ -91,6 +93,7 @@ import type {
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type {
+	RuntimeEventReplayResult,
 	SessionCommandOutcomeReadResult,
 	SessionLifecycleReadResult,
 	UnifiedSessionReadResult,
@@ -539,6 +542,21 @@ export async function getRuntimeSessionReadResult(sessionID: SessionID): Promise
 	return workflowUnifiedSessionReadResultFromWails(
 		await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
 		'GetSessionReadResult'
+	);
+}
+
+export async function getRuntimeEventsSince(
+	sessionID: SessionID,
+	eventStreamID: string,
+	afterEventSequence: number
+): Promise<RuntimeEventReplayResult> {
+	return workflowRuntimeEventReplayResultFromWails(
+		await GetRuntimeEventsSince(
+			sessionID as Parameters<typeof GetRuntimeEventsSince>[0],
+			eventStreamID as Parameters<typeof GetRuntimeEventsSince>[1],
+			afterEventSequence as Parameters<typeof GetRuntimeEventsSince>[2]
+		),
+		'GetRuntimeEventsSince'
 	);
 }
 

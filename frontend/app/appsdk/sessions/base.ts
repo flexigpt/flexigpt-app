@@ -668,6 +668,7 @@ export enum SessionRuntimeEventKind {
 	SessionCreated = 'sessionCreated',
 	SessionChanged = 'sessionChanged',
 	SessionDeleted = 'sessionDeleted',
+	ConversationReplaced = 'conversationReplaced',
 	ConversationMessageAdded = 'conversationMessageAdded',
 	ExecutionChanged = 'executionChanged',
 	WorkChanged = 'workChanged',

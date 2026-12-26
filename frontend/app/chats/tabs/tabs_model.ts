@@ -64,10 +64,24 @@ export interface PendingChatSubmission {
 	 * presentation row was added. This is presentation-only correlation.
 	 */
 	authoritativeMessageCount: number;
+	/**
+	 * True when backend admission must publish a durable ConversationMessage.
+	 * Workflow-data-only and workflow-attachment-only starts can legitimately
+	 * omit this message while still creating a foreground execution.
+	 */
+	expectsDurableMessage?: boolean;
+	/** Retained only for in-memory correlation and diagnostics. */
+	commandID?: string;
+	/** Accepted foreground execution expected to own this submission. */
+	expectedExecutionID?: WorkflowExecutionID;
 }
 
 function normalizedPendingSubmissionText(value: string | undefined): string {
 	return value?.trim() ?? '';
+}
+
+export function pendingChatSubmissionExpectsDurableMessage(submission: PendingChatSubmission | undefined): boolean {
+	return submission?.expectsDurableMessage ?? Boolean(normalizedPendingSubmissionText(submission?.text));
 }
 
 /**
@@ -91,10 +105,15 @@ function acknowledgedPendingChatSubmissionMessage(
 		return undefined;
 	}
 
+	if (!pendingChatSubmissionExpectsDurableMessage(submission)) {
+		return undefined;
+	}
+
 	const expectedText = normalizedPendingSubmissionText(submission.text);
 	if (!expectedText) {
 		return undefined;
 	}
+
 	const laterMessages = messages.slice(Math.max(0, submission.authoritativeMessageCount));
 
 	return laterMessages.find(

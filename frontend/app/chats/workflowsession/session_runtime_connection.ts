@@ -28,6 +28,7 @@ export class SessionRuntimeConnection {
 	private readonly unsubscribeStore: () => void;
 	private readonly unsubscribeEvents: () => void;
 	private hydration: Promise<UnifiedSessionReadResult> | undefined;
+	private recovery: Promise<void> | undefined;
 	private lastRead: UnifiedSessionReadResult | undefined;
 	private initializationSignals = 0;
 	private recoveryBlocked = false;
@@ -113,37 +114,6 @@ export class SessionRuntimeConnection {
 			this.recoveryBlocked = false;
 		}
 		return this.startRead(recovery);
-	}
-
-	/** One supplementary read. Live delivery continues during the await. */
-	public async readPendingActions(): Promise<void> {
-		const before = this.store.getSnapshot();
-		if (this.disposed || !before.hydrated || before.needsResync || before.closing) {
-			return;
-		}
-		if (this.hydration) {
-			await this.hydration;
-			return;
-		}
-		const read = await workflowSessionAppAPI.getRuntimeSessionReadResult(this.sessionID);
-		const now = this.store.getSnapshot();
-		const snapshot = read.snapshot;
-		if (
-			this.disposed ||
-			this.hydration ||
-			!snapshot ||
-			now.needsResync ||
-			now.closing ||
-			!now.hydrated ||
-			now.readState !== UnifiedSessionReadState.Available ||
-			now.eventStreamID !== before.eventStreamID ||
-			snapshot.eventStreamID !== now.eventStreamID ||
-			snapshot.eventSequence < now.eventSequence
-		) {
-			return;
-		}
-		this.store.applyReadResult(read);
-		this.lastRead = read;
 	}
 
 	public dispose(): void {
@@ -310,11 +280,84 @@ export class SessionRuntimeConnection {
 		this.recoverAutomatically();
 	}
 
+	private async replayPendingEvents(): Promise<boolean> {
+		const before = this.store.getSnapshot();
+		if (
+			this.disposed ||
+			!before.hydrated ||
+			!before.needsResync ||
+			!before.eventStreamID ||
+			before.readState === UnifiedSessionReadState.Deleted
+		) {
+			return false;
+		}
+
+		const replay = await workflowSessionAppAPI.getRuntimeEventsSince(
+			this.sessionID,
+			before.eventStreamID,
+			before.eventSequence
+		);
+		if (this.disposed || this.store.getSnapshot().readState === UnifiedSessionReadState.Deleted) {
+			return true;
+		}
+		if (!replay.available) {
+			return false;
+		}
+
+		const current = this.store.getSnapshot();
+		if (
+			current.eventStreamID !== before.eventStreamID ||
+			current.eventSequence !== before.eventSequence ||
+			!current.needsResync
+		) {
+			return !current.needsResync;
+		}
+
+		if (!this.store.applyRuntimeEventReplay(replay)) {
+			return false;
+		}
+
+		for (const event of replay.events ?? []) {
+			this.loadCompletedResponseOperationFacts(event);
+		}
+		this.flushDeferredOperationFacts();
+		this.recoveryBlocked = false;
+		countChatDebugEvent('runtimeSessionReplayRecoveries');
+		return true;
+	}
+
+	private recoverFromEventsOrSnapshot(): Promise<void> {
+		if (this.recovery) {
+			return this.recovery;
+		}
+
+		const recovery = (async () => {
+			let replayed = false;
+			try {
+				replayed = await this.replayPendingEvents();
+			} catch (error) {
+				chatReportError('runtime.event-replay.failed', error, { sessionID: this.sessionID });
+			}
+
+			if (!replayed) {
+				countChatDebugEvent('runtimeSessionReplayFallbackReads');
+				await this.startRead(true);
+			}
+		})().finally(() => {
+			if (this.recovery === recovery) {
+				this.recovery = undefined;
+			}
+		});
+
+		this.recovery = recovery;
+		return recovery;
+	}
+
 	private recoverAutomatically(): void {
 		if (this.disposed || this.recoveryBlocked) {
 			return;
 		}
-		void this.startRead(true).catch((error: unknown) => {
+		void this.recoverFromEventsOrSnapshot().catch((error: unknown) => {
 			this.reportError(error);
 		});
 	}

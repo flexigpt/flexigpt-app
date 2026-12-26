@@ -29,7 +29,10 @@ import {
 } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowInputJSON, workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
-import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
+import {
+	pendingChatSubmissionExpectsDurableMessage,
+	pendingChatSubmissionIsAcknowledged,
+} from '@/chats/tabs/tabs_model';
 import { withComposerCommand } from '@/chats/workflowsession/composer_command_lock';
 import { continueWithResults } from '@/chats/workflowsession/run_response_batch';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
@@ -117,16 +120,32 @@ export function useSendMessage({
 							...current.pendingSubmission,
 							stage: 'preparing',
 							messageIDs: receipt.messageIDs,
+							commandID: attempt.commandID,
+							expectedExecutionID: receipt.executionID ?? current.pendingSubmission.expectedExecutionID,
 						}
 					: undefined;
 				const view = store.getSnapshot();
+				const expectedExecutionID = pending?.expectedExecutionID ?? receipt.executionID;
 				const observed =
-					receipt.executionID !== undefined &&
-					view.executions.some(execution => execution.executionID === receipt.executionID);
+					expectedExecutionID !== undefined &&
+					view.executions.some(execution => execution.executionID === expectedExecutionID);
+				const durableMessageObserved = Boolean(
+					pending &&
+					pending.stage === 'preparing' &&
+					pendingChatSubmissionExpectsDurableMessage(pending) &&
+					expectedExecutionID &&
+					view.conversation.messages
+						.slice(Math.max(0, pending.authoritativeMessageCount))
+						.some(
+							message =>
+								message.role === RoleEnum.User && store.getExecutionIDForMessage(message.id) === expectedExecutionID
+						)
+				);
 				const acknowledged =
 					pendingChatSubmissionIsAcknowledged(pending, view.conversation.messages) ||
-					(observed && !pending?.messageIDs?.length && !pending?.text.trim());
-				const pendingExecutionID = observed ? undefined : receipt.executionID;
+					durableMessageObserved ||
+					Boolean(pending && !pendingChatSubmissionExpectsDurableMessage(pending) && observed);
+				const pendingExecutionID = observed ? undefined : expectedExecutionID;
 
 				return {
 					...current,
@@ -256,6 +275,12 @@ export function useSendMessage({
 			if (tab.editingMessageId) {
 				clearScrollForReplacement(tabID);
 			}
+			const expectsDurableMessage =
+				Boolean(payload.text.trim()) ||
+				payload.attachments.length > 0 ||
+				(payload.existingAttachmentHandles?.length ?? 0) > 0 ||
+				(payload.appContext?.length ?? 0) > 0 ||
+				payload.workflowResultSource !== undefined;
 
 			updateTab(tabID, current => {
 				const replacementIndex = current.editingMessageId
@@ -270,6 +295,7 @@ export function useSendMessage({
 						stage: 'sending',
 						replacesMessageID: current.editingMessageId ?? undefined,
 						authoritativeMessageCount: replacementIndex >= 0 ? replacementIndex : current.conversation.messages.length,
+						expectsDurableMessage,
 					},
 					isBusy: true,
 					runtimeError: undefined,

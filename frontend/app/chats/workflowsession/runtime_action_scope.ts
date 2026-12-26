@@ -31,6 +31,8 @@ function routeFor(view: Owners, action: WorkflowActionDescriptor, envelope?: str
 	const wait = action.kind === Kind.ResolveWait;
 	const call = callKinds.has(action.kind);
 	const responseControl = responseKinds.has(action.kind);
+	const responseOwnedWait = wait && (action.owner === Owner.Turn || action.owner === Owner.ToolCall);
+	const responseOwnedAction = call || responseControl || responseOwnedWait;
 	// A response control can be addressed by an execution and a backend Turn
 	// identity without repeating the public WorkItem ID. The composer cannot
 	// route from a Turn ID, so infer a route only when exactly one live
@@ -42,7 +44,11 @@ function routeFor(view: Owners, action: WorkflowActionDescriptor, envelope?: str
 		return undefined;
 	}
 
-	if (inferUnqualifiedResponseRoute && !executionID) {
+	// Response controls are public Workflow-response controls. The backend
+	// now supplies executionID and workItemID for every response-owned action.
+	// Never infer a public WorkItem from a Base Turn identity or from another
+	// active response.
+	if (responseOwnedAction && (!executionID || !action.workItemID)) {
 		return undefined;
 	}
 

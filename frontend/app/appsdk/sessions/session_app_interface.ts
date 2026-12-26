@@ -20,6 +20,7 @@ import type {
 } from '@/appsdk/sessions/store';
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
 import type {
+	RuntimeEventReplayResult,
 	SessionCommandOutcomeReadResult,
 	SessionLifecycleReadResult,
 	SessionRuntimeEvent,
@@ -53,6 +54,18 @@ interface IBaseSessionAppAPI {
 	 * Not a polling, focus refresh, or command-completion API.
 	 */
 	getRuntimeSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult>;
+
+	/**
+	 * Reads contiguous public events after one retained delivery cursor.
+	 *
+	 * A false `available` result requires a new authoritative Session
+	 * snapshot. This endpoint never substitutes for initial hydration.
+	 */
+	getRuntimeEventsSince(
+		sessionID: SessionID,
+		eventStreamID: string,
+		afterEventSequence: number
+	): Promise<RuntimeEventReplayResult>;
 
 	/**
 	 * Narrow lifecycle recovery read for deletion observers.

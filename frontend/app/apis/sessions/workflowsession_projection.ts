@@ -34,6 +34,7 @@ import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/session
 import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
 import type { WorkflowExecutionListItem } from '@/appsdk/sessions/store';
 import type {
+	RuntimeEventReplayResult,
 	SessionCommandOutcomeReadResult,
 	SessionLifecycleReadResult,
 	SessionRuntimeEvent,
@@ -115,6 +116,15 @@ function requireRuntimeCursor(value: unknown, operation: string, minimum = 0): v
 function deleteNullField(rec: Record<string, unknown>, key: string): void {
 	if (rec[key] === null) {
 		delete rec[key];
+	}
+}
+
+function projectOptionalRuntimeIdentity(parent: Record<string, unknown>, key: string, operation: string): void {
+	if (parent[key] === null) {
+		delete parent[key];
+	}
+	if (parent[key] !== undefined) {
+		requireRuntimeIdentity(parent[key], `${operation}.${key}`);
 	}
 }
 
@@ -433,6 +443,7 @@ function normalizeRuntimeExecution(value: unknown): void {
 	for (const key of ['workItems', 'waits', 'stepOutcomes', 'publications', 'actions'] as const) {
 		normalizeRuntimeRecords(value, key, 'RuntimeExecution');
 	}
+	projectOptionalRuntimeIdentity(value, 'replacementMessageID', 'RuntimeExecution');
 	each(value.stepOutcomes, projection => {
 		normalizeRuntimeRecords(
 			requireRuntimeRecord(projection, 'RuntimeExecution.stepOutcomes'),
@@ -537,6 +548,7 @@ export function workflowSessionRuntimeEventFromWails(value: unknown, operation: 
 	projectConversationBoundary(state.conversationBoundary, `${operation}.session.conversationBoundary`);
 	event.kind = enumFromWails(event.kind, SessionRuntimeEventKind, `${operation}.kind`);
 	projectSessionRuntimeEventStateEnums(event.session, `${operation}.session`);
+	projectOptionalRuntimeIdentity(event, 'replacementMessageID', operation);
 
 	if (
 		event.kind === SessionRuntimeEventKind.ResponseTextDelta ||
@@ -571,7 +583,66 @@ export function workflowSessionRuntimeEventFromWails(value: unknown, operation: 
 		event.appToolResult = workflowResponseAppToolResultFromWails(event.appToolResult, `${operation}.appToolResult`);
 	}
 
+	if (event.kind === SessionRuntimeEventKind.ConversationReplaced) {
+		requireRuntimeIdentity(event.replacementMessageID, `${operation}.replacementMessageID`);
+		if (event.message === null || event.message === undefined) {
+			throw new Error(`${operation}.message is required for a conversation replacement.`);
+		}
+	}
+
 	return fromWails<SessionRuntimeEvent>(value);
+}
+
+export function workflowRuntimeEventReplayResultFromWails(value: unknown, operation: string): RuntimeEventReplayResult {
+	const result = requireRuntimeRecord(value, operation);
+	requireRuntimeIdentity(result.sessionID, `${operation}.sessionID`);
+	requireRuntimeIdentity(result.eventStreamID, `${operation}.eventStreamID`);
+	requireRuntimeCursor(result.afterEventSequence, `${operation}.afterEventSequence`);
+	requireRuntimeCursor(result.latestEventSequence, `${operation}.latestEventSequence`);
+
+	if (typeof result.available !== 'boolean') {
+		throw new TypeError(`${operation}.available is not boolean.`);
+	}
+	if ((result.latestEventSequence as number) < (result.afterEventSequence as number)) {
+		throw new Error(`${operation}.latestEventSequence precedes its requested cursor.`);
+	}
+
+	let events: unknown[] = [];
+	if (result.events === null) {
+		delete result.events;
+	} else if (result.events !== undefined) {
+		if (!Array.isArray(result.events)) {
+			throw new TypeError(`${operation}.events is not an array.`);
+		}
+		events = result.events;
+	}
+
+	if (!result.available) {
+		if (events.length > 0) {
+			throw new Error(`${operation} returned replay events when replay is unavailable.`);
+		}
+		return fromWails<RuntimeEventReplayResult>(result);
+	}
+
+	let expectedSequence = (result.afterEventSequence as number) + 1;
+	const projected = events.map((event, index) => {
+		const next = workflowSessionRuntimeEventFromWails(event, `${operation}.events[${index}]`);
+		if (next.sessionID !== result.sessionID || next.eventStreamID !== result.eventStreamID) {
+			throw new Error(`${operation}.events[${index}] belongs to another Session or event stream.`);
+		}
+		if (next.eventSequence !== expectedSequence) {
+			throw new Error(`${operation}.events is not contiguous at event sequence ${next.eventSequence}.`);
+		}
+		expectedSequence += 1;
+		return next;
+	});
+
+	if (expectedSequence - 1 !== result.latestEventSequence) {
+		throw new Error(`${operation}.events does not reach latestEventSequence.`);
+	}
+
+	result.events = projected;
+	return fromWails<RuntimeEventReplayResult>(result);
 }
 
 export function workflowWorkflowMessageEditDraftFromWails(value: unknown, operation: string): WorkflowMessageEditDraft {

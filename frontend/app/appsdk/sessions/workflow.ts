@@ -1109,14 +1109,6 @@ interface WorkflowExecutionDisplay {
 	destinations?: WorkflowDestinationDisplay[];
 }
 
-interface WorkflowInvocation {
-	input: SessionOpaqueJSON;
-	configuration: SessionConfiguration;
-	destinationOverrides?: WorkflowDestinationOverride[];
-	turnLimits?: TurnLimits;
-	executionLimits?: WorkflowExecutionBudget;
-}
-
 /**
  * Immutable workflow-data attachment handles captured by an execution.
  *
@@ -1126,6 +1118,15 @@ interface WorkflowInvocation {
 interface WorkflowAttachmentInput {
 	destination: string;
 	attachments: AttachmentHandle[];
+}
+
+interface WorkflowInvocation {
+	input: SessionOpaqueJSON;
+	configuration: SessionConfiguration;
+	destinationOverrides?: WorkflowDestinationOverride[];
+	turnLimits?: TurnLimits;
+	executionLimits?: WorkflowExecutionBudget;
+	attachments?: WorkflowAttachmentInput[];
 }
 
 interface WorkflowExecutionOrigin {
@@ -1917,6 +1918,7 @@ export interface SessionRuntimeEvent {
 	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;
 	workItemID?: WorkflowWorkItemID;
+	replacementMessageID?: MessageID;
 	/** Changes when Workflow Runtime restarts. */
 	eventStreamID: string;
 	/** Contiguous per Session public delivery sequence. */
@@ -1945,6 +1947,21 @@ export interface SessionRuntimeEvent {
 	apps?: WorkflowResponseAppPresentation[];
 	appToolResult?: WorkflowResponseAppToolResult;
 	response?: WorkflowResponsePresentation;
+}
+
+/**
+ * A contiguous public event replay after a known delivery cursor.
+ *
+ * `available: false` means that the frontend must replace local state from
+ * a new `UnifiedSessionSnapshot`.
+ */
+export interface RuntimeEventReplayResult {
+	sessionID: SessionID;
+	eventStreamID: string;
+	afterEventSequence: number;
+	latestEventSequence: number;
+	available: boolean;
+	events?: SessionRuntimeEvent[];
 }
 
 /**

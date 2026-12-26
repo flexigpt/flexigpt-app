@@ -176,7 +176,9 @@ export function ComposerRuntimeActions({
 			{group(steps, 'Workflow steps')}
 			{pendingOnly && exhausted && rows.length === 0 && (
 				<output className="shrink-0 text-xs">
-					{scope.waitingForReplyOnly ? 'Waiting to continue…' : 'Preparing action…'}
+					{scope.waitingForReplyOnly
+						? 'Waiting for the runtime to publish the next reply action…'
+						: 'Waiting for the runtime to publish the next action…'}
 				</output>
 			)}
 			<ComposerChipGroup count={scope.outputs.length} label="Tool results">
