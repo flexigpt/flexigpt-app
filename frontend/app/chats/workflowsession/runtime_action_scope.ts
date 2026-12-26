@@ -4,6 +4,7 @@ import type {
 	WorkflowResponsePresentation,
 } from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
+import { SessionTurnState } from '@/appsdk/sessions/base';
 import { WorkflowActionKind as Kind, WorkflowActionOwner as Owner } from '@/appsdk/sessions/workflow';
 
 interface Route {
@@ -16,6 +17,11 @@ type Owners = Pick<SessionRuntimeView, 'responses' | 'executions'>;
 
 const callKinds = new Set([Kind.ExecuteToolCall, Kind.RetryToolCall, Kind.SkipToolCall, Kind.CompleteToolAsError]);
 const responseKinds = new Set([Kind.PauseTurn, Kind.ResumeTurn, Kind.CancelTurn, Kind.ContinueTurn]);
+const terminalResponseStates = new Set([
+	SessionTurnState.Completed,
+	SessionTurnState.Failed,
+	SessionTurnState.Cancelled,
+]);
 
 function routeFor(view: Owners, action: WorkflowActionDescriptor, envelope?: string): Route | undefined {
 	if (envelope && action.executionID && envelope !== action.executionID) {
@@ -25,19 +31,32 @@ function routeFor(view: Owners, action: WorkflowActionDescriptor, envelope?: str
 	const wait = action.kind === Kind.ResolveWait;
 	const call = callKinds.has(action.kind);
 	const responseControl = responseKinds.has(action.kind);
+	// A response control can be addressed by an execution and a backend Turn
+	// identity without repeating the public WorkItem ID. The composer cannot
+	// route from a Turn ID, so infer a route only when exactly one live
+	// response exists in the known execution.
+	const inferUnqualifiedResponseRoute = responseControl && !action.workItemID && !action.toolCallID && !action.waitID;
 	const candidates: Route[] = [];
 
 	if ((call && !action.toolCallID) || (wait && !action.waitID)) {
 		return undefined;
 	}
 
-	if ((call || wait || responseControl) && (action.workItemID || action.toolCallID || action.waitID)) {
+	if (inferUnqualifiedResponseRoute && !executionID) {
+		return undefined;
+	}
+
+	if (
+		(call || wait || responseControl) &&
+		(action.workItemID || action.toolCallID || action.waitID || inferUnqualifiedResponseRoute)
+	) {
 		for (const response of view.responses) {
 			if (
 				(executionID && response.executionID !== executionID) ||
 				(action.workItemID && response.workItemID !== action.workItemID) ||
 				(action.toolCallID && !response.toolCalls?.some(c => c.id === action.toolCallID)) ||
-				(action.waitID && !response.waits?.some(w => w.id === action.waitID))
+				(action.waitID && !response.waits?.some(w => w.id === action.waitID)) ||
+				(inferUnqualifiedResponseRoute && terminalResponseStates.has(response.state))
 			) {
 				continue;
 			}

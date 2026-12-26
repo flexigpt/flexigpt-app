@@ -56,9 +56,8 @@ export function ComposerAggregateActions({
 	}
 	const playDisabled = locked || !manualPlan(scope);
 	const forwardDisabled = locked || !manualPlan(scope, undefined, true);
-	const approvals = scope.rows.some(row => row.beforeRun.some(w => String(w.resolution) === 'approveOnce'));
-	const play = approvals ? 'Approve once & run all' : 'Run all';
-	const forward = approvals ? 'Approve, run & submit' : 'Run all & submit';
+	const play = 'Approve all and run all';
+	const forward = 'Approve all, run all, and submit';
 	return (
 		<>
 			<button
@@ -66,7 +65,7 @@ export function ComposerAggregateActions({
 				className={composerIconButton}
 				disabled={playDisabled}
 				aria-label={play}
-				title={`${play}, without submitting results.`}
+				title="Approve all and run all: approve each eligible pending Tool request, then run each eligible Tool. Keep results in the composer."
 				onClick={() => {
 					run(undefined, false);
 				}}
@@ -78,7 +77,7 @@ export function ComposerAggregateActions({
 				className={composerIconButton}
 				disabled={forwardDisabled}
 				aria-label={forward}
-				title={`${forward}: continue the reply without sending draft text.`}
+				title="Approve all, run all, and submit: approve each eligible pending Tool request, run each eligible Tool, then submit the results to continue the reply."
 				onClick={() => {
 					run(undefined, true);
 				}}
