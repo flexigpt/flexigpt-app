@@ -548,6 +548,7 @@ func (r *Runtime) finishModelExecution(
 		}
 	}
 
+	effects := runtimeEffects{}
 	assistantMessageID := MessageID("")
 	assistantMessageStatus := ""
 	if len(result.ProtocolOutputs) != 0 ||
@@ -583,9 +584,23 @@ func (r *Runtime) finishModelExecution(
 		assistantMessageID = message.ID
 		assistantMessageStatus = message.Status
 		appendTurnConversationMessage(sessionValue, turn, message)
+		operation.AssistantMessageID = message.ID
+		operation.AssistantMessageStatus = message.Status
+		r.touchTurnLocked(sessionValue, turn)
+		r.recordTurnEventLocked(
+			&effects,
+			sessionValue,
+			turn,
+			"",
+			RuntimeEventConversationMessageAdded,
+			operation.ID,
+			"",
+			"",
+			"",
+			message,
+		)
 	}
 
-	effects := runtimeEffects{}
 	toolCallIDs := make([]ToolCallID, 0, len(result.ToolCalls))
 	for _, proposal := range result.ToolCalls {
 		call := r.registerToolCallLocked(sessionValue, turn, operation, proposal, &effects)

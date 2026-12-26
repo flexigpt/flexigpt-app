@@ -713,6 +713,7 @@ func (r *Runtime) recordSessionEventLocked(
 	effects.events = append(effects.events, RuntimeEvent{
 		SessionID:            sessionValue.ID,
 		ConversationBoundary: ConversationBoundaryForSession(*sessionValue),
+		SessionRevision:      sessionValue.Revision,
 		Sequence:             r.sessionSequences[sessionValue.ID],
 		CommandID:            commandID,
 		Kind:                 kind,
@@ -740,6 +741,7 @@ func (r *Runtime) recordTurnEventLocked(
 		SessionID:            sessionValue.ID,
 		TurnID:               turn.ID,
 		ConversationBoundary: ConversationBoundaryForSession(*sessionValue),
+		SessionRevision:      sessionValue.Revision,
 		Sequence:             r.sessionSequences[sessionValue.ID],
 		TurnSequence:         turn.EventSequence,
 		CommandID:            commandID,

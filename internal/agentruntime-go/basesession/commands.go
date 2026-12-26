@@ -578,6 +578,7 @@ func (r *Runtime) StartTurn(
 		initial,
 		turnDefaults,
 		command.Limits,
+		"",
 		&effects,
 	)
 	if startErr != nil {
@@ -2007,6 +2008,7 @@ func (r *Runtime) EditAndResend(
 		initial,
 		turnDefaults,
 		command.Limits,
+		command.ReplaceMessageID,
 		&effects,
 	)
 	if startErr != nil {
@@ -2175,6 +2177,7 @@ func (r *Runtime) startTurnLocked(
 	initial initialModelOperation,
 	defaults *SessionConfiguration,
 	limits *TurnLimits,
+	replacementMessageID MessageID,
 	effects *runtimeEffects,
 ) (CommandReceipt, error) {
 	normalizedLimits, err := normalizeTurnLimits(limits)
@@ -2226,6 +2229,27 @@ func (r *Runtime) startTurnLocked(
 	r.turnToSession[turnID] = sessionValue.ID
 	r.touchSessionLocked(sessionValue)
 
+	messageEventKind := RuntimeEventConversationMessageAdded
+	var messageEventData runtimeEventData = inputMessage
+	if replacementMessageID != "" {
+		messageEventKind = RuntimeEventConversationReplaced
+		messageEventData = ConversationReplacementEventData{
+			Message:              inputMessage,
+			ReplacementMessageID: replacementMessageID,
+		}
+	}
+	r.recordTurnEventLocked(
+		effects,
+		sessionValue,
+		turn,
+		commandID,
+		messageEventKind,
+		initial.OperationID,
+		"",
+		"",
+		"",
+		messageEventData,
+	)
 	r.recordTurnEventLocked(
 		effects,
 		sessionValue,
@@ -2472,6 +2496,7 @@ func (r *Runtime) beginContinuationModelLocked(
 	previousSession := CloneSession(*sessionValue)
 	previousEffects := *effects
 	turnID := turn.ID
+	operationID := ModelOperationID(r.newID())
 
 	messageID := staged.MessageID
 	if messageID == "" {
@@ -2505,7 +2530,21 @@ func (r *Runtime) beginContinuationModelLocked(
 		AppContext:           staged.AppContext,
 		Metadata:             staged.Metadata.Clone(),
 	}
+	inputMessage.ModelOperationID = operationID
 	appendTurnConversationMessage(sessionValue, turn, inputMessage)
+	r.touchTurnLocked(sessionValue, turn)
+	r.recordTurnEventLocked(
+		effects,
+		sessionValue,
+		turn,
+		commandID,
+		RuntimeEventConversationMessageAdded,
+		operationID,
+		"",
+		"",
+		"",
+		inputMessage,
+	)
 
 	if hasNewRevision {
 		turn.Continuation.ConsumedRevision = staged.Revision
@@ -2518,7 +2557,7 @@ func (r *Runtime) beginContinuationModelLocked(
 		sessionValue,
 		turn,
 		commandID,
-		"",
+		operationID,
 		inputMessage.ID,
 		nil,
 		operationDefaults,

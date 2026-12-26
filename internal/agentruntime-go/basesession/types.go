@@ -588,6 +588,8 @@ type ModelOperation struct {
 	ReusesConversationInput bool                      `json:"reusesConversationInput,omitempty"`
 	StreamedText            string                    `json:"streamedText,omitempty"`
 	StreamedThinking        string                    `json:"streamedThinking,omitempty"`
+	AssistantMessageID      MessageID                 `json:"assistantMessageID,omitempty"`
+	AssistantMessageStatus  string                    `json:"assistantMessageStatus,omitempty"`
 	ProtocolOutputs         []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
 	ToolCallIDs             []ToolCallID              `json:"toolCallIDs,omitempty"`
 	Error                   *OperationError           `json:"error,omitempty"`
@@ -687,9 +689,11 @@ type SessionSnapshot struct {
 }
 
 type TurnSnapshot struct {
-	SessionID       SessionID `json:"sessionID"`
-	SessionRevision Revision  `json:"sessionRevision"`
-	Turn            Turn      `json:"turn"`
+	SessionID            SessionID            `json:"sessionID"`
+	SessionRevision      Revision             `json:"sessionRevision"`
+	SessionEventSequence uint64               `json:"sessionEventSequence"`
+	ConversationBoundary ConversationBoundary `json:"conversationBoundary"`
+	Turn                 Turn                 `json:"turn"`
 }
 
 type SessionListItem struct {

@@ -171,9 +171,13 @@ func (r *Runtime) handleBaseTurnEvent(
 	ctx context.Context,
 	event basesession.RuntimeEvent,
 ) {
+	r.observeBaseRuntimeEvent(event)
+
 	switch event.Kind {
 	case basesession.RuntimeEventConversationInputAdmitted,
-		basesession.RuntimeEventConversationPublished:
+		basesession.RuntimeEventConversationPublished,
+		basesession.RuntimeEventConversationMessageAdded,
+		basesession.RuntimeEventConversationReplaced:
 		r.forwardBaseConversationMessage(ctx, event)
 
 	case basesession.RuntimeEventModelOutputAppended:
@@ -185,12 +189,21 @@ func (r *Runtime) handleBaseTurnEvent(
 	default:
 	}
 
-	if event.TurnID != "" {
-		if event.Kind != basesession.RuntimeEventModelOutputAppended {
-			r.forwardBaseTurnState(ctx, event)
+	if event.TurnID == "" {
+		switch event.Kind {
+		case basesession.RuntimeEventSessionCreated,
+			basesession.RuntimeEventSessionRenamed,
+			basesession.RuntimeEventSessionConfigurationChanged:
+			r.forwardBaseSessionState(ctx, event)
+		default:
 		}
-		r.reconcileReferencedBaseTurns(ctx, event.SessionID, event.TurnID)
+		return
 	}
+
+	if event.Kind != basesession.RuntimeEventModelOutputAppended {
+		r.forwardBaseTurnState(ctx, event)
+	}
+	r.reconcileReferencedBaseTurns(ctx, event.SessionID, event.TurnID)
 }
 
 func (r *Runtime) reconcileReferencedBaseTurns(
@@ -1883,15 +1896,11 @@ func (r *Runtime) forwardBaseConversationMessage(
 	ctx context.Context,
 	event basesession.RuntimeEvent,
 ) {
-	var message basesession.ConversationMessage
-	if event.Data == nil ||
-		jsonutil.DecodeCanonicalInto(event.Data, &message) != nil {
+	message, replacementMessageID, ok := baseConversationEventMessage(event)
+	if !ok {
 		return
 	}
 
-	// Conversation admission occurs before attachment hydration. Clear these
-	// fields defensively so this public Workflow event can never carry
-	// provider replay data.
 	message.AttachmentReferences = nil
 	message.ProtocolInputs = nil
 	message.ProtocolOutputs = nil
@@ -1904,16 +1913,26 @@ func (r *Runtime) forwardBaseConversationMessage(
 		return
 	}
 
+	eventSession := sessionWithBaseRuntimeEvent(*session, event)
+	kind := RuntimeEventConversationMessageAdded
+	if replacementMessageID != "" {
+		kind = RuntimeEventConversationReplaced
+	}
 	output := r.workflowEventLocked(
-		session,
+		&eventSession,
 		"",
-		RuntimeEventConversationMessageAdded,
+		kind,
 	)
 	output.At = event.At
 	output.SessionSequence = event.Sequence
 	output.Message = &message
-	output.Session.ConversationBoundary = event.ConversationBoundary
-	if origin := workflowMessageOriginForMessage(*session, message); origin != nil {
+	output.ReplacementMessageID = replacementMessageID
+	if origin := r.workflowMessageOriginForBaseEventLocked(event, message); origin != nil {
+		output.ExecutionID = origin.ExecutionID
+		output.WorkItemID = origin.WorkItemID
+		output.ResponseID = origin.ResponseID
+		output.MessageOrigin = origin
+	} else if origin := workflowMessageOriginForMessage(eventSession, message); origin != nil {
 		output.ExecutionID = origin.ExecutionID
 		output.WorkItemID = origin.WorkItemID
 		output.ResponseID = origin.ResponseID
@@ -1936,7 +1955,8 @@ func (r *Runtime) publishBaseTurnResponseEventLocked(
 		return
 	}
 
-	event := r.workflowEventLocked(session, execution.ID, kind)
+	eventSession := sessionWithBaseRuntimeEvent(*session, source)
+	event := r.workflowEventLocked(&eventSession, execution.ID, kind)
 	event.WorkItemID = item.ID
 	event.At = source.At
 	event.SessionSequence = source.Sequence
@@ -1946,6 +1966,172 @@ func (r *Runtime) publishBaseTurnResponseEventLocked(
 	event.ResponseDelta = delta
 	event.ResponseCompleted = completed
 	r.publishRuntimeEventLocked(ctx, event)
+}
+
+func (r *Runtime) forwardBaseSessionState(
+	ctx context.Context,
+	event basesession.RuntimeEvent,
+) {
+	r.mu.RLock()
+	service := r.baseTurns
+	r.mu.RUnlock()
+	if service == nil {
+		return
+	}
+
+	base, err := service.GetSession(ctx, event.SessionID)
+	if err != nil {
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+	session := r.sessions[event.SessionID]
+	if session == nil {
+		return
+	}
+
+	state := StateFromSession(*session)
+	if adjusted, adjustErr := StateAfterConversationReplacement(
+		session.Session,
+		base,
+		state,
+	); adjustErr == nil {
+		state = adjusted
+	}
+	composed, composeErr := SessionFromBase(base, state)
+	if composeErr != nil {
+		return
+	}
+
+	output := r.workflowEventLocked(
+		&composed,
+		"",
+		RuntimeEventSessionChanged,
+	)
+	if event.Kind == basesession.RuntimeEventSessionConfigurationChanged {
+		output = r.workflowEventWithComposerConfigurationLocked(
+			&composed,
+			"",
+			RuntimeEventSessionChanged,
+		)
+	}
+	output.At = event.At
+	output.SessionSequence = event.Sequence
+	r.publishRuntimeEventLocked(ctx, output)
+}
+
+func (r *Runtime) observeBaseRuntimeEvent(event basesession.RuntimeEvent) {
+	if r == nil || event.SessionID == "" {
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+	if session := r.sessions[event.SessionID]; session != nil &&
+		event.Sequence > session.EventSequence {
+		session.EventSequence = event.Sequence
+	}
+}
+
+func baseConversationEventMessage(
+	event basesession.RuntimeEvent,
+) (basesession.ConversationMessage, basesession.MessageID, bool) {
+	if event.Data == nil {
+		return basesession.ConversationMessage{}, "", false
+	}
+	if event.Kind == basesession.RuntimeEventConversationReplaced {
+		var data basesession.ConversationReplacementEventData
+		if jsonutil.DecodeCanonicalInto(event.Data, &data) != nil {
+			return basesession.ConversationMessage{}, "", false
+		}
+		return data.Message, data.ReplacementMessageID, true
+	}
+
+	var message basesession.ConversationMessage
+	if jsonutil.DecodeCanonicalInto(event.Data, &message) != nil {
+		return basesession.ConversationMessage{}, "", false
+	}
+	return message, "", true
+}
+
+func sessionWithBaseRuntimeEvent(
+	value Session,
+	event basesession.RuntimeEvent,
+) Session {
+	output := jsonutil.CloneJSONInValue(value)
+	if event.SessionRevision != 0 {
+		output.Revision = event.SessionRevision
+	}
+	if event.Sequence > output.EventSequence {
+		output.EventSequence = event.Sequence
+	}
+	output.Conversation.Revision = event.ConversationBoundary.Revision
+	output.Conversation.Epoch = event.ConversationBoundary.Epoch
+	return output
+}
+
+func sessionWithBaseTurnSnapshot(
+	value Session,
+	snapshot basesession.TurnSnapshot,
+) Session {
+	output := jsonutil.CloneJSONInValue(value)
+	output.Revision = snapshot.SessionRevision
+	output.EventSequence = snapshot.SessionEventSequence
+	output.Conversation.Revision = snapshot.ConversationBoundary.Revision
+	output.Conversation.Epoch = snapshot.ConversationBoundary.Epoch
+
+	for index := range output.Turns {
+		if output.Turns[index].ID == snapshot.Turn.ID {
+			output.Turns[index] = snapshot.Turn
+			return output
+		}
+	}
+	output.Turns = append(output.Turns, snapshot.Turn)
+	return output
+}
+
+func (r *Runtime) workflowMessageOriginForBaseEventLocked(
+	event basesession.RuntimeEvent,
+	message basesession.ConversationMessage,
+) *WorkflowMessageOrigin {
+	if event.TurnID == "" {
+		return nil
+	}
+
+	locations := r.responseTurnLocationsLocked(event.SessionID, event.TurnID)
+	for _, location := range locations {
+		session, execution, err := r.executionLocked(
+			location.sessionID,
+			location.executionID,
+		)
+		if err != nil || session == nil || execution == nil {
+			continue
+		}
+		item := mutableWorkItem(execution, location.workItemID)
+		if item == nil || item.Input.BaseTurn == nil ||
+			item.Input.BaseTurn.Reference == nil ||
+			item.Input.BaseTurn.Reference.TurnID != event.TurnID {
+			continue
+		}
+		responseID := string(message.ModelOperationID)
+		if responseID == "" {
+			responseID = string(event.OperationID)
+		}
+		return &WorkflowMessageOrigin{
+			MessageID:   message.ID,
+			ExecutionID: execution.ID,
+			WorkItemID:  item.ID,
+			ResponseID:  responseID,
+		}
+	}
+	return nil
 }
 
 // forwardBaseTurnState converts all non-stream Base lifecycle changes into
@@ -1986,7 +2172,7 @@ func (r *Runtime) forwardBaseTurnState(
 		if lookupErr != nil || snapshot.SessionID != session.ID {
 			continue
 		}
-
+		eventSession := sessionWithBaseTurnSnapshot(*session, snapshot)
 		item := mutableWorkItem(execution, location.workItemID)
 		if item == nil || item.Input.BaseTurn == nil {
 			continue
@@ -2007,7 +2193,7 @@ func (r *Runtime) forwardBaseTurnState(
 			kind = RuntimeEventResponseChanged
 		}
 		output := r.workflowEventLocked(
-			session,
+			&eventSession,
 			execution.ID,
 			kind,
 		)
@@ -2022,7 +2208,7 @@ func (r *Runtime) forwardBaseTurnState(
 		)
 		if current {
 			response := BuildWorkflowResponsePresentation(
-				*session,
+				eventSession,
 				execution.ID,
 				item.ID,
 				snapshot.Turn,

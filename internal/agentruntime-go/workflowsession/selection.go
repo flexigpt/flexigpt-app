@@ -142,10 +142,11 @@ func (r *Runtime) validateWorkflowStartOriginLocked(
 			active.ID,
 		)
 	}
+
+	// Composer-owned workflow-data submissions are foreground work even when
+	// they deliberately have no shared conversation message.
 	if origin.InputMessageID == "" {
-		return errors.New(
-			"foreground workflow execution has no admitted input message",
-		)
+		return nil
 	}
 
 	var message *basesession.ConversationMessage

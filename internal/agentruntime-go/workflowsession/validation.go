@@ -85,14 +85,15 @@ func (o WorkflowExecutionOrigin) Validate() error {
 			}
 		}
 	}
-	if o.Foreground {
+	if o.Foreground && o.InputMessageID != "" {
 		if err := basesession.ValidateID(
 			"foreground execution input message ID",
 			string(o.InputMessageID),
 		); err != nil {
 			return err
 		}
-	} else if o.InputMessageID != "" {
+	}
+	if !o.Foreground && o.InputMessageID != "" {
 		return errors.New(
 			"non-foreground workflow execution has an input message identity",
 		)
@@ -457,6 +458,14 @@ func (e Execution) Validate(sessionID basesession.SessionID) error {
 	}
 	if e.Origin != nil {
 		if err := e.Origin.Validate(); err != nil {
+			return err
+		}
+	}
+	if e.ReplacementMessageID != "" {
+		if err := basesession.ValidateID(
+			"execution replacement message ID",
+			string(e.ReplacementMessageID),
+		); err != nil {
 			return err
 		}
 	}

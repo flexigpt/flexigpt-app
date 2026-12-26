@@ -106,13 +106,11 @@ func BuildWorkflowProjection(
 			)
 		}
 		if workflowExecution {
-			presentation := BuildExecutionPresentation(
+			presentation := BuildExecutionPresentationForSession(
+				session,
 				execution,
 				output.Publications,
 			)
-			for index := range presentation.Actions {
-				presentation.Actions[index].ExpectedWorkflowRevision = session.WorkflowRevision
-			}
 			output.Presentations = append(
 				output.Presentations,
 				presentation,

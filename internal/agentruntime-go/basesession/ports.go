@@ -247,6 +247,8 @@ type RuntimeEventKind string
 const (
 	RuntimeEventConversationInputAdmitted   RuntimeEventKind = "conversationInputAdmitted"
 	RuntimeEventConversationPublished       RuntimeEventKind = "conversationPublished"
+	RuntimeEventConversationMessageAdded    RuntimeEventKind = "conversationMessageAdded"
+	RuntimeEventConversationReplaced        RuntimeEventKind = "conversationReplaced"
 	RuntimeEventSessionCreated              RuntimeEventKind = "sessionCreated"
 	RuntimeEventSessionRenamed              RuntimeEventKind = "sessionRenamed"
 	RuntimeEventSessionDeleted              RuntimeEventKind = "sessionDeleted"
@@ -290,6 +292,7 @@ type RuntimeEvent struct {
 	SessionID            SessionID               `json:"sessionID"`
 	TurnID               TurnID                  `json:"turnID,omitempty"`
 	ConversationBoundary ConversationBoundary    `json:"conversationBoundary"`
+	SessionRevision      Revision                `json:"sessionRevision"`
 	Sequence             uint64                  `json:"sequence"`
 	TurnSequence         uint64                  `json:"turnSequence,omitempty"`
 	CommandID            CommandID               `json:"commandID,omitempty"`
@@ -308,6 +311,11 @@ type runtimeEventData interface {
 
 type SessionRenamedEventData struct {
 	Title string `json:"title"`
+}
+
+type ConversationReplacementEventData struct {
+	Message              ConversationMessage `json:"message"`
+	ReplacementMessageID MessageID           `json:"replacementMessageID"`
 }
 
 type TurnStateChangedEventData struct {
@@ -395,6 +403,7 @@ type RecoveryWaitSummary struct {
 }
 
 func (Session) runtimeEventData()                              {}
+func (ConversationReplacementEventData) runtimeEventData()     {}
 func (ConversationMessage) runtimeEventData()                  {}
 func (SessionConfiguration) runtimeEventData()                 {}
 func (SessionRenamedEventData) runtimeEventData()              {}

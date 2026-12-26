@@ -113,6 +113,7 @@ type WorkflowInvocation struct {
 	DestinationOverrides []WorkflowDestinationOverride    `json:"destinationOverrides,omitempty"`
 	TurnLimits           *basesession.TurnLimits          `json:"turnLimits,omitempty"`
 	ExecutionLimits      *ExecutionBudget                 `json:"executionLimits,omitempty"`
+	Attachments          []WorkflowAttachmentInput        `json:"attachments,omitempty"`
 }
 
 // WorkflowTriggerInvocation captures the selection and invocation facts used
@@ -400,42 +401,43 @@ type ConversationHandoffIntent struct {
 }
 
 type Execution struct {
-	ID                ExecutionID                  `json:"id"`
-	SessionID         basesession.SessionID        `json:"sessionID"`
-	Origin            *WorkflowExecutionOrigin     `json:"origin,omitempty"`
-	Revision          basesession.Revision         `json:"revision"`
-	State             ExecutionState               `json:"state"`
-	CreatedAt         time.Time                    `json:"createdAt"`
-	UpdatedAt         time.Time                    `json:"updatedAt"`
-	ParentExecutionID ExecutionID                  `json:"parentExecutionID,omitempty"`
-	RootExecutionID   ExecutionID                  `json:"rootExecutionID,omitempty"`
-	ParentFrameID     ProgramFrameID               `json:"parentFrameID,omitempty"`
-	Lifetime          ExecutionChildLifetime       `json:"lifetime,omitempty"`
-	Owner             string                       `json:"owner,omitempty"`
-	CancelWithParent  bool                         `json:"cancelWithParent,omitempty"`
-	ChildBudget       ExecutionBudget              `json:"childBudget"`
-	ChildExecutionIDs []ExecutionID                `json:"childExecutionIDs,omitempty"`
-	Deadline          *time.Time                   `json:"deadline,omitempty"`
-	Budget            ExecutionBudget              `json:"budget"`
-	Usage             ExecutionBudgetUsage         `json:"usage"`
-	BudgetScopes      []ExecutionBudgetScope       `json:"budgetScopes,omitempty"`
-	Cleanup           CleanupState                 `json:"cleanup"`
-	ProgramFrames     []ProgramFrame               `json:"programFrames"`
-	WorkItems         []WorkItem                   `json:"workItems"`
-	Attempts          []Attempt                    `json:"attempts"`
-	Effects           []EffectRecord               `json:"effects,omitempty"`
-	Trigger           *TriggerExecution            `json:"trigger,omitempty"`
-	Waits             []Wait                       `json:"waits"`
-	Signals           []ExecutionSignal            `json:"signals,omitempty"`
-	Channels          []ChannelLog                 `json:"channels,omitempty"`
-	ChannelForwards   []ChannelForward             `json:"channelForwards,omitempty"`
-	Resources         []WorkflowResourceDefinition `json:"resources,omitempty"`
-	ResourceLeases    []ResourceLease              `json:"resourceLeases,omitempty"`
-	ResourceRates     []ResourceRateWindow         `json:"resourceRates,omitempty"`
-	EmitReceipts      []EmitReceipt                `json:"emitReceipts,omitempty"`
-	Controls          ExecutionControls            `json:"controls"`
-	Outcome           *ExecutionOutcome            `json:"outcome,omitempty"`
-	EventSequence     uint64                       `json:"eventSequence"`
+	ID                   ExecutionID                  `json:"id"`
+	SessionID            basesession.SessionID        `json:"sessionID"`
+	Origin               *WorkflowExecutionOrigin     `json:"origin,omitempty"`
+	Revision             basesession.Revision         `json:"revision"`
+	ReplacementMessageID basesession.MessageID        `json:"replacementMessageID,omitempty"`
+	State                ExecutionState               `json:"state"`
+	CreatedAt            time.Time                    `json:"createdAt"`
+	UpdatedAt            time.Time                    `json:"updatedAt"`
+	ParentExecutionID    ExecutionID                  `json:"parentExecutionID,omitempty"`
+	RootExecutionID      ExecutionID                  `json:"rootExecutionID,omitempty"`
+	ParentFrameID        ProgramFrameID               `json:"parentFrameID,omitempty"`
+	Lifetime             ExecutionChildLifetime       `json:"lifetime,omitempty"`
+	Owner                string                       `json:"owner,omitempty"`
+	CancelWithParent     bool                         `json:"cancelWithParent,omitempty"`
+	ChildBudget          ExecutionBudget              `json:"childBudget"`
+	ChildExecutionIDs    []ExecutionID                `json:"childExecutionIDs,omitempty"`
+	Deadline             *time.Time                   `json:"deadline,omitempty"`
+	Budget               ExecutionBudget              `json:"budget"`
+	Usage                ExecutionBudgetUsage         `json:"usage"`
+	BudgetScopes         []ExecutionBudgetScope       `json:"budgetScopes,omitempty"`
+	Cleanup              CleanupState                 `json:"cleanup"`
+	ProgramFrames        []ProgramFrame               `json:"programFrames"`
+	WorkItems            []WorkItem                   `json:"workItems"`
+	Attempts             []Attempt                    `json:"attempts"`
+	Effects              []EffectRecord               `json:"effects,omitempty"`
+	Trigger              *TriggerExecution            `json:"trigger,omitempty"`
+	Waits                []Wait                       `json:"waits"`
+	Signals              []ExecutionSignal            `json:"signals,omitempty"`
+	Channels             []ChannelLog                 `json:"channels,omitempty"`
+	ChannelForwards      []ChannelForward             `json:"channelForwards,omitempty"`
+	Resources            []WorkflowResourceDefinition `json:"resources,omitempty"`
+	ResourceLeases       []ResourceLease              `json:"resourceLeases,omitempty"`
+	ResourceRates        []ResourceRateWindow         `json:"resourceRates,omitempty"`
+	EmitReceipts         []EmitReceipt                `json:"emitReceipts,omitempty"`
+	Controls             ExecutionControls            `json:"controls"`
+	Outcome              *ExecutionOutcome            `json:"outcome,omitempty"`
+	EventSequence        uint64                       `json:"eventSequence"`
 }
 
 type ExecutionControls struct {
@@ -1536,6 +1538,7 @@ const (
 	RuntimeEventSessionCreated           RuntimeEventKind = "sessionCreated"
 	RuntimeEventSessionChanged           RuntimeEventKind = "sessionChanged"
 	RuntimeEventSessionDeleted           RuntimeEventKind = "sessionDeleted"
+	RuntimeEventConversationReplaced     RuntimeEventKind = "conversationReplaced"
 	RuntimeEventConversationMessageAdded RuntimeEventKind = "conversationMessageAdded"
 	RuntimeEventExecutionChanged         RuntimeEventKind = "executionChanged"
 	RuntimeEventWorkChanged              RuntimeEventKind = "workChanged"
@@ -1643,6 +1646,8 @@ type RuntimeEvent struct {
 	ExecutionID ExecutionID           `json:"executionID,omitempty"`
 	WorkItemID  WorkItemID            `json:"workItemID,omitempty"`
 
+	ReplacementMessageID basesession.MessageID `json:"replacementMessageID,omitempty"`
+
 	// EventStreamID changes when Workflow Runtime restarts. EventSequence is
 	// contiguous per Session for public delivery. A gap or resyncRequired
 	// requires a new public Session snapshot.
@@ -1680,6 +1685,18 @@ type RuntimeEvent struct {
 	// response events when a caller needs current response controls, Tool
 	// calls, waits, and terminal state.
 	Response *WorkflowResponsePresentation `json:"response,omitempty"`
+}
+
+// RuntimeEventReplayResult returns events after one public delivery cursor.
+// Available is false when the cursor belongs to another stream, history has
+// expired, or Runtime has already declared a resynchronization requirement.
+type RuntimeEventReplayResult struct {
+	SessionID           basesession.SessionID `json:"sessionID"`
+	EventStreamID       string                `json:"eventStreamID"`
+	AfterEventSequence  uint64                `json:"afterEventSequence"`
+	LatestEventSequence uint64                `json:"latestEventSequence"`
+	Available           bool                  `json:"available"`
+	Events              []RuntimeEvent        `json:"events,omitempty"`
 }
 
 type EventPublisher interface {

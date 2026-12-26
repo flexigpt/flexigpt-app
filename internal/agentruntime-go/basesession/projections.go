@@ -82,10 +82,13 @@ func BuildTurnSnapshot(value Session, turnID TurnID) (TurnSnapshot, error) {
 	for index := range value.Turns {
 		if value.Turns[index].ID == turnID {
 			turn := snapshotTurn(value.Turns[index])
+
 			return TurnSnapshot{
-				SessionID:       value.ID,
-				SessionRevision: value.Revision,
-				Turn:            turn,
+				SessionID:            value.ID,
+				SessionRevision:      value.Revision,
+				SessionEventSequence: value.EventSequence,
+				ConversationBoundary: ConversationBoundaryForSession(value),
+				Turn:                 turn,
 			}, nil
 		}
 	}

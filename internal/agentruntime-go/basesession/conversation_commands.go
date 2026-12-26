@@ -435,12 +435,22 @@ func (r *Runtime) AdmitConversationInput(
 			}
 			appendTurnConversationMessage(session, nil, current)
 			r.touchSessionLocked(session)
+
+			eventKind := RuntimeEventConversationInputAdmitted
+			var eventData runtimeEventData = current
+			if prepared.ReplaceMessageID != "" {
+				eventKind = RuntimeEventConversationReplaced
+				eventData = ConversationReplacementEventData{
+					Message:              current,
+					ReplacementMessageID: prepared.ReplaceMessageID,
+				}
+			}
 			r.recordSessionEventLocked(
 				effects,
 				session,
 				command.Meta.ID,
-				RuntimeEventConversationInputAdmitted,
-				current,
+				eventKind,
+				eventData,
 			)
 			return CommandReceipt{
 				MessageIDs: []MessageID{current.ID},

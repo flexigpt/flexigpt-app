@@ -210,6 +210,29 @@ func (w *WorkflowSessionWrapper) GetSessionReadResult(
 	)
 }
 
+// GetRuntimeEventsSince returns a contiguous replay when the public event
+// cursor remains retained. A caller must read a new snapshot when Available
+// is false.
+func (w *WorkflowSessionWrapper) GetRuntimeEventsSince(
+	sessionID basesession.SessionID,
+	eventStreamID string,
+	afterEventSequence uint64,
+) (workflowsessionRuntime.RuntimeEventReplayResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowsessionRuntime.RuntimeEventReplayResult, error) {
+			return service.GetRuntimeEventsSince(
+				context.Background(),
+				sessionID,
+				eventStreamID,
+				afterEventSequence,
+			)
+		},
+	)
+}
+
 // GetSessionLifecycleReadResult is the narrow lifecycle recovery read used by
 // deletion observers. It does not hydrate a full Session snapshot.
 func (w *WorkflowSessionWrapper) GetSessionLifecycleReadResult(

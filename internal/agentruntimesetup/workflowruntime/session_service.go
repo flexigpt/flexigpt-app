@@ -1191,17 +1191,30 @@ func (s *SessionService) GetSessionSnapshot(
 	ctx context.Context,
 	sessionID basesession.SessionID,
 ) (UnifiedSessionSnapshot, error) {
-	workflowSession, streamID, eventSequence, err := s.workflow.GetSessionWithEventCursor(ctx, sessionID)
+	workflowSession, baseSnapshot, streamID, eventSequence, err := s.workflow.GetSessionAndBaseSnapshotWithEventCursor(
+		ctx,
+		sessionID,
+		func() (basesession.SessionSnapshot, error) {
+			return s.base.GetSessionSnapshot(ctx, sessionID)
+		},
+	)
 	if err != nil {
 		return UnifiedSessionSnapshot{}, err
 	}
-	baseSnapshot, err := s.base.GetSessionSnapshot(ctx, sessionID)
-	if err != nil {
+
+	state := workflowsessionRuntime.StateFromSession(workflowSession)
+	if adjusted, adjustErr := workflowsessionRuntime.StateAfterConversationReplacement(
+		workflowSession.Session,
+		baseSnapshot.Session,
+		state,
+	); adjustErr != nil {
 		return UnifiedSessionSnapshot{}, err
+	} else {
+		state = adjusted
 	}
 	composed, err := workflowsessionRuntime.SessionFromBase(
 		baseSnapshot.Session,
-		workflowsessionRuntime.StateFromSession(workflowSession),
+		state,
 	)
 	if err != nil {
 		return UnifiedSessionSnapshot{}, err
@@ -1281,6 +1294,20 @@ func (s *SessionService) GetSessionReadResult(
 		state = UnifiedSessionReadStateInitializing
 	}
 	return UnifiedSessionReadResult{State: state, Snapshot: &snapshot}, nil
+}
+
+func (s *SessionService) GetRuntimeEventsSince(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	eventStreamID string,
+	afterEventSequence uint64,
+) (workflowsessionRuntime.RuntimeEventReplayResult, error) {
+	return s.workflow.GetRuntimeEventsSince(
+		ctx,
+		sessionID,
+		eventStreamID,
+		afterEventSequence,
+	)
 }
 
 func (s *SessionService) GetSessionLifecycleReadResult(
@@ -1399,7 +1426,7 @@ func (s *SessionService) GetTurnSnapshot(
 	}
 	output := UnifiedTurnSnapshot{
 		Base: baseSnapshot,
-		Actions: baseTurnActionDescriptors(
+		Actions: workflowsessionRuntime.BuildBaseTurnActionDescriptors(
 			baseSnapshot.SessionID,
 			baseSnapshot.SessionRevision,
 			baseSnapshot.Turn,
@@ -2400,7 +2427,7 @@ func (s *SessionService) submit(
 		),
 		BindingPins:       jsonutil.CloneJSONInValue(preparedWorkflow.BindingPins),
 		BindingsCaptured:  true,
-		Foreground:        preparedInput != nil,
+		Foreground:        true,
 		ReplacesMessageID: command.ReplaceMessageID,
 	}
 	if preparedInput != nil {
@@ -2428,6 +2455,7 @@ func (s *SessionService) submit(
 		DestinationOverrides: effectiveOverrides,
 		TurnLimits:           turnLimits,
 		ExecutionLimits:      executionLimits,
+		Attachments:          jsonutil.CloneJSONInValue(attachmentInputs),
 	}
 
 	var (

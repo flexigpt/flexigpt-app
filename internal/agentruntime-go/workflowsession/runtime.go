@@ -51,6 +51,7 @@ type Runtime struct {
 	publicEventSequences map[basesession.SessionID]uint64
 	publicEvents         []RuntimeEvent
 	publicEventWake      chan struct{}
+	publicEventHistory   map[basesession.SessionID][]RuntimeEvent
 	eventResyncPending   map[basesession.SessionID]struct{}
 
 	baseTurns                 BaseTurnService
@@ -107,6 +108,7 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 		publicEventSequences:      make(map[basesession.SessionID]uint64),
 		publicEventWake:           make(chan struct{}, 1),
 		eventResyncPending:        make(map[basesession.SessionID]struct{}),
+		publicEventHistory:        make(map[basesession.SessionID][]RuntimeEvent),
 	}
 	for _, interpreter := range dependencies.Interpreters {
 		if interpreter == nil || interpreter.ID() == "" || interpreter.Version() == 0 {
@@ -310,6 +312,10 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 	replacesConversation := command.Origin != nil &&
 		command.Origin.Foreground &&
 		command.Origin.ReplacesMessageID != ""
+	replacementMessageID := basesession.MessageID("")
+	if replacesConversation {
+		replacementMessageID = command.Origin.ReplacesMessageID
+	}
 	if active := activeForegroundExecution(session); active != nil &&
 		!replacesConversation {
 		receipt := r.rejectLocked(
@@ -403,19 +409,20 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 		executionOrigin = &value
 	}
 	execution := Execution{
-		ID:              executionID,
-		Origin:          executionOrigin,
-		SessionID:       session.ID,
-		RootExecutionID: executionID,
-		Lifetime:        ExecutionChildLifetimeRoot,
-		Revision:        1,
-		State:           ExecutionStateRunning,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-		Deadline:        deadline,
-		Budget:          budget,
-		Usage:           ExecutionBudgetUsage{},
-		Cleanup:         CleanupState{},
+		ID:                   executionID,
+		Origin:               executionOrigin,
+		SessionID:            session.ID,
+		RootExecutionID:      executionID,
+		Lifetime:             ExecutionChildLifetimeRoot,
+		Revision:             1,
+		ReplacementMessageID: replacementMessageID,
+		State:                ExecutionStateRunning,
+		CreatedAt:            now,
+		UpdatedAt:            now,
+		Deadline:             deadline,
+		Budget:               budget,
+		Usage:                ExecutionBudgetUsage{},
+		Cleanup:              CleanupState{},
 		ProgramFrames: []ProgramFrame{
 			{
 				ID:              ProgramFrameID(r.newID()),
@@ -3340,7 +3347,11 @@ func (r *Runtime) workflowEventLocked(
 	}
 	if executionID != "" {
 		if execution := mutableSessionExecution(session, executionID); execution != nil {
-			presentation := BuildExecutionPresentation(*execution, nil)
+			presentation := BuildExecutionPresentationForSession(
+				*session,
+				*execution,
+				nil,
+			)
 			event.Execution = &presentation
 		}
 	}

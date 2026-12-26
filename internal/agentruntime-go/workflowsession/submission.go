@@ -74,7 +74,7 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 	); err != nil {
 		return err
 	}
-	if s.Origin.Foreground {
+	if s.Origin.InputMessageID != "" {
 		if err := basesession.ValidateID(
 			"workflow submission input command id",
 			string(s.InputCommandID),
@@ -209,6 +209,15 @@ func validateSubmissionAdmittedInputBoundary(
 		}
 		return nil
 	}
+
+	if origin.InputMessageID == "" {
+		if boundary != nil {
+			return errors.New(
+				"workflow-data foreground submission has an unexpected conversation boundary",
+			)
+		}
+		return nil
+	}
 	if boundary == nil || boundary.MessageID == "" {
 		return errors.New(
 			"foreground workflow submission has no admitted input boundary",
@@ -309,10 +318,10 @@ func (r *Runtime) SubmitSessionWork(
 	if _, err := validatePreparedWorkflowStartProgram(command.Program); err != nil {
 		return nil, err
 	}
-	if command.Origin.Foreground {
-		if command.PreparedInput == nil {
+	if command.PreparedInput != nil {
+		if !command.Origin.Foreground {
 			return nil, errors.New(
-				"foreground workflow submission requires prepared conversation input",
+				"prepared conversation input requires a foreground workflow submission",
 			)
 		}
 		if command.Origin.InputMessageID != command.PreparedInput.Current.ID {
@@ -320,9 +329,9 @@ func (r *Runtime) SubmitSessionWork(
 				"submission input message differs from workflow origin",
 			)
 		}
-	} else if command.PreparedInput != nil {
+	} else if command.Origin.InputMessageID != "" {
 		return nil, errors.New(
-			"non-foreground workflow submission cannot admit conversation input",
+			"workflow submission input message has no prepared conversation input",
 		)
 	}
 	if command.SessionDefaults != nil {
@@ -408,10 +417,11 @@ func (r *Runtime) SubmitSessionWork(
 
 			now := r.now()
 			var admittedInputBoundary *basesession.ConversationBoundary
-			if command.Origin.Foreground {
+			if command.PreparedInput != nil {
 				boundary := command.PreparedInput.ResultBoundary
 				admittedInputBoundary = &boundary
 			}
+
 			submission := SessionSubmission{
 				CommandID:   command.Meta.ID,
 				ExecutionID: command.ExecutionID,
@@ -440,8 +450,10 @@ func (r *Runtime) SubmitSessionWork(
 				CreatedAt: now,
 				UpdatedAt: now,
 			}
-			if command.Origin.Foreground {
+			if command.PreparedInput != nil {
 				submission.State = SessionSubmissionStatePendingInput
+			}
+			if command.Origin.Foreground {
 				session.ForegroundSubmissionID = command.Meta.ID
 			}
 			session.Submissions = append(session.Submissions, submission)
@@ -620,7 +632,7 @@ func (r *Runtime) dispatchSubmission(
 		}
 	}
 
-	if submission.Origin.Foreground {
+	if submission.PreparedInput != nil {
 		base, err := service.GetSession(ctx, sessionID)
 		if err != nil {
 			r.scheduleSubmission(ctx, sessionID, commandID)

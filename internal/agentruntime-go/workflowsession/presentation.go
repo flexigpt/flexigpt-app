@@ -335,9 +335,15 @@ func BuildWorkflowResponsePresentation(
 	output.ResponseID = string(operation.ID)
 	output.Text = operation.StreamedText
 	output.Thinking = operation.StreamedThinking
+	output.MessageID = operation.AssistantMessageID
+	output.Status = operation.AssistantMessageStatus
 	if operation.Error != nil {
 		value := *operation.Error
 		output.Error = &value
+	}
+
+	if output.MessageID != "" && output.Status != "" {
+		return output
 	}
 
 	messages := session.Conversation.Messages
@@ -518,14 +524,10 @@ func workflowResponseToolCalls(
 ) []basesession.ToolCall {
 	output := jsonutil.CloneJSONInValue(values)
 	for callIndex := range output {
+		// Binding and authorization data are execution-private. Result content
+		// is public response state and must remain available for Tool chips.
 		output[callIndex].Binding.Data = nil
 		output[callIndex].Authorization = nil
-		for resultIndex := range output[callIndex].Results {
-			result := &output[callIndex].Results[resultIndex]
-			result.Contents = nil
-			result.Structured = nil
-			result.App = nil
-		}
 	}
 	return output
 }
@@ -606,6 +608,11 @@ func (v WorkflowInvocation) Validate() error {
 	}
 	if v.ExecutionLimits != nil {
 		if err := v.ExecutionLimits.Validate(); err != nil {
+			return err
+		}
+	}
+	for _, input := range v.Attachments {
+		if err := input.Validate(); err != nil {
 			return err
 		}
 	}
@@ -697,13 +704,14 @@ func BuildExecutionPresentation(
 			TotalWorkItems: len(execution.WorkItems),
 			AttemptCount:   len(execution.Attempts),
 		},
-		WorkItems:    make([]WorkflowWorkItemPresentation, 0, len(execution.WorkItems)),
-		Waits:        workflowWaitPresentations(execution.Waits),
-		StepOutcomes: workflowExecutionStepOutcomes(execution),
-		Actions:      []WorkflowActionDescriptor{},
-		CreatedAt:    execution.CreatedAt,
-		UpdatedAt:    execution.UpdatedAt,
-		Outcome:      cloneWorkflowExecutionOutcome(execution.Outcome),
+		WorkItems:            make([]WorkflowWorkItemPresentation, 0, len(execution.WorkItems)),
+		Waits:                workflowWaitPresentations(execution.Waits),
+		StepOutcomes:         workflowExecutionStepOutcomes(execution),
+		Actions:              []WorkflowActionDescriptor{},
+		CreatedAt:            execution.CreatedAt,
+		UpdatedAt:            execution.UpdatedAt,
+		ReplacementMessageID: execution.ReplacementMessageID,
+		Outcome:              cloneWorkflowExecutionOutcome(execution.Outcome),
 	}
 
 	if execution.Origin != nil {
@@ -957,6 +965,7 @@ func workflowExecutionActionDescriptors(
 			InputSchema:               wait.Request.InputSchema.Clone(),
 			AllowedResolutions:        append([]WaitResolution(nil), wait.Request.AllowedResolutions...),
 			ExecutionID:               execution.ID,
+			WorkItemID:                wait.WorkItemID,
 			WaitID:                    wait.ID,
 			ExpectedExecutionRevision: execution.Revision,
 		})
