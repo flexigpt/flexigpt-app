@@ -918,7 +918,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	}, [getDraftIdentity, onSubmissionAccepted]);
 
 	const isSendButtonEnabled = useMemo(() => {
-		if (isGenerating || !isActive || !isVisible || orphanOutputs.length > 0) {
+		if (isGenerating || !isActive || !isVisible) {
 			return false;
 		}
 		if (reply) {
@@ -942,7 +942,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			webSearchBlocked ||
 			toolSelectionIssues.length > 0 ||
 			hasInvalidAttachments ||
-			toolOutputs.length > 0 ||
 			mcp.submissionIssue ||
 			mcp.argumentsBlocked
 		) {
@@ -974,10 +973,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isActive,
 		isVisible,
 		reply,
-		orphanOutputs.length,
 		hasInvalidAttachments,
 		mcp.submissionIssue,
-		toolOutputs.length,
 		appContext.length,
 		workflowInput?.allowsEmptySubmission,
 		workflowInput?.blocksSubmission,
