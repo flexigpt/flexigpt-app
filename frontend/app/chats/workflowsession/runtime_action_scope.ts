@@ -110,15 +110,14 @@ export function scopedRuntimeActions(
 			return;
 		}
 		const key = JSON.stringify([action.kind, route.workItemID, action.toolCallID, action.waitID]);
-		// A newer local presentation replaces the global one, even when
-		// the local descriptor is disabled or no longer current.
+		// Compare fences before replacing a descriptor. Only a current
+		// descriptor, including a current denial, can replace another.
 		if (
 			(action.expectedExecutionRevision !== undefined && execution?.revision !== action.expectedExecutionRevision) ||
 			(action.expectedTurnRevision !== undefined && route.response?.revision !== action.expectedTurnRevision) ||
 			(action.expectedBaseRevision !== undefined && view.sessionRevision !== action.expectedBaseRevision) ||
 			(action.expectedWorkflowRevision !== undefined && view.workflowRevision !== action.expectedWorkflowRevision)
 		) {
-			byKey.delete(key);
 			return;
 		}
 		byKey.set(key, { ...action, executionID, workItemID: route.workItemID });

@@ -11,7 +11,8 @@ import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowse
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
-import { ChatActionChanged } from '@/chats/workflowsession/workflow_commands';
+import { noteToolActionCommand } from '@/chats/workflowsession/tool_action_inspection';
+import { ChatActionChanged, WorkflowSessionCommandError } from '@/chats/workflowsession/workflow_commands';
 
 type ResponseControlFields = Omit<WorkflowResponseControlCommand, 'meta' | 'target' | 'kind'>;
 
@@ -54,6 +55,8 @@ export async function controlRuntimeResponse(
 		hasWait: fields.waitID !== undefined,
 	});
 
+	const ids = fields.callIDs ?? (fields.callID ? [fields.callID] : undefined);
+	noteToolActionCommand(store, 'request', kind, target, ids, fields.waitID, fields.continue);
 	const receipt = await runRuntimeCommand(
 		target.sessionID,
 		JSON.stringify(['response', target.executionID, target.workItemID, kind, fields]),
@@ -68,7 +71,20 @@ export async function controlRuntimeResponse(
 		}),
 		command => workflowSessionAppAPI.controlResponse(command),
 		label
-	);
+	).catch((cause: unknown) => {
+		noteToolActionCommand(
+			store,
+			'failed',
+			kind,
+			target,
+			ids,
+			fields.waitID,
+			fields.continue,
+			cause instanceof WorkflowSessionCommandError ? cause.receipt : undefined
+		);
+		throw cause;
+	});
+	noteToolActionCommand(store, 'receipt', kind, target, ids, fields.waitID, fields.continue, receipt);
 
 	chatTrace('runtime.response-command.accepted', {
 		sessionID: target.sessionID,

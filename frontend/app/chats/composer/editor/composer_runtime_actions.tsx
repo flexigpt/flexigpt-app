@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { FiClipboard, FiFastForward, FiPlay, FiTool, FiX } from 'react-icons/fi';
 
 import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
-import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/ui_tool';
+import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WorkflowSessionReviewAction } from '@/chats/conversation/workflow_review_types';
 import type { PendingComposer, PendingRow } from '@/chats/workflowsession/manual_action_plan';
+import { ComposerChipGroup, PendingToolChip } from '@/chats/composer/editor/pending_tool_chips';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { WorkflowSessionReviewModal } from '@/chats/conversation/workflow_review';
 import { manualPlan } from '@/chats/workflowsession/manual_action_plan';
 
-export const composerIconButton = 'btn btn-ghost btn-circle btn-sm shrink-0 p-0 shadow-none';
+export const composerIconButton = 'btn btn-sm btn-neutral btn-circle shrink-0 p-0 shadow-none';
 
 export function ToolOutputChip({
 	output,
@@ -23,7 +24,10 @@ export function ToolOutputChip({
 }) {
 	const label = output.summary || `Result: ${output.displayName || 'Tool'}`;
 	return (
-		<div className="flex shrink-0 items-center gap-1 text-xs">
+		<div
+			className="bg-base-200 hover:bg-base-300/80 flex min-h-7 shrink-0 items-center gap-1 rounded-2xl px-2 text-xs"
+			data-editor-tool-output
+		>
 			<button type="button" className="btn btn-ghost btn-xs" onClick={inspect} title={label}>
 				<FiTool size={14} />
 				<span className="max-w-48 truncate">{label}</span>
@@ -47,11 +51,11 @@ export function ComposerAggregateActions({
 	locked: boolean;
 	run: (key: string | undefined, submit: boolean) => void;
 }) {
-	if ((scope.rows.length === 0 && !scope.waiting) || (!scope.attention && scope.missingKey)) {
+	if (scope.generating || (scope.rows.length === 0 && !scope.waiting)) {
 		return null;
 	}
-	const plan = manualPlan(scope);
-	const disabled = locked || !plan;
+	const playDisabled = locked || !manualPlan(scope);
+	const forwardDisabled = locked || !manualPlan(scope, undefined, true);
 	const approvals = scope.rows.some(row => row.beforeRun.some(w => String(w.resolution) === 'approveOnce'));
 	const play = approvals ? 'Approve once & run all' : 'Run all';
 	const forward = approvals ? 'Approve, run & submit' : 'Run all & submit';
@@ -60,7 +64,7 @@ export function ComposerAggregateActions({
 			<button
 				type="button"
 				className={composerIconButton}
-				disabled={disabled}
+				disabled={playDisabled}
 				aria-label={play}
 				title={`${play}, without submitting results.`}
 				onClick={() => {
@@ -72,7 +76,7 @@ export function ComposerAggregateActions({
 			<button
 				type="button"
 				className={composerIconButton}
-				disabled={disabled}
+				disabled={forwardDisabled}
 				aria-label={forward}
 				title={`${forward}: continue the reply without sending draft text.`}
 				onClick={() => {
@@ -88,6 +92,8 @@ export function ComposerAggregateActions({
 export function ComposerRuntimeActions({
 	scope,
 	exhausted,
+	review,
+	setReview,
 	locked,
 	run,
 	resolve,
@@ -98,6 +104,8 @@ export function ComposerRuntimeActions({
 }: {
 	scope: PendingComposer;
 	exhausted: boolean;
+	review?: readonly string[];
+	setReview: (keys?: string[]) => void;
 	locked: boolean;
 	run: (key: string | undefined, submit: boolean) => void;
 	resolve: (action: WorkflowSessionReviewAction) => Promise<void>;
@@ -106,13 +114,44 @@ export function ComposerRuntimeActions({
 	leave?: () => void;
 	discard: (target: WorkflowResponseTarget) => void;
 }) {
-	const [review, setReview] = useState<string[]>();
 	const [detail, setDetail] = useState<ToolDetailsState>(null);
 	const pendingOnly = !scope.attention && Boolean(scope.missingKey);
 	const bulk = !pendingOnly && (scope.rows.length > 0 || scope.waiting > 0);
 	const selected = scope.reviews.filter(item => review?.includes(item.key));
-	const rows = scope.rows.filter(row => !row.preparing || row.reviews.length > 0);
+	const rows = pendingOnly && !exhausted ? [] : scope.rows;
+	const tools = rows.filter(row => row.call);
+	const steps = rows.filter(row => !row.call);
 	const chipButton = 'btn btn-xs btn-ghost shrink-0 px-1 shadow-none';
+
+	const group = (items: PendingRow[], label: string) => (
+		<ComposerChipGroup count={items.length} label={label}>
+			{close =>
+				items.map(row => (
+					<PendingToolChip
+						key={row.key}
+						row={row}
+						locked={locked}
+						inspect={call => {
+							close();
+							setDetail({ kind: 'call', call });
+						}}
+						review={keys => {
+							close();
+							setReview(keys);
+						}}
+						run={() => {
+							close();
+							run(row.key, false);
+						}}
+						recover={choice => {
+							close();
+							recover(row, choice);
+						}}
+					/>
+				))
+			}
+		</ComposerChipGroup>
+	);
 
 	return (
 		<>
@@ -134,78 +173,27 @@ export function ComposerRuntimeActions({
 					Review {scope.reviews.length}
 				</button>
 			)}
-			{rows.map(row => (
-				<div key={row.key} className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap">
-					{row.call ? (
-						<button
-							type="button"
-							className={chipButton}
-							title={`Inspect ${row.label}`}
-							onClick={() => {
-								setDetail({ kind: 'call', call: row.call as UIToolCall });
-							}}
-						>
-							{row.label}
-						</button>
-					) : (
-						<span>{row.label}</span>
-					)}
-					{row.reviews.length > 0 && (
-						<button
-							type="button"
-							className={chipButton}
-							disabled={locked}
-							onClick={() => {
-								setReview(row.reviews.map(w => w.key));
-							}}
-						>
-							Review
-						</button>
-					)}
-					{row.individual && (
-						<button
-							type="button"
-							className={chipButton}
-							disabled={locked}
-							onClick={() => {
-								run(row.key, false);
-							}}
-						>
-							{row.beforeRun.some(w => String(w.resolution) === 'approveOnce') ? 'Approve once & run' : 'Run'}
-						</button>
-					)}
-					{(['retry', 'skip', 'useError'] as const).map(
-						choice =>
-							row[choice] && (
-								<button
-									key={choice}
-									type="button"
-									className={chipButton}
-									disabled={locked}
-									onClick={() => {
-										recover(row, choice);
-									}}
-								>
-									{choice === 'retry' ? 'Retry' : choice === 'skip' ? 'Skip' : 'Use error'}
-								</button>
-							)
-					)}
-				</div>
-			))}
-			{pendingOnly && exhausted && (
+			{group(tools, 'Tool calls')}
+			{group(steps, 'Workflow steps')}
+			{pendingOnly && exhausted && rows.length === 0 && (
 				<output className="shrink-0 text-xs">
 					{scope.waitingForReplyOnly ? 'Waiting to continue…' : 'Preparing action…'}
 				</output>
 			)}
-			{scope.outputs.map(output => (
-				<ToolOutputChip
-					key={JSON.stringify([output.responseTarget, output.id])}
-					output={output}
-					inspect={() => {
-						setDetail({ kind: 'output', output });
-					}}
-				/>
-			))}
+			<ComposerChipGroup count={scope.outputs.length} label="Tool results">
+				{close =>
+					scope.outputs.map(output => (
+						<ToolOutputChip
+							key={JSON.stringify([output.responseTarget, output.callID, output.id])}
+							output={output}
+							inspect={() => {
+								close();
+								setDetail({ kind: 'output', output });
+							}}
+						/>
+					))
+				}
+			</ComposerChipGroup>
 			{scope.visibleResponses.map(r => {
 				const target = { sessionID: scope.sessionID, executionID: r.executionID, workItemID: r.workItemID };
 				if (!target.sessionID || scope.generating) {

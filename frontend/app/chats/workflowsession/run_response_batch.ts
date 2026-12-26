@@ -4,7 +4,7 @@ import type { ManualActionPlan, PendingComposer, PendingRow } from '@/chats/work
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { SessionAutomationHoldScope, SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/base';
-import { SessionToolCallState as Call, SessionWaitResolution } from '@/appsdk/sessions/base_tool';
+import { SessionToolCallState as Call, SessionWaitKind, SessionWaitResolution } from '@/appsdk/sessions/base_tool';
 import {
 	WorkflowResponseControlKind as Control,
 	WorkflowWorkItemState as Step,
@@ -12,7 +12,12 @@ import {
 } from '@/appsdk/sessions/workflow';
 import { WorkflowSessionReviewOwner as Owner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
-import { manualPlan, responseFor, responseKey } from '@/chats/workflowsession/manual_action_plan';
+import {
+	manualPlan,
+	responseFor,
+	responseKey,
+	simpleDispatchBoundary,
+} from '@/chats/workflowsession/manual_action_plan';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
 import { getRuntimeResponseComposerState, runtimeResponseIsActive } from '@/chats/workflowsession/runtime_presentation';
@@ -27,14 +32,57 @@ function changed(): never {
 	throw new ChatActionChanged();
 }
 
-function reached(view: SessionRuntimeView, receipt: WorkflowSessionCommandReceipt, target: WorkflowResponseTarget) {
-	return (
-		view.sessionRevision >= (receipt.baseRevision ?? receipt.sessionRevision ?? 0) &&
-		view.workflowRevision >= (receipt.workflowRevision ?? 0) &&
-		(view.executions.find(e => e.executionID === target.executionID)?.revision ?? 0) >=
-			(receipt.executionRevision ?? 0) &&
-		(responseFor(view, target)?.revision ?? 0) >= (receipt.responseRevision ?? receipt.turnRevision ?? 0)
-	);
+// Waiting for the next user decision is not a failed command.
+export class ComposerReviewNeeded extends ChatActionChanged {
+	constructor(readonly keys: string[]) {
+		super();
+	}
+}
+
+function handOffReview(scope: PendingComposer, batch: Batch, ignore: ReadonlySet<string> = new Set()) {
+	const keys = scope.reviews
+		.filter(w => {
+			if (ignore.has(w.key) || simpleDispatchBoundary(w) || w.requestKind === SessionWaitKind.ContinuationReview) {
+				return false;
+			}
+			const t =
+				w.toolTarget ??
+				(w.owner === Owner.Response
+					? w.target
+					: {
+							sessionID: w.sessionID,
+							executionID: w.executionID,
+							workItemID: w.workflowWait.workItemID,
+						});
+			// An unassigned request may be reviewed as a request for this
+			// participant. It never authorizes a specific call here.
+			return (
+				responseKey(t) === responseKey(batch.target) &&
+				(!w.toolCallIDs?.length || w.toolCallIDs.some(id => batch.callIDs.includes(id)))
+			);
+		})
+		.map(w => w.key);
+	if (keys.length > 0) {
+		throw new ComposerReviewNeeded(keys);
+	}
+}
+
+function reachedResponse(
+	view: SessionRuntimeView,
+	receipt: WorkflowSessionCommandReceipt,
+	target: WorkflowResponseTarget
+) {
+	const r = responseFor(view, target);
+	return r !== undefined && r.revision >= (receipt.responseRevision ?? 0);
+}
+
+function reachedExecution(
+	view: SessionRuntimeView,
+	receipt: WorkflowSessionCommandReceipt,
+	target: WorkflowResponseTarget
+) {
+	const e = view.executions.find(execution => execution.executionID === target.executionID);
+	return e !== undefined && e.revision >= (receipt.executionRevision ?? 0);
 }
 
 export async function resolveComposerReview(
@@ -99,7 +147,11 @@ export async function resolveComposerReview(
 			if (!owner) {
 				changed();
 			}
-			if (!reached(view, receipt, target)) {
+			const observed =
+				item.owner === Owner.Response
+					? reachedResponse(view, receipt, target)
+					: reachedExecution(view, receipt, target);
+			if (!observed) {
 				return undefined;
 			}
 			const wait = owner.waits?.find(w => w.id === item.waitID);
@@ -183,6 +235,7 @@ async function executeCalls(store: SessionRuntimeStore, current: Current, batch:
 			changed();
 		}
 		const ids: string[] = [];
+		handOffReview(scope, batch);
 		for (const id of batch.callIDs) {
 			const c = r.toolCalls?.find(call => call.id === id);
 			if (!c || isProviderCall(c)) {
@@ -229,32 +282,40 @@ async function executeCalls(store: SessionRuntimeStore, current: Current, batch:
 		{ callIDs: ids, continue: follow },
 		'Run Tool calls'
 	);
-	checkCoverage(ids, receipt.toolCallIDs, receipt.alreadyActiveToolCallIDs);
-	await waitForRuntimeValue(
-		store,
-		view => {
-			const response = responseFor(view, batch.target);
-			if (!response) {
-				changed();
-			}
-			if (!reached(view, receipt, batch.target)) {
-				return undefined;
-			}
-			return ids.every(id => {
-				const c = response.toolCalls?.find(v => v.id === id);
-				if (!c || isProviderCall(c)) {
-					changed();
+	try {
+		await waitForRuntimeValue(
+			store,
+			view => {
+				const response = responseFor(view, batch.target) ?? changed();
+				const captured = ids.map(id => {
+					const c = response.toolCalls?.find(v => v.id === id);
+					if (!c || isProviderCall(c)) {
+						changed();
+					}
+					return c;
+				});
+				if (captured.every(c => c.consumedByOperationID || started(c.state))) {
+					return reachedResponse(view, receipt, batch.target) ? true : undefined;
 				}
-				if (stopped(c.state)) {
+				// Evaluation can publish an approval instead of a dispatch.
+				// Release the command lock and present that choice; do not
+				// wait for the user to approve with a disabled Review button.
+				handOffReview(current(), batch);
+				if (captured.some(c => !c.consumedByOperationID && stopped(c.state))) {
 					throw new Error('A requested Tool did not finish.');
 				}
-				return Boolean(c.consumedByOperationID) || started(c.state);
-			})
-				? true
-				: undefined;
-		},
-		`dispatch of all ${ids.length} requested Tool calls (${JSON.stringify(ids)})`
-	);
+				return undefined;
+			},
+			`dispatch of all ${ids.length} requested Tool calls (${JSON.stringify(ids)})`
+		);
+	} catch (error) {
+		// Optional receipt lists are not a substitute for per-call state.
+		// If observation fails, retain the specific partial-batch diagnostic.
+		if (!(error instanceof ChatActionChanged)) {
+			checkCoverage(ids, receipt.toolCallIDs, receipt.alreadyActiveToolCallIDs);
+		}
+		throw error;
+	}
 	return follow;
 }
 
@@ -303,7 +364,11 @@ async function executeSteps(store: SessionRuntimeStore, current: Current, plan: 
 			'Run steps'
 		);
 		checkCoverage(ids, receipt.workItemIDs);
-		await waitForRuntimeValue(store, v => (reached(v, receipt, target) ? true : undefined), 'the accepted steps');
+		await waitForRuntimeValue(
+			store,
+			v => (reachedExecution(v, receipt, target) ? true : undefined),
+			'the accepted steps'
+		);
 	}
 	await waitForRuntimeValue(
 		store,
@@ -347,7 +412,7 @@ async function holdFollowUp(store: SessionRuntimeStore, target: WorkflowResponse
 			if (!live || !runtimeResponseIsActive(live)) {
 				changed();
 			}
-			return reached(v, receipt, target) && live.automation?.automaticFollowUpHeld ? true : undefined;
+			return reachedResponse(v, receipt, target) && live.automation?.automaticFollowUpHeld ? true : undefined;
 		},
 		'the follow-up choice'
 	);
@@ -359,13 +424,27 @@ export async function runManualPlan(
 	plan: ManualActionPlan,
 	submit: boolean
 ) {
-	if (manualPlan(current(), plan.key)?.signature !== plan.signature) {
+	const initial = current();
+	if (manualPlan(initial, plan.key, submit)?.signature !== plan.signature) {
+		for (const b of plan.batches) {
+			handOffReview(initial, b);
+		}
 		changed();
 	}
 	const native = submit && plan.batches.length === 1 && plan.follow.length === 1 && plan.steps.length === 0;
 	for (const b of plan.batches) {
 		current();
-		if (!native) {
+		// ExecuteCalls already carries continue:false for manual dispatch.
+		// A hold is needed only if resolving an approval can itself start
+		// an automatic call before the requested dispatch/continuation.
+		const approvalCanStartAutomatic = initial.rows.some(
+			row =>
+				row.call?.automatic === true &&
+				responseKey(row.target) === responseKey(b.target) &&
+				b.callIDs.includes(row.call.id) &&
+				row.beforeRun.length > 0
+		);
+		if (!native && approvalCanStartAutomatic) {
 			await holdFollowUp(store, b.target);
 		}
 	}
@@ -399,7 +478,7 @@ export async function runManualPlan(
 			continue;
 		}
 		const decision = () => {
-			current();
+			const scope = current();
 			const view = store.getSnapshot();
 			const r = responseFor(view, f.target) ?? changed();
 			if (!runtimeResponseIsActive(r) || r.state === SessionTurnState.Cancelling) {
@@ -412,6 +491,7 @@ export async function runManualPlan(
 			if (f.ids.length > 0 && live.length === 0) {
 				return 'done';
 			}
+			handOffReview(scope, { target: f.target, callIDs: f.ids });
 			if (live.some(c => stopped(c.state))) {
 				throw new Error('A requested Tool did not finish.');
 			}
@@ -431,10 +511,14 @@ export async function runManualPlan(
 	}
 	for (const target of targets) {
 		current();
-		const f = plan.follow.find(entry => responseKey(entry.target) === responseKey(target));
+		const f = plan.follow.find(entry => responseKey(entry.target) === responseKey(target)) ?? changed();
 		const r = store.getResponse(target.executionID, target.workItemID) ?? changed();
 		const calls = (r.toolCalls ?? []).filter(c => !isProviderCall(c) && !c.consumedByOperationID);
-		if (r.continuation.revision !== f?.inputRevision || calls.some(c => f?.ids.includes(c.id))) {
+		if (
+			r.continuation.revision !== f.inputRevision ||
+			calls.some(c => !f.ids.includes(c.id)) ||
+			f.ids.some(id => !r.toolCalls?.some(c => c.id === id))
+		) {
 			changed();
 		}
 		if (calls.some(c => !c.selectedResultID)) {
@@ -473,7 +557,10 @@ export async function recoverComposerItem(
 		);
 		await waitForRuntimeValue(
 			store,
-			v => (reached(v, receipt, t) && (store.getExecution(t.executionID)?.revision ?? 0) > revision ? true : undefined),
+			v =>
+				reachedExecution(v, receipt, t) && (store.getExecution(t.executionID)?.revision ?? 0) > revision
+					? true
+					: undefined,
 			'the step to update'
 		);
 		return;
@@ -488,7 +575,7 @@ export async function recoverComposerItem(
 	);
 	await waitForRuntimeValue(
 		store,
-		v => (reached(v, receipt, t) && (responseFor(v, t)?.revision ?? 0) > revision ? true : undefined),
+		v => (reachedResponse(v, receipt, t) && (responseFor(v, t)?.revision ?? 0) > revision ? true : undefined),
 		'the Tool to update'
 	);
 }

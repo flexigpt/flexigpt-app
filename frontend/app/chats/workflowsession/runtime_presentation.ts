@@ -348,31 +348,21 @@ export function getRuntimeResponseComposerState(
 			// a selected skip/error result need not look like a successful call.
 			replyAction = { kind: 'continue' };
 		} else {
-			const relevantWaits = waits.filter(wait => {
+			const routes: ReplyAction[] = [];
+			for (const wait of waits) {
+				if (wait.kind !== SessionWaitKind.ContinuationReview || needsActionInput(wait.inputSchema)) {
+					continue;
+				}
 				const linked = (response.toolCalls ?? []).filter(call => linksCall(wait, call));
-				return (
-					linked.length === 0 ||
-					linked.some(
-						call =>
-							!isProviderCall(call) &&
-							!call.consumedByOperationID &&
-							!(
-								wait.kind === SessionWaitKind.ManualToolExecution &&
-								call.selectedResultID &&
-								(call.state === SessionToolCallState.Resolved || call.state === SessionToolCallState.Observed)
-							)
-					)
-				);
-			});
-			const wait = relevantWaits.length === 1 ? relevantWaits[0] : undefined;
-			if (
-				wait?.kind === SessionWaitKind.ContinuationReview &&
-				wait.status === SessionWaitStatus.Pending &&
-				!needsActionInput(wait.inputSchema)
-			) {
+				if (wait.toolCallID && !linked.some(c => c.id === wait.toolCallID)) {
+					continue;
+				}
+				if (linked.some(c => isProviderCall(c) || c.consumedByOperationID)) {
+					continue;
+				}
 				const resolver = actions.find(a => a.kind === WorkflowActionKind.ResolveWait && a.waitID === wait.id);
 				if (offersContinue(wait, resolver)) {
-					replyAction = { kind: 'responseWait', waitID: wait.id };
+					routes.push({ kind: 'responseWait', waitID: wait.id });
 				} else if (!needsActionInput(resolver?.inputSchema)) {
 					// The public relation, not an equal-looking ID or a display
 					// label, can designate an execution-side representation.
@@ -393,10 +383,15 @@ export function getRuntimeResponseComposerState(
 							a => a.kind === WorkflowActionKind.ResolveWait && a.waitID === mirror.id
 						);
 						if (offersContinue(mirror, action)) {
-							replyAction = { kind: 'workflowWait', waitID: mirror.id };
+							routes.push({ kind: 'workflowWait', waitID: mirror.id });
 						}
 					}
 				}
+			}
+			// If there are multiple distinct choices, Review owns selection.
+			// Never resolve an approval or manual execution wait as "Send".
+			if (routes.length === 1) {
+				replyAction = routes[0];
 			}
 		}
 	}

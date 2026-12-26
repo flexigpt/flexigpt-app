@@ -58,6 +58,21 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 			}
 			const target = runtimeResponseTarget(view.sessionID, response);
 
+			for (const descriptor of actions) {
+				if (descriptor.waitID !== wait.id || !descriptor.toolCallID) {
+					continue;
+				}
+				if (
+					descriptor.kind !== WorkflowActionKind.ResolveWait &&
+					descriptor.kind !== WorkflowActionKind.ExecuteToolCall
+				) {
+					continue;
+				}
+				if (!toolCallIDs.includes(descriptor.toolCallID)) {
+					toolCallIDs.push(descriptor.toolCallID);
+				}
+			}
+
 			output.push({
 				key: JSON.stringify([uiSessionResponseKey(view.sessionID, response.executionID, response.workItemID), wait.id]),
 				sessionID: view.sessionID,
@@ -147,6 +162,9 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 		const workflowCanResolve =
 			workflowReviewAllowedResolutions(workflow).length > 0 && !workflow.actions?.some(action => !action.available);
 		if (baseCanResolve || !workflowCanResolve) {
+			if (needsActionInput(workflow.inputSchema)) {
+				base.inputSchema = workflow.inputSchema;
+			}
 			hidden.add(workflow.key);
 		} else {
 			workflow.toolTarget = base.toolTarget;

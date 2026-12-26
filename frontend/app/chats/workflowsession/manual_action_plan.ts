@@ -66,17 +66,45 @@ export interface PendingRow {
 	busy: boolean;
 }
 
+// A manual dispatch boundary is not a second Tool to execute. Conversely,
+// a wait offering approval choices must not be stripped as a dispatch boundary.
+export function simpleDispatchBoundary(item: WorkflowSessionReviewItem): boolean {
+	if (
+		item.owner !== Owner.Response ||
+		item.requestKind !== SessionWaitKind.ManualToolExecution ||
+		item.baseWait.status !== SessionWaitStatus.Pending ||
+		needsActionInput(item.inputSchema)
+	) {
+		return false;
+	}
+	const choices = [...(item.baseWait.allowedResolutions ?? []), ...workflowReviewAllowedResolutions(item)];
+	return !choices.some(
+		choice =>
+			choice === String(SessionWaitResolution.ApproveOnce) ||
+			choice === String(SessionWaitResolution.ApproveAlways) ||
+			choice === String(SessionWaitResolution.DenyOnce) ||
+			choice === String(SessionWaitResolution.DenyAlways)
+	);
+}
+
 function prerequisite(item: WorkflowSessionReviewItem): WorkflowSessionReviewAction | undefined {
 	if (needsActionInput(item.inputSchema)) {
 		return undefined;
 	}
 	const choices = workflowReviewAllowedResolutions(item);
+	const linkedTool = (item.toolCallIDs?.length ?? 0) > 0 && item.toolTarget !== undefined;
 	if (item.owner === Owner.Response) {
-		if (item.requestKind === SessionWaitKind.Approval && choices.includes(SessionWaitResolution.ApproveOnce)) {
+		if (
+			(linkedTool || item.requestKind === SessionWaitKind.Approval) &&
+			choices.includes(SessionWaitResolution.ApproveOnce)
+		) {
 			return { owner: Owner.Response, item, resolution: SessionWaitResolution.ApproveOnce };
 		}
 	} else {
-		if (item.requestKind === WorkflowWaitKind.Approval && choices.includes(WorkflowWaitResolution.ApproveOnce)) {
+		if (
+			(linkedTool || item.requestKind === WorkflowWaitKind.Approval) &&
+			choices.includes(WorkflowWaitResolution.ApproveOnce)
+		) {
 			return { owner: Owner.Workflow, item, resolution: WorkflowWaitResolution.ApproveOnce };
 		}
 		if (item.requestKind === WorkflowWaitKind.Manual && choices.includes(WorkflowWaitResolution.Execute)) {
@@ -120,7 +148,7 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 	const outputs: UIToolOutput[] = [];
 	const missing: string[] = [];
 
-	const replyGaps = 0;
+	let replyGaps = 0;
 	const unpublished = new Set<string>();
 	for (const r of responses.filter(rF => states.get(rF.workItemID)?.generating)) {
 		for (const c of r.toolCalls ?? []) {
@@ -155,14 +183,11 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 	const follow = new Map<string, { target: WorkflowResponseTarget; ids: string[]; inputRevision: number }>();
 	const replies = visibleResponses.filter(r => states.get(r.workItemID)?.canComposeContinuationInput);
 	const isReplyReview = (w: WorkflowSessionReviewItem) => {
-		const state = states.get(stepOf(w));
-		if (!state?.canContinueWithoutDraft) {
-			return false;
-		}
 		if (w.owner === Owner.Response) {
 			return w.requestKind === SessionWaitKind.ContinuationReview;
 		}
-		if (state.replyAction?.kind === 'workflowWait' && state.replyAction.waitID === w.waitID) {
+		const route = states.get(stepOf(w))?.replyAction;
+		if (route?.kind === 'workflowWait' && route.waitID === w.waitID) {
 			return true;
 		}
 		const r = visibleResponses.find(candidate => candidate.workItemID === stepOf(w));
@@ -198,57 +223,41 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 				w => w.toolTarget && responseKey(w.toolTarget) === responseKey(target) && w.toolCallIDs?.includes(call.id)
 			);
 			const waits = linked.filter(w => !isReplyReview(w));
+			const s = call.sessionState;
+			const a = call.sessionActions;
+			const terminal = s === Call.Resolved || s === Call.Observed || s === Call.Cancelled;
+			const recovery = s === Call.Failed || s === Call.Uncertain || s === Call.Blocked;
+			const retry = recovery && a?.canRetry === true;
+			const skip = !terminal && a?.canSkip === true;
+			const useError = recovery && a?.canUseError === true;
+
+			// A selected terminal result is input for the reply. Generic
+			// recovery descriptors do not turn it back into pending Tool work.
+			if (terminal) {
+				continue;
+			}
+			const busy =
+				s === Call.Running || s === Call.ExecutionQueued || s === Call.Evaluating || s === Call.EvaluationQueued;
+			const failed = recovery;
+
+			const resultOnly = selected.has(call.id) && !busy && (!failed || state?.canContinueWithoutDraft);
+			const dependencies = waits.filter(w => !simpleDispatchBoundary(w));
+			const waitsForToolChoice = dependencies.length > 0;
+			if (resultOnly && !waitsForToolChoice && !a?.canExecute && !retry && !skip && !useError) {
+				continue;
+			}
 			for (const w of waits) {
 				attached.add(w.key);
 			}
-			const s = call.sessionState;
-			const a = call.sessionActions;
-			const retry = a?.canRetry === true;
-			const skip = a?.canSkip === true;
-			const useError = a?.canUseError === true;
-
-			const busy = s === Call.Running || s === Call.ExecutionQueued;
-			const failed = s === Call.Failed || s === Call.Uncertain || s === Call.Blocked || s === Call.Cancelled;
-
-			const resultOnly =
-				selected.has(call.id) &&
-				!busy &&
-				s !== Call.Evaluating &&
-				s !== Call.EvaluationQueued &&
-				(!failed || state?.canContinueWithoutDraft);
-			const waitsForToolChoice = waits.some(w => reviews.includes(w) || needsActionInput(w.inputSchema));
-			if (
-				(s === Call.Resolved || s === Call.Observed || s === Call.Cancelled || resultOnly) &&
-				!waitsForToolChoice &&
-				!a?.canExecute &&
-				!retry &&
-				!skip &&
-				!useError
-			) {
-				continue;
-			}
-
-			// A simple manual-execution wait is serviced by ExecuteCalls,
-			// not by synthesizing an approval. Any other dependency must
-			// have its own authorized resolution.
-			const dependencies = waits.filter(
-				w =>
-					!(
-						w.owner === Owner.Response &&
-						w.requestKind === SessionWaitKind.ManualToolExecution &&
-						!needsActionInput(w.inputSchema) &&
-						w.baseWait.status === SessionWaitStatus.Pending
-					)
-			);
 			const beforeRun = dependencies.flatMap(w => prerequisite(w) ?? []);
-			const danglingWait = Boolean(call.waitID && waits.length === 0);
+			const danglingWait = Boolean(call.waitID && linked.length === 0);
 			const runnable =
 				!busy &&
 				!failed &&
 				!danglingWait &&
 				dependencies.length === beforeRun.length &&
 				(beforeRun.length > 0 || a?.canExecute === true);
-			const review = waits.filter(w => reviews.includes(w));
+			const review = dependencies.filter(w => reviews.includes(w));
 			const preparing = !busy && !runnable && review.length === 0 && !retry && !skip && !useError;
 			rows.push({
 				key,
@@ -274,8 +283,9 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 			!state?.canContinueWithoutDraft &&
 			(state?.hasStagedContinuation || state?.hasSelectedResults) &&
 			!rows.some(row => responseKey(row.target) === responseKey(target)) &&
-			!reviews.some(w => stepOf(w) === r.workItemID)
+			!reviews.some(w => stepOf(w) === r.workItemID && !isReplyReview(w) && !simpleDispatchBoundary(w))
 		) {
+			replyGaps++;
 			missing.push(JSON.stringify(['follow', responseKey(target), state.inputKey]));
 		}
 	}
@@ -317,6 +327,18 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 				a =>
 					a.kind === Action.RetryWorkItem && a.workItemID === item.id && a.available && !needsActionInput(a.inputSchema)
 			);
+			// A BaseTurn already representing this reply is not another
+			// manual step just because it has an *unavailable* execute button.
+			// Keep real workflow waits and independently offered step actions.
+			if (
+				item.type === WorkflowWorkItemType.BaseTurn &&
+				states.has(item.id) &&
+				waits.length === 0 &&
+				!execute?.available &&
+				!retry
+			) {
+				continue;
+			}
 			const possibleManual =
 				item.type === WorkflowWorkItemType.Tool &&
 				[item.state].some(s => s === Step.Ready || s === Step.Blocked || s === Step.Uncertain);
@@ -367,13 +389,28 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 		}
 	}
 
-	const otherRequests = allReviews.filter(w => !attached.has(w.key) && !isReplyReview(w));
+	const otherRequests = allReviews.filter(w => {
+		if (attached.has(w.key) || isReplyReview(w)) {
+			return false;
+		}
+		// A response-wide manual dispatch wait need not have a call ID.
+		// Membership/permission still comes from the individual calls.
+		if (
+			simpleDispatchBoundary(w) &&
+			visibleResponses.some(
+				r => r.workItemID === stepOf(w) && r.toolCalls?.some(c => !isProviderCall(c) && !c.consumedByOperationID)
+			)
+		) {
+			return false;
+		}
+		return true;
+	});
 	for (const w of otherRequests) {
 		if (!reviews.includes(w)) {
 			missing.push(JSON.stringify(['wait', w.key]));
 		}
 	}
-	const waiting = rows.filter(row => !row.runnable).length + otherRequests.length + unpublished.size + replyGaps;
+	const waiting = rows.filter(row => !row.runnable).length + otherRequests.length + unpublished.size;
 	const waitingForReplyOnly =
 		replyGaps > 0 && missing.length === replyGaps && rows.length === 0 && otherRequests.length === 0;
 	const missingKey = missing.length > 0 ? JSON.stringify(missing.toSorted()) : '';
@@ -389,6 +426,9 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 		reviews,
 		follow,
 		waiting,
+		replyGaps,
+		unassignedWaits: otherRequests.map(w => w.key),
+		unpublishedCount: unpublished.size,
 		missingKey,
 		attention,
 		episode,
@@ -401,8 +441,8 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 
 export type PendingComposer = ReturnType<typeof pendingComposer>;
 
-export function manualPlan(scope: PendingComposer, key?: string) {
-	if (scope.generating || (!key && scope.waiting)) {
+export function manualPlan(scope: PendingComposer, key?: string, submit = false) {
+	if (scope.generating || (!key && (scope.waiting > 0 || (submit && scope.replyGaps > 0)))) {
 		return undefined;
 	}
 	const rows = key ? scope.rows.filter(r => r.key === key && r.individual) : scope.rows;
@@ -425,11 +465,13 @@ export function manualPlan(scope: PendingComposer, key?: string) {
 			steps.set(row.key, row.target);
 		}
 	}
-	const follow = [...scope.follow.values()].filter(
-		f =>
-			batches.has(responseKey(f.target)) ||
-			scope.replies.some(r => r.executionID === f.target.executionID && r.workItemID === f.target.workItemID)
-	);
+	const follow = submit
+		? [...scope.follow.values()].filter(
+				f =>
+					batches.has(responseKey(f.target)) ||
+					scope.replies.some(r => r.executionID === f.target.executionID && r.workItemID === f.target.workItemID)
+			)
+		: [];
 	return {
 		focus: scope.focus,
 		executionID: scope.executionID,

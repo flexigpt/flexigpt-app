@@ -51,6 +51,7 @@ import {
 	runtimeResponseIsActive,
 	runtimeResponseIsGenerating,
 } from '@/chats/workflowsession/runtime_presentation';
+import { noteToolActionRead } from '@/chats/workflowsession/tool_action_inspection';
 
 const MAX_BUFFERED_EVENTS = 4096;
 const MAX_APP_RESULTS = 128;
@@ -671,6 +672,7 @@ export class SessionRuntimeStore {
 				this.composerConfigurationKey = configKey;
 				this.composerConfigurationVersion += 1;
 			}
+			noteToolActionRead(this, snapshot);
 			this.actions = captureSnapshotActions(snapshot);
 			this.waitRelations = snapshot.presentation.waitRelations;
 			this.triggers = snapshot.triggers ?? [];
@@ -719,8 +721,36 @@ export class SessionRuntimeStore {
 			};
 			this.replaceMessages(snapshot.conversation.messages.map(message => this.projectMessage(message)));
 
+			// Some reads identify the current model operation but omit its
+			// messageID. Recover completion evidence only from an exact origin.
+			const byOperation = new Map<string, ConversationMessage | null>();
+			for (const origin of snapshot.presentation.messageOrigins) {
+				if (!origin.workItemID) {
+					continue;
+				}
+				const raw = this.rawMessages.get(origin.messageID);
+				if (raw?.role !== SessionMessageRole.Assistant) {
+					continue;
+				}
+				const op = origin.responseID ?? raw.modelOperationID;
+				if (!op || (raw.modelOperationID && raw.modelOperationID !== op)) {
+					continue;
+				}
+				const k = this.identityKey(this.responseKey(origin.executionID, origin.workItemID), op);
+				if (!byOperation.has(k)) {
+					byOperation.set(k, raw);
+				} else if (byOperation.get(k)?.id !== raw.id) {
+					byOperation.set(k, null);
+				}
+			}
 			for (const response of this.responses.values()) {
-				const raw = response.messageID ? this.rawMessages.get(response.messageID) : undefined;
+				const raw = response.messageID
+					? this.rawMessages.get(response.messageID)
+					: response.responseID
+						? (byOperation.get(
+								this.identityKey(this.responseKey(response.executionID, response.workItemID), response.responseID)
+							) ?? undefined)
+						: undefined;
 				const responseID = response.responseID ?? raw?.modelOperationID;
 				const operation = this.createOperation(
 					response.executionID,
@@ -749,10 +779,11 @@ export class SessionRuntimeStore {
 				operation.error = raw?.error ?? response.error;
 				this.currentOperation.set(operation.targetKey, operation);
 
-				if (response.messageID) {
-					this.bindMessage(operation, response.messageID);
+				const messageID = response.messageID ?? raw?.id;
+				if (messageID) {
+					this.bindMessage(operation, messageID);
 				}
-				if (response.messageID || !operation.completed || response.text || response.thinking || response.error) {
+				if (messageID || !operation.completed || response.text || response.thinking || response.error) {
 					this.ensureOperationRow(operation);
 					this.refreshOperationRow(operation);
 				}

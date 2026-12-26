@@ -82,7 +82,12 @@ import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { useComposerCommandBusy, withComposerCommand } from '@/chats/workflowsession/composer_command_lock';
 import { formatWorkflowCanonicalValue, workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import { manualPlan, pendingComposer } from '@/chats/workflowsession/manual_action_plan';
-import { recoverComposerItem, resolveComposerReview, runManualPlan } from '@/chats/workflowsession/run_response_batch';
+import {
+	ComposerReviewNeeded,
+	recoverComposerItem,
+	resolveComposerReview,
+	runManualPlan,
+} from '@/chats/workflowsession/run_response_batch';
 import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 import { controlRuntimeResponse } from '@/chats/workflowsession/runtime_commands';
@@ -96,6 +101,7 @@ import {
 	selectedRuntimeResponse,
 } from '@/chats/workflowsession/runtime_presentation';
 import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';
+import { INSPECT_TOOL_ACTIONS, printToolActionInspection } from '@/chats/workflowsession/tool_action_inspection';
 import { useSendMessage } from '@/chats/workflowsession/use_session_submission';
 import {
 	ChatActionChanged,
@@ -326,6 +332,7 @@ export const ConversationArea = memo(
 			setVisible
 		);
 		const [issue, setIssue] = useState<{ id: string; store?: SessionRuntimeStore; message: string }>();
+		const [review, setReview] = useState<{ store: SessionRuntimeStore; episode: string; keys: string[] }>();
 		const [details, setDetails] = useState<{ store: SessionRuntimeStore; id: string }>();
 		const [history, setHistory] = useState<HistoryDraft>();
 		const [triggerSession, setTriggerSession] = useState<string>();
@@ -373,7 +380,8 @@ export const ConversationArea = memo(
 		}, [selectedTabId, store, tabsRef]);
 		const current = () => {
 			const s = owner();
-			if (pin !== pinRef.current || tabsRef.current.find(t => t.tabId === selectedTabId)?.editingMessageId) {
+			const ownerTab = tabsRef.current.find(t => t.tabId === selectedTabId);
+			if (pin !== pinRef.current || ownerTab?.editingMessageId || ownerTab?.pendingSubmission?.stage === 'sending') {
 				throw new ChatActionChanged();
 			}
 			const latest = pendingComposer(s.getSnapshot(), pin);
@@ -978,9 +986,23 @@ export const ConversationArea = memo(
 			});
 		};
 		const runPlan = (k: string | undefined, submit: boolean) => {
-			const plan = manualPlan(scope, k);
+			const plan = manualPlan(scope, k, submit);
 			if (plan && !locked) {
-				command(s => runManualPlan(s, current, plan, submit));
+				command(async s => {
+					try {
+						await runManualPlan(s, current, plan, submit);
+					} catch (error) {
+						if (!(error instanceof ComposerReviewNeeded)) {
+							throw error;
+						}
+						const latest = current();
+						if (latest.episode !== scope.episode) {
+							throw new ChatActionChanged();
+						}
+						setReview({ store: s, episode: latest.episode, keys: error.keys });
+						setVisible(selectedTabId, true);
+					}
+				});
 			}
 		};
 		const aggregateActions =
@@ -995,6 +1017,10 @@ export const ConversationArea = memo(
 						key={scope.episode}
 						scope={scope}
 						exhausted={exhausted}
+						review={review?.store === store && review?.episode === scope.episode ? review.keys : undefined}
+						setReview={keys => {
+							setReview(keys && store ? { store, episode: scope.episode, keys } : undefined);
+						}}
 						locked={locked}
 						run={runPlan}
 						resolve={async action => {
@@ -1045,6 +1071,43 @@ export const ConversationArea = memo(
 		const state = getRuntimeResponseComposerState(view, reply);
 		const replyMode =
 			!tab?.editingMessageId && Boolean(pin || (scope.responses.length > 0 && foregroundOwnsInput(view)));
+		useEffect(() => {
+			if (!store) {
+				return;
+			}
+			const inspect = () => {
+				printToolActionInspection(store, scope, {
+					tabID: selectedTabId,
+					ready,
+					busy,
+					locked,
+					exhausted,
+					visible,
+					replyMode,
+					targetWorkItemID: reply?.workItemID,
+					canContinue: state.canContinueWithoutDraft,
+					preparingStage: tab?.pendingSubmission?.stage,
+				});
+			};
+			window.addEventListener(INSPECT_TOOL_ACTIONS, inspect);
+			return () => {
+				window.removeEventListener(INSPECT_TOOL_ACTIONS, inspect);
+			};
+		}, [
+			store,
+			scope,
+			selectedTabId,
+			ready,
+			busy,
+			locked,
+			exhausted,
+			visible,
+			replyMode,
+			reply?.workItemID,
+			state.canContinueWithoutDraft,
+			tab?.pendingSubmission?.stage,
+		]);
+
 		const deliveryButton = unknown && (
 			<div className="flex shrink-0 items-center gap-1 text-xs">
 				<span>Delivery not confirmed.</span>

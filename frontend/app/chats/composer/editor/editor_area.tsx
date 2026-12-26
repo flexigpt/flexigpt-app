@@ -80,6 +80,7 @@ import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import { INSPECT_TOOL_ACTIONS } from '@/chats/workflowsession/tool_action_inspection';
 import {
 	ChatDeliveryUnconfirmed,
 	isChatActionTransition,
@@ -988,6 +989,53 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		toolArgsBlocked,
 		webSearchBlocked,
 		toolSelectionIssues.length,
+		mcp.argumentsBlocked,
+	]);
+
+	useEffect(() => {
+		if (!isActive || !isVisible) {
+			return;
+		}
+		const inspect = () => {
+			console.info(
+				'chat.tool-actions.send',
+				JSON.stringify({
+					enabled: isSendButtonEnabled,
+					mode: submissionMode,
+					hasContinuationToSend,
+					isGenerating,
+					runtimeActionsLocked,
+					isInputLocked,
+					isSubmitting,
+					hasInvalidAttachments,
+					orphanCount: orphanOutputs.length,
+					blockedByComposer: Boolean(submissionBlockedReason),
+					currentResultCount: sessionToolOutputs.length,
+					carriedResultCount: toolOutputs.length,
+					pickerBlocksNewMessage: Boolean(mcp.submissionIssue || mcp.argumentsBlocked),
+				})
+			);
+		};
+		window.addEventListener(INSPECT_TOOL_ACTIONS, inspect);
+		return () => {
+			window.removeEventListener(INSPECT_TOOL_ACTIONS, inspect);
+		};
+	}, [
+		isActive,
+		isVisible,
+		isSendButtonEnabled,
+		submissionMode,
+		hasContinuationToSend,
+		isGenerating,
+		runtimeActionsLocked,
+		isInputLocked,
+		isSubmitting,
+		hasInvalidAttachments,
+		orphanOutputs.length,
+		submissionBlockedReason,
+		sessionToolOutputs.length,
+		toolOutputs.length,
+		mcp.submissionIssue,
 		mcp.argumentsBlocked,
 	]);
 
@@ -2080,9 +2128,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 									}}
 								/>
 							</div>
-							<div className="app-scrollbar-thin max-h-32 shrink-0 overflow-y-auto empty:hidden">{notices}</div>
+							<div className="app-scrollbar-thin max-h-32 shrink-0 overflow-y-auto border-t py-1 empty:hidden">
+								{notices}
+							</div>
 							<div
-								className="flex w-full min-w-0 shrink-0 items-center gap-1 p-1 text-xs"
+								className="flex w-full min-w-0 shrink-0 items-center gap-1 border-t p-1 text-xs"
 								aria-label="Composer actions"
 							>
 								<div className="app-scrollbar-thin flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain">
