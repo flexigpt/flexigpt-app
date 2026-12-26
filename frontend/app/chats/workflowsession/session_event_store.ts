@@ -112,6 +112,8 @@ export interface SessionRuntimeView {
 	responses: readonly WorkflowResponsePresentation[];
 	executions: readonly WorkflowExecutionPresentation[];
 	completedCallHints?: readonly { executionID: string; workItemID: string; ids: string[] }[];
+	/** Model output is final for the currently represented response, not merely for an earlier message. */
+	finishedModelResponses?: ReadonlySet<string>;
 	apps: readonly WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
 	waitRelations?: UnifiedSessionSnapshot['presentation']['waitRelations'];
@@ -1859,7 +1861,24 @@ export class SessionRuntimeStore {
 				this.announced.delete(key);
 			}
 		}
+
+		const finishedModelResponses = new Set<string>();
+		for (const [key, operation] of this.currentOperation) {
+			const r = this.responses.get(key);
+			if (
+				r &&
+				operation.completed &&
+				!operation.suppressed &&
+				(operation.finalized || terminalMessage(r.status)) &&
+				(!r.responseID || operation.responseID === r.responseID) &&
+				(!r.messageID || operation.messageID === r.messageID)
+			) {
+				finishedModelResponses.add(key);
+			}
+		}
+
 		this.snapshot = {
+			finishedModelResponses,
 			completedCallHints: [...this.announced.values()],
 			sessionID: this.sessionID,
 			hydrated: this.hydrated,

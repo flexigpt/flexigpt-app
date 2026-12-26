@@ -18,6 +18,7 @@ import {
 	SessionWaitResolution,
 	SessionWaitStatus,
 } from '@/appsdk/sessions/base_tool';
+import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowActionKind, WorkflowExecutionState, WorkflowSessionClosingPhase } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
@@ -281,7 +282,9 @@ export function projectRuntimeResponseToolActivity(
 	);
 	const calls = (response.toolCalls ?? []).filter(call => !isProviderCall(call) && !call.consumedByOperationID);
 	const outputs = calls.flatMap(call => {
-		const result = call.results?.find(candidate => candidate.id === call.selectedResultID);
+		const result = call.results?.find(
+			candidate => candidate.id === call.selectedResultID && candidate.callID === call.id
+		);
 		return result ? [{ ...projectRuntimeToolResult(result, call), responseTarget: target }] : [];
 	});
 
@@ -296,11 +299,36 @@ export function projectRuntimeResponseToolActivity(
 	};
 }
 
+type ReplyAction =
+	{ kind: 'continue' } | { kind: 'responseWait'; waitID: string } | { kind: 'workflowWait'; waitID: string };
+
+function offersContinue(
+	wait: { status: string; inputSchema?: unknown; allowedResolutions?: readonly string[] },
+	resolver: WorkflowActionDescriptor | undefined
+): boolean {
+	const choices: readonly string[] = resolver?.allowedResolutions ?? wait.allowedResolutions ?? [];
+	return (
+		wait.status === String(SessionWaitStatus.Pending) &&
+		resolver?.available !== false &&
+		!needsActionInput(wait.inputSchema) &&
+		!needsActionInput(resolver?.inputSchema) &&
+		choices.includes(SessionWaitResolution.Continue)
+	);
+}
+
 export function getRuntimeResponseComposerState(
 	view: SessionRuntimeView,
 	response: WorkflowResponsePresentation | undefined
 ) {
 	const isActive = runtimeResponseIsActive(response);
+	const generating = Boolean(
+		response &&
+		runtimeResponseIsGenerating(response) &&
+		(response.state === SessionTurnState.Queued ||
+			!view.finishedModelResponses?.has(
+				uiSessionResponseKey(view.sessionID, response.executionID, response.workItemID)
+			))
+	);
 	const waits = isActive
 		? (response?.waits ?? []).filter(
 				wait => wait.status === SessionWaitStatus.Pending || wait.status === SessionWaitStatus.Resolving
@@ -311,44 +339,91 @@ export function getRuntimeResponseComposerState(
 		: [];
 	const actions = response ? runtimeResponseActions(view, response) : [];
 	const continueAction = actions.findLast(action => action.kind === WorkflowActionKind.ContinueTurn);
-	const hasUnresolvedCalls = calls.some(
-		call => call.state !== SessionToolCallState.Resolved && call.state !== SessionToolCallState.Observed
-	);
-	const continuationWait =
-		waits.length === 1 && waits[0].kind === SessionWaitKind.ContinuationReview ? waits[0] : undefined;
-	const resolver =
-		continuationWait &&
-		actions.find(a => a.kind === WorkflowActionKind.ResolveWait && a.waitID === continuationWait.id);
-	const canResolveContinue =
-		continuationWait?.status === SessionWaitStatus.Pending &&
-		!needsActionInput(continuationWait.inputSchema) &&
-		!needsActionInput(resolver?.inputSchema) &&
-		resolver?.available !== false &&
-		(resolver?.allowedResolutions ?? continuationWait.allowedResolutions ?? []).some(
-			r => String(r) === String(SessionWaitResolution.Continue)
-		);
+	const hasSelectedResults = calls.some(call => Boolean(call.selectedResultID));
+	let replyAction: ReplyAction | undefined;
+
+	if (response && isActive && !generating && response.state !== SessionTurnState.Cancelling) {
+		if (continueAction?.available && !needsActionInput(continueAction.inputSchema)) {
+			// This is admission for the response, not for a Tool. In particular,
+			// a selected skip/error result need not look like a successful call.
+			replyAction = { kind: 'continue' };
+		} else {
+			const relevantWaits = waits.filter(wait => {
+				const linked = (response.toolCalls ?? []).filter(call => linksCall(wait, call));
+				return (
+					linked.length === 0 ||
+					linked.some(
+						call =>
+							!isProviderCall(call) &&
+							!call.consumedByOperationID &&
+							!(
+								wait.kind === SessionWaitKind.ManualToolExecution &&
+								call.selectedResultID &&
+								(call.state === SessionToolCallState.Resolved || call.state === SessionToolCallState.Observed)
+							)
+					)
+				);
+			});
+			const wait = relevantWaits.length === 1 ? relevantWaits[0] : undefined;
+			if (
+				wait?.kind === SessionWaitKind.ContinuationReview &&
+				wait.status === SessionWaitStatus.Pending &&
+				!needsActionInput(wait.inputSchema)
+			) {
+				const resolver = actions.find(a => a.kind === WorkflowActionKind.ResolveWait && a.waitID === wait.id);
+				if (offersContinue(wait, resolver)) {
+					replyAction = { kind: 'responseWait', waitID: wait.id };
+				} else if (!needsActionInput(resolver?.inputSchema)) {
+					// The public relation, not an equal-looking ID or a display
+					// label, can designate an execution-side representation.
+					const links = (view.waitRelations ?? []).filter(
+						link =>
+							link.executionID === response.executionID &&
+							link.workItemID === response.workItemID &&
+							link.baseWaitID === wait.id &&
+							link.workflowWaitID
+					);
+					const execution = view.executions.find(e => e.executionID === response.executionID);
+					const mirror =
+						links.length === 1
+							? execution?.waits?.find(w => w.id === links[0].workflowWaitID && w.workItemID === response.workItemID)
+							: undefined;
+					if (mirror) {
+						const action = scopedRuntimeActions(view, response.executionID).find(
+							a => a.kind === WorkflowActionKind.ResolveWait && a.waitID === mirror.id
+						);
+						if (offersContinue(mirror, action)) {
+							replyAction = { kind: 'workflowWait', waitID: mirror.id };
+						}
+					}
+				}
+			}
+		}
+	}
+
+	const canComposeContinuationInput = replyAction !== undefined;
 	const canStageContinuationInput =
-		response?.state === SessionTurnState.Waiting &&
-		waits.every(
-			w =>
-				w.status === SessionWaitStatus.Pending &&
-				(w.kind === SessionWaitKind.ManualToolExecution || w.kind === SessionWaitKind.ContinuationReview)
-		);
-	const direct = continueAction?.available === true && !needsActionInput(continueAction.inputSchema);
-	const canComposeContinuationInput =
-		canStageContinuationInput && !hasUnresolvedCalls && (direct || canResolveContinue);
+		canComposeContinuationInput ||
+		(response?.state === SessionTurnState.Waiting &&
+			waits.every(
+				w =>
+					w.status === SessionWaitStatus.Pending &&
+					(w.kind === SessionWaitKind.ManualToolExecution || w.kind === SessionWaitKind.ContinuationReview)
+			));
 	const hasStagedContinuation = Boolean(
 		isActive && response && response.continuation.revision > (response.continuation.consumedRevision ?? 0)
 	);
 
 	return {
 		isActive,
+		generating,
+		hasSelectedResults,
+		replyAction,
 		pendingWait: waits[0],
 		hasStagedContinuation,
 		canStageContinuationInput,
 		canComposeContinuationInput,
 		canContinueWithoutDraft: canComposeContinuationInput,
-		continueWaitID: !direct && canResolveContinue ? continuationWait?.id : undefined,
 		// A form rendered for a result batch must not submit a later batch.
 		inputKey: response
 			? JSON.stringify([
@@ -356,6 +431,7 @@ export function getRuntimeResponseComposerState(
 					response.executionID,
 					response.workItemID,
 					response.continuation.revision,
+					replyAction,
 					calls.map(call => [call.id, call.selectedResultID]).toSorted(([a], [b]) => (a ?? '').localeCompare(b ?? '')),
 				])
 			: '',

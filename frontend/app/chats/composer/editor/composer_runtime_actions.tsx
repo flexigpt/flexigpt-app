@@ -37,6 +37,54 @@ export function ToolOutputChip({
 	);
 }
 
+/** Fixed end of the same action row. No call chips or picker controls here. */
+export function ComposerAggregateActions({
+	scope,
+	locked,
+	run,
+}: {
+	scope: PendingComposer;
+	locked: boolean;
+	run: (key: string | undefined, submit: boolean) => void;
+}) {
+	if ((scope.rows.length === 0 && !scope.waiting) || (!scope.attention && scope.missingKey)) {
+		return null;
+	}
+	const plan = manualPlan(scope);
+	const disabled = locked || !plan;
+	const approvals = scope.rows.some(row => row.beforeRun.some(w => String(w.resolution) === 'approveOnce'));
+	const play = approvals ? 'Approve once & run all' : 'Run all';
+	const forward = approvals ? 'Approve, run & submit' : 'Run all & submit';
+	return (
+		<>
+			<button
+				type="button"
+				className={composerIconButton}
+				disabled={disabled}
+				aria-label={play}
+				title={`${play}, without submitting results.`}
+				onClick={() => {
+					run(undefined, false);
+				}}
+			>
+				<FiPlay size={18} />
+			</button>
+			<button
+				type="button"
+				className={composerIconButton}
+				disabled={disabled}
+				aria-label={forward}
+				title={`${forward}: continue the reply without sending draft text.`}
+				onClick={() => {
+					run(undefined, true);
+				}}
+			>
+				<FiFastForward size={18} />
+			</button>
+		</>
+	);
+}
+
 export function ComposerRuntimeActions({
 	scope,
 	exhausted,
@@ -60,46 +108,14 @@ export function ComposerRuntimeActions({
 }) {
 	const [review, setReview] = useState<string[]>();
 	const [detail, setDetail] = useState<ToolDetailsState>(null);
-	const plan = manualPlan(scope);
 	const pendingOnly = !scope.attention && Boolean(scope.missingKey);
 	const bulk = !pendingOnly && (scope.rows.length > 0 || scope.waiting > 0);
-	const approvals = scope.rows.some(row => row.beforeRun.some(w => String(w.resolution) === 'approveOnce'));
-	const play = approvals ? 'Approve once & run all' : 'Run all';
-	const forward = approvals ? 'Approve, run & submit' : 'Run all & submit';
 	const selected = scope.reviews.filter(item => review?.includes(item.key));
 	const rows = scope.rows.filter(row => !row.preparing || row.reviews.length > 0);
 	const chipButton = 'btn btn-xs btn-ghost shrink-0 px-1 shadow-none';
 
 	return (
 		<>
-			{bulk && (
-				<>
-					<button
-						type="button"
-						className={composerIconButton}
-						disabled={locked || !plan}
-						aria-label={forward}
-						title={`${forward}: run all Tools and steps, then continue the reply without sending draft text.`}
-						onClick={() => {
-							run(undefined, true);
-						}}
-					>
-						<FiFastForward size={18} />
-					</button>
-					<button
-						type="button"
-						className={composerIconButton}
-						disabled={locked || !plan}
-						aria-label={play}
-						title={`${play}, without submitting results.`}
-						onClick={() => {
-							run(undefined, false);
-						}}
-					>
-						<FiPlay size={18} />
-					</button>
-				</>
-			)}
 			{bulk && scope.waiting > 0 && (
 				<output className="shrink-0 text-xs whitespace-nowrap">
 					Waiting for {scope.waiting} Tool action{scope.waiting === 1 ? '' : 's'}…
@@ -176,7 +192,11 @@ export function ComposerRuntimeActions({
 					)}
 				</div>
 			))}
-			{pendingOnly && exhausted && <output className="shrink-0 text-xs">Preparing action…</output>}
+			{pendingOnly && exhausted && (
+				<output className="shrink-0 text-xs">
+					{scope.waitingForReplyOnly ? 'Waiting to continue…' : 'Preparing action…'}
+				</output>
+			)}
 			{scope.outputs.map(output => (
 				<ToolOutputChip
 					key={JSON.stringify([output.responseTarget, output.id])}
@@ -186,7 +206,7 @@ export function ComposerRuntimeActions({
 					}}
 				/>
 			))}
-			{scope.responses.map(r => {
+			{scope.visibleResponses.map(r => {
 				const target = { sessionID: scope.sessionID, executionID: r.executionID, workItemID: r.workItemID };
 				if (!target.sessionID || scope.generating) {
 					return null;

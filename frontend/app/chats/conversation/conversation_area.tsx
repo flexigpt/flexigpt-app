@@ -55,7 +55,7 @@ import {
 	workflowResponseOperationFactsKey,
 } from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
-import { ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
+import { ComposerAggregateActions, ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
@@ -977,6 +977,16 @@ export const ConversationArea = memo(
 				await withComposerCommand(s, () => operation(s));
 			});
 		};
+		const runPlan = (k: string | undefined, submit: boolean) => {
+			const plan = manualPlan(scope, k);
+			if (plan && !locked) {
+				command(s => runManualPlan(s, current, plan, submit));
+			}
+		};
+		const aggregateActions =
+			store && !tab?.editingMessageId ? (
+				<ComposerAggregateActions scope={scope} locked={locked} run={runPlan} />
+			) : undefined;
 		const actionStrip = (
 			// oxlint-disable-next-line react/jsx-no-useless-fragment
 			<>
@@ -986,12 +996,7 @@ export const ConversationArea = memo(
 						scope={scope}
 						exhausted={exhausted}
 						locked={locked}
-						run={(k, submit) => {
-							const plan = manualPlan(scope, k);
-							if (plan && !locked) {
-								command(s => runManualPlan(s, current, plan, submit));
-							}
-						}}
+						run={runPlan}
 						resolve={async action => {
 							const s = owner();
 							try {
@@ -1013,10 +1018,10 @@ export const ConversationArea = memo(
 						}
 						discard={target => {
 							command(async s => {
-								const r = current().responses.find(
-									cr => cr.executionID === target.executionID && cr.workItemID === target.workItemID
+								const rFound = current().visibleResponses.find(
+									r => r.executionID === target.executionID && r.workItemID === target.workItemID
 								);
-								if (!r || !getRuntimeResponseComposerState(s.getSnapshot(), r).hasStagedContinuation) {
+								if (!rFound || !getRuntimeResponseComposerState(s.getSnapshot(), rFound).hasStagedContinuation) {
 									throw new ChatActionChanged();
 								}
 								await controlRuntimeResponse(
@@ -1024,8 +1029,8 @@ export const ConversationArea = memo(
 									target,
 									Control.UpdateContinuation,
 									{
-										expectedInputRevision: r.continuation.revision,
-										continuation: { ...r.continuation, appContext: [] },
+										expectedInputRevision: rFound.continuation.revision,
+										continuation: { ...rFound.continuation, appContext: [] },
 									},
 									'Discard App context'
 								);
@@ -1057,7 +1062,42 @@ export const ConversationArea = memo(
 				</button>
 			</div>
 		);
-
+		const composerNotice = (
+			<>
+				{deliveryButton}
+				{closed(tab) && (
+					<div className="px-2 py-1 text-xs">
+						This conversation is closed to new messages.
+						{view.closing?.retryable && (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs"
+								onClick={() => {
+									run(async () => {
+										const closing = store?.getSnapshot().closing;
+										if (!store || !closing?.retryable) {
+											throw new ChatActionChanged();
+										}
+										await runRuntimeCommand(
+											store.sessionID,
+											`delete:${closing.commandID}`,
+											id => ({
+												meta: { id: closing.retryCommandID ?? closing.commandID ?? id },
+												sessionID: store.sessionID,
+											}),
+											cmd => api.deleteSession(cmd),
+											'Delete conversation'
+										);
+									});
+								}}
+							>
+								Retry deletion
+							</button>
+						)}
+					</div>
+				)}
+			</>
+		);
 		return (
 			<>
 				<div className="relative row-start-2 row-end-3 mt-2 min-h-0">
@@ -1186,37 +1226,6 @@ export const ConversationArea = memo(
 								visible ? 'border-base-content/20 bg-base-100 overflow-y-auto rounded-2xl border' : 'overflow-hidden'
 							}`}
 						>
-							{closed(tab) && (
-								<div className="p-2 text-xs">
-									This conversation is closed to new messages.
-									{view.closing?.retryable && (
-										<button
-											type="button"
-											className="btn btn-ghost btn-xs"
-											onClick={() => {
-												run(async () => {
-													const closing = store?.getSnapshot().closing;
-													if (!store || !closing?.retryable) {
-														throw new ChatActionChanged();
-													}
-													await runRuntimeCommand(
-														store.sessionID,
-														`delete:${closing.commandID}`,
-														id => ({
-															meta: { id: closing.retryCommandID ?? closing.commandID ?? id },
-															sessionID: store.sessionID,
-														}),
-														cmd => api.deleteSession(cmd),
-														'Delete conversation'
-													);
-												});
-											}}
-										>
-											Retry deletion
-										</button>
-									)}
-								</div>
-							)}
 							{tabs
 								.filter(t => t.tabId === selectedTabId || t.isBusy || mountedInputTabIds.has(t.tabId))
 								.map(t => {
@@ -1237,7 +1246,7 @@ export const ConversationArea = memo(
 											continuationInputKey={target ? state.inputKey : undefined}
 											acceptedContinuation={target && state.hasStagedContinuation ? reply?.continuation : undefined}
 											canContinueWithoutDraft={Boolean(target && state.canContinueWithoutDraft)}
-											isGenerating={activeTab && scope.generating}
+											isGenerating={activeTab && (target ? state.generating : scope.generating)}
 											isHydrating={t.isHydrating || !t.isLoaded}
 											messageAdmissionBlocked={
 												!continuing &&
@@ -1263,14 +1272,9 @@ export const ConversationArea = memo(
 													preparationFailure: undefined,
 												}));
 											}}
-											actionStrip={
-												activeTab && visible ? (
-													<>
-														{actionStrip}
-														{deliveryButton}
-													</>
-												) : undefined
-											}
+											composerNotice={activeTab && visible ? composerNotice : undefined}
+											actionStrip={activeTab && visible ? actionStrip : undefined}
+											aggregateActions={activeTab && visible ? aggregateActions : undefined}
 											sessionToolOutputs={
 												target
 													? scope.outputs.filter(

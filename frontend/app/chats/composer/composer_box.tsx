@@ -121,7 +121,9 @@ interface ComposerBoxProps {
 	editingMessageId: string | null;
 	onCancelEditing: () => void;
 	canContinueWithoutDraft: boolean;
+	composerNotice?: ReactNode;
 	actionStrip?: ReactNode;
+	aggregateActions?: ReactNode;
 	sessionToolOutputs: UIToolOutput[];
 	workflowSelection?: WorkflowSelectionRequest;
 	sessionID?: SessionID;
@@ -155,7 +157,9 @@ export const ComposerBox = memo(
 			editingMessageId,
 			onCancelEditing,
 			canContinueWithoutDraft,
+			composerNotice,
 			actionStrip,
+			aggregateActions,
 			sessionToolOutputs,
 			workflowSelection,
 			sessionID,
@@ -534,7 +538,7 @@ export const ComposerBox = memo(
 				}
 
 				const generation = restoreGuardRef.current.capture();
-				const workflowPayload = enrichWorkflowSubmissionPayload(payload);
+				const workflowPayload = continuationMode ? payload : enrichWorkflowSubmissionPayload(payload);
 				chatTrace('composer.submit.to-send', {
 					tabID,
 					sessionID,
@@ -696,57 +700,61 @@ export const ComposerBox = memo(
 
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
-				{!continuationMode && (
-					<div className="shrink-0">
-						<ContextBar
-							context={composerContext}
-							workflowDraft={workflowDraft}
-							workflowSelectionDisabled={destinationConfigurationScope !== undefined}
-							sessionID={sessionID}
-							onOpenWorkflowSettings={() => {
-								if (!continuationMode) {
-									workflowDraft.closeInputModal();
-									setModelSettingsOpen(false);
-									setWorkflowSettingsOpen(true);
-								}
-							}}
-							onOpenModelSettings={() => {
-								if (!continuationMode) {
-									workflowDraft.closeInputModal();
-									setWorkflowSettingsOpen(false);
-									setModelSettingsOpen(true);
-								}
-							}}
-						/>
-						{destinationConfigurationScope ? (
-							<div className="border-info/30 bg-info/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
-								<span className="min-w-0 grow">
-									Custom settings for {destinationConfigurationScope.destination.displayName} are open.
-								</span>
-								<button
-									type="button"
-									className="btn btn-info btn-xs rounded-lg"
-									onClick={() => {
-										void applyDestinationConfigurationScope();
-									}}
-								>
-									Save settings
-								</button>
-								<button
-									type="button"
-									className="btn btn-ghost btn-xs rounded-lg"
-									onClick={() => {
-										void restoreDestinationConfigurationScope(destinationConfigurationScope);
-									}}
-								>
-									Discard
-								</button>
-							</div>
-						) : null}
-					</div>
-				)}
-
+				<fieldset
+					className="m-0 min-w-0 shrink-0 border-0 p-0"
+					aria-label={continuationMode ? 'Settings for the next new message' : 'Message settings'}
+					title={continuationMode ? 'These settings apply to the next new message.' : undefined}
+					disabled={isHydrating || isAdmissionClosed}
+				>
+					<ContextBar
+						context={composerContext}
+						workflowDraft={workflowDraft}
+						workflowSelectionDisabled={destinationConfigurationScope !== undefined}
+						sessionID={sessionID}
+						onOpenWorkflowSettings={() => {
+							workflowDraft.closeInputModal();
+							setModelSettingsOpen(false);
+							setWorkflowSettingsOpen(true);
+						}}
+						onOpenModelSettings={() => {
+							workflowDraft.closeInputModal();
+							setWorkflowSettingsOpen(false);
+							setModelSettingsOpen(true);
+						}}
+					/>
+				</fieldset>
 				<EditorArea
+					noticeBeforeActions={
+						<>
+							{composerNotice}
+							{destinationConfigurationScope ? (
+								<div className="border-info/30 bg-info/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
+									<span className="min-w-0 grow">
+										Custom settings for {destinationConfigurationScope.destination.displayName} are open.
+									</span>
+									<button
+										type="button"
+										className="btn btn-info btn-xs rounded-lg"
+										onClick={() => {
+											void applyDestinationConfigurationScope();
+										}}
+									>
+										Save settings
+									</button>
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											void restoreDestinationConfigurationScope(destinationConfigurationScope);
+										}}
+									>
+										Discard
+									</button>
+								</div>
+							) : null}
+						</>
+					}
+
 					ref={editorAreaRef}
 					isGenerating={isGenerating}
 					isActive={isActive}
@@ -789,6 +797,7 @@ export const ComposerBox = memo(
 					systemPrompt={systemPrompt}
 					canContinueWithoutDraft={continuationMode && canContinueWithoutDraft}
 					actionStrip={actionStrip}
+					aggregateActions={aggregateActions}
 					acceptedContinuation={acceptedContinuation}
 					sessionToolOutputs={sessionToolOutputs}
 					workflowInput={continuationMode ? undefined : { ...workflowDraft.inputControl, open: openWorkflowInput }}
@@ -814,7 +823,7 @@ export const ComposerBox = memo(
 					onPersistDestinationPreferences={onPersistWorkflowDestinationPreferences}
 					onCaptureDestinationConfiguration={captureWorkflowDestinationConfiguration}
 					onEditDestinationConfiguration={editDestinationConfiguration}
-					disabled={isHydrating || isAdmissionClosed || continuationMode}
+					disabled={isHydrating || isAdmissionClosed}
 				/>
 
 				<AdvancedParamsModal

@@ -181,32 +181,41 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 
 	return (
 		<div
-			className="flex shrink-0 items-center gap-1"
+			className="bg-base-200 mx-1 max-w-full min-w-0 shrink-0 overflow-hidden p-0"
 			data-attachments-bottom-bar
-			aria-label="Workspace, attachments, MCP, tools, skills, and templates"
+			// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+			role="group"
+			aria-label={
+				reply
+					? 'Reply attachments and next-message choices'
+					: 'Workspace, attachments, MCP, tools, skills, and templates'
+			}
+			title={
+				reply ? 'Text and attachments go with this reply. Selection settings apply to the next new message.' : undefined
+			}
 		>
-			<AttachmentBottomBarChip
-				store={attachmentMenuState}
-				buttonRef={attachmentButtonRef}
-				shortcut={shortcutLabels.attachments}
-				onAttachFiles={onAttachFiles}
-				onAttachDirectory={onAttachDirectory}
-				onAttachURL={onAttachURL}
-				onOpenAttachmentUrlModal={onOpenAttachmentUrlModal}
-				onUrlAttachmentModalClose={onUrlAttachmentModalClose}
-				attachments={attachments}
-				removedStandaloneAttachments={removedStandaloneAttachments}
-				directoryGroups={directoryGroups}
-				attachmentHandles={attachmentHandles}
-				removedAttachmentHandles={removedAttachmentHandles}
-				workflowAttachmentDestinations={workflowAttachmentDestinations}
-				workflowAttachmentDestinationByKey={workflowAttachmentDestinationByKey}
-				onWorkflowAttachmentDestinationChange={onWorkflowAttachmentDestinationChange}
-				isInputLocked={isInputLocked}
-			/>
+			<div className="app-scrollbar-thin flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 text-xs">
+				<div className="flex shrink-0 items-center gap-1">
+					<AttachmentBottomBarChip
+						store={attachmentMenuState}
+						buttonRef={attachmentButtonRef}
+						shortcut={shortcutLabels.attachments}
+						onAttachFiles={onAttachFiles}
+						onAttachDirectory={onAttachDirectory}
+						onAttachURL={onAttachURL}
+						onOpenAttachmentUrlModal={onOpenAttachmentUrlModal}
+						onUrlAttachmentModalClose={onUrlAttachmentModalClose}
+						attachments={attachments}
+						removedStandaloneAttachments={removedStandaloneAttachments}
+						directoryGroups={directoryGroups}
+						attachmentHandles={attachmentHandles}
+						removedAttachmentHandles={removedAttachmentHandles}
+						workflowAttachmentDestinations={workflowAttachmentDestinations}
+						workflowAttachmentDestinationByKey={workflowAttachmentDestinationByKey}
+						onWorkflowAttachmentDestinationChange={onWorkflowAttachmentDestinationChange}
+						isInputLocked={isInputLocked}
+					/>
 
-			{!reply && (
-				<>
 					<WorkspaceBottomBarChip
 						store={workspaceMenuState}
 						state={workspaceState}
@@ -278,9 +287,11 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						toolArgsEventTarget={toolArgsEventTarget}
 						isInputLocked={isInputLocked}
 					/>
-				</>
-			)}
-			<KeyboardShortcutsMenu shortcutConfig={shortcutConfig} />
+				</div>
+				<div className="ml-auto flex shrink-0 items-center gap-1">
+					<KeyboardShortcutsMenu shortcutConfig={shortcutConfig} />
+				</div>
+			</div>
 		</div>
 	);
 });

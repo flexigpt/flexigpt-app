@@ -34,7 +34,6 @@ import {
 	projectRuntimeResponseToolActivity,
 	runtimeExecutionIsActive,
 	runtimeResponseIsActive,
-	runtimeResponseIsGenerating,
 	runtimeResponseTarget,
 } from '@/chats/workflowsession/runtime_presentation';
 import { isProviderCall, needsActionInput } from '@/chats/workflowsession/tool_actions';
@@ -113,16 +112,28 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 					inScope(r.executionID, r.workItemID) && runtimeResponseIsActive(r) && r.state !== SessionTurnState.Cancelling
 			)
 		: [];
-	const generating = responses.some(r => runtimeResponseIsGenerating(r));
+	const states = new Map(responses.map(r => [r.workItemID, getRuntimeResponseComposerState(view, r)] as const));
+	const visibleResponses = responses.filter(r => !states.get(r.workItemID)?.generating);
+	const generating = responses.length > 0 && visibleResponses.length === 0;
 	const stable = active && !generating;
-	const visibleResponses = stable ? responses : [];
 	const rows: PendingRow[] = [];
 	const outputs: UIToolOutput[] = [];
 	const missing: string[] = [];
+
+	const replyGaps = 0;
+	const unpublished = new Set<string>();
+	for (const r of responses.filter(rF => states.get(rF.workItemID)?.generating)) {
+		for (const c of r.toolCalls ?? []) {
+			if (!isProviderCall(c) && !c.consumedByOperationID) {
+				unpublished.add(workflowToolApprovalKey(runtimeResponseTarget(view.sessionID, r), c.id));
+			}
+		}
+	}
+
 	const attached = new Set<string>();
 	const allReviews = stable
 		? collectWorkflowSessionReviewItems(view).filter(item => {
-				if (!inScope(executionOf(item), stepOf(item))) {
+				if (!inScope(executionOf(item), stepOf(item)) || states.get(stepOf(item))?.generating) {
 					return false;
 				}
 				const target = item.toolTarget ?? (item.owner === Owner.Response ? item.target : undefined);
@@ -142,15 +153,38 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 		: [];
 	const reviews = allReviews.filter(item => workflowReviewAllowedResolutions(item).length > 0);
 	const follow = new Map<string, { target: WorkflowResponseTarget; ids: string[]; inputRevision: number }>();
-	const replies = visibleResponses.filter(r => getRuntimeResponseComposerState(view, r).canComposeContinuationInput);
+	const replies = visibleResponses.filter(r => states.get(r.workItemID)?.canComposeContinuationInput);
+	const isReplyReview = (w: WorkflowSessionReviewItem) => {
+		const state = states.get(stepOf(w));
+		if (!state?.canContinueWithoutDraft) {
+			return false;
+		}
+		if (w.owner === Owner.Response) {
+			return w.requestKind === SessionWaitKind.ContinuationReview;
+		}
+		if (state.replyAction?.kind === 'workflowWait' && state.replyAction.waitID === w.waitID) {
+			return true;
+		}
+		const r = visibleResponses.find(candidate => candidate.workItemID === stepOf(w));
+		return (
+			view.waitRelations?.some(
+				link =>
+					link.executionID === w.executionID &&
+					link.workItemID === stepOf(w) &&
+					link.workflowWaitID === w.waitID &&
+					r?.waits?.some(wait => wait.id === link.baseWaitID && wait.kind === SessionWaitKind.ContinuationReview)
+			) === true
+		);
+	};
 
 	for (const r of visibleResponses) {
 		const target = runtimeResponseTarget(view.sessionID, r);
 		const activity = projectRuntimeResponseToolActivity(view, r);
 		outputs.push(...activity.outputs);
-		const state = getRuntimeResponseComposerState(view, r);
+		const state = states.get(r.workItemID);
 		const unconsumed = (r.toolCalls ?? []).filter(c => !isProviderCall(c) && !c.consumedByOperationID);
-		if (state.canContinueWithoutDraft || unconsumed.length > 0) {
+		const selected = new Set(unconsumed.filter(c => c.selectedResultID).map(c => c.id));
+		if (state?.canContinueWithoutDraft || unconsumed.length > 0) {
 			follow.set(responseKey(target), {
 				target,
 				ids: unconsumed.map(c => c.id),
@@ -160,9 +194,10 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 
 		for (const call of activity.calls) {
 			const key = workflowToolApprovalKey(target, call.id);
-			const waits = allReviews.filter(
+			const linked = allReviews.filter(
 				w => w.toolTarget && responseKey(w.toolTarget) === responseKey(target) && w.toolCallIDs?.includes(call.id)
 			);
+			const waits = linked.filter(w => !isReplyReview(w));
 			for (const w of waits) {
 				attached.add(w.key);
 			}
@@ -171,9 +206,21 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 			const retry = a?.canRetry === true;
 			const skip = a?.canSkip === true;
 			const useError = a?.canUseError === true;
+
+			const busy = s === Call.Running || s === Call.ExecutionQueued;
+			const failed = s === Call.Failed || s === Call.Uncertain || s === Call.Blocked || s === Call.Cancelled;
+
+			const resultOnly =
+				selected.has(call.id) &&
+				!busy &&
+				s !== Call.Evaluating &&
+				s !== Call.EvaluationQueued &&
+				(!failed || state?.canContinueWithoutDraft);
+			const waitsForToolChoice = waits.some(w => reviews.includes(w) || needsActionInput(w.inputSchema));
 			if (
-				(s === Call.Resolved || s === Call.Observed || s === Call.Cancelled) &&
-				waits.length === 0 &&
+				(s === Call.Resolved || s === Call.Observed || s === Call.Cancelled || resultOnly) &&
+				!waitsForToolChoice &&
+				!a?.canExecute &&
 				!retry &&
 				!skip &&
 				!useError
@@ -181,8 +228,6 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 				continue;
 			}
 
-			const busy = s === Call.Running || s === Call.ExecutionQueued;
-			const failed = s === Call.Failed || s === Call.Uncertain || s === Call.Blocked || s === Call.Cancelled;
 			// A simple manual-execution wait is serviced by ExecuteCalls,
 			// not by synthesizing an approval. Any other dependency must
 			// have its own authorized resolution.
@@ -226,9 +271,8 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 		}
 
 		if (
-			!state.canContinueWithoutDraft &&
-			r.state === SessionTurnState.Waiting &&
-			(state.hasStagedContinuation || unconsumed.some(c => c.selectedResultID)) &&
+			!state?.canContinueWithoutDraft &&
+			(state?.hasStagedContinuation || state?.hasSelectedResults) &&
 			!rows.some(row => responseKey(row.target) === responseKey(target)) &&
 			!reviews.some(w => stepOf(w) === r.workItemID)
 		) {
@@ -247,7 +291,8 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 			continue;
 		}
 		for (const id of hint.ids) {
-			if (!response?.toolCalls?.some(c => c.id === id) || runtimeResponseIsGenerating(response)) {
+			if (!response?.toolCalls?.some(c => c.id === id) || states.get(hint.workItemID)?.generating) {
+				unpublished.add(uiSessionToolCallKey(view.sessionID, hint.executionID, hint.workItemID, id));
 				missing.push(JSON.stringify(['announced', hint.executionID, hint.workItemID, id]));
 			}
 		}
@@ -256,12 +301,17 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 	if (stable && execution) {
 		const actions = scopedRuntimeActions(view, execution.executionID);
 		for (const item of execution.workItems) {
+			if (states.get(item.id)?.generating) {
+				continue;
+			}
 			if (!inScope(execution.executionID, item.id) || item.state === Step.Completed || item.state === Step.Cancelled) {
 				continue;
 			}
 			const target = { sessionID: view.sessionID, executionID: execution.executionID, workItemID: item.id };
 			const key = stepKey(target);
-			const waits = allReviews.filter(w => w.owner === Owner.Workflow && !w.toolTarget && stepOf(w) === item.id);
+			const waits = allReviews.filter(
+				w => w.owner === Owner.Workflow && !w.toolTarget && stepOf(w) === item.id && !isReplyReview(w)
+			);
 			const execute = actions.find(a => a.kind === Action.ExecuteWorkItem && a.workItemID === item.id);
 			const retry = actions.some(
 				a =>
@@ -317,24 +367,15 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 		}
 	}
 
-	const otherRequests = allReviews.filter(
-		w =>
-			!attached.has(w.key) &&
-			!(
-				w.owner === Owner.Response &&
-				w.requestKind === SessionWaitKind.ContinuationReview &&
-				replies.some(r => r.workItemID === w.target.workItemID)
-			)
-	);
+	const otherRequests = allReviews.filter(w => !attached.has(w.key) && !isReplyReview(w));
 	for (const w of otherRequests) {
 		if (!reviews.includes(w)) {
 			missing.push(JSON.stringify(['wait', w.key]));
 		}
 	}
-	const waiting =
-		rows.filter(row => !row.runnable).length +
-		otherRequests.length +
-		missing.filter(key => key.startsWith('["announced",') || key.startsWith('["follow",')).length;
+	const waiting = rows.filter(row => !row.runnable).length + otherRequests.length + unpublished.size + replyGaps;
+	const waitingForReplyOnly =
+		replyGaps > 0 && missing.length === replyGaps && rows.length === 0 && otherRequests.length === 0;
 	const missingKey = missing.length > 0 ? JSON.stringify(missing.toSorted()) : '';
 	const attention = stable && (rows.some(row => !row.preparing) || reviews.length > 0 || replies.length > 0);
 	const episode = JSON.stringify([view.sessionID, executionID, focus?.workItemID]);
@@ -352,6 +393,8 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 		attention,
 		episode,
 		generating,
+		visibleResponses,
+		waitingForReplyOnly,
 		focus,
 	};
 }

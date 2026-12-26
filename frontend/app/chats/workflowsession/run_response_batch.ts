@@ -3,9 +3,13 @@ import type { WorkflowSessionReviewAction } from '@/chats/conversation/workflow_
 import type { ManualActionPlan, PendingComposer, PendingRow } from '@/chats/workflowsession/manual_action_plan';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/base';
+import { SessionAutomationHoldScope, SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { SessionToolCallState as Call, SessionWaitResolution } from '@/appsdk/sessions/base_tool';
-import { WorkflowResponseControlKind as Control, WorkflowWorkItemState as Step } from '@/appsdk/sessions/workflow';
+import {
+	WorkflowResponseControlKind as Control,
+	WorkflowWorkItemState as Step,
+	WorkflowWaitResolution,
+} from '@/appsdk/sessions/workflow';
 import { WorkflowSessionReviewOwner as Owner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import { manualPlan, responseFor, responseKey } from '@/chats/workflowsession/manual_action_plan';
@@ -113,22 +117,41 @@ export async function resolveComposerReview(
 
 export async function continueWithResults(store: SessionRuntimeStore, target: WorkflowResponseTarget) {
 	const view = store.getSnapshot();
-	const state = getRuntimeResponseComposerState(view, responseFor(view, target));
-	if (!state.canContinueWithoutDraft) {
+	if (!view.hydrated || view.needsResync || view.closing || view.readState !== UnifiedSessionReadState.Available) {
 		changed();
 	}
-	return state.continueWaitID
-		? controlRuntimeResponse(
+	const route = getRuntimeResponseComposerState(view, responseFor(view, target)).replyAction ?? changed();
+	switch (route.kind) {
+		case 'continue':
+			return controlRuntimeResponse(store, target, Control.Continue, {}, 'Continue reply');
+		case 'responseWait':
+			return controlRuntimeResponse(
 				store,
 				target,
 				Control.ResolveWait,
 				{
-					waitID: state.continueWaitID,
+					waitID: route.waitID,
 					resolution: SessionWaitResolution.Continue,
 				},
 				'Continue reply'
-			)
-		: controlRuntimeResponse(store, target, Control.Continue, {}, 'Continue reply');
+			);
+		case 'workflowWait': {
+			const execution = store.getExecution(target.executionID) ?? changed();
+			return runRuntimeCommand(
+				target.sessionID,
+				JSON.stringify(['wait', target.executionID, route.waitID, WorkflowWaitResolution.Continue, undefined]),
+				id => ({
+					meta: { id, expectedExecutionRevision: execution.revision },
+					sessionID: target.sessionID,
+					executionID: target.executionID,
+					waitID: route.waitID,
+					resolution: WorkflowWaitResolution.Continue,
+				}),
+				cmd => workflowSessionAppAPI.resolveWorkflowWait(cmd),
+				'Continue reply'
+			);
+		}
+	}
 }
 
 function started(state: Call) {
@@ -392,6 +415,14 @@ export async function runManualPlan(
 			if (live.some(c => stopped(c.state))) {
 				throw new Error('A requested Tool did not finish.');
 			}
+			// A direct Send may use an offered Continue. A captured batch
+			// additionally promised to wait for each of its own results.
+			if (live.some(c => !c.selectedResultID)) {
+				return undefined;
+			}
+			if (f.ids.some(id => !r.toolCalls?.some(c => c.id === id))) {
+				changed();
+			}
 			return getRuntimeResponseComposerState(view, r).canContinueWithoutDraft ? 'continue' : undefined;
 		};
 		if ((await waitForRuntimeValue(store, decision, 'Tool results', resultTimeout)) === 'continue') {
@@ -406,6 +437,10 @@ export async function runManualPlan(
 		if (r.continuation.revision !== f?.inputRevision || calls.some(c => f?.ids.includes(c.id))) {
 			changed();
 		}
+		if (calls.some(c => !c.selectedResultID)) {
+			changed();
+		}
+
 		if (f.ids.length > 0 && calls.length === 0) {
 			continue;
 		}
