@@ -1,9 +1,10 @@
 import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { chatTrace } from '@/lib/chat_trace';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import {
+	reportChatFailure,
 	requireAcceptedWorkflowSessionCommand,
 	WorkflowSessionCommandError,
 } from '@/chats/workflowsession/workflow_commands';
@@ -115,13 +116,12 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 				countChatDebugEvent('runtimeCommandUnknownOutcomes');
 			}
 
-			chatReportError('runtime.command.failed', error, {
+			throw reportChatFailure('runtime.command.failed', error, {
 				sessionID,
 				commandID: entry.command.meta.id,
 				operation: label,
 				definitiveRejection: rejected,
 			});
-			throw error;
 		}
 	})();
 

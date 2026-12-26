@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent, SubmitEventHandler } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, SubmitEventHandler } from 'react';
 import {
 	forwardRef,
 	useCallback,
@@ -9,25 +9,13 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import {
-	FiAlertTriangle,
-	FiCheck,
-	FiClipboard,
-	FiEdit2,
-	FiFastForward,
-	FiGitBranch,
-	FiPlay,
-	FiSend,
-	FiSliders,
-	FiTool,
-	FiX,
-} from 'react-icons/fi';
+import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiX } from 'react-icons/fi';
 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { chatTrace } from '@/lib/chat_trace';
 
 import { useEnterSubmit } from '@/hooks/use_enter_submit';
 
@@ -41,13 +29,7 @@ import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
 import type { ToolArgsTarget } from '@/appsdk/tools/tool';
-import type {
-	UIToolCall,
-	UIToolCatalogEntry,
-	UIToolOutput,
-	UIToolSelectionIssue,
-	UIToolStoreChoice,
-} from '@/appsdk/tools/ui_tool';
+import type { UIToolCatalogEntry, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/workspace';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
@@ -57,7 +39,6 @@ import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conv
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/ui_workflow';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
@@ -73,13 +54,12 @@ import {
 	setToolAutoExecuteByKey,
 } from '@/chats/composer/document/tool_document_ops';
 import { useComposerDocument } from '@/chats/composer/document/use_composer_document';
-import { ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
+import { composerIconButton, ToolOutputChip } from '@/chats/composer/editor/composer_runtime_actions';
 import { EditorBottomBar } from '@/chats/composer/editor/editor_bottom_bar';
 import {
 	hydrateSessionMCPOverrides,
 	hydrateSessionToolOverrides,
 } from '@/chats/composer/editor/restore_session_context';
-import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
 import { useComposerMCP } from '@/chats/composer/mcp/use_composer_mcp';
 import { useComposerSkills } from '@/chats/composer/skills/use_composer_skills';
 import {
@@ -96,11 +76,15 @@ import { buildWebSearchChoicesForSubmit, getWebSearchConfiguration } from '@/cha
 import { workflowAttachmentInputsFromComposer } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
-import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/conversation_labels';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import {
+	ChatDeliveryUnconfirmed,
+	isChatActionTransition,
+	reportChatFailure,
+} from '@/chats/workflowsession/workflow_commands';
 import { normalizeSkillRefs } from '@/skills/skill_utils';
 import { toolIdentityKey } from '@/tools/tool_utils';
 
@@ -147,10 +131,7 @@ interface EditorAreaProps {
 	getSubmissionContextKey?: () => string;
 	submissionBlockedReason?: string;
 	submissionMode?: 'message' | 'continuation';
-	continuationCanContinue?: boolean;
-	onStartNewWorkflowMessage?: () => void;
 	acceptedContinuation?: Continuation;
-	onContinueAcceptedContinuation?: () => void;
 	shortcutConfig: ShortcutConfig;
 	onSubmit: (payload: EditorSubmitPayload) => Promise<void>;
 	onSubmissionAccepted?: () => void;
@@ -160,32 +141,13 @@ interface EditorAreaProps {
 	cancelEditing: () => void;
 	systemPrompt: SystemPromptController;
 	canContinueWithoutDraft: boolean;
-	approvalToolCallKeys: ReadonlySet<string>;
-	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
-	onRequestToolApproval: (call: UIToolCall) => void;
-	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
-	fastForwardActionCount: number;
-	fastForwardApprovalCount: number;
-	fastForwardWaitingCount: number;
-	onFastForward: (continueAfterRun: boolean) => void;
-	sessionToolCalls: UIToolCall[];
+	actionStrip?: ReactNode;
 	sessionToolOutputs: UIToolOutput[];
-	onRunSessionToolCall: (call: UIToolCall) => void;
-	onRetrySessionToolCall: (call: UIToolCall) => void;
-	onSkipSessionToolCall: (call: UIToolCall) => void;
-	onCompleteSessionToolCallAsError: (call: UIToolCall) => void;
-	stagedAppContextUpdateCount: number;
-	onDiscardStagedAppContext: () => void;
 	workflowInput?: WorkflowComposerInputControl;
 	workflowAttachmentDestinations?: WorkflowEntryAttachmentDestination[];
 	agentSkills: ComposerAgentSkillContext[];
 	agentSkillsLoading: boolean;
 	agentSkillsError?: string;
-	reviewItemCount: number;
-	onOpenReview: () => void;
-	workflowManualItems: WorkflowManualWorkItem[];
-	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
-	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 }
 
 function focusMenuSearchOrFirstItem(menuElement: HTMLElement | null | undefined) {
@@ -248,10 +210,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isActive,
 		isVisible,
 		submissionMode = 'message',
-		continuationCanContinue = false,
-		onStartNewWorkflowMessage,
 		acceptedContinuation,
-		onContinueAcceptedContinuation,
 		shortcutConfig,
 		onSubmit,
 		onSubmissionAccepted,
@@ -261,32 +220,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		cancelEditing,
 		systemPrompt,
 		canContinueWithoutDraft,
-		approvalToolCallKeys,
-		approvalWorkflowWorkItemKeys,
-		onRequestToolApproval,
-		onRequestWorkflowApproval,
-		fastForwardActionCount,
-		fastForwardApprovalCount,
-		fastForwardWaitingCount,
-		onFastForward,
-		sessionToolCalls,
+		actionStrip,
 		sessionToolOutputs,
-		onRunSessionToolCall,
-		onRetrySessionToolCall,
-		onSkipSessionToolCall,
-		onCompleteSessionToolCallAsError,
-		stagedAppContextUpdateCount,
-		onDiscardStagedAppContext,
 		workflowInput,
 		workflowAttachmentDestinations,
 		agentSkills,
 		agentSkillsLoading,
 		agentSkillsError,
-		reviewItemCount,
-		onOpenReview,
-		workflowManualItems,
-		onExecuteWorkflowWorkItem,
-		onRetryWorkflowWorkItem,
 	},
 	ref
 ) {
@@ -294,7 +234,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const [externalMessageRestoreFailed, setExternalMessageRestoreFailed] = useState(false);
 	const externalMessageRestoreVersionRef = useRef(0);
 	const sessionConfigurationRestoreVersionRef = useRef(0);
-	const isInputLocked = inputLocked || externalMessageRestorePending;
+	const reply = submissionMode === 'continuation';
+	const isInputLocked = inputLocked || (!reply && externalMessageRestorePending);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const isSubmittingRef = useRef(false);
 	const [draftEpoch, setDraftEpoch] = useState(0);
@@ -326,7 +267,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const mcpMenu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const workspaceMenu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const mcpMenuOpen = useStoreState(mcpMenu, 'open');
-	const mcp = useComposerMCP(mcpMenuOpen);
 
 	const templateButtonRef = useRef<HTMLButtonElement | null>(null);
 	const toolButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -478,6 +418,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		applyWorkspaceSkillSelectionState,
 		getCurrentActiveSkillRefs,
 	});
+	const mcp = useComposerMCP(mcpMenuOpen, workspace.selection?.mcpRefs);
 
 	const workspaceSelectionPending = workspace.selectionLoading;
 	const workspaceControlsLocked = isInputLocked || isSubmitting || workspaceSelectionPending;
@@ -527,10 +468,20 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	);
 	const hasMissingAttachments = missingAttachments.length > 0;
 	const hasInvalidAttachments = attachments.some(attachment => attachment.isError || isAttachmentMissing(attachment));
-	const hasNewContinuationInput =
-		hasText || attachments.length > 0 || attachmentHandles.length > 0 || appContext.length > 0;
-	const continueAcceptedWithoutNewInput =
-		submissionMode === 'continuation' && hasContinuationToSend && !hasNewContinuationInput;
+	const orphanOutputs = toolOutputs.filter(
+		out =>
+			!reply ||
+			!out.responseTarget ||
+			!sessionToolOutputs.some(
+				live =>
+					live.id === out.id &&
+					live.callID === out.callID &&
+					live.responseTarget?.sessionID === out.responseTarget?.sessionID &&
+					live.responseTarget?.executionID === out.responseTarget?.executionID &&
+					live.responseTarget?.workItemID === out.responseTarget?.workItemID
+			)
+	);
+
 	const acceptedContinuationSummary = acceptedContinuation
 		? [
 				acceptedContinuation.text !== undefined ? 'Text' : undefined,
@@ -962,8 +913,18 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	}, [getDraftIdentity, onSubmissionAccepted]);
 
 	const isSendButtonEnabled = useMemo(() => {
-		if (continueAcceptedWithoutNewInput) {
-			return !runtimeActionsLocked && !isSubmitting && !submissionBlockedReason;
+		if (isGenerating || !isActive || !isVisible || orphanOutputs.length > 0) {
+			return false;
+		}
+		if (reply) {
+			return (
+				hasContinuationToSend &&
+				!runtimeActionsLocked &&
+				!isInputLocked &&
+				!hasInvalidAttachments &&
+				!isSubmitting &&
+				!submissionBlockedReason
+			);
 		}
 		if (
 			isInputLocked ||
@@ -1004,7 +965,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isInputLocked,
 		isSubmitting,
 		runtimeActionsLocked,
-		continueAcceptedWithoutNewInput,
+		isGenerating,
+		isActive,
+		isVisible,
+		reply,
+		orphanOutputs.length,
 		hasInvalidAttachments,
 		mcp.submissionIssue,
 		toolOutputs.length,
@@ -1165,7 +1130,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			return {
 				text,
 				draftIdentity,
-				continueAfterStaging: submissionMode === 'continuation' && continuationCanContinue,
 				...(preservedConfigurationRef.current
 					? {
 							preservedConfiguration: structuredClone(preservedConfigurationRef.current),
@@ -1201,7 +1165,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		[
 			attachmentHandles,
 			attachments,
-			continuationCanContinue,
 			conversationToolsState,
 			editor,
 			getCurrentActiveSkillSelections,
@@ -1210,7 +1173,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			getCurrentInstalledEnabledSkillSelections,
 			mcp.mcpContext,
 			renderOnlySkillRefs,
-			submissionMode,
 			systemPrompt,
 			toolOutputs,
 			appContext,
@@ -1225,7 +1187,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const doSubmit = useCallback(async () => {
 		if (submissionBlockedReason) {
-			setSubmitError(submissionBlockedReason);
 			return;
 		}
 		if (workflowInput?.blocksSubmission) {
@@ -1257,6 +1218,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		try {
 			submittedDraftIdentity = getDraftIdentityRef.current();
+			if (!reply && !(await mcp.readyForSend())) {
+				setSubmitError('Check the selected MCP servers before sending.');
+				return;
+			}
+			if (submittedDraftIdentity !== getDraftIdentityRef.current()) {
+				return;
+			}
 			const textToSend = editor.api.string([]);
 			const finalToolOutputs = toolOutputs;
 			const hasNonEmptyText = textToSend.trim().length > 0;
@@ -1286,10 +1254,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				submittedAt,
 			};
 			onDismissExternalError?.();
-			if (submissionMode === 'message') {
-				submissionStarted = true;
-				onSubmissionStarted?.();
-			}
+			submissionStarted = true;
+			onSubmissionStarted?.();
 
 			await onSubmit(payload);
 
@@ -1301,11 +1267,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			setSubmitError(undefined);
 			didSend = true;
 		} catch (error: unknown) {
-			chatReportError('editor.submit.failed', error, {
-				submissionMode,
-				editingMessage: editingMessageId !== null,
-			});
-			setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
+			if (!(error instanceof ChatDeliveryUnconfirmed) && !isChatActionTransition(error)) {
+				reportChatFailure('editor.submit.failed', error, { submissionMode });
+				setSubmitError('The message could not be sent.');
+			}
 			if (submissionStarted) {
 				onSubmissionFailed?.();
 			}
@@ -1337,6 +1302,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		appContext,
 		submissionBlockedReason,
 		workflowInput,
+		reply,
 		submissionMode,
 		editingMessageId,
 	]);
@@ -1345,13 +1311,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		if (!isSendButtonEnabled || isSubmittingRef.current) {
 			return;
 		}
-		if (continueAcceptedWithoutNewInput && onContinueAcceptedContinuation) {
-			onContinueAcceptedContinuation();
-			return;
-		}
-
 		void doSubmit();
-	}, [continueAcceptedWithoutNewInput, doSubmit, isSendButtonEnabled, onContinueAcceptedContinuation]);
+	}, [doSubmit, isSendButtonEnabled]);
 
 	const handleSubmit: SubmitEventHandler<HTMLFormElement> = event => {
 		event.preventDefault();
@@ -1587,10 +1548,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				setExternalMessageRestorePending(false);
 			}
 			if (restoreErrors.length > 0) {
-				const message = `Some saved Composer settings could not be restored:\n${restoreErrors.join('\n')}`;
+				reportChatFailure('composer.settings.restore.failed', new Error(restoreErrors.join('\n')));
 				setExternalMessageRestoreFailed(true);
-				setSubmitError(message);
-				throw new Error(message);
+				// This blocks a new message, not a session-owned Tool or reply.
+				// A completed restore attempt releases the outer hydration lock.
+				setSubmitError(undefined);
 			}
 		},
 		[
@@ -1918,32 +1880,30 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const sendActionText =
 		submissionMode === 'continuation'
-			? continueAcceptedWithoutNewInput
-				? 'Continue response with saved input/results'
-				: continuationCanContinue
-					? 'Send and continue'
-					: 'Stage input for pending Tools'
+			? 'Send with this reply'
 			: editingMessageId
 				? 'Replace and start'
 				: (workflowInput?.submitLabel ?? 'Send message');
 
 	const submitVisibleError = userVisibleError(submitError);
 	const externalVisibleError = userVisibleError(externalError);
-	const preparationVisibleError = userVisibleError(preparationFailure?.message);
-	const displayedError = submitVisibleError ?? externalVisibleError ?? preparationVisibleError;
+	const restoreIssue = !reply && externalMessageRestoreFailed;
+	const displayedError =
+		externalVisibleError ??
+		submitVisibleError ??
+		(restoreIssue ? 'Some saved choices could not be loaded.' : undefined);
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
 			<form ref={formRef} noValidate onSubmit={handleSubmit} className="max-h-full">
-				{displayedError && preparationFailure?.message === displayedError ? (
+				{preparationFailure && !reply ? (
 					<div className="mx-4 mt-3">
 						<WorkflowPreparationNotice failure={preparationFailure} />
 					</div>
 				) : displayedError ? (
-					<div className="alert alert-error mx-4 mt-3 mb-1 flex items-start gap-2 text-sm" role="alert">
-						<FiAlertTriangle size={16} className="mt-0.5" />
+					<output className="mx-4 mt-2 flex items-center gap-2 text-xs">
 						<span className="min-w-0 grow wrap-break-word whitespace-pre-wrap">{displayedError}</span>
-						{externalMessageRestoreFailed ? (
+						{restoreIssue ? (
 							<button
 								type="button"
 								className="btn btn-warning btn-xs shrink-0 rounded-lg"
@@ -1959,7 +1919,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								Use current choices
 							</button>
 						) : null}
-					</div>
+					</output>
 				) : null}
 
 				{externalNotice ? (
@@ -1968,8 +1928,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					</output>
 				) : null}
 
-				{mcp.submissionIssue ? (
-					<output className="text-warning mx-4 mt-2 block text-xs">{mcp.submissionIssue}</output>
+				{!reply && mcp.submissionIssue && !displayedError ? (
+					<output className="mx-4 mt-2 block text-xs">{mcp.submissionIssue}</output>
 				) : null}
 				{hasInvalidAttachments && !hasMissingAttachments ? (
 					<p className="text-warning mx-4 mt-2 text-xs">Remove unreadable or oversized attachments before sending.</p>
@@ -2001,27 +1961,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					</div>
 				) : null}
 
-				{submissionMode === 'continuation' && !continuationCanContinue ? (
-					<output className="text-base-content/60 mx-4 mt-2 block text-xs">
-						Your input will be used after the pending tools are resolved.
-					</output>
-				) : null}
-				{submissionMode === 'continuation' && onStartNewWorkflowMessage ? (
-					<div className="mx-4 mt-2 flex justify-end">
-						<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onStartNewWorkflowMessage}>
-							Start a new workflow message
-						</button>
-					</div>
-				) : null}
-
-				{toolSelectionIssues.length > 0 ? (
+				{!reply && toolSelectionIssues.length > 0 ? (
 					<div className="alert alert-warning mx-4 mt-3 mb-1 block text-sm">
 						<p>Some saved Tool selections are unavailable. Remove and reselect them before sending.</p>
 						{toolSelectionIssues.map(issue => (
 							<div key={issue.selection.choiceID} className="mt-2 flex items-start gap-2">
 								<div className="min-w-0 flex-1">
 									<div>{issue.selection.target.name}</div>
-									<div className="text-xs">{issue.message}</div>
 								</div>
 								<button
 									type="button"
@@ -2040,11 +1986,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					</div>
 				) : null}
 
-				{toolOutputs.length > 0 ? (
-					<output className="alert alert-warning mx-4 mt-3 mb-1 flex items-start gap-2 text-sm">
-						<FiTool size={16} className="mt-0.5" />
-						<span>Remove carried Tool results before sending. Runtime results remain owned by their response.</span>
-					</output>
+				{orphanOutputs.length > 0 ? (
+					<output className="mx-4 mt-2 text-xs">Remove results that do not belong to this reply.</output>
 				) : null}
 
 				<Plate editor={editor} onChange={handleEditorDocumentChange}>
@@ -2094,12 +2037,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								/>
 							</div>
 
-							<div className="w-full min-w-0 shrink-0 items-center overflow-x-auto overscroll-contain p-1 text-xs">
+							<div
+								className="app-scrollbar-thin flex w-full min-w-0 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-contain p-1 text-xs"
+								aria-label="Composer actions"
+							>
+								<fieldset disabled={isSubmitting} className="m-0 flex shrink-0 items-center gap-1 border-0 p-0">
+									{actionStrip}
+								</fieldset>
 								{hasEditorChips ? (
-									<div
-										className="app-scrollbar-thin flex w-max shrink-0 flex-nowrap items-center gap-1 p-1"
-										style={{ scrollbarGutter: 'stable' }}
-									>
+									<>
 										{acceptedContinuation ? (
 											<output
 												className="bg-info/10 text-info-content flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1 text-xs"
@@ -2177,232 +2123,152 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 											/>
 										))}
 
-										<SessionToolActivityChips
-											runtimeCalls={[]}
-											runtimeOutputs={sessionToolOutputs}
-											draftOutputs={toolOutputs}
-											onRunCall={onRunSessionToolCall}
-											onRetryCall={onRetrySessionToolCall}
-											onSkipCall={onSkipSessionToolCall}
-											onUseError={onCompleteSessionToolCallAsError}
-											onInspectCall={call => {
-												setToolDetailsState({ kind: 'call', call });
-											}}
-											onInspectOutput={output => {
-												setToolDetailsState({ kind: 'output', output });
-											}}
-											onRemoveDraftOutput={output => {
-												setToolOutputs(previous => previous.filter(candidate => candidate.id !== output.id));
-											}}
-										/>
-									</div>
+										{orphanOutputs.map(output => (
+											<ToolOutputChip
+												key={JSON.stringify([output.responseTarget, output.id])}
+												output={output}
+												inspect={() => {
+													setToolDetailsState({ kind: 'output', output });
+												}}
+												remove={() => {
+													setToolOutputs(previous => previous.filter(candidate => candidate !== output));
+												}}
+											/>
+										))}
+									</>
 								) : null}
 
-								<fieldset disabled={runtimeActionsLocked || isSubmitting} className="m-0 min-w-0 shrink-0 border-0 p-0">
-									{reviewItemCount > 0 || fastForwardActionCount > 0 || fastForwardWaitingCount > 0 ? (
-										<div className="border-base-content/10 mt-1 border-t pt-1">
-											<div className="app-scrollbar-thin flex min-w-max items-center gap-2 overflow-x-auto overscroll-contain p-1">
-												{fastForwardActionCount > 0 ? (
-													<>
-														<button
-															type="button"
-															className="btn btn-primary btn-xs shrink-0 rounded-lg"
-															disabled={fastForwardWaitingCount > 0}
-															onClick={() => {
-																onFastForward(true);
-															}}
-															title="Approve once, run every currently actionable Tool, and continue the current response."
-														>
-															<FiFastForward size={13} />
-															{fastForwardApprovalCount > 0 ? 'Approve, run & submit' : 'Run & submit'}
-														</button>
-														<button
-															type="button"
-															className="btn btn-neutral btn-xs shrink-0 rounded-lg"
-															disabled={fastForwardWaitingCount > 0}
-															onClick={() => {
-																onFastForward(false);
-															}}
-															title="Approve once and run every currently actionable Tool without continuing the response."
-														>
-															<FiPlay size={13} />
-															{fastForwardApprovalCount > 0 ? 'Approve & run' : 'Run all'}
-														</button>
-													</>
-												) : null}
-												{fastForwardWaitingCount > 0 ? (
-													<output className="text-base-content/60 shrink-0 px-1">
-														Waiting for {fastForwardWaitingCount} Tool action
-														{fastForwardWaitingCount === 1 ? '' : 's'}…
-													</output>
-												) : null}
-												{reviewItemCount > 0 ? (
-													<button
-														type="button"
-														className="btn btn-ghost btn-xs shrink-0 rounded-lg"
-														onClick={onOpenReview}
-													>
-														<FiClipboard size={13} />
-														Review {reviewItemCount}
-													</button>
-												) : null}
-											</div>
-										</div>
-									) : null}
+								{workflowInput?.visible ? (
+									<HoverTip content={workflowInput.accessibleLabel} placement="left">
+										<button
+											type="button"
+											className={`btn btn-circle btn-sm bg-base-100 relative shrink-0 border-2 ${
+												workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
+												workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
+												workflowInput.state === UIWorkflowAdditionalInputState.Unavailable
+													? 'border-error text-error'
+													: workflowInput.state === UIWorkflowAdditionalInputState.Loading
+														? 'border-base-content/30'
+														: 'border-base-content/20 text-base-content/70'
+											}`}
+											onClick={workflowInput.open}
+											aria-label={workflowInput.accessibleLabel}
+											disabled={isInputLocked || isSubmitting}
+										>
+											{workflowInput.state === UIWorkflowAdditionalInputState.Loading ? (
+												<span className="loading loading-spinner loading-xs" aria-hidden="true" />
+											) : workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
+											  workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
+											  workflowInput.state === UIWorkflowAdditionalInputState.Unavailable ? (
+												<FiAlertTriangle size={17} aria-hidden="true" />
+											) : (
+												<FiSliders size={17} aria-hidden="true" />
+											)}
+											<span className="sr-only">{workflowInput.accessibleLabel}</span>
+											{workflowInput.state === UIWorkflowAdditionalInputState.Edited ? (
+												<FiCheck
+													className="bg-base-100 absolute right-0 bottom-0 rounded-full"
+													size={10}
+													aria-hidden="true"
+												/>
+											) : null}
+										</button>
+									</HoverTip>
+								) : null}
 
-									<ComposerRuntimeActions
-										calls={sessionToolCalls}
-										workItems={workflowManualItems}
-										stagedAppContextUpdateCount={stagedAppContextUpdateCount}
-										approvalToolCallKeys={approvalToolCallKeys}
-										approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
-										onRequestToolApproval={onRequestToolApproval}
-										onRequestWorkflowApproval={onRequestWorkflowApproval}
-										onRunCall={onRunSessionToolCall}
-										onRetryCall={onRetrySessionToolCall}
-										onSkipCall={onSkipSessionToolCall}
-										onUseError={onCompleteSessionToolCallAsError}
-										onInspectCall={call => {
-											setToolDetailsState({ kind: 'call', call });
-										}}
-										onExecuteWorkItem={onExecuteWorkflowWorkItem}
-										onRetryWorkItem={onRetryWorkflowWorkItem}
-										onDiscardStagedAppContext={onDiscardStagedAppContext}
-									/>
-								</fieldset>
-							</div>
-						</div>
-
-						<div className="flex shrink-0 flex-col items-end justify-end gap-2 p-1">
-							{workflowInput?.visible ? (
-								<HoverTip content={workflowInput.accessibleLabel} placement="left">
+								<HoverTip content={submissionBlockedReason ?? sendActionText} placement="left">
 									<button
 										type="button"
-										className={`btn btn-circle btn-sm bg-base-100 relative shrink-0 border-2 ${
-											workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
-											workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
-											workflowInput.state === UIWorkflowAdditionalInputState.Unavailable
-												? 'border-error text-error'
-												: workflowInput.state === UIWorkflowAdditionalInputState.Loading
-													? 'border-base-content/30'
-													: 'border-base-content/20 text-base-content/70'
-										}`}
-										onClick={workflowInput.open}
-										aria-label={workflowInput.accessibleLabel}
-										disabled={isInputLocked || isSubmitting}
+										className={composerIconButton}
+										disabled={!isSendButtonEnabled}
+										onClick={() => {
+											if (!isSendButtonEnabled) {
+												return;
+											}
+											submitPrimaryAction();
+										}}
+										aria-label={sendActionText}
 									>
-										{workflowInput.state === UIWorkflowAdditionalInputState.Loading ? (
-											<span className="loading loading-spinner loading-xs" aria-hidden="true" />
-										) : workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
-										  workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
-										  workflowInput.state === UIWorkflowAdditionalInputState.Unavailable ? (
-											<FiAlertTriangle size={17} aria-hidden="true" />
-										) : (
-											<FiSliders size={17} aria-hidden="true" />
-										)}
-										<span className="sr-only">{workflowInput.accessibleLabel}</span>
-										{workflowInput.state === UIWorkflowAdditionalInputState.Edited ? (
-											<FiCheck
-												className="bg-base-100 absolute right-0 bottom-0 rounded-full"
-												size={10}
-												aria-hidden="true"
-											/>
-										) : null}
+										<FiSend size={18} />
 									</button>
 								</HoverTip>
-							) : null}
 
-							<HoverTip content={submissionBlockedReason ?? sendActionText} placement="left">
-								<button
-									type="button"
-									className={`btn btn-circle btn-neutral btn-sm shrink-0 ${!isSendButtonEnabled ? 'btn-disabled' : ''}`}
-									disabled={!isSendButtonEnabled}
-									onClick={() => {
-										if (!isSendButtonEnabled) {
-											return;
-										}
-										submitPrimaryAction();
+								<EditorBottomBar
+									reply={reply}
+									draftEpoch={draftEpoch}
+									onAttachFiles={handleAttachFiles}
+									onAttachDirectory={handleAttachDirectory}
+									onAttachURL={handleAttachURL}
+									onOpenAttachmentUrlModal={() => {
+										suppressNextAttachmentMenuFocusRestoreRef.current = true;
 									}}
-									aria-label={sendActionText}
-								>
-									<FiSend size={18} />
-								</button>
-							</HoverTip>
+									onUrlAttachmentModalClose={() => {
+										focusEditorAtEnd();
+									}}
+									onTemplateRendered={handleTemplateRendered}
+									attachments={attachments}
+									directoryGroups={directoryGroups}
+									removedStandaloneAttachments={removedStandaloneAttachments}
+									attachmentHandles={attachmentHandles}
+									removedAttachmentHandles={removedAttachmentHandles}
+									workflowAttachmentDestinations={workflowAttachmentDestinations}
+									workflowAttachmentDestinationByKey={workflowAttachmentRoutes}
+									onWorkflowAttachmentDestinationChange={(attachmentKey, destination) => {
+										setWorkflowAttachmentRoutes(previous => ({
+											...previous,
+											[attachmentKey]: destination,
+										}));
+									}}
+									onInsertTemplateText={handleInsertTemplateText}
+									onAttachApprovedTemplateResourcePaths={attachApprovedTemplateResourcePaths}
+									templateMenuState={templateMenu}
+									toolMenuState={toolMenu}
+									attachmentMenuState={attachmentMenu}
+									skillsMenuState={skillsMenu}
+									mcpMenuState={mcpMenu}
+									workspaceMenuState={workspaceMenu}
+									workspaceState={workspace}
+									templateButtonRef={templateButtonRef}
+									toolButtonRef={toolButtonRef}
+									attachmentButtonRef={attachmentButtonRef}
+									toolArgsEventTarget={toolArgsEventTarget}
+									shortcutConfig={shortcutConfig}
+									attachedToolEntries={attachedToolEntries}
+									conversationToolsState={conversationToolsState}
+									setConversationToolsState={setConversationToolsState}
+									onAttachTool={handleAttachTool}
+									onDetachToolByKey={handleDetachAttachedToolByKey}
+									onSetAttachedToolAutoExecute={handleSetAttachedToolAutoExecuteByKey}
+									webSearchTemplates={webSearchTemplates}
+									setWebSearchTemplates={setWebSearchTemplates}
+									toolCatalog={toolCatalog}
+									onRemoveAttachedTool={handleRemoveAttachedTool}
+									onRemoveAllAttachedTools={handleRemoveAllAttachedTools}
+									onEditAttachedToolOptions={handleEditAttachedToolOptions}
+									onOpenAttachedToolDetails={handleOpenAttachedToolDetails}
+									onOpenConversationToolDetails={handleOpenConversationToolDetails}
+									allSkills={allSkills}
+									skillsLoading={skillsLoading}
+									templateSkills={templateSkills}
+									enabledSkillRefs={installedEnabledSkillRefs}
+									activeSkillRefs={installedActiveSkillRefs}
+									setEnabledSkillRefs={setEnabledSkillRefs}
+									setActiveSkillRefs={setActiveSkillRefs}
+									onEnableAllSkills={enableAllSkills}
+									onDisableAllSkills={disableAllSkills}
+									onRefreshSkills={refreshSkills}
+									systemPrompt={systemPrompt}
+									agentSkills={agentSkills}
+									agentSkillsLoading={agentSkillsLoading}
+									agentSkillsError={agentSkillsError}
+									workspaceActiveSkillRefs={activeSkillRefs}
+									isInputLocked={workspaceControlsLocked || !isActive || !isVisible}
+									mcpState={mcp}
+									skillsLoadError={skillsLoadError}
+								/>
+							</div>
 						</div>
 					</div>
-
-					<EditorBottomBar
-						draftEpoch={draftEpoch}
-						onAttachFiles={handleAttachFiles}
-						onAttachDirectory={handleAttachDirectory}
-						onAttachURL={handleAttachURL}
-						onOpenAttachmentUrlModal={() => {
-							suppressNextAttachmentMenuFocusRestoreRef.current = true;
-						}}
-						onUrlAttachmentModalClose={() => {
-							focusEditorAtEnd();
-						}}
-						onTemplateRendered={handleTemplateRendered}
-						attachments={attachments}
-						directoryGroups={directoryGroups}
-						removedStandaloneAttachments={removedStandaloneAttachments}
-						attachmentHandles={attachmentHandles}
-						removedAttachmentHandles={removedAttachmentHandles}
-						workflowAttachmentDestinations={workflowAttachmentDestinations}
-						workflowAttachmentDestinationByKey={workflowAttachmentRoutes}
-						onWorkflowAttachmentDestinationChange={(attachmentKey, destination) => {
-							setWorkflowAttachmentRoutes(previous => ({
-								...previous,
-								[attachmentKey]: destination,
-							}));
-						}}
-						onInsertTemplateText={handleInsertTemplateText}
-						onAttachApprovedTemplateResourcePaths={attachApprovedTemplateResourcePaths}
-						templateMenuState={templateMenu}
-						toolMenuState={toolMenu}
-						attachmentMenuState={attachmentMenu}
-						skillsMenuState={skillsMenu}
-						mcpMenuState={mcpMenu}
-						workspaceMenuState={workspaceMenu}
-						workspaceState={workspace}
-						templateButtonRef={templateButtonRef}
-						toolButtonRef={toolButtonRef}
-						attachmentButtonRef={attachmentButtonRef}
-						toolArgsEventTarget={toolArgsEventTarget}
-						shortcutConfig={shortcutConfig}
-						attachedToolEntries={attachedToolEntries}
-						conversationToolsState={conversationToolsState}
-						setConversationToolsState={setConversationToolsState}
-						onAttachTool={handleAttachTool}
-						onDetachToolByKey={handleDetachAttachedToolByKey}
-						onSetAttachedToolAutoExecute={handleSetAttachedToolAutoExecuteByKey}
-						webSearchTemplates={webSearchTemplates}
-						setWebSearchTemplates={setWebSearchTemplates}
-						toolCatalog={toolCatalog}
-						onRemoveAttachedTool={handleRemoveAttachedTool}
-						onRemoveAllAttachedTools={handleRemoveAllAttachedTools}
-						onEditAttachedToolOptions={handleEditAttachedToolOptions}
-						onOpenAttachedToolDetails={handleOpenAttachedToolDetails}
-						onOpenConversationToolDetails={handleOpenConversationToolDetails}
-						allSkills={allSkills}
-						skillsLoading={skillsLoading}
-						templateSkills={templateSkills}
-						enabledSkillRefs={installedEnabledSkillRefs}
-						activeSkillRefs={installedActiveSkillRefs}
-						setEnabledSkillRefs={setEnabledSkillRefs}
-						setActiveSkillRefs={setActiveSkillRefs}
-						onEnableAllSkills={enableAllSkills}
-						onDisableAllSkills={disableAllSkills}
-						onRefreshSkills={refreshSkills}
-						systemPrompt={systemPrompt}
-						agentSkills={agentSkills}
-						agentSkillsLoading={agentSkillsLoading}
-						agentSkillsError={agentSkillsError}
-						workspaceActiveSkillRefs={activeSkillRefs}
-						isInputLocked={workspaceControlsLocked || !isActive || !isVisible}
-						mcpState={mcp}
-						skillsLoadError={skillsLoadError}
-					/>
 				</Plate>
 			</form>
 

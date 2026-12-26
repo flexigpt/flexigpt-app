@@ -25,11 +25,13 @@ export function WorkflowPreparationNotice({ failure }: WorkflowPreparationNotice
 			className="border-warning/30 bg-warning/10 mb-2 space-y-2 rounded-xl border p-3 text-sm"
 			aria-label="Request needs attention"
 		>
-			<p role="alert">{failure.message}</p>
-			{selections.length > 0 || diagnostics.length > 0 ? (
+			{/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role*/}
+			<p role="status">Check the message settings before sending.</p>
+			{failure.message || selections.length > 0 || diagnostics.length > 0 ? (
 				<details className="text-xs">
 					<summary className="cursor-pointer">Details</summary>
 					<div className="mt-2 space-y-2">
+						<p>{failure.message}</p>
 						{selections.map(selection => (
 							<p key={selection} className="text-base-content/70">
 								{selection}

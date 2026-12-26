@@ -1,6 +1,9 @@
+// oxlint-disable max-classes-per-file
+import { chatReportError } from '@/lib/chat_trace';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
+import { WorkflowSessionCommandRejectionCode } from '@/appsdk/sessions/workflow';
 
 function commandID(): string {
 	try {
@@ -34,6 +37,48 @@ export class WorkflowSessionCommandError extends Error {
 		this.name = 'WorkflowSessionCommandError';
 		this.receipt = receipt;
 	}
+}
+
+/** A control lost its owner or admission before the click could finish. */
+export class ChatActionChanged extends Error {
+	constructor() {
+		super('The available actions changed.');
+		this.name = 'ChatActionChanged';
+	}
+}
+
+export class ChatDeliveryUnconfirmed extends Error {}
+
+export function isChatActionTransition(cause: unknown): boolean {
+	if (cause instanceof ChatActionChanged) {
+		return true;
+	}
+	if (!(cause instanceof WorkflowSessionCommandError)) {
+		return false;
+	}
+	const receipt = cause.receipt;
+	return (
+		receipt.rejection?.code === WorkflowSessionCommandRejectionCode.Conflict ||
+		// Older generic rejection receipts, including the supplied trace.
+		/^(?:an active foreground turn owns the conversation|an active turn owns this foreground conversation)\.?$/iu.test(
+			cause.message.trim()
+		)
+	);
+}
+
+const reported = new WeakSet<Error>();
+
+export function reportChatFailure(
+	event: string,
+	cause: unknown,
+	fields?: Parameters<typeof chatReportError>[2]
+): Error {
+	const error = cause instanceof Error ? cause : new Error('Chat request failed.', { cause });
+	if (!isChatActionTransition(error) && !reported.has(error)) {
+		reported.add(error);
+		chatReportError(event, error, fields);
+	}
+	return error;
 }
 
 export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionCommandReceipt>(

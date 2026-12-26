@@ -249,17 +249,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 								tab.composerConfigurationRestored && tab.composerConfigurationVersion === undefined && view.hydrated
 									? view.composerConfigurationVersion
 									: tab.composerConfigurationVersion,
-							runtimeError: failedAdmission
-								? terminalExecution?.outcome?.error?.message ||
-									terminalExecution?.outcome?.message ||
-									'The accepted submission failed before its conversation message became available.'
-								: tab.runtimeError,
+							runtimeError: failedAdmission ? 'The message could not be completed.' : tab.runtimeError,
 							sessionLifecycle: lifecycle(view),
 							isBusy: view.hasLiveWork || (!failedAdmission && pendingSubmission !== undefined),
 						};
 					});
 				},
-				error => {
+				() => {
 					if (!aliveRef.current || connectionsRef.current.get(tabId)?.sessionID !== sessionID) {
 						return;
 					}
@@ -267,7 +263,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						tab.sessionID === sessionID
 							? {
 									...tab,
-									runtimeError: error instanceof Error ? error.message : 'Conversation recovery failed.',
+									runtimeError: 'The conversation could not be loaded.',
 								}
 							: tab
 					);
@@ -295,13 +291,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		const tab = tabsRef.current.find(value => value.tabId === tabId);
 		const connection = connectionsRef.current.get(tabId);
 		if (!connection || connection.sessionID !== tab?.sessionID) {
-			throw new Error('The runtime is unavailable.');
+			return;
 		}
-		// Explicit user recovery only. Do not turn response completion or receipt delivery into polling.
-		const read = await connection.hydrate(true);
-		if (!read.snapshot) {
-			throw new Error(read.message || 'No runtime snapshot is available.');
-		}
+		await connection.readPendingActions();
 	}, []);
 
 	const ensureTabLoaded = useCallback(
@@ -361,7 +353,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							isHydrating: false,
 							composerConfigurationRestored: false,
 							sessionLifecycle: lifecycle(store.getSnapshot()),
-							runtimeNotice: read.message,
+							runtimeNotice: undefined,
 						}));
 						return;
 					}
@@ -396,14 +388,14 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							isBusy: store.getSnapshot().hasLiveWork || previous.pendingSubmission !== undefined,
 						}));
 					}
-				} catch (error) {
+				} catch {
 					if (current()) {
 						updateTab(tabId, previous => ({
 							...previous,
 							isLoaded: true,
 							isHydrating: false,
 							composerConfigurationRestored: false,
-							runtimeError: error instanceof Error ? error.message : 'Conversation loading failed.',
+							runtimeError: 'The conversation could not be loaded.',
 						}));
 					}
 				}
@@ -680,7 +672,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				'Rename conversation'
 			)
 				.then(scheduleSearchRefresh)
-				.catch((error: unknown) => {
+				.catch(() => {
 					updateTab(tabId, previous =>
 						previous.sessionID === sessionID && previous.pendingTitle?.title === title
 							? {
@@ -690,7 +682,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 										title: previous.pendingTitle.previousTitle,
 									},
 									pendingTitle: undefined,
-									runtimeError: error instanceof Error ? error.message : 'Rename failed.',
+									runtimeError: 'The conversation could not be renamed.',
 								}
 							: previous
 					);

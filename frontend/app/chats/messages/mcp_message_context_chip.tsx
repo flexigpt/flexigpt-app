@@ -71,6 +71,7 @@ export function MCPMessageContextChip({ resolution }: { resolution?: OperationRe
 					gutter={8}
 					overflowPadding={8}
 					portal
+					fixed
 					className="rounded-box bg-base-100 text-base-content border-base-300 z-50 max-h-72 max-w-lg min-w-72 overflow-y-auto border p-2 shadow-xl focus-visible:outline-none"
 					autoFocusOnShow
 				>

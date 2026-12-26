@@ -48,10 +48,8 @@ import { captureSnapshotActions } from '@/chats/workflowsession/runtime_action_s
 import {
 	projectRuntimeToolCall,
 	projectRuntimeToolResult,
-	runtimeResponseActions,
 	runtimeResponseIsActive,
 	runtimeResponseIsGenerating,
-	runtimeResponseTarget,
 } from '@/chats/workflowsession/runtime_presentation';
 
 const MAX_BUFFERED_EVENTS = 4096;
@@ -113,6 +111,7 @@ export interface SessionRuntimeView {
 	closing?: SessionClosing;
 	responses: readonly WorkflowResponsePresentation[];
 	executions: readonly WorkflowExecutionPresentation[];
+	completedCallHints?: readonly { executionID: string; workItemID: string; ids: string[] }[];
 	apps: readonly WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
 	waitRelations?: UnifiedSessionSnapshot['presentation']['waitRelations'];
@@ -281,6 +280,7 @@ export class SessionRuntimeStore {
 	private readonly bufferedEvents: BufferedEvent[] = [];
 	private readonly responses = new Map<string, WorkflowResponsePresentation>();
 	private readonly executions = new Map<string, WorkflowExecutionPresentation>();
+	private readonly announced = new Map<string, { executionID: string; workItemID: string; ids: string[] }>();
 	private readonly apps = new Map<string, WorkflowResponseAppPresentation>();
 	private readonly appResults = new Map<string, WorkflowResponseAppToolResult>();
 	private readonly responseOperationFacts = new Map<string, WorkflowResponseOperationFacts>();
@@ -634,6 +634,12 @@ export class SessionRuntimeStore {
 
 		try {
 			this.clearOperations();
+			if (
+				this.eventStreamID !== snapshot.eventStreamID ||
+				this.conversationEpoch !== snapshot.conversationBoundary.epoch
+			) {
+				this.announced.clear();
+			}
 			this.suppressedMessageIDs.clear();
 			this.hydrated = true;
 			this.needsResync = undefined;
@@ -657,9 +663,12 @@ export class SessionRuntimeStore {
 					: snapshot.ready
 						? UnifiedSessionReadState.Available
 						: UnifiedSessionReadState.Initializing);
-			this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
-			this.composerConfigurationKey = JSON.stringify(this.composerConfiguration);
-			this.composerConfigurationVersion += 1;
+			const configKey = JSON.stringify(snapshot.composerConfiguration.configuration);
+			if (!this.composerConfigurationVersion || configKey !== this.composerConfigurationKey) {
+				this.composerConfiguration = structuredClone(snapshot.composerConfiguration.configuration);
+				this.composerConfigurationKey = configKey;
+				this.composerConfigurationVersion += 1;
+			}
 			this.actions = captureSnapshotActions(snapshot);
 			this.waitRelations = snapshot.presentation.waitRelations;
 			this.triggers = snapshot.triggers ?? [];
@@ -1118,20 +1127,6 @@ export class SessionRuntimeStore {
 		});
 	}
 
-	private responseActions(response: WorkflowResponsePresentation): WorkflowActionDescriptor[] {
-		return runtimeResponseActions(
-			{
-				...this.snapshot,
-				actions: this.actions,
-				executions: [...this.executions.values()],
-				responses: [...this.responses.values()],
-				sessionRevision: this.sessionRevision,
-				workflowRevision: this.workflowRevision,
-			},
-			response
-		);
-	}
-
 	private ensureOperationRow(operation: ResponseOperation): boolean {
 		if (operation.suppressed || (operation.messageID && this.uiMessages.has(operation.messageID))) {
 			return false;
@@ -1226,6 +1221,9 @@ export class SessionRuntimeStore {
 		if (!operation || operation.completed || operation.suppressed) {
 			return false;
 		}
+		if (this.currentOperation.get(key) === operation) {
+			this.announced.delete(key);
+		}
 
 		const result =
 			event.kind === SessionRuntimeEventKind.ResponseTextDelta
@@ -1282,6 +1280,20 @@ export class SessionRuntimeStore {
 		operation.error = completed.error;
 		operation.finishedAt = event.at;
 		this.bindMessage(operation, id);
+		if (
+			this.currentOperation.get(operation.targetKey) === operation ||
+			!this.currentOperation.has(operation.targetKey)
+		) {
+			if (completed.toolCallIDs?.length) {
+				this.announced.set(operation.targetKey, {
+					executionID: operation.executionID,
+					workItemID: operation.workItemID,
+					ids: [...completed.toolCallIDs],
+				});
+			} else {
+				this.announced.delete(operation.targetKey);
+			}
+		}
 
 		const raw: ConversationMessage = {
 			...this.rawMessages.get(id),
@@ -1424,7 +1436,9 @@ export class SessionRuntimeStore {
 
 	private applySessionState(event: SessionRuntimeEvent): boolean {
 		const state = event.session;
-		let changed = false;
+
+		// Admission fences can invalidate controls without changing any text.
+		let changed = state.revision > this.sessionRevision || state.workflowRevision > this.workflowRevision;
 
 		if (state.revision >= this.sessionRevision) {
 			this.sessionRevision = state.revision;
@@ -1503,9 +1517,7 @@ export class SessionRuntimeStore {
 				? (response.toolCalls ?? [])
 				: [];
 
-		return calls.map(call =>
-			projectRuntimeToolCall(call, runtimeResponseTarget(this.sessionID, response), this.responseActions(response))
-		);
+		return calls.map(call => projectRuntimeToolCall(call));
 	}
 
 	private projectMessage(
@@ -1837,7 +1849,18 @@ export class SessionRuntimeStore {
 						execution.progress.runningWorkItems > 0
 				));
 
+		for (const [key, hint] of this.announced) {
+			const r = this.responses.get(key);
+			if (
+				r &&
+				(!runtimeResponseIsActive(r) ||
+					(!runtimeResponseIsGenerating(r) && hint.ids.every(id => r.toolCalls?.some(c => c.id === id))))
+			) {
+				this.announced.delete(key);
+			}
+		}
 		this.snapshot = {
+			completedCallHints: [...this.announced.values()],
 			sessionID: this.sessionID,
 			hydrated: this.hydrated,
 			readState: this.readState,

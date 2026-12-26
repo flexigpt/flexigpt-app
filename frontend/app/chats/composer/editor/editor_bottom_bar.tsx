@@ -30,6 +30,7 @@ import { ToolsBottomBarChip } from '@/chats/composer/tools/tools_bottom_bar_chip
 import { WorkspaceBottomBarChip } from '@/chats/composer/workspaces/workspace_bottom_bar_chip';
 
 interface EditorBottomBarProps {
+	reply: boolean;
 	draftEpoch: number;
 	onAttachFiles: () => Promise<void> | void;
 	onAttachDirectory: () => Promise<void> | void;
@@ -104,6 +105,7 @@ interface EditorBottomBarProps {
 }
 
 export const EditorBottomBar = memo(function EditorBottomBar({
+	reply,
 	draftEpoch,
 	onAttachFiles,
 	onAttachDirectory,
@@ -179,32 +181,32 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 
 	return (
 		<div
-			className="bg-base-200 mx-1 max-w-full shrink-0 overflow-hidden p-0"
+			className="flex shrink-0 items-center gap-1"
 			data-attachments-bottom-bar
 			aria-label="Workspace, attachments, MCP, tools, skills, and templates"
 		>
-			<div className="flex items-center gap-1 overflow-x-auto p-1 text-xs shadow-none">
-				<div className="flex items-center gap-1">
-					<AttachmentBottomBarChip
-						store={attachmentMenuState}
-						buttonRef={attachmentButtonRef}
-						shortcut={shortcutLabels.attachments}
-						onAttachFiles={onAttachFiles}
-						onAttachDirectory={onAttachDirectory}
-						onAttachURL={onAttachURL}
-						onOpenAttachmentUrlModal={onOpenAttachmentUrlModal}
-						onUrlAttachmentModalClose={onUrlAttachmentModalClose}
-						attachments={attachments}
-						removedStandaloneAttachments={removedStandaloneAttachments}
-						directoryGroups={directoryGroups}
-						attachmentHandles={attachmentHandles}
-						removedAttachmentHandles={removedAttachmentHandles}
-						workflowAttachmentDestinations={workflowAttachmentDestinations}
-						workflowAttachmentDestinationByKey={workflowAttachmentDestinationByKey}
-						onWorkflowAttachmentDestinationChange={onWorkflowAttachmentDestinationChange}
-						isInputLocked={isInputLocked}
-					/>
+			<AttachmentBottomBarChip
+				store={attachmentMenuState}
+				buttonRef={attachmentButtonRef}
+				shortcut={shortcutLabels.attachments}
+				onAttachFiles={onAttachFiles}
+				onAttachDirectory={onAttachDirectory}
+				onAttachURL={onAttachURL}
+				onOpenAttachmentUrlModal={onOpenAttachmentUrlModal}
+				onUrlAttachmentModalClose={onUrlAttachmentModalClose}
+				attachments={attachments}
+				removedStandaloneAttachments={removedStandaloneAttachments}
+				directoryGroups={directoryGroups}
+				attachmentHandles={attachmentHandles}
+				removedAttachmentHandles={removedAttachmentHandles}
+				workflowAttachmentDestinations={workflowAttachmentDestinations}
+				workflowAttachmentDestinationByKey={workflowAttachmentDestinationByKey}
+				onWorkflowAttachmentDestinationChange={onWorkflowAttachmentDestinationChange}
+				isInputLocked={isInputLocked}
+			/>
 
+			{!reply && (
+				<>
 					<WorkspaceBottomBarChip
 						store={workspaceMenuState}
 						state={workspaceState}
@@ -276,12 +278,9 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						toolArgsEventTarget={toolArgsEventTarget}
 						isInputLocked={isInputLocked}
 					/>
-				</div>
-
-				<div className="ml-auto flex items-center gap-1">
-					<KeyboardShortcutsMenu shortcutConfig={shortcutConfig} />
-				</div>
-			</div>
+				</>
+			)}
+			<KeyboardShortcutsMenu shortcutConfig={shortcutConfig} />
 		</div>
 	);
 });

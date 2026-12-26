@@ -19,6 +19,7 @@ import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_revi
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
+import { isChatActionTransition } from '@/chats/workflowsession/workflow_commands';
 
 interface WorkflowSessionReviewModalProps {
 	isOpen: boolean;
@@ -139,9 +140,13 @@ export function WorkflowSessionReviewModal({
 			await onResolve(action);
 			setAccepted(previous => new Set([...previous, selected.key]));
 		} catch (error) {
+			if (isChatActionTransition(error)) {
+				onClose();
+				return;
+			}
 			setErrors(previous => ({
 				...previous,
-				[selected.key]: error instanceof Error ? error.message : 'The response could not be saved.',
+				[selected.key]: 'The choice could not be saved.',
 			}));
 		} finally {
 			inFlight.current.delete(selected.key);
@@ -233,13 +238,9 @@ export function WorkflowSessionReviewModal({
 							</fieldset>
 						) : null}
 
-						{descriptor?.consequence ? <p className="text-xs">{descriptor.consequence}</p> : null}
-						{descriptor?.available === false ? (
-							<p className="text-warning text-xs">{descriptor.disabledReason}</p>
-						) : null}
 						{resolving ? (
 							<output className="text-info text-sm" aria-live="polite">
-								Response accepted or saving. Waiting for runtime state.
+								Saving choice…
 							</output>
 						) : resolutions.length === 0 ? (
 							<p className="text-base-content/60 text-sm">

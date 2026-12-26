@@ -249,6 +249,7 @@ const tsRules: DummyRuleMap = {
 	'typescript/no-unsafe-type-assertion': 'off',
 	'typescript/no-unsafe-enum-assignment': 'off',
 	'typescript/no-unnecessary-type-assertion': 'off',
+	'typescript/no-unnecessary-type-conversion': 'off',
 	'typescript/consistent-return': 'off',
 
 	// Pedantic. Default On.

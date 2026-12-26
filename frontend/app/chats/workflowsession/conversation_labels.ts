@@ -34,10 +34,6 @@ export function workflowSessionDeleteMessage(title?: string | null): string {
 	return `Are you sure you want to delete "${workflowSessionTitle(title)}"? This action cannot be undone.`;
 }
 
-export function workflowSessionSubmissionFailureMessage(): string {
-	return `The ${workflowSessionLabels.singular.toLocaleLowerCase()} could not accept this submission.`;
-}
-
 export function humanizeWorkflowState(value: string | undefined): string {
 	if (!value?.trim()) {
 		return 'Pending';

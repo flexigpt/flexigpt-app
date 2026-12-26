@@ -115,6 +115,37 @@ export class SessionRuntimeConnection {
 		return this.startRead(recovery);
 	}
 
+	/** One supplementary read. Live delivery continues during the await. */
+	public async readPendingActions(): Promise<void> {
+		const before = this.store.getSnapshot();
+		if (this.disposed || !before.hydrated || before.needsResync || before.closing) {
+			return;
+		}
+		if (this.hydration) {
+			await this.hydration;
+			return;
+		}
+		const read = await workflowSessionAppAPI.getRuntimeSessionReadResult(this.sessionID);
+		const now = this.store.getSnapshot();
+		const snapshot = read.snapshot;
+		if (
+			this.disposed ||
+			this.hydration ||
+			!snapshot ||
+			now.needsResync ||
+			now.closing ||
+			!now.hydrated ||
+			now.readState !== UnifiedSessionReadState.Available ||
+			now.eventStreamID !== before.eventStreamID ||
+			snapshot.eventStreamID !== now.eventStreamID ||
+			snapshot.eventSequence < now.eventSequence
+		) {
+			return;
+		}
+		this.store.applyReadResult(read);
+		this.lastRead = read;
+	}
+
 	public dispose(): void {
 		if (this.disposed) {
 			return;
@@ -270,7 +301,6 @@ export class SessionRuntimeConnection {
 		this.store.requestResync(invalidation.reason);
 		if (invalidation.reason === 'listener-detached') {
 			this.recoveryBlocked = true;
-			this.reportError(new Error('The runtime event listener is detached. Reopen this conversation to reconnect.'));
 			return;
 		}
 

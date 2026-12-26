@@ -194,19 +194,13 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 function terminalStateMessage(message: UIConversationMessage): string | null {
 	switch (message.status) {
 		case Status.Cancelled:
-			return message.error?.message?.trim()
-				? `Generation was cancelled: ${message.error.message.trim()}`
-				: 'Generation was cancelled before completion.';
+			return 'The reply was stopped.';
 
 		case Status.Incomplete:
-			return message.error?.message?.trim()
-				? `Generation ended before completion: ${message.error.message.trim()}`
-				: 'Generation ended before completion.';
+			return 'The reply ended before completion.';
 
 		case Status.Failed:
-			return message.error?.message?.trim()
-				? `Generation failed: ${message.error.message.trim()}`
-				: 'Generation failed before completion.';
+			return 'The reply could not be completed.';
 
 		default:
 			return null;
@@ -417,7 +411,7 @@ export const ChatMessage = memo(function ChatMessage({
 		: undefined;
 
 	const toolOutputs = message.uiToolOutputs;
-	const showToolOutputPanel = isToolResult && (toolOutputs?.length ?? 0) > 0;
+	const showToolOutputPanel = isUser && (toolOutputs?.length ?? 0) > 0;
 
 	const hasMCPContext = (operationResolution?.mcp?.length ?? 0) > 0;
 	const hasWorkspaceContext = Boolean(operationResolution?.workspace);
@@ -427,12 +421,14 @@ export const ChatMessage = memo(function ChatMessage({
 		(toolChoices?.length ?? 0) > 0 ||
 		(toolSelectionIssues?.length ?? 0) > 0 ||
 		hasAppContext ||
-		(!isUser && (message.uiToolCalls?.length ?? 0) > 0) ||
-		(toolOutputs?.length ?? 0) > 0 ||
+		(!isUser && !isBusy && (message.uiToolCalls?.length ?? 0) > 0) ||
 		hasMCPContext ||
 		hasWorkspaceContext ||
 		hasSkillContext;
-	const hasFooterContext = (message.attachmentHandles?.length ?? 0) > 0 || (!showToolOutputPanel && hasRecordedContext);
+	const hasFooterContext =
+		(message.attachmentHandles?.length ?? 0) > 0 ||
+		hasRecordedContext ||
+		(!showToolOutputPanel && Boolean(toolOutputs?.length));
 
 	const outputMedia = useMemo(
 		() => [
@@ -485,24 +481,25 @@ export const ChatMessage = memo(function ChatMessage({
 		outputMedia.length === 0 &&
 		!hasMCPAppsView &&
 		!hasToolActivity;
-	const recordedContext = hasRecordedContext ? (
-		<section className="mb-4 space-y-2" aria-label="Recorded context and tools">
-			<h2 className="text-sm font-medium">Recorded context and tools</h2>
-			<MessageAttachmentsBar
-				isUser={isUser}
-				toolChoices={toolChoices}
-				toolSelectionIssues={toolSelectionIssues}
-				onToolSelectionIssueDetails={handleToolSelectionIssueDetails}
-				operationResolution={operationResolution}
-				appContextUpdates={appContextUpdates}
-				toolCalls={message.uiToolCalls}
-				toolOutputs={toolOutputs}
-				onToolChoiceDetails={handleToolChoiceDetails}
-				onToolCallDetails={handleToolCallDetails}
-				onToolOutputDetails={handleToolOutputDetails}
-			/>
-		</section>
-	) : undefined;
+	const recordedContext =
+		hasRecordedContext || toolOutputs?.length ? (
+			<section className="mb-4 space-y-2" aria-label="Recorded context and tools">
+				<h2 className="text-sm font-medium">Recorded context and tools</h2>
+				<MessageAttachmentsBar
+					isUser={isUser}
+					toolChoices={toolChoices}
+					toolSelectionIssues={toolSelectionIssues}
+					onToolSelectionIssueDetails={handleToolSelectionIssueDetails}
+					operationResolution={operationResolution}
+					appContextUpdates={appContextUpdates}
+					toolCalls={message.uiToolCalls}
+					toolOutputs={toolOutputs}
+					onToolChoiceDetails={handleToolChoiceDetails}
+					onToolCallDetails={handleToolCallDetails}
+					onToolOutputDetails={handleToolOutputDetails}
+				/>
+			</section>
+		) : undefined;
 	const modelName =
 		recordedModelName(message.operationFacts) ?? message.operationResolution?.model?.used?.displayName?.trim();
 	const detailsContent =
@@ -531,7 +528,7 @@ export const ChatMessage = memo(function ChatMessage({
 				onToolSelectionIssueDetails={handleToolSelectionIssueDetails}
 				operationResolution={operationResolution}
 				appContextUpdates={appContextUpdates}
-				toolCalls={message.uiToolCalls}
+				toolCalls={isBusy ? undefined : message.uiToolCalls}
 				toolOutputs={showToolOutputPanel ? undefined : toolOutputs}
 				onToolChoiceDetails={handleToolChoiceDetails}
 				onToolCallDetails={handleToolCallDetails}
@@ -545,6 +542,7 @@ export const ChatMessage = memo(function ChatMessage({
 		handleToolOutputDetails,
 		handleToolSelectionIssueDetails,
 		hasFooterContext,
+		isBusy,
 		isUser,
 		message.attachmentHandles,
 		message.uiToolCalls,
@@ -638,9 +636,7 @@ export const ChatMessage = memo(function ChatMessage({
 									<MessageMediaContent items={outputMedia} />
 									{noAnswer ? <output className="text-base-content/70 text-sm">No answer was returned.</output> : null}
 									{!hasAnyContent && hasError && !terminalState && !isBusy ? (
-										<div className="text-error text-sm opacity-80">
-											{message.error?.message || 'An error occurred while processing this request.'}
-										</div>
+										<div className="text-error text-sm opacity-80">The request could not be completed.</div>
 									) : null}
 									{!isUser && terminalState ? (
 										<div

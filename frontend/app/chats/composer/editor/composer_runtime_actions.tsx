@@ -1,92 +1,260 @@
-import type { UIToolCall } from '@/appsdk/tools/ui_tool';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
-import { composerCallIsAwaitingAction, composerCallNeedsAttention } from '@/chats/conversation/composer_attention';
-import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
-import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
+import { useState } from 'react';
+import { FiClipboard, FiFastForward, FiPlay, FiTool, FiX } from 'react-icons/fi';
 
-interface ComposerRuntimeActionsProps {
-	calls: UIToolCall[];
-	workItems: WorkflowManualWorkItem[];
-	stagedAppContextUpdateCount: number;
-	onRunCall: (call: UIToolCall) => void;
-	onRetryCall: (call: UIToolCall) => void;
-	onSkipCall: (call: UIToolCall) => void;
-	onUseError: (call: UIToolCall) => void;
-	onInspectCall: (call: UIToolCall) => void;
-	onExecuteWorkItem: (item: WorkflowManualWorkItem) => void;
-	onRetryWorkItem: (item: WorkflowManualWorkItem) => void;
-	onDiscardStagedAppContext: () => void;
-	approvalToolCallKeys: ReadonlySet<string>;
-	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
-	onRequestToolApproval: (call: UIToolCall) => void;
-	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
+import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
+import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/ui_tool';
+import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
+import type { WorkflowSessionReviewAction } from '@/chats/conversation/workflow_review_types';
+import type { PendingComposer, PendingRow } from '@/chats/workflowsession/manual_action_plan';
+import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
+import { WorkflowSessionReviewModal } from '@/chats/conversation/workflow_review';
+import { manualPlan } from '@/chats/workflowsession/manual_action_plan';
+
+export const composerIconButton = 'btn btn-ghost btn-circle btn-sm shrink-0 p-0 shadow-none';
+
+export function ToolOutputChip({
+	output,
+	inspect,
+	remove,
+}: {
+	output: UIToolOutput;
+	inspect: () => void;
+	remove?: () => void;
+}) {
+	const label = output.summary || `Result: ${output.displayName || 'Tool'}`;
+	return (
+		<div className="flex shrink-0 items-center gap-1 text-xs">
+			<button type="button" className="btn btn-ghost btn-xs" onClick={inspect} title={label}>
+				<FiTool size={14} />
+				<span className="max-w-48 truncate">{label}</span>
+			</button>
+			{remove && (
+				<button type="button" className={composerIconButton} onClick={remove} aria-label="Remove result">
+					<FiX size={14} />
+				</button>
+			)}
+		</div>
+	);
 }
 
 export function ComposerRuntimeActions({
-	calls,
-	workItems,
-	stagedAppContextUpdateCount,
-	onRunCall,
-	onRetryCall,
-	onSkipCall,
-	onUseError,
-	onInspectCall,
-	onExecuteWorkItem,
-	onRetryWorkItem,
-	onDiscardStagedAppContext,
-	approvalToolCallKeys,
-	approvalWorkflowWorkItemKeys,
-	onRequestToolApproval,
-	onRequestWorkflowApproval,
-}: ComposerRuntimeActionsProps) {
-	const manualCalls = calls.filter(
-		call => composerCallNeedsAttention(call, approvalToolCallKeys) || composerCallIsAwaitingAction(call)
-	);
-	const manualItems = workItems.filter(
-		item => approvalWorkflowWorkItemKeys.has(workflowManualWorkItemKey(item)) || item.canExecute || item.canRetry
-	);
-
-	if (manualCalls.length === 0 && manualItems.length === 0 && stagedAppContextUpdateCount === 0) {
-		return null;
-	}
+	scope,
+	exhausted,
+	locked,
+	run,
+	resolve,
+	recover,
+	select,
+	leave,
+	discard,
+}: {
+	scope: PendingComposer;
+	exhausted: boolean;
+	locked: boolean;
+	run: (key: string | undefined, submit: boolean) => void;
+	resolve: (action: WorkflowSessionReviewAction) => Promise<void>;
+	recover: (row: PendingRow, choice: 'retry' | 'skip' | 'useError') => void;
+	select: (target: WorkflowResponseTarget) => void;
+	leave?: () => void;
+	discard: (target: WorkflowResponseTarget) => void;
+}) {
+	const [review, setReview] = useState<string[]>();
+	const [detail, setDetail] = useState<ToolDetailsState>(null);
+	const plan = manualPlan(scope);
+	const pendingOnly = !scope.attention && Boolean(scope.missingKey);
+	const bulk = !pendingOnly && (scope.rows.length > 0 || scope.waiting > 0);
+	const approvals = scope.rows.some(row => row.beforeRun.some(w => String(w.resolution) === 'approveOnce'));
+	const play = approvals ? 'Approve once & run all' : 'Run all';
+	const forward = approvals ? 'Approve, run & submit' : 'Run all & submit';
+	const selected = scope.reviews.filter(item => review?.includes(item.key));
+	const rows = scope.rows.filter(row => !row.preparing || row.reviews.length > 0);
+	const chipButton = 'btn btn-xs btn-ghost shrink-0 px-1 shadow-none';
 
 	return (
-		<section
-			className="border-base-content/10 mt-1 border-t pt-1 text-xs"
-			aria-label="Current tool and workflow actions"
-		>
-			<div className="app-scrollbar-thin flex min-w-max items-center gap-2 overflow-x-auto overscroll-contain p-1">
-				<SessionToolActivityChips
-					runtimeCalls={manualCalls}
-					runtimeOutputs={[]}
-					draftOutputs={[]}
-					onRunCall={onRunCall}
-					onRetryCall={onRetryCall}
-					onSkipCall={onSkipCall}
-					onUseError={onUseError}
-					onInspectCall={onInspectCall}
-					onInspectOutput={() => {}}
-					onRemoveDraftOutput={() => {}}
-					approvalCallKeys={approvalToolCallKeys}
-					onRequestApproval={onRequestToolApproval}
-				/>
-				<WorkflowWorkItemChips
-					items={manualItems}
-					onExecute={onExecuteWorkItem}
-					onRetry={onRetryWorkItem}
-					approvalWorkItemKeys={approvalWorkflowWorkItemKeys}
-					onRequestApproval={onRequestWorkflowApproval}
-				/>
-			</div>
-			{stagedAppContextUpdateCount > 0 ? (
-				<div className="flex items-center gap-2 px-2 pb-1">
-					<span>App context ready ({stagedAppContextUpdateCount})</span>
-					<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onDiscardStagedAppContext}>
-						Discard app context
+		<>
+			{bulk && (
+				<>
+					<button
+						type="button"
+						className={composerIconButton}
+						disabled={locked || !plan}
+						aria-label={forward}
+						title={`${forward}: run all Tools and steps, then continue the reply without sending draft text.`}
+						onClick={() => {
+							run(undefined, true);
+						}}
+					>
+						<FiFastForward size={18} />
 					</button>
+					<button
+						type="button"
+						className={composerIconButton}
+						disabled={locked || !plan}
+						aria-label={play}
+						title={`${play}, without submitting results.`}
+						onClick={() => {
+							run(undefined, false);
+						}}
+					>
+						<FiPlay size={18} />
+					</button>
+				</>
+			)}
+			{bulk && scope.waiting > 0 && (
+				<output className="shrink-0 text-xs whitespace-nowrap">
+					Waiting for {scope.waiting} Tool action{scope.waiting === 1 ? '' : 's'}…
+				</output>
+			)}
+			{scope.reviews.length > 0 && (
+				<button
+					type="button"
+					className={chipButton}
+					disabled={locked}
+					onClick={() => {
+						setReview(scope.reviews.map(w => w.key));
+					}}
+				>
+					<FiClipboard size={14} />
+					Review {scope.reviews.length}
+				</button>
+			)}
+			{rows.map(row => (
+				<div key={row.key} className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap">
+					{row.call ? (
+						<button
+							type="button"
+							className={chipButton}
+							title={`Inspect ${row.label}`}
+							onClick={() => {
+								setDetail({ kind: 'call', call: row.call as UIToolCall });
+							}}
+						>
+							{row.label}
+						</button>
+					) : (
+						<span>{row.label}</span>
+					)}
+					{row.reviews.length > 0 && (
+						<button
+							type="button"
+							className={chipButton}
+							disabled={locked}
+							onClick={() => {
+								setReview(row.reviews.map(w => w.key));
+							}}
+						>
+							Review
+						</button>
+					)}
+					{row.individual && (
+						<button
+							type="button"
+							className={chipButton}
+							disabled={locked}
+							onClick={() => {
+								run(row.key, false);
+							}}
+						>
+							{row.beforeRun.some(w => String(w.resolution) === 'approveOnce') ? 'Approve once & run' : 'Run'}
+						</button>
+					)}
+					{(['retry', 'skip', 'useError'] as const).map(
+						choice =>
+							row[choice] && (
+								<button
+									key={choice}
+									type="button"
+									className={chipButton}
+									disabled={locked}
+									onClick={() => {
+										recover(row, choice);
+									}}
+								>
+									{choice === 'retry' ? 'Retry' : choice === 'skip' ? 'Skip' : 'Use error'}
+								</button>
+							)
+					)}
 				</div>
-			) : null}
-		</section>
+			))}
+			{pendingOnly && exhausted && <output className="shrink-0 text-xs">Preparing action…</output>}
+			{scope.outputs.map(output => (
+				<ToolOutputChip
+					key={JSON.stringify([output.responseTarget, output.id])}
+					output={output}
+					inspect={() => {
+						setDetail({ kind: 'output', output });
+					}}
+				/>
+			))}
+			{scope.responses.map(r => {
+				const target = { sessionID: scope.sessionID, executionID: r.executionID, workItemID: r.workItemID };
+				if (!target.sessionID || scope.generating) {
+					return null;
+				}
+				const address: WorkflowResponseTarget = { ...target, sessionID: target.sessionID };
+				const contextCount =
+					r.continuation.revision > (r.continuation.consumedRevision ?? 0)
+						? (r.continuation.appContext?.length ?? 0)
+						: 0;
+				return (
+					<div key={r.workItemID} className="flex shrink-0 items-center gap-1 text-xs">
+						{scope.replies.length > 1 && scope.replies.includes(r) && (
+							<button
+								type="button"
+								className={chipButton}
+								disabled={locked}
+								onClick={() => {
+									select(address);
+								}}
+							>
+								Reply {scope.replies.indexOf(r) + 1}
+							</button>
+						)}
+						{contextCount > 0 && (
+							<>
+								<span>App context ({contextCount})</span>
+								<button
+									type="button"
+									className={chipButton}
+									disabled={locked}
+									aria-label="Discard App context"
+									onClick={() => {
+										discard(address);
+									}}
+								>
+									<FiX size={14} />
+								</button>
+							</>
+						)}
+					</div>
+				);
+			})}
+			{leave && (
+				<button type="button" className={chipButton} onClick={leave}>
+					Back to conversation
+				</button>
+			)}
+			{review && selected.length > 0 && (
+				<WorkflowSessionReviewModal
+					isOpen
+					items={selected}
+					onClose={() => {
+						setReview(undefined);
+					}}
+					onResolve={async action => {
+						await resolve(action);
+						setReview(undefined);
+					}}
+				/>
+			)}
+			{detail && (
+				<ToolDetailsModal
+					state={detail}
+					onClose={() => {
+						setDetail(null);
+					}}
+				/>
+			)}
+		</>
 	);
 }

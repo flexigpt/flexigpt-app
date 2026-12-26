@@ -510,7 +510,7 @@ function ServerDiscoverySection({
 	const discoveryText = option.discoveryLoading
 		? 'Loading discovery…'
 		: option.discoveryError
-			? option.discoveryError
+			? 'MCP choices could not be loaded.'
 			: !option.discoveryLoaded
 				? 'Discovery not loaded yet.'
 				: '';
@@ -842,7 +842,7 @@ function ServerRow({
 							const operation = isReady
 								? state.ensureDiscoveryLoaded(option.runtimeServerID)
 								: state.connectServer(option.runtimeServerID);
-							void operation.catch(console.error);
+							void operation.catch(() => undefined);
 						}
 					}}
 					onClick={e => {
@@ -862,18 +862,13 @@ function ServerRow({
 						</span>
 						<span
 							className={`badge badge-xs rounded-lg ${getMCPServerAuthHealthBadgeClass(option.server, option.authHealth)}`}
-							title={option.authHealth?.lastError || getMCPServerAuthHealthLabel(option.server, option.authHealth)}
+							title={getMCPServerAuthHealthLabel(option.server, option.authHealth)}
 						>
 							{getMCPServerAuthHealthLabel(option.server, option.authHealth)}
 						</span>
 					</div>
 
 					<div className="text-base-content/60 truncate text-xs">{getMCPTransportLabel(option.transport)}</div>
-
-					{option.runtime?.lastError ? <div className="text-error mt-1 text-xs">{option.runtime.lastError}</div> : null}
-					{option.authHealth?.lastError ? (
-						<div className="text-error mt-1 text-xs">{option.authHealth.lastError}</div>
-					) : null}
 				</div>
 
 				<div className="flex shrink-0 items-center gap-1">
@@ -928,7 +923,7 @@ function ServerRow({
 							title="Cancel authorization"
 							onClick={e => {
 								stop(e);
-								void state.cancelOAuth(option.runtimeServerID);
+								void state.cancelOAuth(option.runtimeServerID).catch(() => undefined);
 							}}
 							disabled={isInputLocked}
 						>
@@ -943,9 +938,9 @@ function ServerRow({
 						onClick={e => {
 							stop(e);
 							if (isReady || isConnecting) {
-								void state.disconnectServer(option.runtimeServerID).catch(console.error);
+								void state.disconnectServer(option.runtimeServerID).catch(() => undefined);
 							} else {
-								void state.connectServer(option.runtimeServerID).catch(console.error);
+								void state.connectServer(option.runtimeServerID).catch(() => undefined);
 							}
 						}}
 						disabled={isInputLocked || !selectable || authPending}
@@ -969,7 +964,7 @@ function ServerRow({
 							void state
 								.refreshServer(option.runtimeServerID)
 								.then(() => state.ensureDiscoveryLoaded(option.runtimeServerID))
-								.catch(console.error);
+								.catch(() => undefined);
 						}}
 					>
 						<FiRefreshCw size={12} />
@@ -1118,6 +1113,9 @@ export function MCPBottomBarChip({
 		}
 		return (
 			visibleOptions.find(option => {
+				if (!selectedServerKeys.has(option.runtimeServerID)) {
+					return false;
+				}
 				if (option.runtime?.status !== MCPServerStatus.Connecting && !option.authHealth?.authorizationPending) {
 					return false;
 				}
@@ -1127,9 +1125,9 @@ export function MCPBottomBarChip({
 				return !dismissedOAuthKeys.has(oauthDismissKey(option));
 			}) ?? null
 		);
-	}, [dismissedOAuthKeys, manualOAuthModalOption, visibleOptions]);
+	}, [dismissedOAuthKeys, manualOAuthModalOption, selectedServerKeys, visibleOptions]);
 
-	const oauthModalOption = isInputLocked ? null : (manualOAuthModalOption ?? autoOAuthModalOption);
+	const oauthModalOption = isInputLocked || !open ? null : (manualOAuthModalOption ?? autoOAuthModalOption);
 	const dismissOAuthModal = () => {
 		if (oauthModalOption) {
 			setDismissedOAuthKeys(prev => new Set(prev).add(oauthDismissKey(oauthModalOption)));
@@ -1167,7 +1165,7 @@ export function MCPBottomBarChip({
 				option.runtime?.status === MCPServerStatus.Ready
 					? state.ensureDiscoveryLoaded(option.runtimeServerID)
 					: state.connectServer(option.runtimeServerID);
-			void operation.catch(console.error);
+			void operation.catch(() => undefined);
 		}
 	};
 
@@ -1247,7 +1245,7 @@ export function MCPBottomBarChip({
 						{state.loading ? (
 							<div className="text-base-content/60 rounded-xl px-2 py-1 text-xs">Loading MCP servers…</div>
 						) : state.error ? (
-							<div className="text-error rounded-xl px-2 py-1 text-xs">{state.error}</div>
+							<div className="rounded-xl px-2 py-1 text-xs">MCP servers could not be loaded.</div>
 						) : visibleOptions.length === 0 ? (
 							<div className="text-base-content/60 rounded-xl px-2 py-1 text-xs">
 								{state.options.length === 0
@@ -1400,7 +1398,7 @@ export function MCPBottomBarChip({
 				authHealth={oauthModalOption?.authHealth}
 				isConnecting={oauthModalOption?.runtime?.status === MCPServerStatus.Connecting}
 				isReady={oauthModalOption?.runtime?.status === MCPServerStatus.Ready}
-				runtimeError={oauthModalOption?.runtime?.lastError}
+				runtimeError={oauthModalOption?.runtime?.lastError ? 'Connection could not be completed.' : undefined}
 				onOpenURL={state.openAuthURL}
 				onCancel={async () => {
 					if (!oauthModalOption) {

@@ -48,8 +48,9 @@ interface IBaseSessionAppAPI {
 	): () => void;
 
 	/**
-	 * Initial hydration or explicit delivery recovery only.
-	 * Ordinary events, receipts, focus events, and timers must not call it.
+	 * Initial hydration or delivery recovery only. A completed response
+	 * missing its action presentation permits bounded reconciliation.
+	 * Not a polling, focus refresh, or command-completion API.
 	 */
 	getRuntimeSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult>;
 

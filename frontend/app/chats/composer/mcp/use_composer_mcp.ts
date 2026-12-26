@@ -23,7 +23,14 @@ import type {
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
 import { mcpAppAPI } from '@/appsdk/app/appapi';
-import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/appsdk/mcps/mcp';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import {
+	MCPAuthHealthState,
+	MCPHTTPAuthMode,
+	MCPServerStatus,
+	MCPServerType,
+	MCPTransportType,
+} from '@/appsdk/mcps/mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
 	countMissingRequiredMCPArguments,
@@ -35,7 +42,13 @@ import {
 	mcpServerKey,
 	mcpToolKey,
 } from '@/chats/composer/mcp/mcp_composer_types';
-import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/mcpservers/mcp_utils';
+import { reportChatFailure } from '@/chats/workflowsession/workflow_commands';
+import {
+	getAuthMode,
+	getMCPRuntimeAuthHealth,
+	isMCPToolVisibleToModel,
+	isServerOperational,
+} from '@/mcpservers/mcp_utils';
 
 type MCPDiscoveryLoadResult = Pick<MCPComposerServerOption, 'tools' | 'resources' | 'resourceTemplates' | 'prompts'>;
 
@@ -192,7 +205,81 @@ function artifactSelectionForOption(option: MCPComposerServerOption): SessionArt
 	};
 }
 
-export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult {
+function readiness(option?: MCPComposerServerOption): string | undefined {
+	if (!option || !option.plugin.enabled || !option.server.enabled || !isServerOperational(option.server)) {
+		return 'A selected MCP server is unavailable.';
+	}
+	const health = option.authHealth;
+	if (health?.authorizationPending) {
+		return 'Finish MCP authorization.';
+	}
+	if (
+		(health || getAuthMode(option.server) !== MCPHTTPAuthMode.None) &&
+		health?.state !== MCPAuthHealthState.NotRequired &&
+		health?.state !== MCPAuthHealthState.Authorized
+	) {
+		return 'Check authorization for the selected MCP server.';
+	}
+	if (option.runtime?.status === MCPServerStatus.Connecting) {
+		return 'Connecting to MCP…';
+	}
+	if (option.runtime?.status !== MCPServerStatus.Ready) {
+		return 'Connect the selected MCP server.';
+	}
+	if (option.discoveryError) {
+		return 'MCP choices could not be loaded.';
+	}
+	if (!option.discoveryLoaded || option.discoveryLoading) {
+		return 'Loading MCP choices…';
+	}
+	return undefined;
+}
+
+function selectedIssue(selection: MCPComposerServerSelection, option?: MCPComposerServerOption) {
+	const issue = readiness(option);
+	if (!option || issue) {
+		return issue;
+	}
+	if (
+		selection.toolExposure === MCPToolExposure.Selected &&
+		selection.selectedTools.some(
+			selected =>
+				!option.tools.some(
+					tool =>
+						tool.toolName === selected.toolName &&
+						tool.enabled &&
+						!tool.stale &&
+						isMCPToolVisibleToModel(tool) &&
+						(!selected.digest || selected.digest === tool.digest)
+				)
+		)
+	) {
+		return 'Review the selected MCP Tools.';
+	}
+	if (
+		selection.selectedResources.some(
+			r => !option.resources.some(x => x.uri === r.uri && (!r.digest || x.digest === r.digest))
+		) ||
+		selection.selectedResourceTemplates.some(
+			r => !option.resourceTemplates.some(x => x.uriTemplate === r.uriTemplate && (!r.digest || x.digest === r.digest))
+		) ||
+		selection.selectedPrompts.some(
+			p => !option.prompts.some(x => x.promptName === p.promptName && (!p.digest || x.digest === p.digest))
+		)
+	) {
+		return 'Review the selected MCP resources and prompts.';
+	}
+	return undefined;
+}
+
+export function useComposerMCP(
+	catalogRequested: boolean,
+	workspaceServers?: ReadonlyArray<{ artifact: SessionArtifactSelection }>
+): UseComposerMCPResult {
+	const workspaceKeys = useMemo(
+		() => new Set((workspaceServers ?? []).map(s => artifactRefKey(s.artifact))),
+		[workspaceServers]
+	);
 	const [options, setOptions] = useState<MCPComposerServerOption[]>([]);
 	const [selectedByServerKey, setSelectedByServerKey] = useState<Record<string, MCPComposerServerSelection>>({});
 	const [loading, setLoading] = useState(false);
@@ -321,7 +408,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	}, []);
 
 	const refreshAll = useCallback(() => loadDeclarationCatalog(true), [loadDeclarationCatalog]);
-	const hasSelections = Object.keys(selectedByServerKey).length > 0;
+	const hasSelections = Object.keys(selectedByServerKey).length > 0 || workspaceKeys.size > 0;
 
 	useEffect(() => {
 		if (catalogRequested || hasSelections) {
@@ -552,7 +639,12 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		for (const selection of Object.values(selectedByServerKeyRef.current)) {
 			void ensureDiscoveryLoaded(selection.server);
 		}
-	}, [ensureDiscoveryLoaded, options, selectedServerKeys]);
+		for (const option of options) {
+			if (workspaceKeys.has(artifactRefKey(option.server.ref))) {
+				void ensureDiscoveryLoaded(option.runtimeServerID);
+			}
+		}
+	}, [ensureDiscoveryLoaded, options, selectedServerKeys, workspaceKeys]);
 
 	const applyRuntimeView = useCallback(
 		(view: UIMCPRuntimeServerView) => {
@@ -603,12 +695,23 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 				return;
 			}
 			for (const view of views) {
+				if (!requests.has(view.runtimeServerID)) {
+					continue;
+				}
 				if (statusRequestsRef.current.get(view.runtimeServerID) === requests.get(view.runtimeServerID)) {
 					applyRuntimeView(view);
 				}
 			}
+			for (const server of servers) {
+				if (
+					statusRequestsRef.current.get(server) === requests.get(server) &&
+					!views.some(v => v.runtimeServerID === server)
+				) {
+					patchOption(server, { runtime: undefined, discoveryLoaded: false, discoveryLoading: false });
+				}
+			}
 		},
-		[applyRuntimeView]
+		[applyRuntimeView, patchOption]
 	);
 
 	const refreshServerStatus = useCallback(
@@ -740,6 +843,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 				await loadDiscoveryForServer(server, true);
 			})().catch((cause: unknown) => {
 				if (!signal.aborted && mountedRef.current) {
+					reportChatFailure('chat.mcp.connect.failed', cause);
 					patchOption(server, {
 						discoveryLoading: false,
 						discoveryError: getErrorMessage(cause, 'MCP connection failed. Reconnect or remove this server.'),
@@ -774,7 +878,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 				continue;
 			}
 			observedGenerationsRef.current.set(key, runtime.generation);
-			void connectServer(option.runtimeServerID, true).catch(console.error);
+			void connectServer(option.runtimeServerID, true).catch(() => undefined);
 		}
 	}, [connectServer, options]);
 
@@ -782,20 +886,30 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		async (server: MCPRuntimeServerID) => {
 			connectionControllersRef.current.get(mcpServerKey(server))?.abort();
 			statusRequestsRef.current.set(server, (statusRequestsRef.current.get(server) ?? 0) + 1);
-			await mcpAppAPI.disconnectMCPServer(server);
-			await refreshServerStatus(server);
+			try {
+				await mcpAppAPI.disconnectMCPServer(server);
+				await refreshServerStatus(server);
+			} catch (cause) {
+				reportChatFailure('chat.mcp.disconnect.failed', cause);
+				patchOption(server, { runtime: undefined, discoveryLoaded: false, discoveryError: 'Check the connection.' });
+			}
 		},
-		[refreshServerStatus]
+		[patchOption, refreshServerStatus]
 	);
 
 	const cancelOAuth = useCallback(
 		async (server: MCPRuntimeServerID) => {
 			connectionControllersRef.current.get(mcpServerKey(server))?.abort();
 			statusRequestsRef.current.set(server, (statusRequestsRef.current.get(server) ?? 0) + 1);
-			await mcpAppAPI.cancelMCPServerAuthorization(server);
-			await refreshServerStatus(server);
+			try {
+				await mcpAppAPI.cancelMCPServerAuthorization(server);
+				await refreshServerStatus(server);
+			} catch (cause) {
+				reportChatFailure('chat.mcp.cancel-authorization.failed', cause);
+				patchOption(server, { runtime: undefined, discoveryLoaded: false, discoveryError: 'Check authorization.' });
+			}
 		},
-		[refreshServerStatus]
+		[patchOption, refreshServerStatus]
 	);
 
 	const openAuthURL = useCallback((url: string) => {
@@ -1184,20 +1298,14 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 
 	let submissionIssue: string | undefined;
 	let requiredArgumentMissingCount = 0;
+	for (const key of workspaceKeys) {
+		submissionIssue ??= readiness(options.find(o => artifactRefKey(o.server.ref) === key));
+	}
 	for (const selection of Object.values(selectedByServerKey)) {
 		const option = options.find(o => o.runtimeServerID === selection.server);
-		if (!option || !option.plugin.enabled || !option.server.enabled || !isServerOperational(option.server)) {
-			submissionIssue ??= loading
-				? 'Loading selected MCP servers.'
-				: 'Selected MCP server unavailable. Refresh the MCP menu or clear its selections.';
+		submissionIssue ??= loading ? 'Loading MCP choices…' : selectedIssue(selection, option);
+		if (!option) {
 			continue;
-		}
-		if (option.runtime?.status !== MCPServerStatus.Ready || !option.discoveryLoaded) {
-			submissionIssue ??=
-				option.runtime?.lastError ||
-				option.authHealth?.lastError ||
-				option.discoveryError ||
-				`${option.server.displayName}: connect the server, finish any authorization, and wait for discovery.`;
 		}
 		// Restored selections carry values, not necessarily argument definitions.
 		// A warm discovery cache must validate them too.
@@ -1213,7 +1321,55 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		]);
 	}
 
+	const readyForSend = useCallback(async () => {
+		const selected = Object.values(selectedByServerKeyRef.current);
+		const ids = new Set(selected.map(s => s.server));
+		for (const key of workspaceKeys) {
+			const option = optionsRef.current.find(o => artifactRefKey(o.server.ref) === key);
+			if (!option) {
+				return false;
+			}
+			ids.add(option.runtimeServerID);
+		}
+		if (ids.size === 0) {
+			return true;
+		}
+		try {
+			await refreshStatuses([...ids]);
+		} catch (err: unknown) {
+			reportChatFailure('chat.mcp.status-read.failed', err);
+			return false;
+		}
+		if (!mountedRef.current) {
+			return false;
+		}
+		for (const id of ids) {
+			const option = optionsRef.current.find(o => o.runtimeServerID === id);
+			if (readiness(option)) {
+				return false;
+			}
+		}
+		return selected.every(s => {
+			const o = optionsRef.current.find(option => option.runtimeServerID === s.server);
+			return (
+				o &&
+				!selectedIssue(s, o) &&
+				!countMissingRequiredMCPArguments([
+					...s.selectedResourceTemplates.map(t => ({
+						argumentValues: t.argumentValues,
+						arguments: o.resourceTemplates.find(d => d.uriTemplate === t.uriTemplate)?.arguments ?? t.arguments,
+					})),
+					...s.selectedPrompts.map(p => ({
+						argumentValues: p.argumentValues,
+						arguments: o.prompts.find(d => d.promptName === p.promptName)?.arguments ?? p.arguments,
+					})),
+				])
+			);
+		});
+	}, [refreshStatuses, workspaceKeys]);
+
 	return {
+		readyForSend,
 		options,
 		getSelectionRevision,
 		loading,

@@ -1,114 +1,128 @@
-import type { UIToolCall } from '@/appsdk/tools/ui_tool';
-import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import { SessionToolCallState } from '@/appsdk/sessions/base_tool';
-import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
-import { workflowToolApprovalKey } from '@/chats/workflowsession/manual_action_plan';
-import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-const awaitingManualActionStates = new Set([
-	SessionToolCallState.Proposed,
-	SessionToolCallState.Pending,
-	SessionToolCallState.Ready,
-	SessionToolCallState.EvaluationQueued,
-	SessionToolCallState.Evaluating,
-	SessionToolCallState.Waiting,
-]);
+import type { PendingComposer } from '@/chats/workflowsession/manual_action_plan';
+import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
+import { reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 
-/**
- * This is an internal reconciliation state, not an immediate reason to open
- * the composer. The runtime can publish a Tool call before it publishes the
- * associated approval or executable action.
- */
-export function composerCallIsAwaitingAction(call: UIToolCall): boolean {
-	return Boolean(
-		call.responseTarget &&
-		!call.providerManaged &&
-		!call.consumedByOperationID &&
-		!call.automatic &&
-		call.sessionState &&
-		awaitingManualActionStates.has(call.sessionState)
-	);
+interface Budget {
+	key: string;
+	count: number;
+	flight?: Promise<void>;
+	done: boolean;
 }
 
-export function composerCallNeedsAttention(call: UIToolCall, approvals: ReadonlySet<string>): boolean {
-	if (!call.responseTarget || call.providerManaged || call.consumedByOperationID) {
-		return false;
-	}
-	const a = call.sessionActions;
-	return (
-		approvals.has(workflowToolApprovalKey(call.responseTarget, call.id)) ||
-		a?.canExecute ||
-		a?.canRetry ||
-		a?.canSkip ||
-		a?.canUseError ||
-		[SessionToolCallState.Blocked, SessionToolCallState.Failed, SessionToolCallState.Uncertain].includes(
-			call.sessionState ?? SessionToolCallState.Proposed
-		)
-	);
-}
+export function useComposerAttention(
+	tabID: string,
+	store: SessionRuntimeStore | undefined,
+	scope: PendingComposer,
+	ready: boolean,
+	read: (id: string) => Promise<void>,
+	reveal: (id: string, visible: boolean) => void
+) {
+	const budgets = useRef(new WeakMap<SessionRuntimeStore, Budget>());
+	const seen = useRef(new Map<string, string>());
+	const live = useRef({ store, key: scope.missingKey, ready });
+	const [exhaustion, setExhaustion] = useState<{ store: SessionRuntimeStore; key: string }>();
+	useLayoutEffect(() => {
+		live.current = { store, key: scope.missingKey, ready };
+	}, [ready, scope.missingKey, store]);
 
-export function composerAttentionKey(
-	calls: readonly UIToolCall[],
-	approvalKeys: ReadonlySet<string>,
-	reviews: readonly WorkflowSessionReviewItem[],
-	workItems: readonly WorkflowManualWorkItem[],
-	continuations: readonly string[] = []
-): string {
-	const keys = continuations.map(key => JSON.stringify(['continue', key]));
-
-	for (const call of calls) {
-		if (!call.responseTarget || !composerCallNeedsAttention(call, approvalKeys)) {
-			continue;
+	useEffect(() => {
+		if (!store || !ready) {
+			return;
 		}
-
-		const key = workflowToolApprovalKey(call.responseTarget, call.id);
-		const approval = approvalKeys.has(key);
-		const actions = call.sessionActions;
-
-		keys.push(
-			JSON.stringify([
-				'tool',
-				key,
-				call.sessionState ?? call.status,
-				call.waitID,
-				approval,
-				actions?.canExecute === true,
-				actions?.canRetry === true,
-				actions?.canSkip === true,
-				actions?.canUseError === true,
-			])
+		const key = scope.missingKey;
+		if (!key) {
+			budgets.current.delete(store);
+			return;
+		}
+		let budget = budgets.current.get(store);
+		if (!budget || budget.key !== key) {
+			budget = { key, count: 0, done: false };
+			budgets.current.set(store, budget);
+		}
+		const entry = budget;
+		let stopped = false;
+		let timer: ReturnType<typeof setTimeout>;
+		const current = () =>
+			!stopped &&
+			live.current.store === store &&
+			live.current.ready &&
+			live.current.key === key &&
+			budgets.current.get(store) === entry;
+		const advance = async () => {
+			if (!current()) {
+				return;
+			}
+			if (entry.flight) {
+				await entry.flight;
+			} else if (entry.count < 3) {
+				entry.count++;
+				entry.flight = read(tabID)
+					.catch((error: unknown) => {
+						// Missing descriptors are not errors. A failed transport
+						// read is diagnostic only; do not put it in the composer.
+						if (entry.count === 3) {
+							reportChatFailure('chat.pending-actions.read.failed', error, { tabID });
+						}
+					})
+					.finally(() => {
+						entry.flight = undefined;
+						if (entry.count === 3) {
+							entry.done = true;
+						}
+					});
+				await entry.flight;
+			}
+			if (!current()) {
+				return;
+			}
+			if (entry.done) {
+				setExhaustion({ store, key });
+			} else {
+				timer = setTimeout(() => {
+					void advance();
+				}, 250);
+			}
+		};
+		timer = setTimeout(
+			() => {
+				void advance();
+			},
+			entry.done ? 0 : 250
 		);
-	}
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+		};
+	}, [read, ready, scope.missingKey, store, tabID]);
 
-	for (const review of reviews) {
-		if (workflowReviewAllowedResolutions(review).length > 0) {
-			keys.push(JSON.stringify(['review', review.key]));
+	const exhausted = Boolean(
+		store &&
+		scope.missingKey &&
+		exhaustion?.store === store &&
+		exhaustion.key === scope.missingKey &&
+		// oxlint-disable-next-line react/refs
+		budgets.current.get(store)?.done
+	);
+	useEffect(() => {
+		if (!ready) {
+			return;
 		}
-	}
-	for (const item of workItems) {
-		if (item.canExecute || item.canRetry) {
-			keys.push(JSON.stringify(['workflow', workflowManualWorkItemKey(item), item.canExecute, item.canRetry]));
+		if (!scope.attention && !exhausted) {
+			if (!scope.missingKey) {
+				seen.current.delete(tabID);
+			}
+			return;
 		}
-	}
-
-	return keys.length > 0 ? JSON.stringify([...new Set(keys)].toSorted()) : '';
-}
-
-export class ComposerAttentionTracker {
-	private readonly seen = new Map<string, string>();
-
-	observe(tabID: string, key: string, ready: boolean): boolean {
-		if (!tabID || !ready) {
-			return false;
+		if (seen.current.get(tabID) !== scope.episode) {
+			seen.current.set(tabID, scope.episode);
+			reveal(tabID, true);
 		}
+	}, [exhausted, ready, reveal, scope.attention, scope.episode, scope.missingKey, tabID]);
 
-		const previous = this.seen.get(tabID);
-		this.seen.set(tabID, key);
-		return key.length > 0 && previous !== key;
-	}
-
-	delete(tabID: string): void {
-		this.seen.delete(tabID);
-	}
+	const forget = useCallback((id: string) => {
+		seen.current.delete(id);
+	}, []);
+	return { exhausted, forget };
 }

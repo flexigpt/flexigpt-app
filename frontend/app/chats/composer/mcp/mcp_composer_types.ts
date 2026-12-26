@@ -61,6 +61,7 @@ export interface UseComposerMCPResult {
 	requiredArgumentMissingCount: number;
 	argumentsBlocked: boolean;
 	submissionIssue?: string;
+	readyForSend: () => Promise<boolean>;
 
 	refreshAll: () => Promise<void>;
 	refreshRuntimeStates: () => Promise<void>;

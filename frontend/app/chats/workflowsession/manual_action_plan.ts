@@ -1,163 +1,415 @@
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
-import type { UIToolCall } from '@/appsdk/tools/ui_tool';
+import type { WorkflowResponsePresentation, WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
+import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/ui_tool';
 import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/conversation/workflow_review_types';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import { SessionWaitKind, SessionWaitResolution, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
+import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
+import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
+import { SessionTurnState } from '@/appsdk/sessions/base';
+import {
+	SessionToolCallState as Call,
+	SessionWaitKind,
+	SessionWaitResolution,
+	SessionWaitStatus,
+} from '@/appsdk/sessions/base_tool';
 import { uiSessionResponseKey, uiSessionToolCallKey } from '@/appsdk/sessions/ui_workflow';
 import {
-	WorkflowActionKind,
+	WorkflowActionKind as Action,
+	WorkflowWorkItemState as Step,
+	WorkflowExecutionState,
 	WorkflowWaitKind,
 	WorkflowWaitResolution,
-	WorkflowWaitStatus,
+	WorkflowWorkItemType,
 } from '@/appsdk/sessions/workflow';
-import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
-import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
-import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
+import { WorkflowSessionReviewOwner as Owner } from '@/chats/conversation/workflow_review_types';
+import {
+	collectWorkflowSessionReviewItems,
+	workflowReviewAllowedResolutions,
+} from '@/chats/conversation/workflow_review_utils';
+import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
+import {
+	foregroundOwner,
+	getRuntimeResponseComposerState,
+	projectRuntimeResponseToolActivity,
+	runtimeExecutionIsActive,
+	runtimeResponseIsActive,
+	runtimeResponseIsGenerating,
+	runtimeResponseTarget,
+} from '@/chats/workflowsession/runtime_presentation';
+import { isProviderCall, needsActionInput } from '@/chats/workflowsession/tool_actions';
 
-export interface ManualActionPlan {
-	tabID: string;
-	responseBatches: Array<{ target: WorkflowResponseTarget; callIDs: string[] }>;
-	workflowBatches: Array<{ sessionID: string; executionID: string; workItemIDs: string[] }>;
-	approvalItems: WorkflowSessionReviewItem[];
-	actionCount: number;
+function workflowToolApprovalKey(target: WorkflowResponseTarget, id: string) {
+	return uiSessionToolCallKey(target.sessionID, target.executionID, target.workItemID, id);
 }
 
-export interface ManualApprovalItems {
-	toolByCallKey: ReadonlyMap<string, WorkflowSessionReviewItem>;
-	workflowByWorkItemKey: ReadonlyMap<string, WorkflowSessionReviewItem>;
+export function responseKey(target: WorkflowResponseTarget) {
+	return uiSessionResponseKey(target.sessionID, target.executionID, target.workItemID);
 }
 
-export function workflowToolApprovalKey(target: WorkflowResponseTarget, callID: string): string {
-	return uiSessionToolCallKey(target.sessionID, target.executionID, target.workItemID, callID);
+function stepKey(target: WorkflowResponseTarget) {
+	return JSON.stringify(['step', responseKey(target)]);
 }
 
-function pendingApproval(item: WorkflowSessionReviewItem): boolean {
-	return item.owner === WorkflowSessionReviewOwner.Response
-		? item.requestKind === SessionWaitKind.Approval && item.baseWait.status === SessionWaitStatus.Pending
-		: item.requestKind === WorkflowWaitKind.Approval && item.workflowWait.status === WorkflowWaitStatus.Pending;
+export interface PendingRow {
+	key: string;
+	target: WorkflowResponseTarget;
+	label: string;
+	call?: UIToolCall;
+	reviews: WorkflowSessionReviewItem[];
+	beforeRun: WorkflowSessionReviewAction[];
+	runnable: boolean;
+	individual: boolean;
+	retry: boolean;
+	skip: boolean;
+	useError: boolean;
+	preparing: boolean;
+	busy: boolean;
 }
 
-function canApproveOnce(item: WorkflowSessionReviewItem): boolean {
-	const descriptor = item.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
-	return (
-		descriptor?.available !== false &&
-		(item.inputSchema === undefined || item.inputSchema === false) &&
-		workflowReviewAllowedResolutions(item).includes(SessionWaitResolution.ApproveOnce)
+function prerequisite(item: WorkflowSessionReviewItem): WorkflowSessionReviewAction | undefined {
+	if (needsActionInput(item.inputSchema)) {
+		return undefined;
+	}
+	const choices = workflowReviewAllowedResolutions(item);
+	if (item.owner === Owner.Response) {
+		if (item.requestKind === SessionWaitKind.Approval && choices.includes(SessionWaitResolution.ApproveOnce)) {
+			return { owner: Owner.Response, item, resolution: SessionWaitResolution.ApproveOnce };
+		}
+	} else {
+		if (item.requestKind === WorkflowWaitKind.Approval && choices.includes(WorkflowWaitResolution.ApproveOnce)) {
+			return { owner: Owner.Workflow, item, resolution: WorkflowWaitResolution.ApproveOnce };
+		}
+		if (item.requestKind === WorkflowWaitKind.Manual && choices.includes(WorkflowWaitResolution.Execute)) {
+			return { owner: Owner.Workflow, item, resolution: WorkflowWaitResolution.Execute };
+		}
+	}
+	return undefined;
+}
+
+function executionOf(item: WorkflowSessionReviewItem) {
+	return item.owner === Owner.Workflow ? item.executionID : item.target.executionID;
+}
+
+function stepOf(item: WorkflowSessionReviewItem) {
+	return item.owner === Owner.Workflow ? item.workflowWait.workItemID : item.target.workItemID;
+}
+
+export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeTarget) {
+	const executionID = focus
+		? focus.sessionID === view.sessionID
+			? focus.executionID
+			: undefined
+		: foregroundOwner(view);
+	const execution = view.executions.find(e => e.executionID === executionID);
+	const inScope = (id: string, work: string) => id === executionID && (!focus?.workItemID || focus.workItemID === work);
+	const active = Boolean(
+		executionID &&
+		(!execution || (runtimeExecutionIsActive(execution) && execution.state !== WorkflowExecutionState.Cancelling))
 	);
-}
+	const responses = active
+		? view.responses.filter(
+				r =>
+					inScope(r.executionID, r.workItemID) && runtimeResponseIsActive(r) && r.state !== SessionTurnState.Cancelling
+			)
+		: [];
+	const generating = responses.some(r => runtimeResponseIsGenerating(r));
+	const stable = active && !generating;
+	const visibleResponses = stable ? responses : [];
+	const rows: PendingRow[] = [];
+	const outputs: UIToolOutput[] = [];
+	const missing: string[] = [];
+	const attached = new Set<string>();
+	const allReviews = stable
+		? collectWorkflowSessionReviewItems(view).filter(item => {
+				if (!inScope(executionOf(item), stepOf(item))) {
+					return false;
+				}
+				const target = item.toolTarget ?? (item.owner === Owner.Response ? item.target : undefined);
+				if (!target) {
+					return true;
+				}
+				const r = visibleResponses.find(candidate => candidate.workItemID === target.workItemID);
+				if (!r) {
+					return false;
+				}
+				// Including the wait in the general Review menu must not bypass
+				// the same provider/consumption check used by the individual chip.
+				return (item.toolCallIDs ?? []).every(id =>
+					r.toolCalls?.some(c => c.id === id && !isProviderCall(c) && !c.consumedByOperationID)
+				);
+			})
+		: [];
+	const reviews = allReviews.filter(item => workflowReviewAllowedResolutions(item).length > 0);
+	const follow = new Map<string, { target: WorkflowResponseTarget; ids: string[]; inputRevision: number }>();
+	const replies = visibleResponses.filter(r => getRuntimeResponseComposerState(view, r).canComposeContinuationInput);
 
-export function approveOnceReviewAction(item: WorkflowSessionReviewItem): WorkflowSessionReviewAction {
-	return item.owner === WorkflowSessionReviewOwner.Response
-		? {
-				owner: WorkflowSessionReviewOwner.Response,
-				item,
-				resolution: SessionWaitResolution.ApproveOnce,
-			}
-		: {
-				owner: WorkflowSessionReviewOwner.Workflow,
-				item,
-				resolution: WorkflowWaitResolution.ApproveOnce,
-			};
-}
-
-export function getManualApprovalItems(items: WorkflowSessionReviewItem[]): ManualApprovalItems {
-	const toolByCallKey = new Map<string, WorkflowSessionReviewItem>();
-	const workflowByWorkItemKey = new Map<string, WorkflowSessionReviewItem>();
-
-	for (const item of items) {
-		if (!pendingApproval(item)) {
-			continue;
+	for (const r of visibleResponses) {
+		const target = runtimeResponseTarget(view.sessionID, r);
+		const activity = projectRuntimeResponseToolActivity(view, r);
+		outputs.push(...activity.outputs);
+		const state = getRuntimeResponseComposerState(view, r);
+		const unconsumed = (r.toolCalls ?? []).filter(c => !isProviderCall(c) && !c.consumedByOperationID);
+		if (state.canContinueWithoutDraft || unconsumed.length > 0) {
+			follow.set(responseKey(target), {
+				target,
+				ids: unconsumed.map(c => c.id),
+				inputRevision: r.continuation.revision,
+			});
 		}
-		const target = item.toolTarget ?? (item.owner === WorkflowSessionReviewOwner.Response ? item.target : undefined);
-		const ids =
-			item.toolCallIDs ??
-			(item.owner === WorkflowSessionReviewOwner.Response && item.baseWait.toolCallID
-				? [item.baseWait.toolCallID]
-				: []);
-		if (target) {
-			for (const id of ids) {
-				toolByCallKey.set(workflowToolApprovalKey(target, id), item);
+
+		for (const call of activity.calls) {
+			const key = workflowToolApprovalKey(target, call.id);
+			const waits = allReviews.filter(
+				w => w.toolTarget && responseKey(w.toolTarget) === responseKey(target) && w.toolCallIDs?.includes(call.id)
+			);
+			for (const w of waits) {
+				attached.add(w.key);
 			}
-		} else if (item.owner === WorkflowSessionReviewOwner.Workflow) {
-			workflowByWorkItemKey.set(workflowManualWorkItemKey({ ...item, workItemID: item.workflowWait.workItemID }), item);
+			const s = call.sessionState;
+			const a = call.sessionActions;
+			const retry = a?.canRetry === true;
+			const skip = a?.canSkip === true;
+			const useError = a?.canUseError === true;
+			if (
+				(s === Call.Resolved || s === Call.Observed || s === Call.Cancelled) &&
+				waits.length === 0 &&
+				!retry &&
+				!skip &&
+				!useError
+			) {
+				continue;
+			}
+
+			const busy = s === Call.Running || s === Call.ExecutionQueued;
+			const failed = s === Call.Failed || s === Call.Uncertain || s === Call.Blocked || s === Call.Cancelled;
+			// A simple manual-execution wait is serviced by ExecuteCalls,
+			// not by synthesizing an approval. Any other dependency must
+			// have its own authorized resolution.
+			const dependencies = waits.filter(
+				w =>
+					!(
+						w.owner === Owner.Response &&
+						w.requestKind === SessionWaitKind.ManualToolExecution &&
+						!needsActionInput(w.inputSchema) &&
+						w.baseWait.status === SessionWaitStatus.Pending
+					)
+			);
+			const beforeRun = dependencies.flatMap(w => prerequisite(w) ?? []);
+			const danglingWait = Boolean(call.waitID && waits.length === 0);
+			const runnable =
+				!busy &&
+				!failed &&
+				!danglingWait &&
+				dependencies.length === beforeRun.length &&
+				(beforeRun.length > 0 || a?.canExecute === true);
+			const review = waits.filter(w => reviews.includes(w));
+			const preparing = !busy && !runnable && review.length === 0 && !retry && !skip && !useError;
+			rows.push({
+				key,
+				target,
+				label: call.displayName || 'Tool',
+				call,
+				reviews: review,
+				beforeRun,
+				runnable,
+				individual: runnable && beforeRun.every(w => (w.item.toolCallIDs?.length ?? 0) <= 1),
+				retry,
+				skip,
+				useError,
+				busy,
+				preparing,
+			});
+			if (preparing) {
+				missing.push(JSON.stringify([key, s, call.waitID, waits.map(w => w.waitID).toSorted()]));
+			}
 		}
-	}
 
-	return { toolByCallKey, workflowByWorkItemKey };
-}
-
-export function createManualActionPlan(args: {
-	tabID: string;
-	calls: UIToolCall[];
-	workItems: WorkflowManualWorkItem[];
-	approvalItems: ManualApprovalItems;
-	includeApprovals?: boolean;
-}): ManualActionPlan | undefined {
-	const responses = new Map<string, { target: WorkflowResponseTarget; callIDs: string[] }>();
-	const workflows = new Map<string, { sessionID: string; workItemIDs: string[] }>();
-	const approvals = new Map<string, WorkflowSessionReviewItem>();
-
-	for (const call of args.calls) {
-		const target = call.responseTarget;
-		const approval = target
-			? args.approvalItems.toolByCallKey.get(workflowToolApprovalKey(target, call.id))
-			: undefined;
 		if (
-			!target ||
-			call.providerManaged ||
-			call.consumedByOperationID ||
-			(call.automatic && !approval && !call.sessionActions?.canExecute) ||
-			(approval ? args.includeApprovals === false || !canApproveOnce(approval) : !call.sessionActions?.canExecute)
+			!state.canContinueWithoutDraft &&
+			r.state === SessionTurnState.Waiting &&
+			(state.hasStagedContinuation || unconsumed.some(c => c.selectedResultID)) &&
+			!rows.some(row => responseKey(row.target) === responseKey(target)) &&
+			!reviews.some(w => stepOf(w) === r.workItemID)
 		) {
-			continue;
-		}
-
-		const key = uiSessionResponseKey(target.sessionID, target.executionID, target.workItemID);
-		const batch = responses.get(key) ?? { target, callIDs: [] };
-		if (!batch.callIDs.includes(call.id)) {
-			batch.callIDs.push(call.id);
-		}
-		responses.set(key, batch);
-		if (approval) {
-			approvals.set(approval.key, approval);
+			missing.push(JSON.stringify(['follow', responseKey(target), state.inputKey]));
 		}
 	}
 
-	for (const item of args.workItems) {
-		const approval = args.approvalItems.workflowByWorkItemKey.get(workflowManualWorkItemKey(item));
-		if (approval ? args.includeApprovals === false || !canApproveOnce(approval) : !item.canExecute) {
+	// Completion can precede the response upsert, including the very first
+	// upsert. These IDs can cause a read, never an approval or execution.
+	for (const hint of view.completedCallHints ?? []) {
+		if (!inScope(hint.executionID, hint.workItemID)) {
 			continue;
 		}
-		const batch = workflows.get(item.executionID) ?? { sessionID: item.sessionID, workItemIDs: [] };
-		if (!batch.workItemIDs.includes(item.workItemID)) {
-			batch.workItemIDs.push(item.workItemID);
+		const response = view.responses.find(r => r.executionID === hint.executionID && r.workItemID === hint.workItemID);
+		if (response && !runtimeResponseIsActive(response)) {
+			continue;
 		}
-		workflows.set(item.executionID, batch);
-		if (approval) {
-			approvals.set(approval.key, approval);
-		}
-	}
-
-	const responseBatches = [...responses.values()];
-	const workflowBatches = [...workflows].map(([executionID, batch]) => ({
-		sessionID: batch.sessionID,
-		executionID,
-		workItemIDs: batch.workItemIDs,
-	}));
-	const actionCount =
-		responseBatches.reduce((count, batch) => count + batch.callIDs.length, 0) +
-		workflowBatches.reduce((count, batch) => count + batch.workItemIDs.length, 0);
-
-	return actionCount > 0
-		? {
-				tabID: args.tabID,
-				responseBatches,
-				workflowBatches,
-				approvalItems: [...approvals.values()],
-				actionCount,
+		for (const id of hint.ids) {
+			if (!response?.toolCalls?.some(c => c.id === id) || runtimeResponseIsGenerating(response)) {
+				missing.push(JSON.stringify(['announced', hint.executionID, hint.workItemID, id]));
 			}
+		}
+	}
+
+	if (stable && execution) {
+		const actions = scopedRuntimeActions(view, execution.executionID);
+		for (const item of execution.workItems) {
+			if (!inScope(execution.executionID, item.id) || item.state === Step.Completed || item.state === Step.Cancelled) {
+				continue;
+			}
+			const target = { sessionID: view.sessionID, executionID: execution.executionID, workItemID: item.id };
+			const key = stepKey(target);
+			const waits = allReviews.filter(w => w.owner === Owner.Workflow && !w.toolTarget && stepOf(w) === item.id);
+			const execute = actions.find(a => a.kind === Action.ExecuteWorkItem && a.workItemID === item.id);
+			const retry = actions.some(
+				a =>
+					a.kind === Action.RetryWorkItem && a.workItemID === item.id && a.available && !needsActionInput(a.inputSchema)
+			);
+			const possibleManual =
+				item.type === WorkflowWorkItemType.Tool &&
+				[item.state].some(s => s === Step.Ready || s === Step.Blocked || s === Step.Uncertain);
+			if (waits.length === 0 && !execute && !retry && !possibleManual) {
+				continue;
+			}
+			if (waits.length === 0 && !retry && (item.state === Step.Binding || item.state === Step.Dispatched)) {
+				continue;
+			}
+			for (const wait of waits) {
+				attached.add(wait.key);
+			}
+
+			// An execution wait on a BaseTurn may mirror a Tool wait. Do not
+			// approve it as an independent workflow step without a relation.
+			const possibleMirror =
+				item.type === WorkflowWorkItemType.BaseTurn &&
+				waits.length > 0 &&
+				rows.some(row => row.call && row.target.workItemID === item.id);
+			const beforeRun = waits.flatMap(w => prerequisite(w) ?? []);
+			const runnable =
+				!possibleMirror &&
+				item.state !== Step.Uncertain &&
+				item.state !== Step.Failed &&
+				item.state !== Step.Blocked &&
+				beforeRun.length === waits.length &&
+				(beforeRun.length > 0 || execute?.available === true) &&
+				!needsActionInput(execute?.inputSchema);
+			const review = waits.filter(w => reviews.includes(w));
+			const preparing = !runnable && !retry && (review.length === 0 || possibleMirror);
+			rows.push({
+				key,
+				target,
+				label: item.displayName || 'Workflow step',
+				reviews: review,
+				beforeRun,
+				runnable,
+				individual: runnable,
+				retry,
+				skip: false,
+				useError: false,
+				preparing,
+				busy: false,
+			});
+			if (preparing) {
+				missing.push(JSON.stringify([key, item.state, waits.map(w => w.waitID).toSorted()]));
+			}
+		}
+	}
+
+	const otherRequests = allReviews.filter(
+		w =>
+			!attached.has(w.key) &&
+			!(
+				w.owner === Owner.Response &&
+				w.requestKind === SessionWaitKind.ContinuationReview &&
+				replies.some(r => r.workItemID === w.target.workItemID)
+			)
+	);
+	for (const w of otherRequests) {
+		if (!reviews.includes(w)) {
+			missing.push(JSON.stringify(['wait', w.key]));
+		}
+	}
+	const waiting =
+		rows.filter(row => !row.runnable).length +
+		otherRequests.length +
+		missing.filter(key => key.startsWith('["announced",') || key.startsWith('["follow",')).length;
+	const missingKey = missing.length > 0 ? JSON.stringify(missing.toSorted()) : '';
+	const attention = stable && (rows.some(row => !row.preparing) || reviews.length > 0 || replies.length > 0);
+	const episode = JSON.stringify([view.sessionID, executionID, focus?.workItemID]);
+	return {
+		sessionID: view.sessionID,
+		executionID,
+		responses,
+		replies,
+		rows,
+		outputs,
+		reviews,
+		follow,
+		waiting,
+		missingKey,
+		attention,
+		episode,
+		generating,
+		focus,
+	};
+}
+
+export type PendingComposer = ReturnType<typeof pendingComposer>;
+
+export function manualPlan(scope: PendingComposer, key?: string) {
+	if (scope.generating || (!key && scope.waiting)) {
+		return undefined;
+	}
+	const rows = key ? scope.rows.filter(r => r.key === key && r.individual) : scope.rows;
+	if (rows.length === 0 || rows.some(r => !r.runnable)) {
+		return undefined;
+	}
+	const waits = new Map<string, WorkflowSessionReviewAction>();
+	const batches = new Map<string, { target: WorkflowResponseTarget; callIDs: string[] }>();
+	const steps = new Map<string, WorkflowResponseTarget>();
+	for (const row of rows) {
+		for (const approval of row.beforeRun) {
+			waits.set(approval.item.key, approval);
+		}
+		if (row.call) {
+			const k = responseKey(row.target);
+			const batch = batches.get(k) ?? { target: row.target, callIDs: [] };
+			batch.callIDs.push(row.call.id);
+			batches.set(k, batch);
+		} else {
+			steps.set(row.key, row.target);
+		}
+	}
+	const follow = [...scope.follow.values()].filter(
+		f =>
+			batches.has(responseKey(f.target)) ||
+			scope.replies.some(r => r.executionID === f.target.executionID && r.workItemID === f.target.workItemID)
+	);
+	return {
+		focus: scope.focus,
+		executionID: scope.executionID,
+		key,
+		signature: JSON.stringify([
+			rows.map(r => r.key).toSorted(),
+			[...waits.values()].map(w => JSON.stringify([w.item.key, w.resolution])).toSorted(),
+			follow.map(f => JSON.stringify([responseKey(f.target), f.ids.toSorted(), f.inputRevision])).toSorted(),
+		]),
+		waits: [...waits.values()],
+		batches: [...batches.values()],
+		steps: [...steps.values()],
+		follow,
+	};
+}
+
+export type ManualActionPlan = NonNullable<ReturnType<typeof manualPlan>>;
+
+export function responseFor(
+	view: SessionRuntimeView,
+	target: WorkflowResponseTarget
+): WorkflowResponsePresentation | undefined {
+	return view.sessionID === target.sessionID
+		? view.responses.find(r => r.executionID === target.executionID && r.workItemID === target.workItemID)
 		: undefined;
 }

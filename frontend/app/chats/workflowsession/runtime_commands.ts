@@ -11,6 +11,7 @@ import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowse
 import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/base';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
+import { ChatActionChanged } from '@/chats/workflowsession/workflow_commands';
 
 type ResponseControlFields = Omit<WorkflowResponseControlCommand, 'meta' | 'target' | 'kind'>;
 
@@ -34,12 +35,12 @@ export async function controlRuntimeResponse(
 		view.readState === UnifiedSessionReadState.Deleted ||
 		view.readState === UnifiedSessionReadState.Unavailable
 	) {
-		throw new Error('The conversation runtime is recovering or unavailable. The action was not sent.');
+		throw new ChatActionChanged();
 	}
 
 	const response = store.getResponse(target.executionID, target.workItemID);
 	if (!response) {
-		throw new Error('The response is unavailable.');
+		throw new ChatActionChanged();
 	}
 
 	countChatDebugEvent('runtimeResponseCommands');
@@ -123,7 +124,7 @@ export function waitForRuntimeValue<T>(
 					view.readState === UnifiedSessionReadState.Deleted ||
 					view.readState === UnifiedSessionReadState.Unavailable
 				) {
-					throw new Error(`The conversation became unavailable while waiting for ${label}.`);
+					throw new ChatActionChanged();
 				}
 				const value = select(view);
 				if (value !== undefined) {

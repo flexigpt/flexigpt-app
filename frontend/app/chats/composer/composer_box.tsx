@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -15,14 +16,13 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
+import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ComposerContextSnapshot } from '@/chats/composer/editor/use_editor_context_state';
 import type { SystemPromptSnapshot } from '@/chats/composer/skills/use_system_prompt';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/ui_workflow';
 import {
 	workflowDestinationKey,
@@ -106,12 +106,8 @@ interface ComposerBoxProps {
 	isVisible: boolean;
 	isGenerating: boolean;
 	inputMode?: 'message' | 'continuation';
-	allowContinuationInput?: boolean;
-	continuationCanContinue?: boolean;
-	continuationTargetStale?: boolean;
-	onStartNewWorkflowMessage?: () => void;
+	messageAdmissionBlocked?: boolean;
 	acceptedContinuation?: Continuation;
-	continuationTargetLabel?: string;
 	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
 	runtimeActionsLocked?: boolean;
@@ -121,32 +117,12 @@ interface ComposerBoxProps {
 	onDismissConversationError?: () => void;
 	onSubmissionStarted?: () => void;
 	onSubmissionFailed?: () => void;
-	onContinueAcceptedContinuation?: () => void;
 	shortcutConfig: ShortcutConfig;
 	editingMessageId: string | null;
 	onCancelEditing: () => void;
 	canContinueWithoutDraft: boolean;
-	approvalToolCallKeys: ReadonlySet<string>;
-	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
-	onRequestToolApproval: (call: UIToolCall) => void;
-	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
-	fastForwardActionCount: number;
-	fastForwardApprovalCount: number;
-	fastForwardWaitingCount: number;
-	onFastForward: (continueAfterRun: boolean) => void;
-	sessionToolCalls: UIToolCall[];
+	actionStrip?: ReactNode;
 	sessionToolOutputs: UIToolOutput[];
-	onRunSessionToolCall: (call: UIToolCall) => void;
-	onRetrySessionToolCall: (call: UIToolCall) => void;
-	onSkipSessionToolCall: (call: UIToolCall) => void;
-	onCompleteSessionToolCallAsError: (call: UIToolCall) => void;
-	stagedAppContextUpdateCount: number;
-	onDiscardStagedAppContext: () => void;
-	reviewItemCount: number;
-	onOpenReview: () => void;
-	workflowManualItems: WorkflowManualWorkItem[];
-	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
-	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSelectionRequest;
 	sessionID?: SessionID;
 	onPersistWorkflowDestinationPreferences?: (
@@ -164,10 +140,7 @@ export const ComposerBox = memo(
 			isVisible,
 			isGenerating,
 			inputMode = 'message',
-			allowContinuationInput = false,
-			continuationCanContinue = false,
-			continuationTargetStale = false,
-			onStartNewWorkflowMessage,
+			messageAdmissionBlocked = false,
 			acceptedContinuation,
 			isAdmissionClosed = false,
 			isHydrating,
@@ -178,32 +151,12 @@ export const ComposerBox = memo(
 			onDismissConversationError,
 			onSubmissionStarted,
 			onSubmissionFailed,
-			onContinueAcceptedContinuation,
 			shortcutConfig,
 			editingMessageId,
 			onCancelEditing,
 			canContinueWithoutDraft,
-			approvalToolCallKeys,
-			approvalWorkflowWorkItemKeys,
-			onRequestToolApproval,
-			onRequestWorkflowApproval,
-			fastForwardActionCount,
-			fastForwardApprovalCount,
-			fastForwardWaitingCount,
-			onFastForward,
-			sessionToolCalls,
+			actionStrip,
 			sessionToolOutputs,
-			onRunSessionToolCall,
-			onRetrySessionToolCall,
-			onSkipSessionToolCall,
-			onCompleteSessionToolCallAsError,
-			stagedAppContextUpdateCount,
-			onDiscardStagedAppContext,
-			reviewItemCount,
-			onOpenReview,
-			workflowManualItems,
-			onExecuteWorkflowWorkItem,
-			onRetryWorkflowWorkItem,
 			workflowSelection,
 			sessionID,
 			onPersistWorkflowDestinationPreferences,
@@ -594,16 +547,7 @@ export const ComposerBox = memo(
 					includePreviousMessages: composerContext.includePreviousMessages,
 				});
 
-				let acceptedConfiguration: SessionConfiguration | undefined;
-				try {
-					acceptedConfiguration = await onSend(workflowPayload, composerContext.modelOptions);
-				} catch (error) {
-					chatReportError('composer.submit.send-failed', error, {
-						tabID,
-						sessionID,
-					});
-					throw error;
-				}
+				const acceptedConfiguration = await onSend(workflowPayload, composerContext.modelOptions);
 
 				if (!acceptedConfiguration) {
 					chatTrace('composer.submit.not-accepted', {
@@ -615,7 +559,7 @@ export const ComposerBox = memo(
 					throw new Error('The message was not accepted. Your draft has been kept.');
 				}
 
-				if (restoreGuardRef.current.isCurrent(generation)) {
+				if (!continuationMode && restoreGuardRef.current.isCurrent(generation)) {
 					composerConfigurationRef.current = structuredClone(acceptedConfiguration);
 					clearPreEditSnapshots();
 				}
@@ -628,6 +572,7 @@ export const ComposerBox = memo(
 			},
 			[
 				clearPreEditSnapshots,
+				continuationMode,
 				composerContext.includePreviousMessages,
 				composerContext.modelOptions,
 				enrichWorkflowSubmissionPayload,
@@ -751,53 +696,55 @@ export const ComposerBox = memo(
 
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
-				<div className="shrink-0">
-					<ContextBar
-						context={composerContext}
-						workflowDraft={workflowDraft}
-						workflowSelectionDisabled={destinationConfigurationScope !== undefined || allowContinuationInput}
-						sessionID={sessionID}
-						onOpenWorkflowSettings={() => {
-							if (!allowContinuationInput) {
-								workflowDraft.closeInputModal();
-								setModelSettingsOpen(false);
-								setWorkflowSettingsOpen(true);
-							}
-						}}
-						onOpenModelSettings={() => {
-							if (!allowContinuationInput) {
-								workflowDraft.closeInputModal();
-								setWorkflowSettingsOpen(false);
-								setModelSettingsOpen(true);
-							}
-						}}
-					/>
-					{destinationConfigurationScope ? (
-						<div className="border-info/30 bg-info/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
-							<span className="min-w-0 grow">
-								Custom settings for {destinationConfigurationScope.destination.displayName} are open.
-							</span>
-							<button
-								type="button"
-								className="btn btn-info btn-xs rounded-lg"
-								onClick={() => {
-									void applyDestinationConfigurationScope();
-								}}
-							>
-								Save settings
-							</button>
-							<button
-								type="button"
-								className="btn btn-ghost btn-xs rounded-lg"
-								onClick={() => {
-									void restoreDestinationConfigurationScope(destinationConfigurationScope);
-								}}
-							>
-								Discard
-							</button>
-						</div>
-					) : null}
-				</div>
+				{!continuationMode && (
+					<div className="shrink-0">
+						<ContextBar
+							context={composerContext}
+							workflowDraft={workflowDraft}
+							workflowSelectionDisabled={destinationConfigurationScope !== undefined}
+							sessionID={sessionID}
+							onOpenWorkflowSettings={() => {
+								if (!continuationMode) {
+									workflowDraft.closeInputModal();
+									setModelSettingsOpen(false);
+									setWorkflowSettingsOpen(true);
+								}
+							}}
+							onOpenModelSettings={() => {
+								if (!continuationMode) {
+									workflowDraft.closeInputModal();
+									setWorkflowSettingsOpen(false);
+									setModelSettingsOpen(true);
+								}
+							}}
+						/>
+						{destinationConfigurationScope ? (
+							<div className="border-info/30 bg-info/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
+								<span className="min-w-0 grow">
+									Custom settings for {destinationConfigurationScope.destination.displayName} are open.
+								</span>
+								<button
+									type="button"
+									className="btn btn-info btn-xs rounded-lg"
+									onClick={() => {
+										void applyDestinationConfigurationScope();
+									}}
+								>
+									Save settings
+								</button>
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs rounded-lg"
+									onClick={() => {
+										void restoreDestinationConfigurationScope(destinationConfigurationScope);
+									}}
+								>
+									Discard
+								</button>
+							</div>
+						) : null}
+					</div>
+				)}
 
 				<EditorArea
 					ref={editorAreaRef}
@@ -805,8 +752,6 @@ export const ComposerBox = memo(
 					isActive={isActive}
 					isVisible={isVisible}
 					submissionMode={continuationMode ? 'continuation' : 'message'}
-					continuationCanContinue={continuationCanContinue}
-					onStartNewWorkflowMessage={onStartNewWorkflowMessage}
 					externalError={conversationError}
 					externalNotice={conversationNotice}
 					preparationFailure={preparationFailure}
@@ -823,11 +768,13 @@ export const ComposerBox = memo(
 							preferenceScope,
 						})
 					}
-					isInputLocked={isHydrating || isAdmissionClosed || !composerContext.modelOptionsLoaded}
+					isInputLocked={
+						isAdmissionClosed || (!continuationMode && (isHydrating || !composerContext.modelOptionsLoaded))
+					}
 					runtimeActionsLocked={runtimeActionsLocked}
 					submissionBlockedReason={
-						continuationTargetStale
-							? 'The selected participant response is no longer current. Start a new workflow message or reopen the participant response.'
+						messageAdmissionBlocked
+							? 'Finish the current reply first.'
 							: destinationConfigurationScope
 								? `Save or discard custom settings for ${destinationConfigurationScope.destination.displayName}.`
 								: undefined
@@ -841,34 +788,14 @@ export const ComposerBox = memo(
 					cancelEditing={cancelEditingAndRestoreComposer}
 					systemPrompt={systemPrompt}
 					canContinueWithoutDraft={continuationMode && canContinueWithoutDraft}
-					approvalToolCallKeys={approvalToolCallKeys}
-					approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
-					onRequestToolApproval={onRequestToolApproval}
-					onRequestWorkflowApproval={onRequestWorkflowApproval}
-					fastForwardActionCount={fastForwardActionCount}
-					fastForwardApprovalCount={fastForwardApprovalCount}
-					fastForwardWaitingCount={fastForwardWaitingCount}
-					onFastForward={onFastForward}
+					actionStrip={actionStrip}
 					acceptedContinuation={acceptedContinuation}
-					onContinueAcceptedContinuation={onContinueAcceptedContinuation}
-					sessionToolCalls={sessionToolCalls}
 					sessionToolOutputs={sessionToolOutputs}
-					onRunSessionToolCall={onRunSessionToolCall}
-					onRetrySessionToolCall={onRetrySessionToolCall}
-					onSkipSessionToolCall={onSkipSessionToolCall}
-					onCompleteSessionToolCallAsError={onCompleteSessionToolCallAsError}
-					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
-					onDiscardStagedAppContext={onDiscardStagedAppContext}
 					workflowInput={continuationMode ? undefined : { ...workflowDraft.inputControl, open: openWorkflowInput }}
 					workflowAttachmentDestinations={continuationMode ? undefined : workflowDraft.entry?.attachmentDestinations}
 					agentSkills={agentSkillContext.skills}
 					agentSkillsLoading={agentSkillContext.loading}
 					agentSkillsError={agentSkillContext.error}
-					reviewItemCount={reviewItemCount}
-					onOpenReview={onOpenReview}
-					workflowManualItems={workflowManualItems}
-					onExecuteWorkflowWorkItem={onExecuteWorkflowWorkItem}
-					onRetryWorkflowWorkItem={onRetryWorkflowWorkItem}
 				/>
 
 				<WorkflowAdvancedSettingsModal

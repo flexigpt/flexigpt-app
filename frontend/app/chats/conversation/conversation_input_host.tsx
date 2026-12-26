@@ -24,13 +24,15 @@ interface TabInputPaneProps extends Omit<
 	visible: boolean;
 	inputMode?: 'message' | 'continuation';
 	continuationTarget?: WorkflowResponseTarget;
+	continuationInputKey?: string;
 	setInputRef: (tabId: string, input: ComposerBoxHandle | null) => void;
 	sendMessage: Submission;
 	sendContinuation: (
 		tabId: string,
 		payload: EditorSubmitPayload,
 		options: UIModelOption,
-		target?: WorkflowResponseTarget
+		target?: WorkflowResponseTarget,
+		inputKey?: string
 	) => Promise<SessionConfiguration | undefined>;
 	cancelEditing: (tabId: string) => void;
 	onSubmissionStarted: (tabId: string) => void;
@@ -43,6 +45,7 @@ export const TabInputPane = memo(function TabInputPane({
 	visible,
 	inputMode = 'message',
 	continuationTarget,
+	continuationInputKey,
 	setInputRef,
 	sendMessage,
 	sendContinuation,
@@ -61,9 +64,9 @@ export const TabInputPane = memo(function TabInputPane({
 	const onSend = useCallback(
 		(payload: EditorSubmitPayload, options: UIModelOption) =>
 			continuation
-				? sendContinuation(tabId, payload, options, continuationTarget)
+				? sendContinuation(tabId, payload, options, continuationTarget, continuationInputKey)
 				: sendMessage(tabId, payload, options),
-		[continuation, continuationTarget, sendContinuation, sendMessage, tabId]
+		[continuation, continuationTarget, continuationInputKey, sendContinuation, sendMessage, tabId]
 	);
 
 	return (

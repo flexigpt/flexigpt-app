@@ -23,19 +23,28 @@ import {
 	UIWorkflowSessionViewLifecycle,
 } from '@/appsdk/sessions/ui_workflow';
 import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow';
-import { continuationInputForTurn } from '@/chats/composer/workflows/session_attachment_input';
+import {
+	continuationInputForTurn,
+	sessionUserInputFromAttachments,
+} from '@/chats/composer/workflows/session_attachment_input';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowInputJSON, workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
-import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
+import { withComposerCommand } from '@/chats/workflowsession/composer_command_lock';
+import { continueWithResults } from '@/chats/workflowsession/run_response_batch';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
 import {
+	foregroundOwnsInput,
 	getRuntimeResponseComposerState,
-	runtimeResponseIsGenerating,
-	runtimeResponseTarget,
+	runtimeResponseConfiguration,
+	runtimeResponseIsActive,
 	selectedRuntimeResponse,
 } from '@/chats/workflowsession/runtime_presentation';
 import {
+	ChatActionChanged,
+	ChatDeliveryUnconfirmed,
+	isChatActionTransition,
+	reportChatFailure,
 	requireAcceptedWorkflowSessionCommand,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
@@ -193,12 +202,7 @@ export function useSendMessage({
 									createdAt: attempt.createdAt,
 								},
 						isBusy: definitive ? (current.runtimeStore?.getSnapshot().hasLiveWork ?? false) : true,
-						runtimeError:
-							error instanceof Error
-								? definitive
-									? error.message
-									: `${error.message} Use “Retry original submission” to replay the retained command.`
-								: 'Submission outcome is unknown. Retry the original submission.',
+						runtimeError: undefined,
 					};
 				});
 				throw error;
@@ -216,6 +220,17 @@ export function useSendMessage({
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			if (!tab || !tabExists(tabID)) {
 				return undefined;
+			}
+			const view = tab.runtimeStore?.getSnapshot();
+			if (
+				tab.sessionID &&
+				(!view?.hydrated ||
+					view.needsResync ||
+					foregroundOwnsInput(view) ||
+					tab.pendingExecutionID ||
+					tab.pendingSubmission)
+			) {
+				throw new ChatActionChanged();
 			}
 			if (tab.isHydrating || !tab.isLoaded || !tab.composerConfigurationRestored) {
 				throw new Error('Conversation settings are still loading. Your draft has been kept.');
@@ -272,7 +287,11 @@ export function useSendMessage({
 					currentOwner.sessionID !== tab.sessionID ||
 					currentOwner.editingMessageId !== tab.editingMessageId
 				) {
-					throw new Error('The conversation or edit target changed before submission.');
+					throw new ChatActionChanged();
+				}
+				const latest = currentOwner.runtimeStore?.getSnapshot();
+				if (currentOwner.sessionID && (!latest?.hydrated || latest.needsResync || foregroundOwnsInput(latest))) {
+					throw new ChatActionChanged();
 				}
 				const sessionID = tab.sessionID ?? getUUIDv7();
 				preparedSessionID = sessionID;
@@ -348,7 +367,10 @@ export function useSendMessage({
 				commandSubmitted = true;
 				return await executeRetainedSubmission(tabID, attempt, store, false);
 			} catch (error) {
-				chatReportError('send.runtime-command.failed', error, { tabID, sessionID: preparedSessionID });
+				const failure = reportChatFailure('send.runtime-command.failed', error, {
+					tabID,
+					sessionID: preparedSessionID,
+				});
 				if (!commandSubmitted) {
 					updateTab(tabID, current => {
 						if (current.sessionID !== tab.sessionID) {
@@ -358,7 +380,7 @@ export function useSendMessage({
 							...current,
 							pendingSubmission: undefined,
 							isBusy: current.runtimeStore?.getSnapshot().hasLiveWork ?? false,
-							runtimeError: error instanceof Error ? error.message : 'The message could not be prepared.',
+							runtimeError: undefined,
 						};
 					});
 				}
@@ -390,7 +412,7 @@ export function useSendMessage({
 							: current
 					);
 				}
-				if (definitive) {
+				if (definitive && !isChatActionTransition(error)) {
 					updateTab(tabID, current => ({
 						...current,
 						preparationFailure: error.receipt.preparationFailure,
@@ -399,7 +421,10 @@ export function useSendMessage({
 				if (preparedSessionID && !tabsRef.current.find(t => t.tabId === tabID)?.retainedSubmission) {
 					discardPreparedSessionRuntimeForTab(tabID, preparedSessionID);
 				}
-				throw error;
+				if (commandSubmitted && !definitive && tabsRef.current.find(t => t.tabId === tabID)?.retainedSubmission) {
+					throw new ChatDeliveryUnconfirmed('Delivery not confirmed.', { cause: failure });
+				}
+				throw failure;
 			} finally {
 				buildingRef.current.delete(tabID);
 			}
@@ -417,7 +442,7 @@ export function useSendMessage({
 	);
 
 	const retryOriginalSubmissionForTab = useCallback(
-		async (tabID: string): Promise<void> => {
+		async (tabID: string, replay = false): Promise<void> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			const attempt = tab?.retainedSubmission;
 			const recovery = attempt ?? tab?.submissionRecovery;
@@ -433,16 +458,16 @@ export function useSendMessage({
 				const outcome = await workflowSessionAppAPI
 					.getSessionCommandOutcome(recovery.sessionID, recovery.commandID)
 					.catch((error: unknown) => {
-						chatReportError('send.command-outcome.failed', error, {
+						throw reportChatFailure('send.command-outcome.failed', error, {
 							tabID,
 							sessionID: recovery.sessionID,
 							commandID: recovery.commandID,
 						});
-						if (!attempt) {
-							throw error;
-						}
-						return undefined;
 					});
+				const owner = tabsRef.current.find(t => t.tabId === tabID);
+				if (owner?.sessionID !== recovery.sessionID || owner.submissionRecovery?.commandID !== recovery.commandID) {
+					return;
+				}
 
 				if (outcome && (outcome.sessionID !== recovery.sessionID || outcome.commandID !== recovery.commandID)) {
 					throw new Error('The command outcome belongs to another submission.');
@@ -480,17 +505,16 @@ export function useSendMessage({
 										...current,
 										submissionRecovery: undefined,
 										runtimeError: undefined,
-										runtimeNotice: 'The previous submission was accepted.',
+										runtimeNotice: undefined,
 									}
 								: current
 						);
 					}
 					return;
 				}
-				if (!tab || !attempt) {
-					throw new Error(
-						'The outcome is not yet known. The original input is not stored after reload, so it cannot be replayed from this tab.'
-					);
+				// A background check can never replay a content-bearing command.
+				if (!replay || !attempt) {
+					return;
 				}
 
 				const store = prepareSessionRuntimeForTab(tabID, attempt.sessionID);
@@ -506,129 +530,158 @@ export function useSendMessage({
 		async (
 			tabID: string,
 			payload: EditorSubmitPayload,
-			options: UIModelOption,
-			preferred?: WorkflowResponseTarget
+			_options: UIModelOption,
+			preferred?: WorkflowResponseTarget,
+			inputKey?: string
 		): Promise<SessionConfiguration | undefined> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			const store = tab?.runtimeStore;
-			if (!tab?.sessionID || !store || unavailable(tab)) {
-				throw new Error('The continuation target is unavailable.');
+			if (!tab?.sessionID || !store || !preferred || !inputKey || buildingRef.current.has(tabID)) {
+				throw new ChatActionChanged();
 			}
-			const view = store.getSnapshot();
-			const response = preferred ? selectedRuntimeResponse(view, preferred) : undefined;
-			if (
-				!response ||
-				!getRuntimeResponseComposerState(view, response).canStageContinuationInput ||
-				tab.editingMessageId ||
-				view.needsResync ||
-				!view.hydrated
-			) {
-				throw new Error('The continuation response is unavailable.');
-			}
-			if (buildingRef.current.has(tabID)) {
-				throw new Error('A continuation is already being sent.');
-			}
-
-			buildingRef.current.add(tabID);
-			editRequestsRef.current.delete(tabID);
-			try {
-				const submission = await buildBaseSessionSubmissionIntent(payload, options);
-				const target = runtimeResponseTarget(tab.sessionID, response);
-				const unconsumed =
-					response.continuation.revision > (response.continuation.consumedRevision ?? 0)
-						? response.continuation
-						: undefined;
-				const continuation = continuationInputForTurn({
-					continuation: response.continuation,
-					text: submission.input.text?.trim() ? submission.input.text : unconsumed?.text,
-					durableAttachments: unconsumed?.attachments,
-					durableAppContext: unconsumed?.appContext,
-					sourceInput: submission.input,
-					defaults: submission.configuration,
-				});
-
-				await controlRuntimeResponse(
-					store,
-					target,
-					WorkflowResponseControlKind.UpdateContinuation,
-					{ expectedInputRevision: response.continuation.revision, continuation },
-					'Stage continuation input'
+			const target = preferred;
+			const live = () => {
+				const owner = tabsRef.current.find(t => t.tabId === tabID);
+				const view = store.getSnapshot();
+				const response = selectedRuntimeResponse(view, target);
+				if (
+					!owner ||
+					owner.runtimeStore !== store ||
+					owner.sessionID !== target.sessionID ||
+					owner.editingMessageId ||
+					unavailable(owner) ||
+					!view.hydrated ||
+					view.needsResync ||
+					!response
+				) {
+					throw new ChatActionChanged();
+				}
+				return { response, state: getRuntimeResponseComposerState(view, response), view };
+			};
+			return withComposerCommand(store, async () => {
+				const { response, state, view } = live();
+				if (state.inputKey !== inputKey || !state.canContinueWithoutDraft) {
+					throw new ChatActionChanged();
+				}
+				// A carried chip is never a source of result contents or authorization.
+				for (const output of payload.toolOutputs) {
+					const t = output.responseTarget;
+					if (
+						!t ||
+						t.sessionID !== target.sessionID ||
+						t.executionID !== target.executionID ||
+						t.workItemID !== target.workItemID ||
+						!response.toolCalls?.some(
+							c =>
+								c.id === output.callID &&
+								!c.providerManaged &&
+								!c.consumedByOperationID &&
+								c.selectedResultID === output.id
+						)
+					) {
+						throw new ChatActionChanged();
+					}
+				}
+				const defaults = runtimeResponseConfiguration(view, response);
+				const withInput = Boolean(
+					payload.text.trim() ||
+					payload.attachments.length > 0 ||
+					payload.existingAttachmentHandles?.length ||
+					payload.appContext?.length
 				);
-
-				if (payload.continueAfterStaging) {
-					// The receipt acknowledges admission. The runtime event supplies
-					// the revision used by the subsequent Continue command.
-					void waitForRuntimeValue(
+				if (withInput) {
+					const old = response.continuation;
+					const retained = state.hasStagedContinuation ? old : undefined;
+					const sourceInput = sessionUserInputFromAttachments({
+						text: payload.text,
+						sourceAttachments: payload.attachments,
+						existingAttachmentHandles: payload.existingAttachmentHandles,
+						appContext: payload.appContext,
+					});
+					const continuation = continuationInputForTurn({
+						continuation: old,
+						text: payload.text.trim() ? payload.text : retained?.text,
+						durableAttachments: retained?.attachments,
+						durableAppContext: retained?.appContext,
+						sourceInput,
+						defaults,
+					});
+					const receipt = await controlRuntimeResponse(
 						store,
-						v => {
-							const current = v.responses.find(
-								item => item.executionID === target.executionID && item.workItemID === target.workItemID
-							);
-							return current &&
-								(current.continuation.revision > response.continuation.revision || runtimeResponseIsGenerating(current))
-								? current
+						target,
+						WorkflowResponseControlKind.UpdateContinuation,
+						{ expectedInputRevision: old.revision, continuation },
+						'Add input to reply'
+					);
+					const batch = JSON.stringify(
+						(response.toolCalls ?? [])
+							.filter(c => !c.consumedByOperationID)
+							.map(c => [c.id, c.selectedResultID])
+							.toSorted(([a], [b]) => (a ?? '').localeCompare(b ?? ''))
+					);
+					const decision = () => {
+						const latest = live();
+						const input = latest.response.continuation;
+						if (input.revision <= old.revision || latest.response.revision < (receipt.responseRevision ?? 0)) {
+							return undefined;
+						}
+						if ((input.consumedRevision ?? 0) > old.revision) {
+							return 'done';
+						}
+						if (
+							!runtimeResponseIsActive(latest.response) ||
+							input.text !== continuation.text ||
+							batch !==
+								JSON.stringify(
+									(latest.response.toolCalls ?? [])
+										.filter(c => !c.consumedByOperationID)
+										.map(c => [c.id, c.selectedResultID])
+										.toSorted(([a], [b]) => (a ?? '').localeCompare(b ?? ''))
+								)
+						) {
+							throw new ChatActionChanged();
+						}
+						return latest.state.canContinueWithoutDraft ? 'continue' : undefined;
+					};
+					try {
+						await waitForRuntimeValue(store, decision, 'the saved reply');
+						if (decision() === 'continue') {
+							await continueWithResults(store, target);
+						}
+					} catch (error) {
+						// The update was accepted. Do not ask the user to send the
+						// attachments again. The saved input is restored from the response.
+						reportChatFailure('chat.saved-reply.follow-up', error, { tabID });
+						updateTab(tabID, t =>
+							t.runtimeStore === store
+								? {
+										...t,
+										runtimeError: isChatActionTransition(error)
+											? undefined
+											: 'Your input was saved. Continue the reply when it is ready.',
+									}
+								: t
+						);
+					}
+				} else {
+					const receipt = await continueWithResults(store, target);
+					await waitForRuntimeValue(
+						store,
+						() => {
+							const next = live();
+							return next.response.revision >= (receipt.responseRevision ?? 0) &&
+								(next.state.inputKey !== inputKey || !next.state.canContinueWithoutDraft)
+								? true
 								: undefined;
 						},
-						'the staged continuation'
-					)
-						.then(async current => {
-							if (!runtimeResponseIsGenerating(current)) {
-								await controlRuntimeResponse(
-									store,
-									target,
-									WorkflowResponseControlKind.Continue,
-									{},
-									'Continue response'
-								);
-							}
-							scrollTabToBottomSoon(tabID);
-						})
-						.catch((error: unknown) => {
-							updateTab(tabID, current =>
-								current.sessionID === target.sessionID
-									? {
-											...current,
-											runtimeError: error instanceof Error ? error.message : 'The staged input could not continue.',
-											runtimeNotice: 'Your input is saved. Continue the response when it is ready.',
-										}
-									: current
-							);
-						});
+						'the reply to continue'
+					);
 				}
-
-				return submission.configuration;
-			} finally {
-				buildingRef.current.delete(tabID);
-			}
+				scrollTabToBottomSoon(tabID);
+				return defaults;
+			});
 		},
 		[scrollTabToBottomSoon, tabsRef, updateTab]
-	);
-
-	const continueAcceptedContinuationForTab = useCallback(
-		async (tabID: string, preferred?: WorkflowResponseTarget): Promise<void> => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			const store = tab?.runtimeStore;
-			const response = store && preferred ? selectedRuntimeResponse(store.getSnapshot(), preferred) : undefined;
-			if (
-				!tab?.sessionID ||
-				!store ||
-				!response ||
-				unavailable(tab) ||
-				tab.editingMessageId ||
-				!getRuntimeResponseComposerState(store.getSnapshot(), response).canContinueWithoutDraft
-			) {
-				throw new Error('The continuation target is unavailable.');
-			}
-			await controlRuntimeResponse(
-				store,
-				runtimeResponseTarget(tab.sessionID, response),
-				WorkflowResponseControlKind.Continue,
-				{},
-				'Continue response'
-			);
-			scrollTabToBottomSoon(tabID);
-		},
-		[scrollTabToBottomSoon, tabsRef]
 	);
 
 	const beginEditMessageForTab = useCallback(
@@ -640,6 +693,7 @@ export function useSendMessage({
 				tab.isHydrating ||
 				unavailable(tab) ||
 				buildingRef.current.has(tabID) ||
+				(tab.runtimeStore && foregroundOwnsInput(tab.runtimeStore.getSnapshot())) ||
 				tab.retainedSubmission ||
 				tab.submissionRecovery ||
 				message?.role !== RoleEnum.User
@@ -791,7 +845,6 @@ export function useSendMessage({
 		sendMessageForTab,
 		retryOriginalSubmissionForTab,
 		stageContinuationForTab,
-		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
 	};

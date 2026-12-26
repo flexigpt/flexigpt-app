@@ -3,17 +3,15 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { WorkflowExecutionPresentation, WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
+import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import { WorkflowConversationPublicationState, WorkflowExecutionState } from '@/appsdk/sessions/workflow';
+import { WorkflowConversationPublicationState } from '@/appsdk/sessions/workflow';
 import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activity';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
-import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
-import { manualRuntimeWorkItems, runtimeExecutionIsActive } from '@/chats/workflowsession/runtime_presentation';
+import { runtimeExecutionIsActive } from '@/chats/workflowsession/runtime_presentation';
 
 interface WorkflowExecutionDetailsModalProps {
 	isOpen: boolean;
@@ -21,14 +19,7 @@ interface WorkflowExecutionDetailsModalProps {
 	runtime: SessionRuntimeView;
 	store: SessionRuntimeStore;
 	onClose: () => void;
-	onTogglePause: () => void;
-	onCancel: () => void;
-	onOpenReview: () => void;
-	onToggleResponsePause: (target: WorkflowResponseTarget) => void;
-	onStopResponse: (target: WorkflowResponseTarget) => void;
-	onContinueResponse: (target: WorkflowResponseTarget) => void;
-	onExecute: (item: WorkflowManualWorkItem) => void;
-	onRetry: (item: WorkflowManualWorkItem) => void;
+	onOpenComposer: () => void;
 	onUseResultInMessage: () => void;
 	onPublishResult: () => void;
 	onReuseExecution: () => void;
@@ -40,14 +31,7 @@ export function WorkflowExecutionDetailsModal({
 	runtime,
 	store,
 	onClose,
-	onTogglePause,
-	onCancel,
-	onOpenReview,
-	onToggleResponsePause,
-	onStopResponse,
-	onContinueResponse,
-	onExecute,
-	onRetry,
+	onOpenComposer,
 	onUseResultInMessage,
 	onPublishResult,
 	onReuseExecution,
@@ -56,7 +40,6 @@ export function WorkflowExecutionDetailsModal({
 		return null;
 	}
 
-	const manual = manualRuntimeWorkItems(runtime).filter(item => item.executionID === execution.executionID);
 	const published = execution.publications?.some(
 		publication => publication.state === WorkflowConversationPublicationState.Delivered
 	);
@@ -90,17 +73,9 @@ export function WorkflowExecutionDetailsModal({
 					</section>
 
 					{runtimeExecutionIsActive(execution) ? (
-						<div className="flex flex-wrap gap-2">
-							<button type="button" className="btn btn-neutral btn-sm rounded-xl" onClick={onTogglePause}>
-								{execution.state === WorkflowExecutionState.Paused ? 'Resume workflow' : 'Pause workflow'}
-							</button>
-							<button type="button" className="btn btn-error btn-sm rounded-xl" onClick={onCancel}>
-								Cancel execution
-							</button>
-							<button type="button" className="btn btn-info btn-sm rounded-xl" onClick={onOpenReview}>
-								Review requests
-							</button>
-						</div>
+						<button type="button" className="btn btn-ghost btn-sm" onClick={onOpenComposer}>
+							Open in composer
+						</button>
 					) : null}
 
 					{execution.invocation ? (
@@ -138,9 +113,6 @@ export function WorkflowExecutionDetailsModal({
 									{wait.error ? <p className="text-error">{wait.error.message}</p> : null}
 								</div>
 							))}
-							<button type="button" className="btn btn-info btn-sm rounded-xl" onClick={onOpenReview}>
-								Open request review
-							</button>
 						</section>
 					) : null}
 
@@ -150,7 +122,6 @@ export function WorkflowExecutionDetailsModal({
 							const response = runtime.responses.find(
 								candidate => candidate.executionID === execution.executionID && candidate.workItemID === item.id
 							);
-							const action = manual.find(candidate => candidate.workItemID === item.id);
 							return (
 								<details key={item.id} className="border-base-content/10 rounded-xl border p-3">
 									<summary className="cursor-pointer text-sm">
@@ -159,17 +130,7 @@ export function WorkflowExecutionDetailsModal({
 									</summary>
 									<div className="mt-3 space-y-3">
 										{item.error ? <p className="text-error text-xs">{item.error.message}</p> : null}
-										{action ? <WorkflowWorkItemChips items={[action]} onExecute={onExecute} onRetry={onRetry} /> : null}
-										{response ? (
-											<WorkflowTurnActivity
-												store={store}
-												runtime={runtime}
-												response={response}
-												onTogglePause={onToggleResponsePause}
-												onStop={onStopResponse}
-												onContinue={onContinueResponse}
-											/>
-										) : null}
+										{response ? <WorkflowTurnActivity store={store} runtime={runtime} response={response} /> : null}
 									</div>
 								</details>
 							);

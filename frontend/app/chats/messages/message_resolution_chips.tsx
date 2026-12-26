@@ -96,6 +96,8 @@ export function MessageSkillsResolutionChip({ resolution }: { resolution?: Opera
 			{open ? (
 				<Menu
 					store={menu}
+					portal
+					fixed
 					gutter={8}
 					overflowPadding={8}
 					className="rounded-box bg-base-200 text-base-content border-base-content z-50 max-h-96 w-lg max-w-[calc(100vw-1rem)] overflow-y-auto border p-3 shadow-xl"
@@ -177,6 +179,8 @@ export function MessageWorkspaceResolutionChip({ resolution }: { resolution?: Op
 			{open ? (
 				<Menu
 					store={menu}
+					portal
+					fixed
 					gutter={8}
 					overflowPadding={8}
 					className="rounded-box bg-base-200 text-base-content border-base-content z-50 max-h-96 w-lg max-w-[calc(100vw-1rem)] overflow-y-auto border p-3 shadow-xl"
@@ -301,6 +305,8 @@ export function MCPAppContextResolutionChip({ updates }: { updates: MCPAppContex
 			{open ? (
 				<Menu
 					store={menu}
+					portal
+					fixed
 					gutter={8}
 					overflowPadding={8}
 					className="rounded-box bg-base-200 text-base-content border-base-content z-50 max-h-96 w-lg max-w-[calc(100vw-1rem)] overflow-y-auto border p-3 shadow-xl"

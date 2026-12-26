@@ -1,51 +1,46 @@
-import type { SessionToolCall } from '@/appsdk/sessions/base_tool';
+import type { SessionToolCall, TurnWait } from '@/appsdk/sessions/base_tool';
 import type { WorkflowActionDescriptor } from '@/appsdk/sessions/workflow';
 import type { UISessionToolCallActions } from '@/appsdk/tools/ui_tool';
-import { SessionToolCallState } from '@/appsdk/sessions/base_tool';
+import { SessionToolBindingKind, SessionToolCallState as State } from '@/appsdk/sessions/base_tool';
 import { WorkflowActionKind } from '@/appsdk/sessions/workflow';
+
+export function isProviderCall(call: SessionToolCall): boolean {
+	return call.providerManaged === true || call.binding?.kind === SessionToolBindingKind.Provider;
+}
+
+export function linksCall(wait: TurnWait, call: SessionToolCall): boolean {
+	return wait.toolCallID === call.id || call.waitID === wait.id;
+}
+
+export function needsActionInput(schema: unknown): boolean {
+	return schema !== undefined && schema !== null && schema !== false;
+}
 
 export function sessionToolCallActions(
 	call: SessionToolCall,
-	descriptors: readonly WorkflowActionDescriptor[],
-	/**
-	 * A `Ready` call with no linked wait is already a public statement that
-	 * the backend prepared it for execution. This fallback only improves the
-	 * short interval before its action descriptor arrives. The backend still
-	 * validates ExecuteCalls.
-	 */
-	fallbackCanExecute = false
+	descriptors: readonly WorkflowActionDescriptor[]
 ): UISessionToolCallActions {
-	// Caller has scoped these descriptors to one public response. A turn-owned
-	// descriptor must still name this exact durable call, never its provider ID.
-	const actions =
-		call.providerManaged || call.consumedByOperationID
-			? []
-			: descriptors.filter(descriptor => descriptor.toolCallID === call.id);
-	const available = (kind: WorkflowActionKind): boolean =>
-		actions.some(descriptor => descriptor.kind === kind && descriptor.available);
+	const available = (kind: WorkflowActionKind) =>
+		!isProviderCall(call) &&
+		!call.consumedByOperationID &&
+		descriptors.some(
+			a => a.toolCallID === call.id && a.kind === kind && a.available && !needsActionInput(a.inputSchema)
+		);
 
-	const canExecute = fallbackCanExecute || available(WorkflowActionKind.ExecuteToolCall);
-	const canRetry = available(WorkflowActionKind.RetryToolCall);
-	const canSkip = available(WorkflowActionKind.SkipToolCall);
-	const canUseError = available(WorkflowActionKind.CompleteToolAsError);
-	const hasAvailableAction = canExecute || canRetry || canSkip || canUseError;
-	const preparingAction = [
-		SessionToolCallState.Proposed,
-		SessionToolCallState.Pending,
-		SessionToolCallState.EvaluationQueued,
-		SessionToolCallState.Evaluating,
-	].includes(call.state);
 	return {
-		canExecute,
-		canRetry,
-		canSkip,
-		canUseError,
-		...(hasAvailableAction
-			? {}
-			: {
-					reason:
-						actions.find(descriptor => descriptor.disabledReason)?.disabledReason ??
-						(preparingAction ? 'Preparing this Tool action.' : 'No further Tool action is available.'),
-				}),
+		canExecute:
+			![
+				State.Running,
+				State.ExecutionQueued,
+				State.Resolved,
+				State.Observed,
+				State.Cancelled,
+				State.Failed,
+				State.Uncertain,
+				State.Blocked,
+			].includes(call.state) && available(WorkflowActionKind.ExecuteToolCall),
+		canRetry: available(WorkflowActionKind.RetryToolCall),
+		canSkip: available(WorkflowActionKind.SkipToolCall),
+		canUseError: available(WorkflowActionKind.CompleteToolAsError),
 	};
 }

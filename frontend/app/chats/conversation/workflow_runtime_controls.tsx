@@ -50,6 +50,7 @@ interface WorkflowRuntimeControlsProps {
 	execution?: WorkflowExecutionPresentation;
 	response?: WorkflowResponsePresentation;
 	actions: readonly WorkflowActionDescriptor[];
+	executionActions: readonly WorkflowActionDescriptor[];
 	onToggleWorkflowPause: () => void;
 	onCancelExecution: () => void;
 	onToggleResponsePause: () => void;
@@ -64,6 +65,7 @@ export function WorkflowRuntimeControls({
 	execution,
 	response,
 	actions,
+	executionActions,
 	onToggleWorkflowPause,
 	onCancelExecution,
 	onToggleResponsePause,
@@ -80,7 +82,7 @@ export function WorkflowRuntimeControls({
 		: response?.state === SessionTurnState.Cancelling;
 
 	const executionAction = (kind: WorkflowActionKind) =>
-		execution?.actions.find(action => action.kind === kind && !action.workItemID);
+		executionActions.find(action => action.kind === kind && !action.workItemID);
 	const responseAction = (kind: WorkflowActionKind) =>
 		actions.findLast(
 			action =>
@@ -98,7 +100,11 @@ export function WorkflowRuntimeControls({
 		: responseAction(WorkflowActionKind.CancelTurn);
 	const canToggleWorkflowPause = !disabled && executionActive && pauseExecution?.available === true;
 	const canStop = !disabled && !stopping && (executionActive || responseActive) && stop?.available === true;
-	const canToggleResponsePause = !disabled && responseActive && pauseResponse?.available === true;
+	const canToggleResponsePause =
+		!disabled &&
+		responseActive &&
+		pauseResponse?.available === true &&
+		(responsePaused || response?.state === SessionTurnState.Running || response?.state === SessionTurnState.Queued);
 	const canHoldAutomaticFollowUp =
 		!disabled && !stopping && responseActive && response?.automation?.canHoldAutomaticFollowUp === true;
 	const canResumeAutomaticFollowUp =
@@ -112,7 +118,7 @@ export function WorkflowRuntimeControls({
 		return (
 			<ConversationActionButton
 				label={executionPaused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'}
-				tooltip={pauseExecution?.disabledReason ?? 'Affects future workflow scheduling only.'}
+				tooltip="Pause or resume future workflow steps."
 				onClick={onToggleWorkflowPause}
 				aria-pressed={executionPaused}
 			>
@@ -130,7 +136,6 @@ export function WorkflowRuntimeControls({
 			{canStop ? (
 				<ConversationActionButton
 					label={executionActive ? 'Stop workflow execution' : 'Stop response'}
-					tooltip={stop?.disabledReason}
 					onClick={executionActive ? onCancelExecution : onStopResponse}
 				>
 					<FiSquare size={20} />
@@ -139,7 +144,6 @@ export function WorkflowRuntimeControls({
 			{canToggleResponsePause ? (
 				<ConversationActionButton
 					label={responsePaused ? 'Resume response' : 'Pause response'}
-					tooltip={pauseResponse?.disabledReason}
 					onClick={onToggleResponsePause}
 					aria-pressed={responsePaused}
 				>

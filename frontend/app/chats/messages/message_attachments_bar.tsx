@@ -177,6 +177,8 @@ function MessageBarGroupMenu<T>({
 			{open ? (
 				<Menu
 					store={menu}
+					portal
+					fixed
 					gutter={8}
 					overflowPadding={8}
 					className="rounded-box bg-base-200 text-base-content border-base-content z-50 max-h-72 max-w-lg min-w-60 overflow-y-auto border p-2 shadow-xl focus-visible:outline-none"
@@ -735,7 +737,7 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 					key={issue.selection.choiceID}
 					icon={<FiAlertTriangle size={14} />}
 					label={issue.selection.target.name}
-					title={`Tool selection unavailable: ${issue.message}`}
+					title="Tool selection unavailable. Open details for more information."
 					dataMessageChip="tool-selection-unavailable"
 					tone="secondary"
 					onClick={

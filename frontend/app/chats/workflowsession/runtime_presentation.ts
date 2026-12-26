@@ -9,21 +9,25 @@ import type {
 } from '@/appsdk/sessions/workflow';
 import type { UIToolCall, UIToolOutput, UIToolOutputUnion } from '@/appsdk/tools/ui_tool';
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { ContentItemKind, ToolType } from '@/appsdk/models/inference';
 import { SessionTurnState } from '@/appsdk/sessions/base';
 import {
 	SessionToolCallState,
 	SessionToolResultKind,
 	SessionWaitKind,
+	SessionWaitResolution,
 	SessionWaitStatus,
 } from '@/appsdk/sessions/base_tool';
 import { WorkflowActionKind, WorkflowExecutionState, WorkflowSessionClosingPhase } from '@/appsdk/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/ui_tool';
 import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
-import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
-import { WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflow_lifecycle';
+import {
+	isProviderCall,
+	linksCall,
+	needsActionInput,
+	sessionToolCallActions,
+} from '@/chats/workflowsession/tool_actions';
 
 export function runtimeResponseTarget(
 	sessionID: string,
@@ -58,22 +62,47 @@ export function runtimeExecutionIsActive(execution: WorkflowExecutionPresentatio
 	);
 }
 
+export function foregroundOwner(view: SessionRuntimeView): string | undefined {
+	if (view.foregroundExecutionID) {
+		return view.foregroundExecutionID;
+	}
+	const owners = view.executions.filter(e => e.foreground && runtimeExecutionIsActive(e));
+	return owners.length === 1 ? owners[0].executionID : undefined;
+}
+
+export function foregroundOwnsInput(view: SessionRuntimeView): boolean {
+	const id = foregroundOwner(view);
+	if (!id) {
+		return view.executions.some(e => e.foreground && runtimeExecutionIsActive(e));
+	}
+	const execution = view.executions.find(e => e.executionID === id);
+	return (
+		!execution ||
+		runtimeExecutionIsActive(execution) ||
+		view.responses.some(r => r.executionID === id && runtimeResponseIsActive(r))
+	);
+}
+
+export type ComposerScopeTarget = Pick<WorkflowResponseTarget, 'sessionID' | 'executionID'> &
+	Partial<Pick<WorkflowResponseTarget, 'workItemID'>>;
+
 export function selectedRuntimeResponse(
 	view: SessionRuntimeView,
-	preferred?: WorkflowResponseTarget
+	preferred?: ComposerScopeTarget
 ): WorkflowResponsePresentation | undefined {
 	if (preferred) {
 		if (preferred.sessionID !== view.sessionID) {
 			return undefined;
 		}
-		return view.responses.find(
-			response => response.executionID === preferred.executionID && response.workItemID === preferred.workItemID
-		);
+		if (preferred.workItemID) {
+			return view.responses.find(
+				response => response.executionID === preferred.executionID && response.workItemID === preferred.workItemID
+			);
+		}
 	}
 
-	const foreground = view.foregroundExecutionID
-		? view.responses.filter(response => response.executionID === view.foregroundExecutionID)
-		: view.responses;
+	const id = preferred?.executionID ?? foregroundOwner(view);
+	const foreground = view.responses.filter(response => response.executionID === id);
 
 	return (
 		foreground.findLast(f => {
@@ -128,11 +157,8 @@ function toolStatus(state: SessionToolCallState): UIToolCallStatus {
 export function projectRuntimeToolCall(
 	call: SessionToolCall,
 	target?: WorkflowResponseTarget,
-	actions: readonly WorkflowActionDescriptor[] = [],
-	fallbackCanExecute = false
+	actions: readonly WorkflowActionDescriptor[] = []
 ): UIToolCall {
-	const availableActions = call.providerManaged || call.consumedByOperationID ? [] : actions;
-
 	return {
 		id: call.id,
 		callID: call.providerCallID || call.id,
@@ -145,8 +171,8 @@ export function projectRuntimeToolCall(
 		status: toolStatus(call.state),
 		sessionState: call.state,
 		responseTarget: target,
-		sessionActions: sessionToolCallActions(call, availableActions, fallbackCanExecute),
-		providerManaged: call.providerManaged,
+		sessionActions: target ? sessionToolCallActions(call, actions) : undefined,
+		providerManaged: isProviderCall(call),
 		consumedByOperationID: call.consumedByOperationID,
 		source: call.source,
 		automatic: call.automatic,
@@ -244,53 +270,27 @@ export function projectRuntimeResponseToolActivity(
 	view: SessionRuntimeView,
 	response: WorkflowResponsePresentation | undefined
 ): { calls: UIToolCall[]; outputs: UIToolOutput[] } {
-	if (!response) {
+	if (!response || !runtimeResponseIsActive(response) || response.state === SessionTurnState.Cancelling) {
 		return { calls: [], outputs: [] };
 	}
 
 	const actions = runtimeResponseActions(view, response);
 	const target = runtimeResponseTarget(view.sessionID, response);
-	const persistedResultIDs = new Set(
-		view.conversation.messages.flatMap(message => (message.uiToolOutputs ?? []).map(output => output.id))
-	);
-	const active = runtimeResponseIsActive(response);
 	const openWaits = (response.waits ?? []).filter(
 		wait => wait.status === SessionWaitStatus.Pending || wait.status === SessionWaitStatus.Resolving
 	);
-	const waitFor = (call: SessionToolCall) =>
-		openWaits.find(wait => (wait.toolCallID ? wait.toolCallID === call.id : wait.id === call.waitID));
-	const fallbackCanExecute = (call: SessionToolCall): boolean =>
-		// Do not infer execution when the call has any known wait. In
-		// particular, this never bypasses a visible approval request.
-		call.state === SessionToolCallState.Ready && !call.waitID && !waitFor(call);
-	const actionsForCall = (call: SessionToolCall) =>
-		sessionToolCallActions(call, call.providerManaged ? [] : actions, fallbackCanExecute(call));
-	const calls = (response.toolCalls ?? []).filter(call => {
-		if (call.consumedByOperationID) {
-			return false;
-		}
-		if (active || waitFor(call)) {
-			return true;
-		}
-		const available = actionsForCall(call);
-		return available.canExecute || available.canRetry || available.canSkip || available.canUseError;
-	});
+	const calls = (response.toolCalls ?? []).filter(call => !isProviderCall(call) && !call.consumedByOperationID);
 	const outputs = calls.flatMap(call => {
 		const result = call.results?.find(candidate => candidate.id === call.selectedResultID);
-		return result && !persistedResultIDs.has(result.id)
-			? [{ ...projectRuntimeToolResult(result, call), responseTarget: target }]
-			: [];
+		return result ? [{ ...projectRuntimeToolResult(result, call), responseTarget: target }] : [];
 	});
 
 	return {
 		calls: calls.map(call => ({
-			...projectRuntimeToolCall(call, target, actions, fallbackCanExecute(call)),
-			// Do not revive a historical wait pointer after its wait settled.
+			...projectRuntimeToolCall(call, target, actions),
 			waitID:
-				waitFor(call)?.id ??
-				(active && call.waitID && !(response.waits ?? []).some(wait => wait.id === call.waitID)
-					? call.waitID
-					: undefined),
+				openWaits.find(w => linksCall(w, call))?.id ??
+				(call.waitID && !(response.waits ?? []).some(wait => wait.id === call.waitID) ? call.waitID : undefined),
 		})),
 		outputs,
 	};
@@ -307,27 +307,39 @@ export function getRuntimeResponseComposerState(
 			)
 		: [];
 	const calls = isActive
-		? (response?.toolCalls ?? []).filter(call => !call.providerManaged && !call.consumedByOperationID)
+		? (response?.toolCalls ?? []).filter(call => !isProviderCall(call) && !call.consumedByOperationID)
 		: [];
 	const actions = response ? runtimeResponseActions(view, response) : [];
 	const continueAction = actions.findLast(action => action.kind === WorkflowActionKind.ContinueTurn);
 	const hasUnresolvedCalls = calls.some(
 		call => call.state !== SessionToolCallState.Resolved && call.state !== SessionToolCallState.Observed
 	);
+	const continuationWait =
+		waits.length === 1 && waits[0].kind === SessionWaitKind.ContinuationReview ? waits[0] : undefined;
+	const resolver =
+		continuationWait &&
+		actions.find(a => a.kind === WorkflowActionKind.ResolveWait && a.waitID === continuationWait.id);
+	const canResolveContinue =
+		continuationWait?.status === SessionWaitStatus.Pending &&
+		!needsActionInput(continuationWait.inputSchema) &&
+		!needsActionInput(resolver?.inputSchema) &&
+		resolver?.available !== false &&
+		(resolver?.allowedResolutions ?? continuationWait.allowedResolutions ?? []).some(
+			r => String(r) === String(SessionWaitResolution.Continue)
+		);
 	const canStageContinuationInput =
 		response?.state === SessionTurnState.Waiting &&
 		waits.every(
-			wait =>
-				wait.status === SessionWaitStatus.Pending &&
-				(wait.kind === SessionWaitKind.ManualToolExecution || wait.kind === SessionWaitKind.ContinuationReview)
+			w =>
+				w.status === SessionWaitStatus.Pending &&
+				(w.kind === SessionWaitKind.ManualToolExecution || w.kind === SessionWaitKind.ContinuationReview)
 		);
+	const direct = continueAction?.available === true && !needsActionInput(continueAction.inputSchema);
 	const canComposeContinuationInput =
-		canStageContinuationInput &&
-		(continueAction ? continueAction.available : !hasUnresolvedCalls && waits.length === 0);
+		canStageContinuationInput && !hasUnresolvedCalls && (direct || canResolveContinue);
 	const hasStagedContinuation = Boolean(
 		isActive && response && response.continuation.revision > (response.continuation.consumedRevision ?? 0)
 	);
-	const hasAcceptedContent = hasStagedContinuation || calls.some(call => call.selectedResultID !== undefined);
 
 	return {
 		isActive,
@@ -335,44 +347,19 @@ export function getRuntimeResponseComposerState(
 		hasStagedContinuation,
 		canStageContinuationInput,
 		canComposeContinuationInput,
-		canContinueWithoutDraft:
-			hasAcceptedContent && (continueAction ? continueAction.available : canComposeContinuationInput),
+		canContinueWithoutDraft: canComposeContinuationInput,
+		continueWaitID: !direct && canResolveContinue ? continuationWait?.id : undefined,
+		// A form rendered for a result batch must not submit a later batch.
+		inputKey: response
+			? JSON.stringify([
+					view.sessionID,
+					response.executionID,
+					response.workItemID,
+					response.continuation.revision,
+					calls.map(call => [call.id, call.selectedResultID]).toSorted(([a], [b]) => (a ?? '').localeCompare(b ?? '')),
+				])
+			: '',
 	};
-}
-
-export function manualRuntimeWorkItems(view: SessionRuntimeView): WorkflowManualWorkItem[] {
-	return view.executions.flatMap(execution => {
-		const actions = scopedRuntimeActions(view, execution.executionID);
-		return execution.workItems.flatMap(item => {
-			const execute = actions.find(
-				action => action.kind === WorkflowActionKind.ExecuteWorkItem && action.workItemID === item.id
-			);
-			const retry = actions.find(
-				action => action.kind === WorkflowActionKind.RetryWorkItem && action.workItemID === item.id
-			);
-
-			if (!execute && !retry) {
-				return [];
-			}
-
-			return [
-				{
-					sessionID: view.sessionID,
-					executionID: execution.executionID,
-					workItemID: item.id,
-					scope:
-						execution.executionID === view.foregroundExecutionID
-							? WorkflowManualWorkItemScope.Foreground
-							: WorkflowManualWorkItemScope.Background,
-					label: item.displayName || 'Workflow step',
-					canExecute: execute?.available === true,
-					canRetry: retry?.available === true,
-					executeDisabledReason: execute?.disabledReason,
-					retryDisabledReason: retry?.disabledReason,
-				},
-			];
-		});
-	});
 }
 
 export function runtimeClosingMessage(closing: SessionClosing | undefined): string | undefined {
@@ -389,5 +376,5 @@ export function runtimeClosingMessage(closing: SessionClosing | undefined): stri
 					? 'Committing deletion.'
 					: 'Deletion needs attention.';
 
-	return [phase, closing.failure?.message].filter(Boolean).join(' ');
+	return phase;
 }

@@ -6,13 +6,29 @@ import { WorkflowActionKind, WorkflowWaitKind, WorkflowWaitStatus } from '@/apps
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
 import { runtimeResponseActions, runtimeResponseTarget } from '@/chats/workflowsession/runtime_presentation';
+import { linksCall, needsActionInput } from '@/chats/workflowsession/tool_actions';
 
 function title(value: string): string {
+	if (value === 'recovery') {
+		return 'Review Tool options';
+	}
+	if (value === 'manualToolExecution') {
+		return 'Run Tool';
+	}
 	return `${value.replaceAll(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, letter => letter.toUpperCase())} request`;
 }
 
 export function workflowReviewAllowedResolutions(item: WorkflowSessionReviewItem): readonly string[] {
-	const descriptor = item.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
+	const pending =
+		item.owner === WorkflowSessionReviewOwner.Response
+			? item.baseWait.status === SessionWaitStatus.Pending
+			: item.workflowWait.status === WorkflowWaitStatus.Pending;
+	const descriptor = item.actions?.find(
+		action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === item.waitID
+	);
+	if (!pending || descriptor?.available === false) {
+		return [];
+	}
 	if (descriptor?.allowedResolutions !== undefined) {
 		return descriptor.allowedResolutions;
 	}
@@ -36,14 +52,10 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 			if (wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) {
 				continue;
 			}
-			const toolCallIDs = (response.toolCalls ?? [])
-				.filter(
-					call =>
-						!call.providerManaged &&
-						!call.consumedByOperationID &&
-						(wait.toolCallID ? call.id === wait.toolCallID : call.waitID === wait.id)
-				)
-				.map(call => call.id);
+			const toolCallIDs = (response.toolCalls ?? []).filter(call => linksCall(wait, call)).map(call => call.id);
+			if (wait.toolCallID && !toolCallIDs.includes(wait.toolCallID)) {
+				toolCallIDs.push(wait.toolCallID);
+			}
 			const target = runtimeResponseTarget(view.sessionID, response);
 
 			output.push({
@@ -55,7 +67,7 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 				toolCallIDs,
 				title: title(wait.kind),
 				summary: wait.summary,
-				inputSchema: wait.inputSchema,
+				inputSchema: needsActionInput(wait.inputSchema) ? wait.inputSchema : waitActions[0]?.inputSchema,
 				createdAt: wait.createdAt,
 				waitID: wait.id,
 				requestKind: wait.kind,
@@ -95,7 +107,7 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 				executionID: execution.executionID,
 				title: title(wait.kind),
 				summary: wait.summary,
-				inputSchema: wait.inputSchema,
+				inputSchema: needsActionInput(wait.inputSchema) ? wait.inputSchema : waitActions[0]?.inputSchema,
 				createdAt: step?.createdAt ?? execution.createdAt,
 				waitID: wait.id,
 				requestKind: wait.kind,
@@ -139,6 +151,9 @@ export function collectWorkflowSessionReviewItems(view: SessionRuntimeView): Wor
 		} else {
 			workflow.toolTarget = base.toolTarget;
 			workflow.toolCallIDs = base.toolCallIDs;
+			if (needsActionInput(base.inputSchema)) {
+				workflow.inputSchema = base.inputSchema;
+			}
 			hidden.add(base.key);
 		}
 	}
