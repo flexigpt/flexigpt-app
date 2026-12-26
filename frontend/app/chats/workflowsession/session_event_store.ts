@@ -922,17 +922,20 @@ export class SessionRuntimeStore {
 
 		this.receivedEvents += 1;
 		countChatDebugEvent('runtimeSessionEventsReceived');
-		chatTrace(`runtime.event.${event.kind}`, {
-			sessionID: event.sessionID,
-			executionID: event.executionID,
-			workItemID: event.workItemID,
-			responseID: event.responseID,
-			eventStreamID: event.eventStreamID,
-			eventSequence: event.eventSequence,
-			responseSequence: event.responseSequence,
-			byteOffset: event.responseDelta?.byteOffset,
-			deltaCharacters: event.responseDelta?.text.length,
-		});
+		if (
+			event.kind !== SessionRuntimeEventKind.ResponseTextDelta &&
+			event.kind !== SessionRuntimeEventKind.ResponseThinkingDelta
+		) {
+			chatTrace(`runtime.event.${event.kind}`, {
+				sessionID: event.sessionID,
+				executionID: event.executionID,
+				workItemID: event.workItemID,
+				responseID: event.responseID,
+				eventStreamID: event.eventStreamID,
+				eventSequence: event.eventSequence,
+				responseSequence: event.responseSequence,
+			});
+		}
 
 		// Session IDs are durable identities. A confirmed deletion must not
 		// wait behind an initial read or be resurrected by an older read.
@@ -1669,7 +1672,7 @@ export class SessionRuntimeStore {
 		const state = event.session;
 
 		// Admission fences can invalidate controls without changing any text.
-		let changed = state.revision > this.sessionRevision || state.workflowRevision > this.workflowRevision;
+		let changed = false;
 
 		if (state.revision >= this.sessionRevision) {
 			this.sessionRevision = state.revision;
@@ -1817,18 +1820,36 @@ export class SessionRuntimeStore {
 		};
 	}
 
-	private putMessageTimeline(message: ConversationMessage): void {
+	private putMessageTimeline(message: ConversationMessage, beforeOperation?: ResponseOperation): void {
 		const previous = this.timeline.get(`message:${message.id}`);
+		const anchorTime = beforeOperation ? Date.parse(beforeOperation.startedAt) : Number.NaN;
+		const hasCausalAnchor = Number.isFinite(anchorTime);
+
 		this.timeline.set(`message:${message.id}`, {
 			kind: 'message',
-			occurredAtUnixMilli: previous?.occurredAtUnixMilli ?? (Date.parse(message.createdAt) || 0),
-			tieBreaker: previous?.tieBreaker ?? message.id,
+			occurredAtUnixMilli:
+				previous?.occurredAtUnixMilli ??
+				(hasCausalAnchor ? Math.max(0, anchorTime - 1) : Date.parse(message.createdAt) || 0),
+			tieBreaker: previous?.tieBreaker ?? (hasCausalAnchor ? `\u0000${message.id}` : message.id),
 			message,
 		});
 	}
 
+	private activeOperationForInputMessage(messageID: string): ResponseOperation | undefined {
+		const origin = this.messageOrigins.get(messageID);
+		if (!origin?.workItemID) {
+			return undefined;
+		}
+
+		const operation = this.currentOperation.get(this.responseKey(origin.executionID, origin.workItemID));
+		return operation && !operation.completed && !operation.suppressed ? operation : undefined;
+	}
+
 	private upsertConversationMessage(message: ConversationMessage, executionID?: string): void {
 		const previousRaw = this.rawMessages.get(message.id);
+		const activeOperation =
+			message.role === SessionMessageRole.User ? this.activeOperationForInputMessage(message.id) : undefined;
+
 		this.rawMessages.set(message.id, message);
 		if (executionID) {
 			this.executionByMessage.set(message.id, executionID);
@@ -1853,8 +1874,8 @@ export class SessionRuntimeStore {
 		// A repeated Base message can trail the responseCompleted delivery.
 		// The operation's final streams and status remain authoritative.
 		const previous = this.uiMessages.get(message.id);
-		this.upsertUIMessage(this.projectMessage(message, previous));
-		this.putMessageTimeline(message);
+		this.upsertUIMessage(this.projectMessage(message, previous), activeOperation?.messageID);
+		this.putMessageTimeline(message, activeOperation);
 
 		for (const app of this.apps.values()) {
 			if (
@@ -1997,7 +2018,7 @@ export class SessionRuntimeStore {
 		this.replaceMessages(this.conversation.messages.filter(message => message.id !== messageID));
 	}
 
-	private upsertUIMessage(next: UIConversationMessage): void {
+	private upsertUIMessage(next: UIConversationMessage, beforeMessageID?: string): void {
 		const previous = this.uiMessages.get(next.id);
 		if (previous === next) {
 			return;
@@ -2006,6 +2027,12 @@ export class SessionRuntimeStore {
 		const index = this.messageIndexes.get(next.id);
 		const messages = [...this.conversation.messages];
 		if (index === undefined) {
+			const beforeIndex = beforeMessageID === undefined ? undefined : this.messageIndexes.get(beforeMessageID);
+			if (beforeIndex !== undefined) {
+				messages.splice(beforeIndex, 0, next);
+				this.replaceMessages(messages);
+				return;
+			}
 			this.messageIndexes.set(next.id, messages.length);
 			messages.push(next);
 		} else {

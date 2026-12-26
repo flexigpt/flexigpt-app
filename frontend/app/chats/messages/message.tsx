@@ -411,7 +411,11 @@ export const ChatMessage = memo(function ChatMessage({
 		: undefined;
 
 	const toolOutputs = message.uiToolOutputs;
-	const showToolOutputPanel = isUser && (toolOutputs?.length ?? 0) > 0;
+	// A result-only continuation is a durable user message with empty text.
+	// Keep it in the compact footer bar. A body panel is useful only when
+	// ordinary user text is present beside the Tool results.
+	const showToolOutputPanel = isUser && hasAnyContent && (toolOutputs?.length ?? 0) > 0;
+	const showInlineToolOutputMedia = !isUser || hasAnyContent;
 
 	const hasMCPContext = (operationResolution?.mcp?.length ?? 0) > 0;
 	const hasWorkspaceContext = Boolean(operationResolution?.workspace);
@@ -433,11 +437,13 @@ export const ChatMessage = memo(function ChatMessage({
 	const outputMedia = useMemo(
 		() => [
 			...(isUser ? [] : mediaItemsFromOutputUnions(message.outputs)),
-			...(toolOutputs ?? []).flatMap(output =>
-				mediaItemsFromToolOutputItems(output.toolOutputs, `message-tool:${output.id}`)
-			),
+			...(showInlineToolOutputMedia
+				? (toolOutputs ?? []).flatMap(output =>
+						mediaItemsFromToolOutputItems(output.toolOutputs, `message-tool:${output.id}`)
+					)
+				: []),
 		],
-		[isUser, message.outputs, toolOutputs]
+		[isUser, message.outputs, showInlineToolOutputMedia, toolOutputs]
 	);
 
 	// Detect MCP Apps in this message's tool outputs.
@@ -718,8 +724,8 @@ export const ChatMessage = memo(function ChatMessage({
 							reasoningContents={message.uiReasoningContents}
 							isBusy={isBusy}
 							bodyPresent={showBodyWithMedia}
-							streamText={streamSnapshot.text || baseContent}
-							streamThinking={streamSnapshot.thinking || (hasAnyReasoning ? ' ' : '')}
+							streamText={hasStreamedText || hasAnyContent ? ' ' : ''}
+							streamThinking={hasStreamedThinking || hasAnyReasoning ? ' ' : ''}
 							streamingContext={streamingContext}
 							disableMarkdown={!renderMarkdown}
 							onDisableMarkdownChange={handleDisableMarkdownChange}

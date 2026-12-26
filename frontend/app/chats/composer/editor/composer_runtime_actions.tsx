@@ -90,7 +90,6 @@ export function ComposerAggregateActions({
 
 export function ComposerRuntimeActions({
 	scope,
-	exhausted,
 	review,
 	setReview,
 	locked,
@@ -102,7 +101,6 @@ export function ComposerRuntimeActions({
 	discard,
 }: {
 	scope: PendingComposer;
-	exhausted: boolean;
 	review?: readonly string[];
 	setReview: (keys?: string[]) => void;
 	locked: boolean;
@@ -117,7 +115,7 @@ export function ComposerRuntimeActions({
 	const pendingOnly = !scope.attention && Boolean(scope.missingKey);
 	const bulk = !pendingOnly && (scope.rows.length > 0 || scope.waiting > 0);
 	const selected = scope.reviews.filter(item => review?.includes(item.key));
-	const rows = pendingOnly && !exhausted ? [] : scope.rows;
+	const rows = pendingOnly ? [] : scope.rows;
 	const tools = rows.filter(row => row.call);
 	const steps = rows.filter(row => !row.call);
 	const chipButton = 'btn btn-xs btn-ghost shrink-0 px-1 shadow-none';
@@ -174,7 +172,7 @@ export function ComposerRuntimeActions({
 			)}
 			{group(tools, 'Tool calls')}
 			{group(steps, 'Workflow steps')}
-			{pendingOnly && exhausted && rows.length === 0 && (
+			{pendingOnly && rows.length === 0 && (
 				<output className="shrink-0 text-xs">
 					{scope.waitingForReplyOnly
 						? 'Waiting for the runtime to publish the next reply action…'

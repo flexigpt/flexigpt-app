@@ -1,5 +1,4 @@
-// oxlint-disable typescript/no-unsafe-enum-comparison
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
@@ -27,6 +26,17 @@ interface WorkflowSessionReviewModalProps {
 	onClose: () => void;
 	onResolve: (action: WorkflowSessionReviewAction) => Promise<void>;
 	focusItemKey?: string;
+}
+
+const sessionWaitResolutionValues = new Set<string>(Object.values(SessionWaitResolution));
+const workflowWaitResolutionValues = new Set<string>(Object.values(WorkflowWaitResolution));
+
+function sessionWaitResolutionFromValue(value: string): SessionWaitResolution | undefined {
+	return sessionWaitResolutionValues.has(value) ? (value as SessionWaitResolution) : undefined;
+}
+
+function workflowWaitResolutionFromValue(value: string): WorkflowWaitResolution | undefined {
+	return workflowWaitResolutionValues.has(value) ? (value as WorkflowWaitResolution) : undefined;
 }
 
 function resolutionLabel(value: string): string {
@@ -65,32 +75,32 @@ function responseInput(raw: string): unknown {
 	}
 }
 
-export function WorkflowSessionReviewModal({
-	isOpen,
+export function WorkflowSessionReviewModal(props: WorkflowSessionReviewModalProps) {
+	if (!props.isOpen) {
+		return null;
+	}
+
+	// focusItemKey is a one-time navigation request. A new key intentionally
+	// remounts local selection state. Ordinary user selection remains local.
+	return <WorkflowSessionReviewModalContent key={props.focusItemKey ?? '__initial-review-item__'} {...props} />;
+}
+
+function WorkflowSessionReviewModalContent({
 	items,
 	onClose,
 	onResolve,
 	focusItemKey,
 }: WorkflowSessionReviewModalProps) {
-	const [selectedKey, setSelectedKey] = useState<string>();
+	const [selectedKey, setSelectedKey] = useState<string | undefined>(focusItemKey);
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [accepted, setAccepted] = useState<ReadonlySet<string>>(() => new Set());
 	const [resolvingKey, setResolvingKey] = useState<string>();
 	const inFlight = useRef(new Set<string>());
 
-	useEffect(() => {
-		if (isOpen && focusItemKey) {
-			// This prop is a one-time navigation request. State must retain a user selection
-			// made after focus, so it cannot be derived directly from `focusItemKey`.
-			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
-			setSelectedKey(focusItemKey);
-		}
-	}, [focusItemKey, isOpen]);
-
 	const selected = useMemo(() => items.find(item => item.key === selectedKey) ?? items[0], [items, selectedKey]);
 
-	if (!isOpen || !selected) {
+	if (!selected) {
 		return null;
 	}
 
@@ -104,8 +114,8 @@ export function WorkflowSessionReviewModal({
 	const declared = workflowReviewAllowedResolutions(selected);
 	const resolutions = declared.filter(value =>
 		selected.owner === WorkflowSessionReviewOwner.Response
-			? Object.values(SessionWaitResolution).some(candidate => candidate === value)
-			: true
+			? sessionWaitResolutionValues.has(value)
+			: workflowWaitResolutionValues.has(value)
 	);
 	const deadline =
 		selected.owner === WorkflowSessionReviewOwner.Response
@@ -120,13 +130,13 @@ export function WorkflowSessionReviewModal({
 		let action: WorkflowSessionReviewAction;
 
 		if (selected.owner === WorkflowSessionReviewOwner.Response) {
-			const resolution = Object.values(SessionWaitResolution).find(candidate => candidate === value);
+			const resolution = sessionWaitResolutionFromValue(value);
 			if (!resolution) {
 				return;
 			}
 			action = { owner: WorkflowSessionReviewOwner.Response, item: selected, resolution, input };
 		} else {
-			const resolution = Object.values(WorkflowWaitResolution).find(candidate => candidate === value);
+			const resolution = workflowWaitResolutionFromValue(value);
 			if (!resolution) {
 				return;
 			}

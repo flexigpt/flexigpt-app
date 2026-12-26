@@ -471,10 +471,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	useEffect(() => {
 		selectedTabIdRef.current = selectedTabId;
 		lastActivatedRef.current.set(selectedTabId, Date.now());
-		// Ariakit can change selection outside `selectTab`; retain the composer instance
-		// after this synchronization. This historical state cannot derive from `selectedTabId`.
-		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
-		setMountedInputTabIds(previous => (previous.has(selectedTabId) ? previous : new Set([...previous, selectedTabId])));
 	}, [selectedTabId]);
 
 	useEffect(() => {

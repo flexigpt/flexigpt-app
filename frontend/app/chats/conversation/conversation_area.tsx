@@ -262,7 +262,12 @@ export const ConversationArea = memo(
 		const selected = useRef(selectedTabId);
 		const [visibility, setVisibility] = useState<Record<string, boolean>>({});
 		const [pins, setPins] = useState<Record<string, ComposerScopeTarget | undefined>>({});
-		const pin = pins[selectedTabId]?.sessionID === tab?.sessionID ? pins[selectedTabId] : undefined;
+		const requestedPin = pins[selectedTabId];
+		const pin =
+			requestedPin?.sessionID === tab?.sessionID &&
+			view.executions.some(execution => execution.executionID === requestedPin?.executionID)
+				? requestedPin
+				: undefined;
 		const pinRef = useRef(pin);
 		useLayoutEffect(() => {
 			selected.current = selectedTabId;
@@ -321,7 +326,7 @@ export const ConversationArea = memo(
 			tab?.pendingSubmission?.stage !== 'sending'
 		);
 		const locked = !ready || busy;
-		const { exhausted, forget } = useComposerAttention(selectedTabId, store, scope, ready, setVisible);
+		const { forget } = useComposerAttention(selectedTabId, scope, ready, setVisible);
 		const [issue, setIssue] = useState<{ id: string; store?: SessionRuntimeStore; message: string }>();
 		const [review, setReview] = useState<{ store: SessionRuntimeStore; episode: string; keys: string[] }>();
 		const [details, setDetails] = useState<{ store: SessionRuntimeStore; id: string }>();
@@ -329,42 +334,7 @@ export const ConversationArea = memo(
 		const [triggerSession, setTriggerSession] = useState<string>();
 		const [stop, setStop] = useState<{ store: SessionRuntimeStore; target: ComposerScopeTarget }>();
 		const [triggerInfo, setTriggerInfo] = useState<{ key: string; declared: boolean }>();
-		const observedConversationEpochRef = useRef<{ sessionID: string; epoch: number } | undefined>(undefined);
 		const key = JSON.stringify([view.sessionID, workflowSelectionKey(view.selection)]);
-
-		useEffect(() => {
-			if (!store || !view.hydrated || !view.sessionID || view.conversationEpoch === undefined) {
-				return;
-			}
-
-			const previous = observedConversationEpochRef.current;
-			const replaced = previous?.sessionID === view.sessionID && previous.epoch !== view.conversationEpoch;
-
-			observedConversationEpochRef.current = {
-				sessionID: view.sessionID,
-				epoch: view.conversationEpoch,
-			};
-
-			if (!replaced) {
-				return;
-			}
-
-			forget(selectedTabId);
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-			setPins(previousPins => ({ ...previousPins, [selectedTabId]: undefined }));
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setIssue(undefined);
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setReview(undefined);
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setDetails(undefined);
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setHistory(undefined);
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setStop(undefined);
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setTriggerSession(undefined);
-		}, [forget, selectedTabId, store, view.conversationEpoch, view.hydrated, view.sessionID]);
 
 		useEffect(() => {
 			if (!view.sessionID || !view.hydrated) {
@@ -456,9 +426,13 @@ export const ConversationArea = memo(
 			return [...committed, row];
 			// oxlint-disable-next-line react/preserve-manual-memoization
 		}, [store, tab?.conversation.messages, tab?.pendingSubmission, view.conversation.messages]);
+		const executionIDForMessage = useCallback(
+			(messageID: string) => store?.getExecutionIDForMessage(messageID),
+			[store]
+		);
 		const timeline = useMemo(
-			() => projectRuntimeConversationTimeline(view, messages, id => store?.getExecutionIDForMessage(id)),
-			[view, messages, store]
+			() => projectRuntimeConversationTimeline(view, messages, executionIDForMessage),
+			[executionIDForMessage, messages, view]
 		);
 		const scroll = useScrollRestore({
 			selectedTabId,
@@ -1036,63 +1010,58 @@ export const ConversationArea = memo(
 			store && !tab?.editingMessageId ? (
 				<ComposerAggregateActions scope={scope} locked={locked} run={runPlan} />
 			) : undefined;
-		const actionStrip = (
-			// oxlint-disable-next-line react/jsx-no-useless-fragment
-			<>
-				{store && !tab?.editingMessageId && (
-					<ComposerRuntimeActions
-						key={scope.episode}
-						scope={scope}
-						exhausted={exhausted}
-						review={review?.store === store && review?.episode === scope.episode ? review.keys : undefined}
-						setReview={keys => {
-							setReview(keys && store ? { store, episode: scope.episode, keys } : undefined);
-						}}
-						locked={locked}
-						run={runPlan}
-						resolve={async action => {
-							const s = owner();
-							try {
-								await withComposerCommand(s, () => resolveComposerReview(s, current, action));
-							} catch (error) {
-								throw reportChatFailure('chat.review.failed', error);
-							}
-						}}
-						recover={(row, choice) => {
-							command(s => recoverComposerItem(s, current, row, choice));
-						}}
-						select={selectScope}
-						leave={
-							pin
-								? () => {
-										resetScope(selectedTabId);
-									}
-								: undefined
+		const actionStrip =
+			store && !tab?.editingMessageId ? (
+				<ComposerRuntimeActions
+					key={scope.episode}
+					scope={scope}
+					review={review?.store === store && review?.episode === scope.episode ? review.keys : undefined}
+					setReview={keys => {
+						setReview(keys && store ? { store, episode: scope.episode, keys } : undefined);
+					}}
+					locked={locked}
+					run={runPlan}
+					resolve={async action => {
+						const s = owner();
+						try {
+							await withComposerCommand(s, () => resolveComposerReview(s, current, action));
+						} catch (error) {
+							throw reportChatFailure('chat.review.failed', error);
 						}
-						discard={target => {
-							command(async s => {
-								const rFound = current().visibleResponses.find(
-									r => r.executionID === target.executionID && r.workItemID === target.workItemID
-								);
-								if (!rFound || !getRuntimeResponseComposerState(s.getSnapshot(), rFound).hasStagedContinuation) {
-									throw new ChatActionChanged();
+					}}
+					recover={(row, choice) => {
+						command(s => recoverComposerItem(s, current, row, choice));
+					}}
+					select={selectScope}
+					leave={
+						pin
+							? () => {
+									resetScope(selectedTabId);
 								}
-								await controlRuntimeResponse(
-									s,
-									target,
-									Control.UpdateContinuation,
-									{
-										expectedInputRevision: rFound.continuation.revision,
-										continuation: { ...rFound.continuation, appContext: [] },
-									},
-									'Discard App context'
-								);
-							});
-						}}
-					/>
-				)}
-			</>
-		);
+							: undefined
+					}
+					discard={target => {
+						command(async s => {
+							const rFound = current().visibleResponses.find(
+								r => r.executionID === target.executionID && r.workItemID === target.workItemID
+							);
+							if (!rFound || !getRuntimeResponseComposerState(s.getSnapshot(), rFound).hasStagedContinuation) {
+								throw new ChatActionChanged();
+							}
+							await controlRuntimeResponse(
+								s,
+								target,
+								Control.UpdateContinuation,
+								{
+									expectedInputRevision: rFound.continuation.revision,
+									continuation: { ...rFound.continuation, appContext: [] },
+								},
+								'Discard App context'
+							);
+						});
+					}}
+				/>
+			) : undefined;
 		const reply =
 			scope.replies.length === 1 ? scope.replies[0] : scope.responses.length === 1 ? scope.responses[0] : undefined;
 		const state = getRuntimeResponseComposerState(view, reply);
@@ -1108,7 +1077,6 @@ export const ConversationArea = memo(
 					ready,
 					busy,
 					locked,
-					exhausted,
 					visible,
 					replyMode,
 					targetWorkItemID: reply?.workItemID,
@@ -1127,7 +1095,6 @@ export const ConversationArea = memo(
 			ready,
 			busy,
 			locked,
-			exhausted,
 			visible,
 			replyMode,
 			reply?.workItemID,
@@ -1135,6 +1102,21 @@ export const ConversationArea = memo(
 			tab?.pendingSubmission?.stage,
 		]);
 
+		const activeStop =
+			stop?.store === store &&
+			(stop?.target.workItemID
+				? view.responses.some(
+						response =>
+							response.executionID === stop.target.executionID &&
+							response.workItemID === stop.target.workItemID &&
+							runtimeResponseIsActive(response)
+					)
+				: view.executions.some(
+						currentExecution =>
+							currentExecution.executionID === stop?.target.executionID && runtimeExecutionIsActive(currentExecution)
+					))
+				? stop
+				: undefined;
 		const deliveryButton = unknown && (
 			<div className="flex shrink-0 items-center gap-1 text-xs">
 				<span>Delivery not confirmed.</span>
@@ -1396,7 +1378,7 @@ export const ConversationArea = memo(
 					</div>
 				</div>
 				<DeleteConfirmationModal
-					isOpen={Boolean(stop && stop.store === store)}
+					isOpen={Boolean(activeStop)}
 					title="Stop this reply?"
 					message="Work already completed will be kept."
 					confirmButtonText="Stop"
@@ -1404,7 +1386,7 @@ export const ConversationArea = memo(
 						setStop(undefined);
 					}}
 					onConfirm={() => {
-						const captured = stop;
+						const captured = activeStop;
 						setStop(undefined);
 						if (!captured || captured.store !== store) {
 							return;
@@ -1442,19 +1424,21 @@ export const ConversationArea = memo(
 						}}
 					/>
 				)}
-				{history && history.store === store && (
-					<WorkflowHistoricalSettingsComparisonModal
-						isOpen
-						draft={history.draft}
-						entry={history.entry}
-						onClose={() => {
-							setHistory(undefined);
-						}}
-						onPrepareDraft={() => {
-							run(useHistory);
-						}}
-					/>
-				)}
+				{history &&
+					history.store === store &&
+					view.executions.some(ex => ex.executionID === history.draft.executionID) && (
+						<WorkflowHistoricalSettingsComparisonModal
+							isOpen
+							draft={history.draft}
+							entry={history.entry}
+							onClose={() => {
+								setHistory(undefined);
+							}}
+							onPrepareDraft={() => {
+								run(useHistory);
+							}}
+						/>
+					)}
 				{store && triggerSession === store.sessionID && (
 					<WorkflowTriggersModal
 						isOpen
