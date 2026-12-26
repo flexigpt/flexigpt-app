@@ -16,6 +16,7 @@ import {
 	FiEdit2,
 	FiFastForward,
 	FiGitBranch,
+	FiPlay,
 	FiSend,
 	FiSliders,
 	FiTool,
@@ -165,7 +166,8 @@ interface EditorAreaProps {
 	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
 	fastForwardActionCount: number;
 	fastForwardApprovalCount: number;
-	onFastForward: () => void;
+	fastForwardWaitingCount: number;
+	onFastForward: (continueAfterRun: boolean) => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -265,6 +267,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		onRequestWorkflowApproval,
 		fastForwardActionCount,
 		fastForwardApprovalCount,
+		fastForwardWaitingCount,
 		onFastForward,
 		sessionToolCalls,
 		sessionToolOutputs,
@@ -373,7 +376,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const [submitError, setSubmitError] = useState<string | undefined>(undefined);
 	const submitVisualFrameRef = useRef<number | null>(null);
-	const reportedComposerErrorRef = useRef<string | undefined>(undefined);
 
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
 	const [appContext, setAppContext] = useState<MCPAppContextUpdate[]>([]);
@@ -1929,56 +1931,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const externalVisibleError = userVisibleError(externalError);
 	const preparationVisibleError = userVisibleError(preparationFailure?.message);
 	const displayedError = submitVisibleError ?? externalVisibleError ?? preparationVisibleError;
-	const displayedErrorSource = submitVisibleError
-		? 'submission'
-		: externalVisibleError
-			? 'external'
-			: preparationVisibleError
-				? 'preparation'
-				: undefined;
-
-	useEffect(() => {
-		if (!displayedError || !displayedErrorSource) {
-			reportedComposerErrorRef.current = undefined;
-			return;
-		}
-
-		const fingerprint = `${displayedErrorSource}\u0000${displayedError}`;
-		if (reportedComposerErrorRef.current === fingerprint) {
-			return;
-		}
-
-		reportedComposerErrorRef.current = fingerprint;
-		chatReportError('composer.error.presented', new Error(displayedError), {
-			source: displayedErrorSource,
-			submissionMode,
-			editingMessage: editingMessageId !== null,
-		});
-	}, [displayedError, displayedErrorSource, editingMessageId, submissionMode]);
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
-			<fieldset disabled={runtimeActionsLocked || isSubmitting} className="m-0 min-w-0 shrink-0 border-0 p-0">
-				<ComposerRuntimeActions
-					calls={sessionToolCalls}
-					workItems={workflowManualItems}
-					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
-					approvalToolCallKeys={approvalToolCallKeys}
-					approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
-					onRequestToolApproval={onRequestToolApproval}
-					onRequestWorkflowApproval={onRequestWorkflowApproval}
-					onRunCall={onRunSessionToolCall}
-					onRetryCall={onRetrySessionToolCall}
-					onSkipCall={onSkipSessionToolCall}
-					onUseError={onCompleteSessionToolCallAsError}
-					onInspectCall={call => {
-						setToolDetailsState({ kind: 'call', call });
-					}}
-					onExecuteWorkItem={onExecuteWorkflowWorkItem}
-					onRetryWorkItem={onRetryWorkflowWorkItem}
-					onDiscardStagedAppContext={onDiscardStagedAppContext}
-				/>
-			</fieldset>
 			<form ref={formRef} noValidate onSubmit={handleSubmit} className="max-h-full">
 				{displayedError && preparationFailure?.message === displayedError ? (
 					<div className="mx-4 mt-3">
@@ -2242,49 +2197,83 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										/>
 									</div>
 								) : null}
+
+								<fieldset disabled={runtimeActionsLocked || isSubmitting} className="m-0 min-w-0 shrink-0 border-0 p-0">
+									{reviewItemCount > 0 || fastForwardActionCount > 0 || fastForwardWaitingCount > 0 ? (
+										<div className="border-base-content/10 mt-1 border-t pt-1">
+											<div className="app-scrollbar-thin flex min-w-max items-center gap-2 overflow-x-auto overscroll-contain p-1">
+												{fastForwardActionCount > 0 ? (
+													<>
+														<button
+															type="button"
+															className="btn btn-primary btn-xs shrink-0 rounded-lg"
+															disabled={fastForwardWaitingCount > 0}
+															onClick={() => {
+																onFastForward(true);
+															}}
+															title="Approve once, run every currently actionable Tool, and continue the current response."
+														>
+															<FiFastForward size={13} />
+															{fastForwardApprovalCount > 0 ? 'Approve, run & submit' : 'Run & submit'}
+														</button>
+														<button
+															type="button"
+															className="btn btn-neutral btn-xs shrink-0 rounded-lg"
+															disabled={fastForwardWaitingCount > 0}
+															onClick={() => {
+																onFastForward(false);
+															}}
+															title="Approve once and run every currently actionable Tool without continuing the response."
+														>
+															<FiPlay size={13} />
+															{fastForwardApprovalCount > 0 ? 'Approve & run' : 'Run all'}
+														</button>
+													</>
+												) : null}
+												{fastForwardWaitingCount > 0 ? (
+													<output className="text-base-content/60 shrink-0 px-1">
+														Waiting for {fastForwardWaitingCount} Tool action
+														{fastForwardWaitingCount === 1 ? '' : 's'}…
+													</output>
+												) : null}
+												{reviewItemCount > 0 ? (
+													<button
+														type="button"
+														className="btn btn-ghost btn-xs shrink-0 rounded-lg"
+														onClick={onOpenReview}
+													>
+														<FiClipboard size={13} />
+														Review {reviewItemCount}
+													</button>
+												) : null}
+											</div>
+										</div>
+									) : null}
+
+									<ComposerRuntimeActions
+										calls={sessionToolCalls}
+										workItems={workflowManualItems}
+										stagedAppContextUpdateCount={stagedAppContextUpdateCount}
+										approvalToolCallKeys={approvalToolCallKeys}
+										approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
+										onRequestToolApproval={onRequestToolApproval}
+										onRequestWorkflowApproval={onRequestWorkflowApproval}
+										onRunCall={onRunSessionToolCall}
+										onRetryCall={onRetrySessionToolCall}
+										onSkipCall={onSkipSessionToolCall}
+										onUseError={onCompleteSessionToolCallAsError}
+										onInspectCall={call => {
+											setToolDetailsState({ kind: 'call', call });
+										}}
+										onExecuteWorkItem={onExecuteWorkflowWorkItem}
+										onRetryWorkItem={onRetryWorkflowWorkItem}
+										onDiscardStagedAppContext={onDiscardStagedAppContext}
+									/>
+								</fieldset>
 							</div>
 						</div>
 
 						<div className="flex shrink-0 flex-col items-end justify-end gap-2 p-1">
-							{reviewItemCount > 0 ? (
-								<HoverTip content={`Review ${reviewItemCount} pending requests`} placement="left">
-									<button
-										type="button"
-										className="btn btn-circle btn-warning btn-sm shrink-0"
-										disabled={runtimeActionsLocked || isSubmitting}
-										onClick={onOpenReview}
-										aria-label={`Review ${reviewItemCount} pending requests`}
-									>
-										<FiClipboard size={17} />
-									</button>
-								</HoverTip>
-							) : null}
-							{fastForwardActionCount > 0 ? (
-								<HoverTip
-									content={
-										fastForwardApprovalCount > 0
-											? `Approve ${fastForwardApprovalCount} pending request${fastForwardApprovalCount === 1 ? '' : 's'} once, run ${fastForwardActionCount} actions, and continue.`
-											: `Run ${fastForwardActionCount} pending actions and continue.`
-									}
-									placement="left"
-								>
-									<button
-										type="button"
-										className="btn btn-circle btn-neutral btn-sm shrink-0"
-										disabled={runtimeActionsLocked || isSubmitting}
-										onClick={() => {
-											onFastForward();
-										}}
-										aria-label={
-											fastForwardApprovalCount > 0
-												? 'Approve once, run all pending actions, and continue'
-												: 'Run all pending actions and continue'
-										}
-									>
-										<FiFastForward size={18} />
-									</button>
-								</HoverTip>
-							) : null}
 							{workflowInput?.visible ? (
 								<HoverTip content={workflowInput.accessibleLabel} placement="left">
 									<button

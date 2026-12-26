@@ -132,7 +132,8 @@ interface ComposerBoxProps {
 	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
 	fastForwardActionCount: number;
 	fastForwardApprovalCount: number;
-	onFastForward: () => void;
+	fastForwardWaitingCount: number;
+	onFastForward: (continueAfterRun: boolean) => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -188,6 +189,7 @@ export const ComposerBox = memo(
 			onRequestWorkflowApproval,
 			fastForwardActionCount,
 			fastForwardApprovalCount,
+			fastForwardWaitingCount,
 			onFastForward,
 			sessionToolCalls,
 			sessionToolOutputs,
@@ -845,6 +847,7 @@ export const ComposerBox = memo(
 					onRequestWorkflowApproval={onRequestWorkflowApproval}
 					fastForwardActionCount={fastForwardActionCount}
 					fastForwardApprovalCount={fastForwardApprovalCount}
+					fastForwardWaitingCount={fastForwardWaitingCount}
 					onFastForward={onFastForward}
 					acceptedContinuation={acceptedContinuation}
 					onContinueAcceptedContinuation={onContinueAcceptedContinuation}

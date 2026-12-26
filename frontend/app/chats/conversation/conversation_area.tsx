@@ -15,7 +15,7 @@ import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError } from '@/lib/chat_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
@@ -74,6 +74,7 @@ import { workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow
 import {
 	composerAttentionKey,
 	ComposerAttentionTracker,
+	composerCallIsAwaitingAction,
 	composerCallNeedsAttention,
 } from '@/chats/conversation/composer_attention';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
@@ -103,7 +104,6 @@ import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_w
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { formatWorkflowCanonicalValue, workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import {
-	approvalResolutionWasAccepted,
 	approveOnceReviewAction,
 	createManualActionPlan,
 	getManualApprovalItems,
@@ -132,6 +132,15 @@ import { workflowManualWorkItemKey, WorkflowManualWorkItemScope } from '@/chats/
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_IDS: ReadonlySet<string> = new Set();
+
+function isTransientToolActionFailure(error: unknown): boolean {
+	const message = error instanceof Error ? error.message.toLocaleLowerCase() : '';
+	return /(recover|resync|revision|stale|changed|unavailable|timed out)/u.test(message);
+}
+
+function userFacingToolActionFailure(error: unknown): string | undefined {
+	return isTransientToolActionFailure(error) ? undefined : 'This Tool action could not be completed. Try again.';
+}
 
 function admissionClosed(tab: ChatTabState | undefined): boolean {
 	return Boolean(
@@ -296,6 +305,11 @@ interface HistoricalReuse {
 	entry: WorkflowEntryDescription;
 }
 
+interface BatchActionRequest {
+	plan: ManualActionPlan;
+	continueAfterRun: boolean;
+}
+
 function ConversationAreaInner(
 	{
 		tabs,
@@ -349,13 +363,8 @@ function ConversationAreaInner(
 	);
 	const [actionError, setActionError] = useState<{ tabId: string; message: string }>();
 	const [visibility, setVisibility] = useState<Record<string, boolean>>({});
-	const [reviewTarget, setReviewTarget] = useState<{
-		tabId: string;
-		sessionID: string;
-		key?: string;
-		plan?: ManualActionPlan;
-	}>();
-	const [batchPlan, setBatchPlan] = useState<ManualActionPlan>();
+	const [reviewTarget, setReviewTarget] = useState<{ tabId: string; sessionID: string; key?: string }>();
+	const [batchAction, setBatchAction] = useState<BatchActionRequest>();
 	const fastForwardRunning = useRef(false);
 	const [executionDetails, setExecutionDetails] = useState<ExecutionTarget>();
 	const operationFactsLoadsRef = useRef(
@@ -595,14 +604,18 @@ function ConversationAreaInner(
 			void Promise.resolve()
 				.then(action)
 				.catch((error: unknown) => {
+					if (isTransientToolActionFailure(error)) {
+						chatTrace('runtime.ui-action.deferred', { tabID: ownerTabId });
+						return;
+					}
 					chatReportError('runtime.ui-action.failed', error, { tabID: ownerTabId });
-					setActionError({
-						tabId: ownerTabId,
-						message: error instanceof Error ? error.message : 'The action could not be accepted.',
-					});
+					const message = userFacingToolActionFailure(error);
+					if (message) {
+						setActionError({ tabId: ownerTabId, message });
+					}
 				});
 		},
-		[tabId, setActionError]
+		[setActionError, tabId]
 	);
 	const requireRuntime = useCallback(
 		(id: string) => {
@@ -653,7 +666,11 @@ function ConversationAreaInner(
 	);
 
 	const reviewItems = useMemo(() => collectWorkflowSessionReviewItems(runtime), [runtime]);
-	const approvals = useMemo(() => getManualApprovalItems(reviewItems), [reviewItems]);
+	const actionableReviewItems = useMemo(
+		() => reviewItems.filter(item => workflowReviewAllowedResolutions(item).length > 0),
+		[reviewItems]
+	);
+	const approvals = useMemo(() => getManualApprovalItems(actionableReviewItems), [actionableReviewItems]);
 	const activities = useMemo(
 		() => runtime.responses.map(response => projectRuntimeResponseToolActivity(runtime, response)),
 		[runtime]
@@ -694,16 +711,28 @@ function ConversationAreaInner(
 		() => createManualActionPlan({ tabID: tabId, calls: allCalls, workItems: workflowItems, approvalItems: approvals }),
 		[allCalls, approvals, tabId, workflowItems]
 	);
-	const executeOnlyPlan = useMemo(
+	const plannedFastForwardToolCallKeys = useMemo(
 		() =>
-			createManualActionPlan({
-				tabID: tabId,
-				calls: allCalls,
-				workItems: workflowItems,
-				approvalItems: approvals,
-				includeApprovals: false,
-			}),
-		[allCalls, approvals, tabId, workflowItems]
+			new Set(
+				fastForwardPlan?.responseBatches.flatMap(batch =>
+					batch.callIDs.map(callID => workflowToolApprovalKey(batch.target, callID))
+				)
+			),
+		[fastForwardPlan]
+	);
+
+	const fastForwardWaitingCount = useMemo(
+		() =>
+			allCalls.filter(call => {
+				if (
+					!call.responseTarget ||
+					(!composerCallNeedsAttention(call, toolApprovalKeys) && !composerCallIsAwaitingAction(call))
+				) {
+					return false;
+				}
+				return !plannedFastForwardToolCallKeys.has(workflowToolApprovalKey(call.responseTarget, call.id));
+			}).length,
+		[allCalls, plannedFastForwardToolCallKeys, toolApprovalKeys]
 	);
 
 	const executePlan = useCallback(
@@ -793,11 +822,14 @@ function ConversationAreaInner(
 				latest?.owner === WorkflowSessionReviewOwner.Response
 					? latest.baseWait.status === SessionWaitStatus.Pending
 					: latest?.workflowWait.status === WorkflowWaitStatus.Pending;
+			const resolver = latest?.actions?.find(
+				descriptor => descriptor.kind === WorkflowActionKind.ResolveWait && descriptor.waitID === latest.waitID
+			);
 			if (
 				admissionClosed(owner.tab) ||
 				!latest ||
 				!pending ||
-				latest.actions?.some(descriptor => !descriptor.available) ||
+				resolver?.available === false ||
 				!workflowReviewAllowedResolutions(latest).includes(action.resolution)
 			) {
 				throw new Error('This request or its allowed choices changed. Review it again.');
@@ -867,35 +899,42 @@ function ConversationAreaInner(
 
 	const resolveReview = useCallback(
 		async (action: WorkflowSessionReviewAction) => {
-			const target = reviewTarget;
-			if (!target || target.sessionID !== action.item.sessionID || (target.key && target.key !== action.item.key)) {
-				throw new Error('The selected request changed.');
-			}
-			await resolveReviewCommand(action);
-			setReviewTarget(current => (current === target ? undefined : current));
-			const plan = target.plan;
-			if (!plan || !approvalResolutionWasAccepted(action)) {
-				return;
-			}
 			try {
-				await observeResolvedWait(plan.tabID, action.item);
-				await executePlan(plan, true);
+				const target = reviewTarget;
+				if (!target || target.sessionID !== action.item.sessionID || (target.key && target.key !== action.item.key)) {
+					throw new Error('The selected request changed.');
+				}
+				await resolveReviewCommand(action);
+				setReviewTarget(current => (current === target ? undefined : current));
 			} catch (error) {
-				chatReportError('runtime.approved-actions.failed', error, { tabID: plan.tabID });
-				setActionError({
-					tabId: plan.tabID,
-					message: error instanceof Error ? error.message : 'The approved actions could not finish.',
-				});
+				throw new Error(
+					userFacingToolActionFailure(error) ?? 'This request is still updating. Try again in a moment.',
+					{ cause: error }
+				);
 			}
 		},
-		[executePlan, observeResolvedWait, resolveReviewCommand, reviewTarget, setReviewTarget, setActionError]
+		[resolveReviewCommand, reviewTarget, setReviewTarget]
 	);
-	const approvalForPlan = useCallback(
-		(item: WorkflowSessionReviewItem, plan: ManualActionPlan) => {
-			setReviewTarget({ tabId: plan.tabID, sessionID: item.sessionID, key: item.key, plan });
-			setVisible(plan.tabID, true);
+	const canApproveOnceAndRun = useCallback((item: WorkflowSessionReviewItem): boolean => {
+		const resolver = item.actions?.find(
+			action => action.kind === WorkflowActionKind.ResolveWait && action.waitID === item.waitID
+		);
+		const approveOnce = approveOnceReviewAction(item).resolution;
+
+		return (
+			(item.inputSchema === undefined || item.inputSchema === false) &&
+			resolver?.available !== false &&
+			workflowReviewAllowedResolutions(item).includes(approveOnce)
+		);
+	}, []);
+	const approveOnceAndExecute = useCallback(
+		async (approval: WorkflowSessionReviewItem, plan: ManualActionPlan, continueAfterRun: boolean) => {
+			await resolveReviewCommand(approveOnceReviewAction(approval));
+			await observeResolvedWait(plan.tabID, approval);
+			await executePlan(plan, true, continueAfterRun);
 		},
-		[setVisible, setReviewTarget]
+
+		[executePlan, observeResolvedWait, resolveReviewCommand]
 	);
 	const requestToolRun = useCallback(
 		(call: UIToolCall) => {
@@ -913,12 +952,16 @@ function ConversationAreaInner(
 				? approvals.toolByCallKey.get(workflowToolApprovalKey(call.responseTarget, call.id))
 				: undefined;
 			if (approval) {
-				approvalForPlan(approval, { ...plan, approvalItems: [approval] });
+				if (!canApproveOnceAndRun(approval)) {
+					setReviewTarget({ tabId, sessionID: approval.sessionID, key: approval.key });
+					return;
+				}
+				run(() => approveOnceAndExecute(approval, { ...plan, approvalItems: [approval] }, true));
 			} else {
 				run(() => executePlan(plan));
 			}
 		},
-		[approvalForPlan, approvals.toolByCallKey, executePlan, run, tabId]
+		[approvals.toolByCallKey, approveOnceAndExecute, canApproveOnceAndRun, executePlan, run, setReviewTarget, tabId]
 	);
 	const requestWorkflowRun = useCallback(
 		(item: WorkflowManualWorkItem) => {
@@ -931,12 +974,24 @@ function ConversationAreaInner(
 			};
 			const approval = approvals.workflowByWorkItemKey.get(workflowManualWorkItemKey(item));
 			if (approval) {
-				approvalForPlan(approval, { ...plan, approvalItems: [approval] });
+				if (!canApproveOnceAndRun(approval)) {
+					setReviewTarget({ tabId, sessionID: approval.sessionID, key: approval.key });
+					return;
+				}
+				run(() => approveOnceAndExecute(approval, { ...plan, approvalItems: [approval] }, true));
 			} else {
 				run(() => executePlan(plan));
 			}
 		},
-		[approvalForPlan, approvals.workflowByWorkItemKey, executePlan, run, tabId]
+		[
+			approvals.workflowByWorkItemKey,
+			approveOnceAndExecute,
+			canApproveOnceAndRun,
+			executePlan,
+			run,
+			setReviewTarget,
+			tabId,
+		]
 	);
 	const retryWorkflowItem = useCallback(
 		(item: WorkflowManualWorkItem) =>
@@ -1353,10 +1408,39 @@ function ConversationAreaInner(
 		);
 	}, [requireRuntime, tabId]);
 
+	const unresolvedToolActionKey = useMemo(() => {
+		const unresolved = allCalls.flatMap(call => {
+			if (
+				!call.responseTarget ||
+				!composerCallIsAwaitingAction(call) ||
+				toolApprovalKeys.has(workflowToolApprovalKey(call.responseTarget, call.id)) ||
+				call.sessionActions?.canExecute ||
+				call.sessionActions?.canRetry ||
+				call.sessionActions?.canSkip ||
+				call.sessionActions?.canUseError
+			) {
+				return [];
+			}
+
+			return [
+				JSON.stringify([
+					call.responseTarget.sessionID,
+					call.responseTarget.executionID,
+					call.responseTarget.workItemID,
+					call.id,
+					call.sessionState,
+					call.waitID,
+				]),
+			];
+		});
+
+		return unresolved.length > 0 ? JSON.stringify(unresolved.toSorted()) : '';
+	}, [allCalls, toolApprovalKeys]);
+
 	const attentionKey = composerAttentionKey(
 		allCalls,
 		toolApprovalKeys,
-		reviewItems,
+		actionableReviewItems,
 		workflowItems,
 		continuable.map(r =>
 			JSON.stringify([
@@ -1368,22 +1452,9 @@ function ConversationAreaInner(
 			])
 		)
 	);
-	const missingControl = allCalls.some(
-		call =>
-			composerCallNeedsAttention(call, toolApprovalKeys) &&
-			!call.sessionActions?.canExecute &&
-			!call.sessionActions?.canRetry &&
-			!call.sessionActions?.canSkip &&
-			!call.sessionActions?.canUseError &&
-			!reviewItems.some(
-				item =>
-					item.toolTarget?.executionID === call.responseTarget?.executionID &&
-					item.toolTarget?.workItemID === call.responseTarget?.workItemID &&
-					item.toolCallIDs?.includes(call.id) &&
-					workflowReviewAllowedResolutions(item).length > 0
-			)
-	);
+
 	const seenAttention = useRef(new ComposerAttentionTracker());
+	const automaticToolActionRecoveryRef = useRef(new Map<string, string>());
 	const attentionReady = runtime.hydrated && !runtime.needsResync && !closed && !activeTab?.editingMessageId;
 	const panelLocked = !attentionReady || activeTab?.pendingSubmission?.stage === 'sending';
 	useEffect(() => {
@@ -1394,6 +1465,82 @@ function ConversationAreaInner(
 			setVisible(tabId, true);
 		}
 	}, [attentionKey, attentionReady, setVisible, tabId]);
+	useEffect(() => {
+		if (!attentionReady || !unresolvedToolActionKey) {
+			automaticToolActionRecoveryRef.current.delete(tabId);
+			return;
+		}
+
+		const recoveryKey = `${runtime.eventStreamID}:${runtime.eventSequence}:${unresolvedToolActionKey}`;
+		if (automaticToolActionRecoveryRef.current.get(tabId) === recoveryKey) {
+			return;
+		}
+
+		let cancelled = false;
+		let delayedAttemptTimer: number | undefined;
+		const delay = (milliseconds: number) =>
+			new Promise<void>(resolve => {
+				delayedAttemptTimer = window.setTimeout(resolve, milliseconds);
+			});
+
+		const timer = window.setTimeout(() => {
+			automaticToolActionRecoveryRef.current.set(tabId, recoveryKey);
+			void (async () => {
+				let lastError: unknown;
+
+				for (let attempt = 0; attempt < 3; attempt += 1) {
+					if (cancelled) {
+						return;
+					}
+					if (attempt > 0) {
+						await delay(250);
+						if (cancelled) {
+							return;
+						}
+					}
+
+					try {
+						await recoverRuntimeForTab(tabId);
+						lastError = undefined;
+					} catch (error) {
+						lastError = error;
+					}
+				}
+
+				if (cancelled) {
+					return;
+				}
+				if (lastError) {
+					chatReportError('runtime.tool-actions.auto-recovery.failed', lastError, {
+						tabID: tabId,
+						sessionID: runtime.sessionID,
+					});
+				}
+
+				// Normal Tool-call delivery did not produce an action after
+				// three current-state reads. Reveal only the compact pending
+				// Tool chip, not a runtime warning or manual reload button.
+				setVisible(tabId, true);
+			})();
+		}, 250);
+
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+			if (delayedAttemptTimer !== undefined) {
+				window.clearTimeout(delayedAttemptTimer);
+			}
+		};
+	}, [
+		attentionReady,
+		recoverRuntimeForTab,
+		runtime.eventSequence,
+		runtime.eventStreamID,
+		runtime.sessionID,
+		setVisible,
+		tabId,
+		unresolvedToolActionKey,
+	]);
 
 	const hasDeclaredWorkflowTriggers =
 		hasWorkflowSelection &&
@@ -1501,6 +1648,7 @@ function ConversationAreaInner(
 			disposeDiffApplyControllerCaches(id);
 			disposeConversationDiffPathCaches(id);
 			seenAttention.current.delete(id);
+			automaticToolActionRecoveryRef.current.delete(id);
 		},
 		[disposeInputRuntime, disposeScrollRuntime, setContinuationTargetForTab]
 	);
@@ -1675,16 +1823,6 @@ function ConversationAreaInner(
 	const mountedTabs = tabs.filter(
 		tab => tab.tabId === selectedTabId || tab.isBusy || mountedInputTabIds.has(tab.tabId)
 	);
-	const runFastForward = () => {
-		if (panelLocked || !fastForwardPlan || fastForwardRunning.current) {
-			return;
-		}
-		if (fastForwardPlan.approvalItems.length > 0) {
-			setBatchPlan(fastForwardPlan);
-			return;
-		}
-		runBatch(fastForwardPlan, true);
-	};
 	const runBatch = (plan: ManualActionPlan, followUp: boolean) => {
 		if (panelLocked || fastForwardRunning.current) {
 			return;
@@ -1697,6 +1835,21 @@ function ConversationAreaInner(
 				fastForwardRunning.current = false;
 			}
 		});
+	};
+	const requestRunAll = (continueAfterRun = true) => {
+		if (panelLocked || !fastForwardPlan || fastForwardWaitingCount > 0 || fastForwardRunning.current) {
+			return;
+		}
+
+		if (fastForwardPlan.approvalItems.length > 0) {
+			setBatchAction({
+				plan: fastForwardPlan,
+				continueAfterRun,
+			});
+			return;
+		}
+
+		runBatch(fastForwardPlan, continueAfterRun);
 	};
 	const runtimeControls = {
 		execution: foregroundExecution,
@@ -1902,64 +2055,6 @@ function ConversationAreaInner(
 								</button>
 							</div>
 						) : null}
-						{visible && !closed && (runtime.needsResync || missingControl) ? (
-							<output className="mx-4 mt-2 flex items-center gap-2 text-xs">
-								<span>
-									{runtime.needsResync
-										? 'Runtime actions need recovery.'
-										: 'A Tool is pending. Its next manual action is not available yet.'}
-								</span>
-								<button
-									type="button"
-									className="btn btn-ghost btn-xs"
-									disabled={!store}
-									onClick={() => {
-										run(() => recoverRuntimeForTab(tabId));
-									}}
-								>
-									Reload runtime actions
-								</button>
-							</output>
-						) : null}
-						{visible && !activeTab?.editingMessageId && (executeOnlyPlan || continuable.length > 0) ? (
-							<div
-								className="mx-4 mt-2 flex flex-wrap items-center gap-2 text-xs"
-								aria-label="Batch and follow-up actions"
-							>
-								{executeOnlyPlan ? (
-									<button
-										type="button"
-										className="btn btn-neutral btn-xs"
-										disabled={panelLocked}
-										onClick={() => {
-											runBatch(executeOnlyPlan, false);
-										}}
-										title="Execute only ready actions. Do not approve requests or request a model follow-up."
-									>
-										Execute ready actions ({executeOnlyPlan.actionCount})
-									</button>
-								) : null}
-								{continuable.map((response, index) => {
-									const target = runtimeResponseTarget(runtime.sessionID, response);
-									const step = runtime.executions
-										.find(e => e.executionID === response.executionID)
-										?.workItems.find(i => i.id === response.workItemID);
-									return (
-										<button
-											type="button"
-											key={uiSessionResponseKey(target.sessionID, target.executionID, target.workItemID)}
-											className="btn btn-primary btn-xs"
-											disabled={panelLocked}
-											onClick={() => {
-												run(() => submission.continueAcceptedContinuationForTab(tabId, target));
-											}}
-										>
-											Continue {step?.displayName || `response ${index + 1}`} with saved input/results
-										</button>
-									);
-								})}
-							</div>
-						) : null}
 						{mountedTabs.map(tab => {
 							const view = tab.tabId === tabId ? runtime : tab.runtimeStore?.getSnapshot();
 							const requestedTarget = continuationTargets[tab.tabId];
@@ -2067,14 +2162,15 @@ function ConversationAreaInner(
 									}}
 									fastForwardActionCount={isActive ? (fastForwardPlan?.actionCount ?? 0) : 0}
 									fastForwardApprovalCount={isActive ? (fastForwardPlan?.approvalItems.length ?? 0) : 0}
-									onFastForward={runFastForward}
+									fastForwardWaitingCount={isActive ? fastForwardWaitingCount : 0}
+									onFastForward={requestRunAll}
 									stagedAppContextUpdateCount={
 										state?.hasStagedContinuation ? (response?.continuation.appContext?.length ?? 0) : 0
 									}
 									onDiscardStagedAppContext={() => {
 										run(discardAppContext);
 									}}
-									reviewItemCount={isActive ? reviewItems.length : 0}
+									reviewItemCount={isActive ? actionableReviewItems.length : 0}
 									onOpenReview={() => {
 										setReviewTarget({ tabId: tab.tabId, sessionID: runtime.sessionID });
 									}}
@@ -2206,7 +2302,11 @@ function ConversationAreaInner(
 			<WorkflowSessionReviewModal
 				key={`review:${tabId}:${runtime.sessionID}`}
 				isOpen={!panelLocked && reviewTarget?.tabId === tabId && reviewTarget.sessionID === runtime.sessionID}
-				items={reviewTarget?.key ? reviewItems.filter(item => item.key === reviewTarget.key) : reviewItems}
+				items={
+					reviewTarget?.key
+						? actionableReviewItems.filter(item => item.key === reviewTarget.key)
+						: actionableReviewItems
+				}
 				focusItemKey={reviewTarget?.key}
 				onClose={() => {
 					setReviewTarget(undefined);
@@ -2214,49 +2314,60 @@ function ConversationAreaInner(
 				onResolve={resolveReview}
 			/>
 
-			<ModalConfirmDialog
-				isOpen={
-					!panelLocked &&
-					batchPlan?.tabID === tabId &&
-					batchPlan.approvalItems.every(i => i.sessionID === runtime.sessionID)
-				}
-				onClose={() => {
-					setBatchPlan(undefined);
-				}}
-				title="Approve once and run pending actions?"
-				description="Only the captured Tool and manual Workflow requests are included."
-				message={
-					batchPlan ? (
-						<p>
-							Approve {batchPlan.approvalItems.length} requests and run {batchPlan.actionCount} actions.
-						</p>
-					) : undefined
-				}
-				confirmLabel="Approve once, run all"
-				confirmTone="warning"
-				onConfirm={async () => {
-					const plan = batchPlan;
-					setBatchPlan(undefined);
-					if (!plan || panelLocked || plan.tabID !== tabId || fastForwardRunning.current) {
-						return;
-					}
-					fastForwardRunning.current = true;
-					try {
-						for (const item of plan.approvalItems) {
-							await resolveReviewCommand(approveOnceReviewAction(item));
-							await observeResolvedWait(plan.tabID, item);
+			{(() => {
+				const activeBatchAction =
+					batchAction &&
+					batchAction.plan.tabID === tabId &&
+					batchAction.plan.approvalItems.every(item => item.sessionID === runtime.sessionID)
+						? batchAction
+						: undefined;
+
+				return (
+					<ModalConfirmDialog
+						isOpen={!panelLocked && activeBatchAction !== undefined}
+						onClose={() => {
+							setBatchAction(undefined);
+						}}
+						title={activeBatchAction?.continueAfterRun ? 'Approve, run, and submit all?' : 'Approve and run all?'}
+						description="Only currently actionable Tool and Workflow requests are included."
+						message={
+							activeBatchAction ? (
+								<p>
+									Approve {activeBatchAction.plan.approvalItems.length} requests and run{' '}
+									{activeBatchAction.plan.actionCount} actions.
+								</p>
+							) : undefined
 						}
-						await executePlan(plan, true);
-					} catch (error) {
-						setActionError({
-							tabId: plan.tabID,
-							message: error instanceof Error ? error.message : 'Pending actions failed.',
-						});
-					} finally {
-						fastForwardRunning.current = false;
-					}
-				}}
-			/>
+						confirmLabel={activeBatchAction?.continueAfterRun ? 'Approve, run & submit' : 'Approve & run'}
+						confirmTone="warning"
+						onConfirm={async () => {
+							const request = activeBatchAction;
+							setBatchAction(undefined);
+							if (!request || panelLocked || request.plan.tabID !== tabId || fastForwardRunning.current) {
+								return;
+							}
+							fastForwardRunning.current = true;
+							try {
+								for (const item of request.plan.approvalItems) {
+									await resolveReviewCommand(approveOnceReviewAction(item));
+									await observeResolvedWait(request.plan.tabID, item);
+								}
+								await executePlan(request.plan, true, request.continueAfterRun);
+							} catch (error) {
+								const message = userFacingToolActionFailure(error);
+								if (message) {
+									setActionError({
+										tabId: request.plan.tabID,
+										message,
+									});
+								}
+							} finally {
+								fastForwardRunning.current = false;
+							}
+						}}
+					/>
+				);
+			})()}
 
 			{store && activeTab?.sessionID ? (
 				<WorkflowTriggersModal

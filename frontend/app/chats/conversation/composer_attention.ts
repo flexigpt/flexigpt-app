@@ -2,37 +2,49 @@ import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionToolCallState } from '@/appsdk/sessions/base_tool';
+import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import { workflowToolApprovalKey } from '@/chats/workflowsession/manual_action_plan';
 import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
 
-const unsettledManualStates = new Set([
+const awaitingManualActionStates = new Set([
 	SessionToolCallState.Proposed,
 	SessionToolCallState.Pending,
 	SessionToolCallState.Ready,
+	SessionToolCallState.EvaluationQueued,
+	SessionToolCallState.Evaluating,
 	SessionToolCallState.Waiting,
-	SessionToolCallState.Blocked,
-	SessionToolCallState.Failed,
-	SessionToolCallState.Uncertain,
 ]);
+
+/**
+ * This is an internal reconciliation state, not an immediate reason to open
+ * the composer. The runtime can publish a Tool call before it publishes the
+ * associated approval or executable action.
+ */
+export function composerCallIsAwaitingAction(call: UIToolCall): boolean {
+	return Boolean(
+		call.responseTarget &&
+		!call.providerManaged &&
+		!call.consumedByOperationID &&
+		!call.automatic &&
+		call.sessionState &&
+		awaitingManualActionStates.has(call.sessionState)
+	);
+}
 
 export function composerCallNeedsAttention(call: UIToolCall, approvals: ReadonlySet<string>): boolean {
 	if (!call.responseTarget || call.providerManaged || call.consumedByOperationID) {
 		return false;
 	}
 	const a = call.sessionActions;
-	return Boolean(
+	return (
 		approvals.has(workflowToolApprovalKey(call.responseTarget, call.id)) ||
-		call.waitID ||
 		a?.canExecute ||
 		a?.canRetry ||
 		a?.canSkip ||
 		a?.canUseError ||
-		(call.sessionState &&
-			unsettledManualStates.has(call.sessionState) &&
-			(!call.automatic ||
-				call.sessionState === SessionToolCallState.Blocked ||
-				call.sessionState === SessionToolCallState.Uncertain ||
-				call.sessionState === SessionToolCallState.Failed))
+		[SessionToolCallState.Blocked, SessionToolCallState.Failed, SessionToolCallState.Uncertain].includes(
+			call.sessionState ?? SessionToolCallState.Proposed
+		)
 	);
 }
 
@@ -70,7 +82,9 @@ export function composerAttentionKey(
 	}
 
 	for (const review of reviews) {
-		keys.push(JSON.stringify(['review', review.key]));
+		if (workflowReviewAllowedResolutions(review).length > 0) {
+			keys.push(JSON.stringify(['review', review.key]));
+		}
 	}
 	for (const item of workItems) {
 		if (item.canExecute || item.canRetry) {

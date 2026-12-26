@@ -49,14 +49,6 @@ function canApproveOnce(item: WorkflowSessionReviewItem): boolean {
 	);
 }
 
-export function approvalResolutionWasAccepted(action: WorkflowSessionReviewAction): boolean {
-	return action.owner === WorkflowSessionReviewOwner.Response
-		? action.resolution === SessionWaitResolution.ApproveOnce ||
-				action.resolution === SessionWaitResolution.ApproveAlways
-		: action.resolution === WorkflowWaitResolution.ApproveOnce ||
-				action.resolution === WorkflowWaitResolution.ApproveAlways;
-}
-
 export function approveOnceReviewAction(item: WorkflowSessionReviewItem): WorkflowSessionReviewAction {
 	return item.owner === WorkflowSessionReviewOwner.Response
 		? {
@@ -117,7 +109,7 @@ export function createManualActionPlan(args: {
 			!target ||
 			call.providerManaged ||
 			call.consumedByOperationID ||
-			(call.automatic && !approval) ||
+			(call.automatic && !approval && !call.sessionActions?.canExecute) ||
 			(approval ? args.includeApprovals === false || !canApproveOnce(approval) : !call.sessionActions?.canExecute)
 		) {
 			continue;

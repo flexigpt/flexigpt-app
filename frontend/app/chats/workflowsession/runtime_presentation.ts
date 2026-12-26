@@ -128,7 +128,8 @@ function toolStatus(state: SessionToolCallState): UIToolCallStatus {
 export function projectRuntimeToolCall(
 	call: SessionToolCall,
 	target?: WorkflowResponseTarget,
-	actions: readonly WorkflowActionDescriptor[] = []
+	actions: readonly WorkflowActionDescriptor[] = [],
+	fallbackCanExecute = false
 ): UIToolCall {
 	const availableActions = call.providerManaged || call.consumedByOperationID ? [] : actions;
 
@@ -144,7 +145,7 @@ export function projectRuntimeToolCall(
 		status: toolStatus(call.state),
 		sessionState: call.state,
 		responseTarget: target,
-		sessionActions: sessionToolCallActions(call, availableActions),
+		sessionActions: sessionToolCallActions(call, availableActions, fallbackCanExecute),
 		providerManaged: call.providerManaged,
 		consumedByOperationID: call.consumedByOperationID,
 		source: call.source,
@@ -258,6 +259,12 @@ export function projectRuntimeResponseToolActivity(
 	);
 	const waitFor = (call: SessionToolCall) =>
 		openWaits.find(wait => (wait.toolCallID ? wait.toolCallID === call.id : wait.id === call.waitID));
+	const fallbackCanExecute = (call: SessionToolCall): boolean =>
+		// Do not infer execution when the call has any known wait. In
+		// particular, this never bypasses a visible approval request.
+		call.state === SessionToolCallState.Ready && !call.waitID && !waitFor(call);
+	const actionsForCall = (call: SessionToolCall) =>
+		sessionToolCallActions(call, call.providerManaged ? [] : actions, fallbackCanExecute(call));
 	const calls = (response.toolCalls ?? []).filter(call => {
 		if (call.consumedByOperationID) {
 			return false;
@@ -265,7 +272,7 @@ export function projectRuntimeResponseToolActivity(
 		if (active || waitFor(call)) {
 			return true;
 		}
-		const available = sessionToolCallActions(call, call.providerManaged ? [] : actions);
+		const available = actionsForCall(call);
 		return available.canExecute || available.canRetry || available.canSkip || available.canUseError;
 	});
 	const outputs = calls.flatMap(call => {
@@ -277,7 +284,7 @@ export function projectRuntimeResponseToolActivity(
 
 	return {
 		calls: calls.map(call => ({
-			...projectRuntimeToolCall(call, target, actions),
+			...projectRuntimeToolCall(call, target, actions, fallbackCanExecute(call)),
 			// Do not revive a historical wait pointer after its wait settled.
 			waitID:
 				waitFor(call)?.id ??

@@ -1,7 +1,7 @@
 import { FiPlay, FiRefreshCw, FiTerminal, FiTool, FiX } from 'react-icons/fi';
 
 import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/ui_tool';
-import { SessionToolCallSource } from '@/appsdk/sessions/base_tool';
+import { SessionToolCallState } from '@/appsdk/sessions/base_tool';
 import { UIToolCallStatus } from '@/appsdk/tools/ui_tool';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 import { workflowToolApprovalKey } from '@/chats/workflowsession/manual_action_plan';
@@ -52,11 +52,18 @@ function RuntimeToolCallChip({
 	const isRunning = call.status === UIToolCallStatus.Running;
 	const isFailed = call.status === UIToolCallStatus.Failed;
 	const actions = call.sessionActions;
-	const origin = call.providerManaged
-		? 'Provider Tool'
-		: call.source === SessionToolCallSource.App
-			? 'App request'
-			: 'Model Tool';
+	const preparingAction =
+		!requiresApproval &&
+		!actions?.canExecute &&
+		!actions?.canRetry &&
+		!actions?.canSkip &&
+		!actions?.canUseError &&
+		[
+			SessionToolCallState.Proposed,
+			SessionToolCallState.Pending,
+			SessionToolCallState.EvaluationQueued,
+			SessionToolCallState.Evaluating,
+		].includes(call.sessionState ?? SessionToolCallState.Proposed);
 
 	return (
 		<div
@@ -68,7 +75,7 @@ function RuntimeToolCallChip({
 				className="flex min-w-0 items-center gap-2 rounded-lg text-left outline-offset-2"
 				onClick={onInspect}
 				aria-label={`Inspect Tool call: ${label}`}
-				title={call.errorMessage || `Tool call: ${label}`}
+				title={`Tool call: ${label}`}
 			>
 				{isRunning ? (
 					<span className="loading loading-spinner loading-xs text-info shrink-0" aria-label="Running Tool call" />
@@ -77,9 +84,8 @@ function RuntimeToolCallChip({
 				)}
 				<span className="max-w-64 truncate">{label}</span>
 			</button>
-			<span className="text-base-content/60 text-[10px]">{origin}</span>
 			<span className={`px-1 text-[11px] ${isFailed ? 'text-error' : 'text-base-content/60'}`} title={actions?.reason}>
-				{humanizeWorkflowState(call.sessionState ?? call.status)}
+				{preparingAction ? 'Preparing action…' : humanizeWorkflowState(call.sessionState ?? call.status)}
 			</span>
 			{requiresApproval && onRequestApproval ? (
 				<>
@@ -181,7 +187,7 @@ function ToolOutputChip({
 				className="flex min-w-0 items-center gap-2 rounded-lg text-left outline-offset-2"
 				onClick={onInspect}
 				aria-label={`Inspect Tool result: ${label}`}
-				title={output.errorMessage || label}
+				title={label}
 			>
 				<FiTool
 					size={14}

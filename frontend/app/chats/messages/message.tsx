@@ -417,6 +417,7 @@ export const ChatMessage = memo(function ChatMessage({
 		: undefined;
 
 	const toolOutputs = message.uiToolOutputs;
+	const showToolOutputPanel = isToolResult && (toolOutputs?.length ?? 0) > 0;
 
 	const hasMCPContext = (operationResolution?.mcp?.length ?? 0) > 0;
 	const hasWorkspaceContext = Boolean(operationResolution?.workspace);
@@ -431,7 +432,7 @@ export const ChatMessage = memo(function ChatMessage({
 		hasMCPContext ||
 		hasWorkspaceContext ||
 		hasSkillContext;
-	const hasFooterContext = hasRecordedContext || (message.attachmentHandles?.length ?? 0) > 0;
+	const hasFooterContext = (message.attachmentHandles?.length ?? 0) > 0 || (!showToolOutputPanel && hasRecordedContext);
 
 	const outputMedia = useMemo(
 		() => [
@@ -531,7 +532,7 @@ export const ChatMessage = memo(function ChatMessage({
 				operationResolution={operationResolution}
 				appContextUpdates={appContextUpdates}
 				toolCalls={message.uiToolCalls}
-				toolOutputs={toolOutputs}
+				toolOutputs={showToolOutputPanel ? undefined : toolOutputs}
 				onToolChoiceDetails={handleToolChoiceDetails}
 				onToolCallDetails={handleToolCallDetails}
 				onToolOutputDetails={handleToolOutputDetails}
@@ -548,6 +549,7 @@ export const ChatMessage = memo(function ChatMessage({
 		message.attachmentHandles,
 		message.uiToolCalls,
 		operationResolution,
+		showToolOutputPanel,
 		toolChoices,
 		toolOutputs,
 		toolSelectionIssues,
@@ -559,10 +561,16 @@ export const ChatMessage = memo(function ChatMessage({
 		hasError ||
 		hasMCPAppsView ||
 		hasAnyReasoning ||
+		showToolOutputPanel ||
 		(isBusy && (hasStreamedText || hasStreamedThinking));
 	const showBodyWithMedia = showBody || outputMedia.length > 0;
 	const hasContentPanel =
-		hasAnyContent || (isBusy && hasStreamedText) || outputMedia.length > 0 || noAnswer || hasError;
+		hasAnyContent ||
+		(isBusy && hasStreamedText) ||
+		outputMedia.length > 0 ||
+		noAnswer ||
+		hasError ||
+		showToolOutputPanel;
 	const showThinking = !isUser && (hasAnyReasoning || (isBusy && hasStreamedThinking));
 
 	return (
@@ -613,6 +621,20 @@ export const ChatMessage = memo(function ChatMessage({
 										diffPathCacheReady={diffPathCacheReady}
 										enableMessageDiffs={!isUser}
 									/>
+									{showToolOutputPanel ? (
+										<section className="border-base-content/10 mt-2 rounded-xl border p-2">
+											<p className="text-base-content/70 mb-1 text-xs font-medium">Tool result</p>
+											<MessageAttachmentsBar
+												layout="standalone"
+												isUser={true}
+												toolOutputs={toolOutputs}
+												onToolChoiceDetails={handleToolChoiceDetails}
+												onToolCallDetails={handleToolCallDetails}
+												onToolOutputDetails={handleToolOutputDetails}
+												onToolSelectionIssueDetails={handleToolSelectionIssueDetails}
+											/>
+										</section>
+									) : null}
 									<MessageMediaContent items={outputMedia} />
 									{noAnswer ? <output className="text-base-content/70 text-sm">No answer was returned.</output> : null}
 									{!hasAnyContent && hasError && !terminalState && !isBusy ? (

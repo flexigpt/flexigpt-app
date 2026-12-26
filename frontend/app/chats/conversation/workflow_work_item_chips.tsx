@@ -46,10 +46,10 @@ export function WorkflowWorkItemChips({
 								onClick={() => {
 									onRequestApproval(item);
 								}}
-								aria-label={`Approve and run ${scopeLabel.toLocaleLowerCase()} Workflow step: ${item.label}`}
+								aria-label={`Approve once and run ${scopeLabel.toLocaleLowerCase()} Workflow step: ${item.label}`}
 							>
 								<FiCheck size={13} />
-								Approve & run
+								Approve once & run
 							</button>
 						) : null}
 						{!requiresApproval && (item.canExecute || item.executeDisabledReason) ? (

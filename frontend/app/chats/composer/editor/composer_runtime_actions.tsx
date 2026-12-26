@@ -1,7 +1,7 @@
 import type { UIToolCall } from '@/appsdk/tools/ui_tool';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
-import { composerCallNeedsAttention } from '@/chats/conversation/composer_attention';
+import { composerCallIsAwaitingAction, composerCallNeedsAttention } from '@/chats/conversation/composer_attention';
 import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
 import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
 
@@ -40,7 +40,9 @@ export function ComposerRuntimeActions({
 	onRequestToolApproval,
 	onRequestWorkflowApproval,
 }: ComposerRuntimeActionsProps) {
-	const manualCalls = calls.filter(call => composerCallNeedsAttention(call, approvalToolCallKeys));
+	const manualCalls = calls.filter(
+		call => composerCallNeedsAttention(call, approvalToolCallKeys) || composerCallIsAwaitingAction(call)
+	);
 	const manualItems = workItems.filter(
 		item => approvalWorkflowWorkItemKeys.has(workflowManualWorkItemKey(item)) || item.canExecute || item.canRetry
 	);
@@ -50,8 +52,11 @@ export function ComposerRuntimeActions({
 	}
 
 	return (
-		<section className="mx-2 my-1 space-y-2 p-1 text-xs" aria-label="Current tool and workflow actions">
-			<div className="flex max-h-40 flex-wrap gap-2 overflow-auto">
+		<section
+			className="border-base-content/10 mt-1 border-t pt-1 text-xs"
+			aria-label="Current tool and workflow actions"
+		>
+			<div className="app-scrollbar-thin flex min-w-max items-center gap-2 overflow-x-auto overscroll-contain p-1">
 				<SessionToolActivityChips
 					runtimeCalls={manualCalls}
 					runtimeOutputs={[]}
@@ -75,14 +80,12 @@ export function ComposerRuntimeActions({
 				/>
 			</div>
 			{stagedAppContextUpdateCount > 0 ? (
-				<details>
-					<summary className="cursor-pointer">
-						App context ready for the next response ({stagedAppContextUpdateCount})
-					</summary>
-					<button type="button" className="btn btn-ghost btn-xs mt-2 rounded-lg" onClick={onDiscardStagedAppContext}>
+				<div className="flex items-center gap-2 px-2 pb-1">
+					<span>App context ready ({stagedAppContextUpdateCount})</span>
+					<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onDiscardStagedAppContext}>
 						Discard app context
 					</button>
-				</details>
+				</div>
 			) : null}
 		</section>
 	);
