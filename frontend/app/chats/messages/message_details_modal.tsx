@@ -11,12 +11,11 @@ import type {
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
-
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { MessageAttachmentsBar } from '@/chats/messages/message_attachments_bar';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { messageWorkflowActivityLabel } from '@/chats/messages/message_workflow_activity';

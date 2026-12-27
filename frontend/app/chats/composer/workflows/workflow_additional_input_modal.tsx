@@ -16,11 +16,11 @@ import {
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { Dropdown } from '@/components/dropdown';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
 
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {

@@ -24,13 +24,13 @@ import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Dropdown } from '@/components/dropdown';
 import { Loader } from '@/components/loader';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { PageFrame } from '@/components/page_frame';
 
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
 import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
 import { ManagementPluginCreateModal } from '@/managementsdk/components/managementui/management_plugin_create_modal';

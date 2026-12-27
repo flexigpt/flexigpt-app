@@ -20,11 +20,11 @@ import { throwIfAborted } from '@/lib/async_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import { Loader } from '@/components/loader';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';

@@ -6,15 +6,14 @@ import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
-
 import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/conversation/workflow_review_types';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';

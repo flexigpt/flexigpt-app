@@ -8,13 +8,12 @@ import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
-import { ModalSection } from '@/components/modal/modal_section';
-
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';

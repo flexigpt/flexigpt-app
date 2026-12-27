@@ -7,9 +7,9 @@ import { createUrlFieldChangeHandler, MessageEnterValidURL, validateUrlForInput 
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 
 interface UrlAttachmentModalProps {
 	isOpen: boolean;

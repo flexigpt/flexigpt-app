@@ -40,10 +40,6 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { Dropdown } from '@/components/dropdown';
 import { HoverTip } from '@/components/hover_tip';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalHeader } from '@/components/modal/modal_header';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,
@@ -58,6 +54,10 @@ import type { SystemPromptController } from '@/chats/composer/skills/use_system_
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

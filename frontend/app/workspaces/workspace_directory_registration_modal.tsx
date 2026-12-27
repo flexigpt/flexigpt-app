@@ -4,10 +4,10 @@ import { FiAlertCircle, FiFolder } from 'react-icons/fi';
 
 import { backendAPI } from '@/apis/backendapi';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 
 interface WorkspaceDirectoryRegistrationModalProps {
 	isOpen: boolean;

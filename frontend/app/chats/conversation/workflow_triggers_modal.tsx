@@ -12,12 +12,11 @@ import { WorkflowTriggerRegistrationState } from '@/appsdk/spec/sessions/workflo
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
-
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';

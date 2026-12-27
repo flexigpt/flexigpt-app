@@ -19,10 +19,9 @@ import { redactInternalPresentationFields } from '@/lib/user_facing_presentation
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
-
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';

@@ -33,11 +33,11 @@ import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { Dropdown } from '@/components/dropdown';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
 import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
 import {

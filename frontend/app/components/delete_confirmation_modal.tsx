@@ -1,6 +1,6 @@
 import { FiAlertTriangle } from 'react-icons/fi';
 
-import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
+import { ModalConfirmDialog } from '@/appsdk/components/modal/modal_confirm_dialog';
 
 interface DeleteConfirmationModalProps {
 	isOpen: boolean;

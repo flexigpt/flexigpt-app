@@ -17,9 +17,9 @@ import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { Loader } from '@/components/loader';
-import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 import { PageFrame } from '@/components/page_frame';
 
+import { ModalConfirmDialog } from '@/appsdk/components/modal/modal_confirm_dialog';
 import { DefaultArtifactControl } from '@/managementsdk/components/managementui/default_artifact_control';
 import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
 import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';

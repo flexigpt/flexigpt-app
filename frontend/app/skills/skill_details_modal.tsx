@@ -6,13 +6,12 @@ import { skillAppAPI } from '@/appsdk/spec/app/appapi';
 import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/spec/skills/skill';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
-import { ModalSection } from '@/components/modal/modal_section';
-
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';

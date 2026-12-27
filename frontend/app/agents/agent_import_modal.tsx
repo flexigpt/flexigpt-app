@@ -12,13 +12,13 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { backendAPI } from '@/apis/backendapi';
 
 import { Dropdown } from '@/components/dropdown';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
-import { ModalSection } from '@/components/modal/modal_section';
 
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 
 interface AgentImportModalProps {

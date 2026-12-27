@@ -28,13 +28,13 @@ import { backendAPI } from '@/apis/backendapi';
 import type { DropdownItem } from '@/components/dropdown';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Dropdown } from '@/components/dropdown';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { ActionRow } from '@/managementsdk/components/managementui/action_row';
 import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
 import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';

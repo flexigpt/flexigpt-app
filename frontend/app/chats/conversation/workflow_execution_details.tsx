@@ -1,12 +1,11 @@
 import type { WorkflowExecutionPresentation } from '@/appsdk/spec/sessions/workflow';
 import { WorkflowConversationPublicationState } from '@/appsdk/spec/sessions/workflow';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
-
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activity';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';

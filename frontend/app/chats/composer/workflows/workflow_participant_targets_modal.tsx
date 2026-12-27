@@ -17,12 +17,12 @@ import {
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { Dropdown } from '@/components/dropdown';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;

@@ -26,13 +26,13 @@ import { formatJSON } from '@/lib/jsonschema_utils';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { Dropdown } from '@/components/dropdown';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
-import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/components/managementui/management_class_consts';
 import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';

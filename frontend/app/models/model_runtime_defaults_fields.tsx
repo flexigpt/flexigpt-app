@@ -33,8 +33,6 @@ import {
 } from '@/lib/model_capability_helpers';
 
 import { Dropdown } from '@/components/dropdown';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
 import type {
@@ -44,6 +42,8 @@ import type {
 	OutputVerbositySelection,
 	StrictSelection,
 } from '@/models/model_runtime_defaults';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import {
 	OPTIONAL_BOOLEAN_UNSET,
 	OUTPUT_FORMAT_NONE,

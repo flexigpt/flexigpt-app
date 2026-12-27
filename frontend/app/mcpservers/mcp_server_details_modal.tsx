@@ -31,8 +31,7 @@ import { collectAllPages } from '@/lib/pagination_util';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { ModalSection } from '@/components/modal/modal_section';
-
+import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';

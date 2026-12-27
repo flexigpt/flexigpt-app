@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import type { ModalDialogProps } from '@/components/modal/modal_dialog';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
+import type { ModalDialogProps } from '@/appsdk/components/modal/modal_dialog';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
 
 type ModalLayoutWidth = 'confirmation' | 'compact' | 'standard' | 'form' | 'wide';
 

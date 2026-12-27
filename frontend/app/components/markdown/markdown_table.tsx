@@ -6,9 +6,10 @@ import { FiZoomIn } from 'react-icons/fi';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { MarkdownCodeRendererContext } from '@/components/markdown/markdown_code_renderer_context';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
+
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 
 type TableProps = TableHTMLAttributes<HTMLTableElement>;
 

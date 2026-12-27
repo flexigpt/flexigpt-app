@@ -23,12 +23,12 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalField } from '@/components/modal/modal_field';
-import { ModalHeader } from '@/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
-import { ModalSection } from '@/components/modal/modal_section';
 
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { serverDraftFromView } from '@/mcpservers/mcp_utils';
 
 interface AddEditMCPServerModalProps {

@@ -7,12 +7,11 @@ import type {
 } from '@/appsdk/spec/sessions/workflow_base';
 import { WorkflowBindingTargetFamily } from '@/appsdk/spec/sessions/workflow_base';
 
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
-
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { WorkflowDestinationPreferencesModal } from '@/chats/composer/workflows/workflow_destination_preferences_modal';
 import { WorkflowLimitsModal } from '@/chats/composer/workflows/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/composer/workflows/workflow_participant_targets_modal';

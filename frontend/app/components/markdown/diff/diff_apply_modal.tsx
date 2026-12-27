@@ -14,10 +14,11 @@ import {
 import { renderDiagnosticsPanel, uniqueDiagnostics } from '@/components/markdown/diff/diff_diagnostic';
 import { getDiffPathForFile, normalizeManualDiffTargetPath } from '@/components/markdown/diff/diff_path_cache';
 import { DiffStatusList } from '@/components/markdown/diff/diff_status_list';
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
+
+import { ModalActions } from '@/appsdk/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 
 interface DiffApplyModalProps {
 	isOpen: boolean;
