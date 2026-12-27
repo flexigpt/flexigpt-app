@@ -15,18 +15,18 @@ import {
 import { recordFrontendCrash, reportFrontendError } from '@/lib/frontend_error_reporter';
 
 import { ensureWorker } from '@/hooks/use_highlight';
-import { getStartupThemeSync, initStartupTheme } from '@/hooks/use_startup_theme';
 import { GenericThemeProvider } from '@/hooks/use_theme_provider';
 
 import type { AppTheme } from '@/components/settings/setting';
 import { ErrorRecoveryScreen } from '@/components/error_recovery_screen';
 import { CustomThemeDark, CustomThemeLight, ThemeType } from '@/components/settings/setting';
+import { getStartupThemeSync, initStartupTheme } from '@/components/settings/use_startup_theme';
 import { Sidebar } from '@/components/sidebar';
 
 // oxlint-disable-next-line import/no-unassigned-import
 import '@/globals.css';
 
-import { attachmentsDropHostAPI } from '@/apis/backendapi';
+import { attachmentsDropHostAPI } from '@/apis/attachment_drop_api';
 
 import type { Route } from './+types/root';
 

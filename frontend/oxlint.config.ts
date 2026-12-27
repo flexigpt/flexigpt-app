@@ -26,20 +26,30 @@ const relativeImportPattern = {
 };
 
 const apiImportPattern = {
-	group: ['@/apis', '@/apis/**', '!@/apis/backendapi', '!@/apis/backendapi/**'],
-	message: 'Only files under @/apis can import API modules. @/apis/backendapi is the only public API module.',
+	group: ['@/apis/**'],
+	message: 'Only files under @/apis can import API modules. Explicit consumer overrides define permitted API modules.',
 };
 
 const bootstrapApiImportPattern = {
-	group: [
-		'@/apis',
-		'@/apis/**',
-		'!@/apis/backendapi',
-		'!@/apis/backendapi/**',
-		'!@/apis/baseapi',
-		'!@/apis/baseapi/**',
-	],
-	message: 'Only files under @/apis can import API modules. This bootstrap file can also import @/apis/baseapi.',
+	group: ['!@/apis/backendapi', '!@/apis/baseapi', '!@/apis/setting_store_api', '!@/apis/attachment_drop_api'],
+	message:
+		'Only files under @/apis can import API modules. This bootstrap file can also import @/apis/baseapi, @/apis/setting_store_api, and @/apis/attachment_drop_api.',
+};
+
+const rootApiImportPattern = {
+	group: ['!@/apis/attachment_drop_api'],
+	message: 'Only files under @/apis can import API modules. The root file can also import @/apis/attachment_drop_api.',
+};
+
+const settingsApiImportPattern = {
+	group: ['!@/apis/setting_store_api'],
+	message:
+		'Only files under @/apis can import API modules. Files under @/components/settings can also import @/apis/setting_store_api.',
+};
+
+const titleBarApiImportPattern = {
+	group: ['!@/apis/backendapi'],
+	message: 'Only files under @/apis can import API modules. @/components/title_bar can also import @/apis/backendapi.',
 };
 
 const chatsImportPattern = {
@@ -70,8 +80,6 @@ const chatsImportPattern = {
 		'!@/hooks/**',
 		'!@/appsdk/**',
 
-		'!@/apis/backendapi',
-		'!@/managementsdk/spec/app/managementapi',
 		'!@/managementsdk/components/managementui/management_artifact_source',
 
 		'!@/mcpservers/mcp_utils',
@@ -654,6 +662,24 @@ export default defineConfig({
 			files: ['app/entry.client.bootstrap.tsx'],
 			rules: {
 				...createNoRestrictedImportsRules([relativeImportPattern, bootstrapApiImportPattern]),
+			},
+		},
+		{
+			files: ['app/root.tsx'],
+			rules: {
+				...createNoRestrictedImportsRules([relativeImportPattern, rootApiImportPattern]),
+			},
+		},
+		{
+			files: ['app/components/settings/**/*'],
+			rules: {
+				...createNoRestrictedImportsRules([relativeImportPattern, settingsApiImportPattern]),
+			},
+		},
+		{
+			files: ['app/components/title_bar.ts', 'app/components/title_bar.tsx'],
+			rules: {
+				...createNoRestrictedImportsRules([relativeImportPattern, titleBarApiImportPattern]),
 			},
 		},
 		{
