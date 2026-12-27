@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiMonitor, FiMoon, FiSun } from 'react-icons/fi';
 
-import { getErrorMessage } from '@/lib/error_utils';
-
 import { useTheme } from '@/hooks/use_theme_provider';
 
 import type { AppTheme } from '@/components/settings/setting';
@@ -17,6 +15,7 @@ import { updateStartupTheme, useStartupTheme } from '@/components/settings/use_s
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 

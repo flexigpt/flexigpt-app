@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
 
-import { getErrorMessage } from '@/lib/error_utils';
-
 import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/agents/spec/agent';
 import { AgentImportIssueSeverity } from '@/appsdk/agents/spec/agent';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
@@ -11,6 +9,7 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 

@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheckCircle, FiEye, FiRefreshCw, FiTrash2 } from 'react-icons/fi';
 
-import { throwIfAborted } from '@/lib/async_utils';
-
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDirectoryView,
@@ -16,6 +14,7 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';

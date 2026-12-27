@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 
@@ -34,6 +33,7 @@ import type { ComposerContextSnapshot } from '@/chats/composer/editor/use_editor
 import type { SystemPromptSnapshot } from '@/chats/composer/skills/use_system_prompt';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
+import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';

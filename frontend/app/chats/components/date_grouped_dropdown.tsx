@@ -1,7 +1,7 @@
 import type { Key, ReactNode } from 'react';
 import { Fragment } from 'react';
 
-import { groupByDateBuckets } from '@/lib/date_utils';
+import { groupByDateBuckets } from '@/chats/lib/date_utils';
 
 interface GroupedDropdownProps<T> {
 	items: T[];

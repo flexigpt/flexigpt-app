@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FiFolderPlus, FiSearch, FiX } from 'react-icons/fi';
 
-import { throwIfAborted } from '@/lib/async_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
@@ -12,6 +11,7 @@ import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_
 import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';

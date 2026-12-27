@@ -2,9 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FiFolder, FiFolderPlus, FiPlus, FiRefreshCw, FiSearch } from 'react-icons/fi';
 
-import { throwIfAborted } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
-
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
@@ -19,6 +16,8 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';

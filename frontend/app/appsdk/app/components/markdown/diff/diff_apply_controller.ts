@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { changeChatDebugGauge, countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
-import { getErrorMessage } from '@/lib/error_utils';
 
 import type {
 	DiffApplyOutcome,
@@ -27,6 +26,7 @@ import {
 	normalizeManualDiffTargetPath,
 	sameDiffPathCacheSnapshot,
 } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 
 const REVIEW_CONCURRENCY = 3;

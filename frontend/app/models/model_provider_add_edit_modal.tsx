@@ -2,7 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import { getErrorMessage } from '@/lib/error_utils';
 import {
 	httpHeadersEqual,
 	omitSensitiveHTTPHeaders,
@@ -25,6 +24,7 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 

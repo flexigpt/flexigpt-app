@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiSettings } from 'react-icons/fi';
 
-import { mapWithConcurrency } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	MCPAuthHealth,
@@ -18,6 +15,8 @@ import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_mo
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { Loader } from '@/appsdk/app/components/loader';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';

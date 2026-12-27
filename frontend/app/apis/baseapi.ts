@@ -1,5 +1,4 @@
 import { setChatTraceBackendLogger } from '@/lib/chat_trace';
-import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
 
 import type {
@@ -25,6 +24,8 @@ import { WorkflowSessionManagementAPI } from '@/apis/sessions/workflowsession_ma
 import { SkillManagementAPI } from '@/apis/skills/skill_management';
 import { ToolManagementAPI } from '@/apis/tools/tool_management';
 import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
+
+const IS_WAILS_PLATFORM = import.meta.env.VITE_PLATFORM === 'wails';
 
 if (!IS_WAILS_PLATFORM) {
 	throw new Error('Unsupported platform');

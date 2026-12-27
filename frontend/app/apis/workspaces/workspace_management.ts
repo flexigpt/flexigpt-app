@@ -1,4 +1,3 @@
-import { mapWithConcurrency } from '@/lib/async_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
@@ -21,6 +20,7 @@ import type {
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/spec/workspace_app_interface';
 import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/workspaces/spec/workspace_refresh';
 import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/spec/workspace_refresh_app_interface';
+import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';

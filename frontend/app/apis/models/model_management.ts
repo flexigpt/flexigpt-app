@@ -1,4 +1,3 @@
-import { mapWithConcurrency } from '@/lib/async_utils';
 import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
@@ -26,6 +25,7 @@ import type {
 } from '@/appsdk/models/spec/model';
 import type { IModelAppAPI } from '@/appsdk/models/spec/model_app_interface';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 import { DefaultModelParams } from '@/appsdk/models/spec/inference';
 import { ModelLookupScope } from '@/appsdk/models/spec/model';

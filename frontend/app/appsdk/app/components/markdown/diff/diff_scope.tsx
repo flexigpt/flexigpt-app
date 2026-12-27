@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { createContext, memo, useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { getErrorMessage } from '@/lib/error_utils';
 
 import type {
 	DiffApplyController,
@@ -28,6 +27,7 @@ import {
 	sameDiffPathCacheSnapshot,
 } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import { useConversationDiffPathReviewSource } from '@/appsdk/app/components/markdown/diff/diff_path_context';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 interface MessageDiffBlock extends MessageDiffBlockSource {
 	parsed?: ParsedInteractiveDiff;

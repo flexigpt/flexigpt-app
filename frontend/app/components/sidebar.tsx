@@ -4,8 +4,6 @@ import { FiFilePlus, FiFolderPlus, FiLayers, FiMessageSquare, FiServer, FiSlider
 
 import { NavLink } from 'react-router';
 
-import { installDropGuard } from '@/lib/dropblocker';
-
 import { HAMBURGER_WIDTH, TitleBar } from '@/components/title_bar';
 
 const SIDEBAR_STORAGE_KEY = 'flexigpt.sidebar.open';
@@ -55,16 +53,6 @@ export function Sidebar({ children }: SidebarProps) {
 			// Keep the in-memory state if storage is unavailable.
 		}
 	}, [drawerOpen]);
-
-	useEffect(() => {
-		if (!dropRef.current) {
-			return;
-		}
-
-		// Ideally installDropGuard returns a cleanup function:
-		const cleanup = installDropGuard(dropRef.current);
-		return cleanup;
-	}, []);
 
 	return (
 		<div className="flex h-screen min-h-0 flex-col overflow-hidden">

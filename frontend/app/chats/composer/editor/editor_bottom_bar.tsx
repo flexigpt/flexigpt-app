@@ -3,9 +3,6 @@ import { memo, useMemo } from 'react';
 
 import type { MenuStore } from '@ariakit/react';
 
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { formatShortcut } from '@/lib/keyboard_shortcuts';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
@@ -22,6 +19,7 @@ import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conv
 import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
+import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { AttachmentBottomBarChip } from '@/chats/composer/attachments/attachment_bottom_bar_chip';
 import { KeyboardShortcutsMenu } from '@/chats/composer/editor/keyboard_shortcuts_bottom_bar_chip';
 import { MCPBottomBarChip } from '@/chats/composer/mcp/mcp_bottom_bar_chip';
@@ -29,6 +27,7 @@ import { SkillTemplateBottomBarChip } from '@/chats/composer/skills/skill_templa
 import { SkillsBottomBarChip } from '@/chats/composer/skills/skills_bottom_bar_chip';
 import { ToolsBottomBarChip } from '@/chats/composer/tools/tools_bottom_bar_chip';
 import { WorkspaceBottomBarChip } from '@/chats/composer/workspaces/workspace_bottom_bar_chip';
+import { formatShortcut } from '@/chats/lib/keyboard_shortcuts';
 
 interface EditorBottomBarProps {
 	reply: boolean;

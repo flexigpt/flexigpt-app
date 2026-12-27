@@ -2,7 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import { getErrorMessage } from '@/lib/error_utils';
 import { validateSlug } from '@/lib/text_utils';
 
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -10,6 +9,7 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 interface ManagementPluginCreateModalProps {
 	isOpen: boolean;

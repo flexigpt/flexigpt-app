@@ -1,6 +1,18 @@
 import { useEffect, useRef } from 'react';
 
-import { MOD_LABEL } from '@/lib/features';
+function isMacLike(): boolean {
+	if (typeof navigator === 'undefined') {
+		return false;
+	} // SSR / safety
+
+	const platform = (navigator.platform || '').toLowerCase();
+	const ua = navigator.userAgent || '';
+
+	// Covers macOS, iOS (Safari in Wails/WebView will still report these)
+	return platform.startsWith('mac') || /iphone|ipad|ipod/.test(platform) || ua.includes('Mac OS X');
+}
+
+const MOD_LABEL = isMacLike() ? '⌘' : 'Ctrl';
 
 interface ShortcutChord {
 	key: string; // e.g. 'k'

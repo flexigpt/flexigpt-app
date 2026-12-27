@@ -2,8 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import { throwIfAborted } from '@/lib/async_utils';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/spec/mcp';
 import { Loader } from '@/appsdk/app/components/loader';
@@ -13,6 +11,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { MCPInputKind } from '@/appsdk/mcps/spec/mcp';
 
 import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';

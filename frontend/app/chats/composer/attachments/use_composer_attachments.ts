@@ -1,8 +1,6 @@
 import type { SetStateAction } from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
-import { resolveStateUpdate } from '@/lib/hook_utils';
-
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
@@ -29,6 +27,7 @@ import {
 	isAttachmentMissing,
 } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
+import { resolveStateUpdate } from '@/chats/lib/hook_utils';
 
 function mergeUniqueStrings(existing: string[], incoming: string[]): string[] {
 	if (incoming.length === 0) {

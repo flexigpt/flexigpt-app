@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiAlertCircle, FiChevronDown } from 'react-icons/fi';
 
-import { getErrorMessage } from '@/lib/error_utils';
-
 import { CopyButton } from '@/appsdk/app/components/copy_button';
 import { DownloadButton } from '@/appsdk/app/components/download_button';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 export interface ManagementArtifactSourceValue<T> {
 	text: string;

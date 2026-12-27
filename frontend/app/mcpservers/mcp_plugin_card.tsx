@@ -14,8 +14,6 @@ import {
 	FiX,
 } from 'react-icons/fi';
 
-import { getErrorMessage } from '@/lib/error_utils';
-
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -27,6 +25,7 @@ import type {
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';

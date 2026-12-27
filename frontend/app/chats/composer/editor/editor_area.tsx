@@ -14,7 +14,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiX 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace } from '@/lib/chat_trace';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
@@ -42,6 +41,7 @@ import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conv
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
+import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { HoverTip } from '@/chats/components/hover_tip';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';

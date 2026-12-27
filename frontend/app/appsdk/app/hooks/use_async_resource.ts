@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { createAbortError, isAbortError, raceWithAbortSignal } from '@/lib/async_utils';
+import { createAbortError, isAbortError, raceWithAbortSignal } from '@/appsdk/app/lib/async_utils';
 
 type AsyncResourcePhase = 'idle' | 'loading' | 'refreshing' | 'error';
 

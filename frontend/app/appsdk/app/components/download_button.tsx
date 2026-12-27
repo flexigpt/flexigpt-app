@@ -2,11 +2,74 @@ import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { FiDownload } from 'react-icons/fi';
 
-import { Base64EncodeUTF8, GenerateRandomString } from '@/lib/encode_decode';
-import { MimeTypeMap, ProgrammingLanguages } from '@/lib/extension_utils';
-
 import type { FileExt, FileFilter } from '@/appsdk/contexts/spec/attachment';
 import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
+
+type LanguageMap = Record<string, { extension: string; mimeType: string }>;
+
+const ProgrammingLanguages: LanguageMap = {
+	javascript: { extension: '.js', mimeType: 'text/javascript' },
+	jsx: { extension: '.jsx', mimeType: 'text/javascript' },
+	python: { extension: '.py', mimeType: 'text/x-python' },
+	java: { extension: '.java', mimeType: 'text/x-java-source' },
+	c: { extension: '.c', mimeType: 'text/x-c' },
+	cpp: { extension: '.cpp', mimeType: 'text/x-c++' },
+	csharp: { extension: '.cs', mimeType: 'text/x-csharp' },
+	ruby: { extension: '.rb', mimeType: 'text/x-ruby' },
+	php: { extension: '.php', mimeType: 'application/php' },
+	swift: { extension: '.swift', mimeType: 'text/x-swift' },
+	'objective-c': { extension: '.m', mimeType: 'text/x-objectivec' },
+	kotlin: { extension: '.kt', mimeType: 'text/x-kotlin' },
+	typescript: { extension: '.ts', mimeType: 'application/typescript' },
+	tsx: { extension: '.tsx', mimeType: 'application/typescript' },
+	go: { extension: '.go', mimeType: 'text/x-go' },
+	perl: { extension: '.pl', mimeType: 'text/x-perl' },
+	rust: { extension: '.rs', mimeType: 'text/x-rustsrc' },
+	scala: { extension: '.scala', mimeType: 'text/x-scala' },
+	haskell: { extension: '.hs', mimeType: 'text/x-haskell' },
+	lua: { extension: '.lua', mimeType: 'text/x-lua' },
+	shell: { extension: '.sh', mimeType: 'application/x-sh' },
+	bash: { extension: '.sh', mimeType: 'text/x-bash' },
+	sql: { extension: '.sql', mimeType: 'application/sql' },
+	html: { extension: '.html', mimeType: 'text/html' },
+	css: { extension: '.css', mimeType: 'text/css' },
+	json: { extension: '.json', mimeType: 'application/json' },
+	toml: { extension: '.toml', mimeType: 'application/toml' },
+	yaml: { extension: '.yaml', mimeType: 'application/yaml' },
+	dart: { extension: '.dart', mimeType: 'application/dart' },
+};
+
+// Determine the file extension from the MIME type
+const MimeTypeMap: Record<string, string> = {
+	'image/png': '.png',
+	'image/jpeg': '.jpg',
+	'image/gif': '.gif',
+	'application/pdf': '.pdf',
+	// Add more MIME types and extensions as needed
+};
+
+function Base64EncodeUTF8(str: string): string {
+	// 1. Turn the JS string into a Uint8Array of UTF-8 bytes
+	const utf8Bytes = new TextEncoder().encode(str);
+
+	// 2. Convert those bytes to a "binary" string that btoa understands
+	let binaryString = '';
+	for (let i = 0; i < utf8Bytes.length; i++) {
+		binaryString += String.fromCodePoint(utf8Bytes[i]);
+	}
+
+	// 3. btoa() on that binary string
+	return btoa(binaryString);
+}
+
+function GenerateRandomString(length: number, lowercase = false): string {
+	const chars = 'ABCDEFGHJKLMNPQRSTUVWXY3456789'; // Exclude similar characters
+	let result = '';
+	for (let i = 0; i < length; i++) {
+		result += chars.charAt(Math.floor(Math.random() * chars.length));
+	}
+	return lowercase ? result.toLowerCase() : result;
+}
 
 export interface DownloadButtonValue {
 	content: string | Blob;

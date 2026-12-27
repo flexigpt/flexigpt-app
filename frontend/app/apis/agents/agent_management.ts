@@ -1,5 +1,3 @@
-import { throwIfAborted } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import type {
@@ -27,6 +25,8 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/spec/plugin';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { IAgentManagementAPI } from '@/managementsdk/agents/spec/agent_management_interface';

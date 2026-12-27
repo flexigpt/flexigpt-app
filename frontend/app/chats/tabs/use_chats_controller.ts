@@ -4,9 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
-
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
@@ -16,9 +13,11 @@ import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
+import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
+import { defaultShortcutConfig, useChatShortcuts } from '@/chats/lib/keyboard_shortcuts';
 import {
 	createEmptyTab,
 	isScratchTab,
