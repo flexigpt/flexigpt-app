@@ -5,8 +5,6 @@ import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { Loader } from '@/components/loader';
-
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDirectoryView,
@@ -15,6 +13,7 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/spec/workspace';
+import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';

@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
-import { EnhancedMarkdown } from '@/chats/components/markdown/markdown_enhanced';
+import { EnhancedMarkdown } from '@/appsdk/app/components/markdown/markdown_enhanced';
 
 const MAX_STREAMING_MARKDOWN_CHARACTERS = 128_000;
 const MAX_STREAMING_MARKDOWN_LINES = 16384;

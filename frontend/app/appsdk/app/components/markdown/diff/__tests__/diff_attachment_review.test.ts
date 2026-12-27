@@ -1,23 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { MessageDiffBlockSource } from '@/appsdk/app/components/markdown/diff/diff_inventory';
+import type { DiffPathFileLike } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
-import { ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
-import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
-
-import type { MessageDiffBlockSource } from '@/chats/components/markdown/diff/diff_inventory';
-import type { DiffPathFileLike } from '@/chats/components/markdown/diff/diff_path_cache';
-import { DiffApplyRuntime } from '@/chats/components/markdown/diff/diff_apply_controller';
+import { DiffApplyRuntime } from '@/appsdk/app/components/markdown/diff/diff_apply_controller';
 import {
 	ConversationDiffPathCache,
 	EMPTY_DIFF_PATH_CACHE,
 	inferInteractiveDiffTargets,
-} from '@/chats/components/markdown/diff/diff_path_cache';
-import { createDiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
-import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
+} from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { createDiffPathReviewSource } from '@/appsdk/app/components/markdown/diff/diff_path_context';
+import { MessageDiffStore } from '@/appsdk/app/components/markdown/diff/diff_scope';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import { ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 vi.mock('@/appsdk/app/spec/appapi', () => ({
 	hostAppAPI: {
@@ -25,7 +24,7 @@ vi.mock('@/appsdk/app/spec/appapi', () => ({
 	},
 }));
 
-vi.mock('@/chats/components/markdown/diff/diff_apply_modal', () => ({
+vi.mock('@/appsdk/app/components/markdown/diff/diff_apply_modal', () => ({
 	DiffApplyModal: () => null,
 }));
 

@@ -8,19 +8,18 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { DropdownItem } from '@/components/dropdown';
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { Dropdown } from '@/components/dropdown';
-import { Loader } from '@/components/loader';
-import { PageFrame } from '@/components/page_frame';
-
+import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
+import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';

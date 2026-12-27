@@ -2,16 +2,15 @@ import { FiInfo } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore } from '@ariakit/react';
 
+import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
+
 import {
 	ActionTriggerMenu,
 	ActionTriggerMenuBody,
 	ActionTriggerMenuHeader,
 	actionTriggerMenuItemClasses,
-} from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
-
-import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
-
+} from '@/chats/components/action_trigger_chip';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { conversationUtilityActionButtonClasses } from '@/chats/conversation/workflow_runtime_controls';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 

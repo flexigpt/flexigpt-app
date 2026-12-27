@@ -12,6 +12,10 @@ import {
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
+import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import { AttachmentContentBlockMode, MAX_FILES_PER_DIRECTORY } from '@/appsdk/contexts/spec/attachment';
+
+import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -20,16 +24,10 @@ import {
 	ActionTriggerMenuBody,
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
-} from '@/components/action_trigger_chip';
-
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
-import { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
-
-import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+} from '@/chats/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
 import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
-import { MAX_FILES_PER_DIRECTORY } from '@/chats/composer/attachments/attachment_editor_utils';
 import { getAttachmentContentBlockModePillClasses } from '@/chats/composer/attachments/attachment_mode_menu_utils';
 import {
 	attachmentDisplayLabel,

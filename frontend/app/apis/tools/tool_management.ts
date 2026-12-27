@@ -6,7 +6,7 @@ import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/arti
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
-import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { toolListItemFromView as rawToolListItemFromView } from '@/appsdk/tools/spec/tool';
 
@@ -15,7 +15,6 @@ import type { IToolManagementPageAPI, ToolPluginData } from '@/managementsdk/too
 
 import * as toolStore from '@/apis/tools/tool_store';
 
-import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
 import { toolArtifactRef, toolPluginDisplayName, toolPluginRef } from '@/tools/tool_utils';
 
 /**
@@ -122,14 +121,6 @@ export class ToolManagementAPI implements IToolAppAPI, IToolManagementAPI, ITool
 
 	async getToolTarget(target: CapabilityTarget): Promise<ToolView> {
 		return (await toolStore.resolveToolTarget(target)).tool;
-	}
-
-	async hydrateToolSelection(selection: UIToolSelection): Promise<UIToolStoreChoice> {
-		return uiToolStoreChoiceFromSelection(selection, await toolStore.resolveToolTarget(selection.target));
-	}
-
-	hydrateToolSelections(selections: UIToolSelection[]): Promise<UIToolStoreChoice[]> {
-		return mapWithConcurrency(selections, 4, selection => this.hydrateToolSelection(selection));
 	}
 
 	toolListItemFromView(tool: ToolView): ToolListItem {

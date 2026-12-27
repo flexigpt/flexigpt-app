@@ -6,6 +6,14 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
+
+import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
+import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
+import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
+import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -15,19 +23,10 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { GroupedMenuSection } from '@/components/grouped_menu_sections';
-import { HoverTip } from '@/components/hover_tip';
-
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
-import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
-
-import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
-import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
-import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
+} from '@/chats/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
+import { GroupedMenuSection } from '@/chats/components/grouped_menu_sections';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,

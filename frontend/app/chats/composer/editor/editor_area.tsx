@@ -19,8 +19,6 @@ import { chatTrace } from '@/lib/chat_trace';
 
 import { useEnterSubmit } from '@/hooks/use_enter_submit';
 
-import { HoverTip } from '@/components/hover_tip';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
@@ -46,6 +44,7 @@ import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conv
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';

@@ -5,6 +5,8 @@ import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/reac
 
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 
+import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
+
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -16,12 +18,9 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
-
-import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
-
+} from '@/chats/components/action_trigger_chip';
 import { ComposerCurrentSettingPanel } from '@/chats/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/chats/components/hover_tip';
 
 const TOKEN_PRESETS = [DEFAULT_REASONING_TOKENS, 8192, 32000] as const;
 

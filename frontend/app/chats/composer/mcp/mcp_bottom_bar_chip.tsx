@@ -18,17 +18,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
-
 import type {
 	MCPAuthHealth,
 	MCPPromptRef,
@@ -57,7 +46,17 @@ import type {
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+	ActionTriggerMenu,
+	ActionTriggerMenuBody,
+	ActionTriggerMenuHeader,
+	actionTriggerMenuHeaderRowClasses,
+	actionTriggerMenuMetaClasses,
+} from '@/chats/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,

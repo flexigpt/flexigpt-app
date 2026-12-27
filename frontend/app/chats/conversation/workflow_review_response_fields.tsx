@@ -8,7 +8,7 @@ import {
 	withJSONPointerValue,
 } from '@/lib/jsonschema_utils';
 
-import { Dropdown } from '@/components/dropdown';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';

@@ -2,14 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import { Dropdown } from '@/components/dropdown';
-
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowBindingDescriptor,
 	WorkflowBindingOption,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';

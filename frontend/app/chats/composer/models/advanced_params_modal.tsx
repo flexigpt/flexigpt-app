@@ -25,11 +25,10 @@ import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { Dropdown } from '@/components/dropdown';
-
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';

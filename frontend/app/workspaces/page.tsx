@@ -7,13 +7,12 @@ import { omitManyKeys } from '@/lib/obj_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { Loader } from '@/components/loader';
-import { PageFrame } from '@/components/page_frame';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
+import { Loader } from '@/appsdk/app/components/loader';
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
+import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';

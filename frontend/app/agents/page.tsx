@@ -7,19 +7,18 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { Loader } from '@/components/loader';
-import { PageFrame } from '@/components/page_frame';
-
 import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 

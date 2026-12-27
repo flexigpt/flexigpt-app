@@ -4,12 +4,11 @@ import { FiAlertTriangle } from 'react-icons/fi';
 import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-
 import type { MCPContent } from '@/appsdk/mcps/spec/mcp';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
 import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { AppOpenURLState } from '@/appsdk/host/spec/url';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/mcps/spec/mcp';

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
 
-import { Dropdown } from '@/components/dropdown';
-
 import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
@@ -12,6 +10,7 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';

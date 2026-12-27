@@ -14,9 +14,8 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
-
+} from '@/chats/components/action_trigger_chip';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 interface KeyboardShortcutsMenuProps {

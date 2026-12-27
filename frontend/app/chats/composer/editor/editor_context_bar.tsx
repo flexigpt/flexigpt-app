@@ -2,9 +2,6 @@ import { FiSettings, FiSliders } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
-
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import { ReasoningLevel, ReasoningType } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
@@ -12,6 +9,8 @@ import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_bas
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/chats/components/action_trigger_chip';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { AgentSelector } from '@/chats/composer/agents/agents_bottom_bar_chip';
 import { HybridReasoningDropdown } from '@/chats/composer/models/hybrid_reasoning_dropdown';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';

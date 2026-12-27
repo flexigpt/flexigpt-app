@@ -5,18 +5,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuItemClasses,
-	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
@@ -26,7 +14,18 @@ import type {
 	ComposerWorkspaceController,
 } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+	ActionTriggerMenu,
+	ActionTriggerMenuBody,
+	ActionTriggerMenuHeader,
+	actionTriggerMenuHeaderRowClasses,
+	actionTriggerMenuItemClasses,
+	actionTriggerMenuMetaClasses,
+} from '@/chats/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';

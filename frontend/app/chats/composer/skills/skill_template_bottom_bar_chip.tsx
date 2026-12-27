@@ -17,19 +17,6 @@ import { Link } from 'react-router';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuItemClasses,
-	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { GroupedMenuSection } from '@/components/grouped_menu_sections';
-import { HoverTip } from '@/components/hover_tip';
-
 import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import type { SkillArgument } from '@/appsdk/skills/spec/skill';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
@@ -43,7 +30,19 @@ import { SkillInsert } from '@/appsdk/skills/spec/skill';
 import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+	ActionTriggerMenu,
+	ActionTriggerMenuBody,
+	ActionTriggerMenuHeader,
+	actionTriggerMenuHeaderRowClasses,
+	actionTriggerMenuItemClasses,
+	actionTriggerMenuMetaClasses,
+} from '@/chats/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
+import { GroupedMenuSection } from '@/chats/components/grouped_menu_sections';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,

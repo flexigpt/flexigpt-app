@@ -2,10 +2,7 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText } from 'react-icons/fi';
 
-import type { DropdownItem } from '@/components/dropdown';
-import { Dropdown } from '@/components/dropdown';
-import { Loader } from '@/components/loader';
-
+import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type {
@@ -15,6 +12,8 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/spec/skill';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
+import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';

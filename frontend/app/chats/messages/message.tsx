@@ -2,19 +2,20 @@ import type { ComponentProps } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
+import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { sameDiffPathCacheSnapshot } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { MessageDiffScope } from '@/appsdk/app/components/markdown/diff/diff_scope';
+import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
-import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
-import { sameDiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
-import { MessageDiffScope } from '@/chats/components/markdown/diff/diff_scope';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
 import { MCPAppView } from '@/chats/mcpapps/workflow_mcp_app_view';
@@ -24,7 +25,6 @@ import {
 } from '@/chats/messages/mcp_message_context_utils';
 import { MessageAttachmentsBar } from '@/chats/messages/message_attachments_bar';
 import { MessageCitationsBar } from '@/chats/messages/message_citations_bar';
-import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageFooterArea } from '@/chats/messages/message_footer';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromOutputUnions, mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';

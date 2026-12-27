@@ -3,21 +3,21 @@ import { FiAlertTriangle, FiChevronUp, FiLoader, FiSquare } from 'react-icons/fi
 
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { MessageDiffRow } from '@/chats/components/markdown/diff/diff_scope';
+import type { MessageDiffRow } from '@/appsdk/app/components/markdown/diff/diff_scope';
 import {
 	DiffApplyActions,
 	getDiffActionButtonClassName,
 	getDiffFilePresentation,
-} from '@/chats/components/markdown/diff/diff_apply_actions';
-import { diffStatusTint, isDiffApplyOutcomeComplete } from '@/chats/components/markdown/diff/diff_apply_model';
-import { getDiffPathForFile } from '@/chats/components/markdown/diff/diff_path_cache';
+} from '@/appsdk/app/components/markdown/diff/diff_apply_actions';
+import { diffStatusTint, isDiffApplyOutcomeComplete } from '@/appsdk/app/components/markdown/diff/diff_apply_model';
+import { getDiffPathForFile } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import {
 	getMessageDiffRows,
 	getMessageDiffSummary,
 	useMessageDiffScope,
 	useMessageDiffSnapshot,
-} from '@/chats/components/markdown/diff/diff_scope';
-import { StableDiffRows } from '@/chats/components/markdown/diff/diff_status_list';
+} from '@/appsdk/app/components/markdown/diff/diff_scope';
+import { StableDiffRows } from '@/appsdk/app/components/markdown/diff/diff_status_list';
 
 function getRowPath(row: MessageDiffRow): string {
 	if (row.file.id === 'unsplit-section') {

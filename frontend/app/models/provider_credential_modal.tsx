@@ -4,9 +4,8 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { Dropdown } from '@/components/dropdown';
-
+import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';

@@ -25,7 +25,7 @@ const relativeImportPattern = {
 	message: 'Relative imports are not allowed.',
 };
 
-const apiImportPattern = {
+const apiConsumersImportPattern = {
 	group: ['@/apis/**'],
 	message: 'Only files under @/apis can import API modules. Explicit consumer overrides define permitted API modules.',
 };
@@ -37,18 +37,18 @@ const bootstrapApiImportPattern = {
 };
 
 const rootApiImportPattern = {
-	group: ['!@/apis/attachment_drop_api'],
+	group: ['@/apis/**', '!@/apis/attachment_drop_api'],
 	message: 'Only files under @/apis can import API modules. The root file can also import @/apis/attachment_drop_api.',
 };
 
 const settingsApiImportPattern = {
-	group: ['!@/apis/setting_store_api'],
+	group: ['@/apis/**', '!@/apis/setting_store_api'],
 	message:
 		'Only files under @/apis can import API modules. Files under @/components/settings can also import @/apis/setting_store_api.',
 };
 
 const titleBarApiImportPattern = {
-	group: ['!@/apis/backendapi'],
+	group: ['@/apis/**', '!@/apis/backendapi'],
 	message: 'Only files under @/apis can import API modules. @/components/title_bar can also import @/apis/backendapi.',
 };
 
@@ -62,6 +62,13 @@ const appsdkImportPattern = {
 		'!react-router',
 		'!react-icons/fi',
 		'!@ariakit/**',
+
+		'!remark-*',
+		'!rehype-*',
+		'!unified',
+		'!react-markdown',
+		'!katex/**',
+		'!mermaid',
 
 		'!@/appsdk/**',
 		'!@/hooks/**',
@@ -83,12 +90,16 @@ const managementsdkImportPattern = {
 
 		'!@/lib/**',
 		'!@/hooks/**',
-		'!@/components/**',
 
 		'!@/managementsdk/**',
 		'!@/appsdk/**',
 	],
 	message: 'Files under @/managementsdk can only import a restricted set of imports.',
+};
+
+const chatsConsumersImportPattern = {
+	group: ['@/chats/**'],
+	message: 'Only files under @/chats can import its modules. Explicit consumer overrides define permitted modules.',
 };
 
 const chatsImportPattern = {
@@ -106,16 +117,8 @@ const chatsImportPattern = {
 		'!class-variance-authority',
 		'!@udecode/cn',
 
-		'!remark-*',
-		'!rehype-*',
-		'!unified',
-		'!react-markdown',
-		'!katex/**',
-		'!mermaid',
-
 		'!@/lib/**',
 		'!@/hooks/**',
-		'!@/components/**',
 
 		'!@/chats/**',
 		'!@/appsdk/**',
@@ -233,8 +236,6 @@ const eslintRules: DummyRuleMap = {
 	'no-div-regex': 'off',
 	'no-empty-function': 'off',
 	'no-plusplus': 'off',
-
-	...createNoRestrictedImportsRules([relativeImportPattern, apiImportPattern]),
 
 	'no-undefined': 'off',
 	'no-use-before-define': 'off',
@@ -666,38 +667,51 @@ export default defineConfig({
 		...reactHooksRules,
 		...reactYouMightNotNeedAnEffectRules,
 		...betterTailwindCSSRules,
+		...createNoRestrictedImportsRules([relativeImportPattern, apiConsumersImportPattern, chatsConsumersImportPattern]),
 	},
 
 	overrides: [
 		{
 			files: ['app/apis/**/*'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern]),
+				...createNoRestrictedImportsRules([relativeImportPattern, chatsConsumersImportPattern]),
 				'import/no-namespace': 'off',
 			},
 		},
 		{
 			files: ['app/entry.client.bootstrap.tsx'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern, bootstrapApiImportPattern]),
+				...createNoRestrictedImportsRules([
+					relativeImportPattern,
+					bootstrapApiImportPattern,
+					chatsConsumersImportPattern,
+				]),
 			},
 		},
 		{
 			files: ['app/root.tsx'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern, rootApiImportPattern]),
+				...createNoRestrictedImportsRules([relativeImportPattern, rootApiImportPattern, chatsConsumersImportPattern]),
 			},
 		},
 		{
 			files: ['app/components/settings/**/*'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern, settingsApiImportPattern]),
+				...createNoRestrictedImportsRules([
+					relativeImportPattern,
+					settingsApiImportPattern,
+					chatsConsumersImportPattern,
+				]),
 			},
 		},
 		{
 			files: ['app/components/title_bar.ts', 'app/components/title_bar.tsx'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern, titleBarApiImportPattern]),
+				...createNoRestrictedImportsRules([
+					relativeImportPattern,
+					titleBarApiImportPattern,
+					chatsConsumersImportPattern,
+				]),
 			},
 		},
 		{
@@ -715,7 +729,7 @@ export default defineConfig({
 		{
 			files: ['app/chats/**/*'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern, chatsImportPattern]),
+				...createNoRestrictedImportsRules([relativeImportPattern, apiConsumersImportPattern, chatsImportPattern]),
 			},
 		},
 	],

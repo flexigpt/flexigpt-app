@@ -5,8 +5,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 

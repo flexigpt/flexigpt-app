@@ -1,7 +1,10 @@
 // oxlint-disable react/only-export-components
 import { FiGitPullRequest, FiInfo, FiLoader } from 'react-icons/fi';
 
-import type { DiffApplyController, DiffApplyFileView } from '@/chats/components/markdown/diff/diff_apply_controller';
+import type {
+	DiffApplyController,
+	DiffApplyFileView,
+} from '@/appsdk/app/components/markdown/diff/diff_apply_controller';
 
 export type DiffActionTone = 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'content';
 

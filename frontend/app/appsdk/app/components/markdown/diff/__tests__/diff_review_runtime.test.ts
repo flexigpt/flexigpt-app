@@ -1,18 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import type { DiffPathReviewSource } from '@/appsdk/app/components/markdown/diff/diff_path_context';
 import type { ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import { DiffApplyRuntime } from '@/appsdk/app/components/markdown/diff/diff_apply_controller';
+import { parseInteractiveDiff } from '@/appsdk/app/components/markdown/diff/diff_apply_model';
+import { EMPTY_DIFF_PATH_CACHE } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { sameDiffPathReviewPrefix } from '@/appsdk/app/components/markdown/diff/diff_path_context';
+import { MessageDiffStore } from '@/appsdk/app/components/markdown/diff/diff_scope';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
-
-import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
-import type { DiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
-import { DiffApplyRuntime } from '@/chats/components/markdown/diff/diff_apply_controller';
-import { parseInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
-import { EMPTY_DIFF_PATH_CACHE } from '@/chats/components/markdown/diff/diff_path_cache';
-import { sameDiffPathReviewPrefix } from '@/chats/components/markdown/diff/diff_path_context';
-import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
 
 vi.mock('@/appsdk/app/spec/appapi', () => ({
 	hostAppAPI: {
@@ -20,7 +19,7 @@ vi.mock('@/appsdk/app/spec/appapi', () => ({
 	},
 }));
 
-vi.mock('@/chats/components/markdown/diff/diff_apply_modal', () => ({
+vi.mock('@/appsdk/app/components/markdown/diff/diff_apply_modal', () => ({
 	DiffApplyModal: () => null,
 }));
 

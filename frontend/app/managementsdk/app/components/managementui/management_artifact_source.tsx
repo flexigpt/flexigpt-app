@@ -3,8 +3,8 @@ import { FiAlertCircle, FiChevronDown } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { CopyButton } from '@/components/copy_button';
-import { DownloadButton } from '@/components/download_button';
+import { CopyButton } from '@/appsdk/app/components/copy_button';
+import { DownloadButton } from '@/appsdk/app/components/download_button';
 
 export interface ManagementArtifactSourceValue<T> {
 	text: string;

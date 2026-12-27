@@ -19,18 +19,17 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import supersub from 'remark-supersub';
 
+import type { MessageDiffBlockSource } from '@/appsdk/app/components/markdown/diff/diff_inventory';
+import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { createMessageDiffInventoryPlugin } from '@/appsdk/app/components/markdown/diff/diff_inventory';
+import { useMessageDiffScope } from '@/appsdk/app/components/markdown/diff/diff_scope';
+import { remarkInlineCodeMath, sanitizeLaTeXOutsideFences } from '@/appsdk/app/components/markdown/latex_utils';
+import { MarkdownCodeRenderer, MarkdownPreRenderer } from '@/appsdk/app/components/markdown/markdown_code_renderer';
+import { MarkdownCodeRendererContext } from '@/appsdk/app/components/markdown/markdown_code_renderer_context';
+import { MdErrorBoundary } from '@/appsdk/app/components/markdown/markdown_error_boundary';
+import { MarkdownPresentationContext } from '@/appsdk/app/components/markdown/markdown_presentation_context';
+import { MarkdownTable } from '@/appsdk/app/components/markdown/markdown_table';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
-
-import type { MessageDiffBlockSource } from '@/chats/components/markdown/diff/diff_inventory';
-import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
-import { createMessageDiffInventoryPlugin } from '@/chats/components/markdown/diff/diff_inventory';
-import { useMessageDiffScope } from '@/chats/components/markdown/diff/diff_scope';
-import { remarkInlineCodeMath, sanitizeLaTeXOutsideFences } from '@/chats/components/markdown/latex_utils';
-import { MarkdownCodeRenderer, MarkdownPreRenderer } from '@/chats/components/markdown/markdown_code_renderer';
-import { MarkdownCodeRendererContext } from '@/chats/components/markdown/markdown_code_renderer_context';
-import { MdErrorBoundary } from '@/chats/components/markdown/markdown_error_boundary';
-import { MarkdownPresentationContext } from '@/chats/components/markdown/markdown_presentation_context';
-import { MarkdownTable } from '@/chats/components/markdown/markdown_table';
 
 const strictSchema = {
 	...defaultSchema,

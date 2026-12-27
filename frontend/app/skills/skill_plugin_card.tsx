@@ -16,12 +16,11 @@ import {
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { DropdownItem } from '@/components/dropdown';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { Dropdown } from '@/components/dropdown';
-
+import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';

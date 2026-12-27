@@ -5,9 +5,8 @@ import { Link } from 'react-router';
 
 import { useTitleBarContent } from '@/hooks/use_title_bar';
 
-import { PageFrame } from '@/components/page_frame';
-
 import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
+import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { agentAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type { ModelManagementSnapshot } from '@/managementsdk/models/spec/model_management_page_interface';

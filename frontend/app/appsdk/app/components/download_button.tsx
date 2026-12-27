@@ -1,4 +1,3 @@
-// DownloadButton.tsx
 import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { FiDownload } from 'react-icons/fi';

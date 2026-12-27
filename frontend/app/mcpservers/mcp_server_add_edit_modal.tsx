@@ -7,10 +7,9 @@ import { validateSlug } from '@/lib/text_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { DropdownItem } from '@/components/dropdown';
-import { Dropdown } from '@/components/dropdown';
-
+import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/spec/mcp';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';

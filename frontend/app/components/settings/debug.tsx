@@ -4,8 +4,9 @@ import { FiAlertCircle, FiAlertTriangle } from 'react-icons/fi';
 import { getErrorMessage } from '@/lib/error_utils';
 
 import type { DebugSettings } from '@/components/settings/setting';
-import { Dropdown } from '@/components/dropdown';
 import { DebugLogLevel, DEFAULT_DEBUG_SETTINGS } from '@/components/settings/setting';
+
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 

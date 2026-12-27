@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { GroupedDropdown } from '@/components/date_grouped_dropdown';
-
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
+import { GroupedDropdown } from '@/chats/components/date_grouped_dropdown';
 import { ConversationSearchFlatRow, ConversationSearchRowMeta } from '@/chats/search/conversation_search_row';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
 import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';

@@ -17,12 +17,12 @@ import type {
 	UIToolSelection,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
+import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { UIToolOutputKind } from '@/appsdk/tools/spec/ui_tool';
 
-import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
 

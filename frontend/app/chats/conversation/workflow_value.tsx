@@ -1,4 +1,4 @@
-import { CopyButton } from '@/components/copy_button';
+import { CopyButton } from '@/appsdk/app/components/copy_button';
 
 import { formatWorkflowCanonicalValue } from '@/chats/workflowsession/conversation_labels';
 

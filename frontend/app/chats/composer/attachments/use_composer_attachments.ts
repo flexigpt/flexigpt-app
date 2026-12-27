@@ -13,7 +13,11 @@ import type {
 } from '@/appsdk/contexts/spec/attachment';
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
 import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
-import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import {
+	AttachmentKind,
+	MAX_DIRECTORY_FILES_TO_SCAN,
+	MAX_FILES_PER_DIRECTORY,
+} from '@/appsdk/contexts/spec/attachment';
 
 import type {
 	ComposerAttachmentDraft,
@@ -23,8 +27,6 @@ import {
 	buildUIAttachmentForLocalPath,
 	buildUIAttachmentForURL,
 	isAttachmentMissing,
-	MAX_DIRECTORY_FILES_TO_SCAN,
-	MAX_FILES_PER_DIRECTORY,
 } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
 

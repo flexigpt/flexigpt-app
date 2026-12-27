@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import type { DiffPathFileLike } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
-import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
-
-import type { DiffPathFileLike } from '@/chats/components/markdown/diff/diff_path_cache';
 import {
 	ConversationDiffPathCache,
 	DIFF_PATH_CACHE_LIMITS,
 	inferInteractiveDiffTargets,
 	normalizeDiffTargetPaths,
 	normalizeManualDiffTargetPath,
-} from '@/chats/components/markdown/diff/diff_path_cache';
+} from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 function message(
 	id: string,

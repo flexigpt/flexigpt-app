@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FiEye } from 'react-icons/fi';
 
-import { Loader } from '@/components/loader';
-
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import { Loader } from '@/appsdk/app/components/loader';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';

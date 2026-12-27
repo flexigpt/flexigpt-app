@@ -6,7 +6,7 @@ import { chatReportError } from '@/lib/chat_trace';
 
 import { useTitleBarContent } from '@/hooks/use_title_bar';
 
-import { PageFrame } from '@/components/page_frame';
+import { PageFrame } from '@/appsdk/app/components/page_frame';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';

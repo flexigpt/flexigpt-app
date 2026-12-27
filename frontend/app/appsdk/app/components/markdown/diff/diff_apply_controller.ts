@@ -3,24 +3,22 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { changeChatDebugGauge, countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { getErrorMessage } from '@/lib/error_utils';
 
-import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
-
 import type {
 	DiffApplyOutcome,
 	DiffApplyOutcomeStatus,
 	DiffApplyPhase,
 	InteractiveDiffFile,
 	ParsedInteractiveDiff,
-} from '@/chats/components/markdown/diff/diff_apply_model';
-import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+} from '@/appsdk/app/components/markdown/diff/diff_apply_model';
+import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
 import {
 	buildInteractiveDiffRequest,
 	createDiffApplyOutcome,
 	interpretScopedApplyResult,
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
-} from '@/chats/components/markdown/diff/diff_apply_model';
+} from '@/appsdk/app/components/markdown/diff/diff_apply_model';
 import {
 	EMPTY_DIFF_PATH_CACHE,
 	inferInteractiveDiffTargets,
@@ -28,7 +26,8 @@ import {
 	normalizeDiffTargetPaths,
 	normalizeManualDiffTargetPath,
 	sameDiffPathCacheSnapshot,
-} from '@/chats/components/markdown/diff/diff_path_cache';
+} from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 
 const REVIEW_CONCURRENCY = 3;
 const WRITE_CONCURRENCY = 3;

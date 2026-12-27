@@ -5,9 +5,8 @@ import { FiEdit2, FiPlus, FiX } from 'react-icons/fi';
 import type { TabStore } from '@ariakit/react/tab';
 import { Tab, TabList } from '@ariakit/react/tab';
 
-import { HoverTip } from '@/components/hover_tip';
-
 import { BusyDot } from '@/chats/components/busy_dot';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { sanitizeConversationTitle } from '@/chats/tabs/tabs_model';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 

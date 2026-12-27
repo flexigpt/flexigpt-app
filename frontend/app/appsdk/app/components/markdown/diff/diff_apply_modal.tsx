@@ -2,24 +2,28 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FiChevronRight } from 'react-icons/fi';
 
-import type { DropdownItem } from '@/components/dropdown';
-import { Dropdown } from '@/components/dropdown';
-
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-
-import type { DiffApplyController, DiffApplyFileView } from '@/chats/components/markdown/diff/diff_apply_controller';
-import type { DiffApplyOutcome, DiffApplyOutcomeStatus } from '@/chats/components/markdown/diff/diff_apply_model';
+import type { DropdownItem } from '@/appsdk/app/components/dropdown';
+import type {
+	DiffApplyController,
+	DiffApplyFileView,
+} from '@/appsdk/app/components/markdown/diff/diff_apply_controller';
+import type { DiffApplyOutcome, DiffApplyOutcomeStatus } from '@/appsdk/app/components/markdown/diff/diff_apply_model';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import {
 	diffStatusTint,
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
-} from '@/chats/components/markdown/diff/diff_apply_model';
-import { renderDiagnosticsPanel, uniqueDiagnostics } from '@/chats/components/markdown/diff/diff_diagnostic';
-import { getDiffPathForFile, normalizeManualDiffTargetPath } from '@/chats/components/markdown/diff/diff_path_cache';
-import { DiffStatusList } from '@/chats/components/markdown/diff/diff_status_list';
+} from '@/appsdk/app/components/markdown/diff/diff_apply_model';
+import { renderDiagnosticsPanel, uniqueDiagnostics } from '@/appsdk/app/components/markdown/diff/diff_diagnostic';
+import {
+	getDiffPathForFile,
+	normalizeManualDiffTargetPath,
+} from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { DiffStatusList } from '@/appsdk/app/components/markdown/diff/diff_status_list';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 
 interface DiffApplyModalProps {
 	isOpen: boolean;

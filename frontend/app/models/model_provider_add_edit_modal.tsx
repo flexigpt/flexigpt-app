@@ -13,20 +13,19 @@ import { formatJSON } from '@/lib/jsonschema_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { Dropdown } from '@/components/dropdown';
-import { ReadOnlyValue } from '@/components/read_only_value';
-
 import type {
 	ModelAuthentication,
 	ModelConnection,
 	ModelHeaderPatch,
 	ModelProviderDocument,
 } from '@/appsdk/models/spec/model';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 

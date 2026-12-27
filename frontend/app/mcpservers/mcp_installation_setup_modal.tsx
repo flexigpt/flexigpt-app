@@ -7,10 +7,9 @@ import { throwIfAborted } from '@/lib/async_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { Loader } from '@/components/loader';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/spec/mcp';
+import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';

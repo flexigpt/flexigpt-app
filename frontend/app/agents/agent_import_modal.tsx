@@ -3,10 +3,9 @@ import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { Dropdown } from '@/components/dropdown';
-
 import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/agents/spec/agent';
 import { AgentImportIssueSeverity } from '@/appsdk/agents/spec/agent';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';

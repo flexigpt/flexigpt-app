@@ -1,6 +1,14 @@
+export const MAX_SINGLE_ATTACHMENT_BYTES = 32 * 1024 * 1024; // 16 MiB
+
+// At most this many files from a directory are actively sent with a message.
+export const MAX_FILES_PER_DIRECTORY = 1028;
+
+// Ask the backend for a larger candidate set so the user can filter it before
+// deciding which files should occupy the active attachment limit.
+export const MAX_DIRECTORY_FILES_TO_SCAN = 4096;
+
 // AttachmentKind enumerates contextual attachment categories that can be
 // associated with messages sent to the inference layer.
-
 export enum AttachmentKind {
 	file = 'file',
 	image = 'image',

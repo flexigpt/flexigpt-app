@@ -10,6 +10,7 @@ import type {
 	ResolutionItem,
 	SessionModelOperationFacts,
 } from '@/appsdk/sessions/spec/base';
+import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
@@ -17,7 +18,6 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageAttachmentsBar } from '@/chats/messages/message_attachments_bar';
-import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { messageWorkflowActivityLabel } from '@/chats/messages/message_workflow_activity';
 
 interface MessageDetailsModalProps {

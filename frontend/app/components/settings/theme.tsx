@@ -5,9 +5,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { useTheme } from '@/hooks/use_theme_provider';
 
-import type { DropdownItem } from '@/components/dropdown';
 import type { AppTheme } from '@/components/settings/setting';
-import { Dropdown } from '@/components/dropdown';
 import {
 	CustomThemeDark,
 	CustomThemeLight,
@@ -16,6 +14,9 @@ import {
 	ThemeType,
 } from '@/components/settings/setting';
 import { updateStartupTheme, useStartupTheme } from '@/components/settings/use_startup_theme';
+
+import type { DropdownItem } from '@/appsdk/app/components/dropdown';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 

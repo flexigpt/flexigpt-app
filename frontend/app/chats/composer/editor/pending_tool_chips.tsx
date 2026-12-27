@@ -13,11 +13,10 @@ import {
 
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import { actionTriggerChipButtonClasses } from '@/components/action_trigger_chip';
-
 import type { UIToolCall } from '@/appsdk/tools/spec/ui_tool';
 
 import type { PendingRow } from '@/chats/workflowsession/manual_action_plan';
+import { actionTriggerChipButtonClasses } from '@/chats/components/action_trigger_chip';
 
 const chip =
 	'bg-base-200 hover:bg-base-300/80 text-base-content inline-flex min-h-7 shrink-0 items-center gap-1 rounded-2xl px-2 py-0.5 text-xs';

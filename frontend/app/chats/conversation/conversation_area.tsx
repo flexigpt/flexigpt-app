@@ -16,10 +16,6 @@ import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { DownloadButton } from '@/components/download_button';
-import { HoverTip } from '@/components/hover_tip';
-
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
@@ -30,6 +26,15 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/spec/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { DownloadButton } from '@/appsdk/app/components/download_button';
+import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/diff/diff_apply_controller';
+import {
+	disposeConversationDiffPathCaches,
+	EMPTY_DIFF_PATH_CACHE,
+	getConversationDiffPathCache,
+} from '@/appsdk/app/components/markdown/diff/diff_path_cache';
+import { ConversationDiffPathProvider } from '@/appsdk/app/components/markdown/diff/diff_path_context';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/spec/base';
@@ -49,13 +54,7 @@ import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/chats/components/button_scroll_top_bottom';
-import { disposeDiffApplyControllerCaches } from '@/chats/components/markdown/diff/diff_apply_controller';
-import {
-	disposeConversationDiffPathCaches,
-	EMPTY_DIFF_PATH_CACHE,
-	getConversationDiffPathCache,
-} from '@/chats/components/markdown/diff/diff_path_cache';
-import { ConversationDiffPathProvider } from '@/chats/components/markdown/diff/diff_path_context';
+import { HoverTip } from '@/chats/components/hover_tip';
 import { ComposerAggregateActions, ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';

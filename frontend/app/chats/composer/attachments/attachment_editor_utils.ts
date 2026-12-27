@@ -1,17 +1,13 @@
 import type { Attachment, DirectoryOverflowInfo } from '@/appsdk/contexts/spec/attachment';
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
-import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import {
+	AttachmentContentBlockMode,
+	AttachmentErrorReason,
+	AttachmentKind,
+	MAX_SINGLE_ATTACHMENT_BYTES,
+} from '@/appsdk/contexts/spec/attachment';
 
 import { attachmentDisplayLabel } from '@/chats/composer/attachments/attachment_presentation';
-
-const MAX_SINGLE_ATTACHMENT_BYTES = 16 * 1024 * 1024; // 16 MiB
-
-// At most this many files from a directory are actively sent with a message.
-export const MAX_FILES_PER_DIRECTORY = 1028;
-
-// Ask the backend for a larger candidate set so the user can filter it before
-// deciding which files should occupy the active attachment limit.
-export const MAX_DIRECTORY_FILES_TO_SCAN = 4096;
 
 // Directory grouping is UI-only.
 export interface DirectoryAttachmentGroup {

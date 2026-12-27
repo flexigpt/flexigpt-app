@@ -1,6 +1,6 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
-import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 
 /**
  * Provides Tools that can be selected and used by an application.
@@ -30,16 +30,6 @@ export interface IToolAppAPI {
 	 * Reads the Tool definition associated with a capability target.
 	 */
 	getToolTarget(target: CapabilityTarget): Promise<ToolView>;
-
-	/**
-	 * Restores persisted Tool selection metadata.
-	 */
-	hydrateToolSelection(selection: UIToolSelection): Promise<UIToolStoreChoice>;
-
-	/**
-	 * Restores multiple persisted Tool selections.
-	 */
-	hydrateToolSelections(selections: UIToolSelection[]): Promise<UIToolStoreChoice[]>;
 
 	/**
 	 * Projects a Tool view into a list item for compact application display.

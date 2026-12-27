@@ -16,14 +16,13 @@ import {
 	supportsReasoningSummaryStyle,
 } from '@/lib/model_capability_helpers';
 
-import { Dropdown } from '@/components/dropdown';
-import { ReadOnlyValue } from '@/components/read_only_value';
-
 import type { CacheControlKind } from '@/appsdk/models/spec/inference';
 import type { ModelCapabilities } from '@/appsdk/models/spec/model';
 import type { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
 import {
 	OutputFormatKind,
 	OutputVerbosity,
