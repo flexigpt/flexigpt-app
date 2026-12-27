@@ -1,7 +1,7 @@
-import type { AgentImportDestination, AgentView } from '@/appsdk/agents/agent';
-import type { AgentCatalogOption } from '@/appsdk/agents/agent_app_interface';
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type { AgentImportDestination, AgentView } from '@/appsdk/spec/agents/agent';
+import type { AgentCatalogOption } from '@/appsdk/spec/agents/agent_app_interface';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 
 /**
  * Agent data shown under one management Plugin row.

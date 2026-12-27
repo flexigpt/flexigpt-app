@@ -18,8 +18,8 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/model_management_interface';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { getProviderSDKOption } from '@/appsdk/models/provider_sdk';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { getProviderSDKOption } from '@/appsdk/spec/models/provider_sdk';
 import { ModelCard } from '@/models/model_card';
 import { isProviderDefaultModel, modelRefEqual } from '@/models/model_utils';
 

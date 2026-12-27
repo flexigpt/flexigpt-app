@@ -6,10 +6,10 @@ import type {
 	WorkflowResponseControlKind,
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { UnifiedSessionReadState } from '@/appsdk/sessions/base';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 import { noteToolActionCommand } from '@/chats/workflowsession/tool_action_inspection';
 import { ChatActionChanged, WorkflowSessionCommandError } from '@/chats/workflowsession/workflow_commands';

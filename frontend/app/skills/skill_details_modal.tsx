@@ -11,12 +11,12 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/skill';
+import type { SkillArgument, SkillDocumentInput } from '@/appsdk/spec/skills/skill';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import { skillAppAPI } from '@/appsdk/app/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillAppAPI } from '@/appsdk/spec/app/appapi';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { getSkillDisplayName, getSkillSourceLabel } from '@/skills/skill_utils';

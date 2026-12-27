@@ -18,9 +18,9 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/mcp';
-import { MCPInputKind } from '@/appsdk/mcps/mcp';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/spec/mcps/mcp';
+import { MCPInputKind } from '@/appsdk/spec/mcps/mcp';
 import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface MCPInstallationSetupModalProps {

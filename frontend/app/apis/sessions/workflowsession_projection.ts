@@ -29,10 +29,10 @@ import {
 } from '@/apis/sessions/workflow_enum_projection';
 import { workflowResponseAppToolResultFromWails } from '@/apis/sessions/workflow_response_projection';
 
-import type { ConversationMessage, ConversationProjection } from '@/appsdk/sessions/base';
-import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
-import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
-import type { WorkflowExecutionListItem } from '@/appsdk/sessions/store';
+import type { ConversationMessage, ConversationProjection } from '@/appsdk/spec/sessions/base';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
+import type { DirectToolResponse } from '@/appsdk/spec/sessions/base_tool';
+import type { WorkflowExecutionListItem } from '@/appsdk/spec/sessions/store';
 import type {
 	RuntimeEventReplayResult,
 	SessionCommandOutcomeReadResult,
@@ -47,14 +47,14 @@ import type {
 	WorkflowResponseOperationFacts,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 import type {
 	WorkflowBindingOption,
 	WorkflowCatalogOption,
 	WorkflowDestinationPreferenceSet,
 	WorkflowDestinationTargetChoice,
-} from '@/appsdk/sessions/workflow_base';
-import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
+} from '@/appsdk/spec/sessions/workflow_base';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
 
 function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
 	const update = value as Record<string, unknown>;

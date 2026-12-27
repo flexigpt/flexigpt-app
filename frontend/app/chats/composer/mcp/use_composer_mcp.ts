@@ -14,24 +14,28 @@ import type {
 	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
 	MCPToolCapability,
-} from '@/appsdk/mcps/mcp';
-import type { UIMCPConversationContext, UIMCPRuntimeServerView, UIMCPRuntimeToolSelection } from '@/appsdk/mcps/ui_mcp';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+} from '@/appsdk/spec/mcps/mcp';
+import type {
+	UIMCPConversationContext,
+	UIMCPRuntimeServerView,
+	UIMCPRuntimeToolSelection,
+} from '@/appsdk/spec/mcps/ui_mcp';
+import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
 import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
-import { mcpAppAPI } from '@/appsdk/app/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import {
 	MCPAuthHealthState,
 	MCPHTTPAuthMode,
 	MCPServerStatus,
 	MCPServerType,
 	MCPTransportType,
-} from '@/appsdk/mcps/mcp';
-import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
+} from '@/appsdk/spec/mcps/mcp';
+import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
 import {
 	countMissingRequiredMCPArguments,
 	mcpContextToSelectionMap,

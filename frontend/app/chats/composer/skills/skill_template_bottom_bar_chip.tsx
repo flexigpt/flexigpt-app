@@ -36,13 +36,13 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { PathAttachmentsResult } from '@/appsdk/contexts/attachment';
-import type { SkillArgument } from '@/appsdk/skills/skill';
-import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interface';
+import type { PathAttachmentsResult } from '@/appsdk/spec/contexts/attachment';
+import type { SkillArgument } from '@/appsdk/spec/skills/skill';
+import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
-import { skillAppAPI } from '@/appsdk/app/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillAppAPI } from '@/appsdk/spec/app/appapi';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';

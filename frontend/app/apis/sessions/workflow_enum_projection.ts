@@ -16,8 +16,8 @@ import {
 	toolOutputItemsEnumSchema,
 } from '@/apis/sessions/session_enum_projection';
 
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
-import { SessionConfigurationOwner, UnifiedSessionReadState } from '@/appsdk/sessions/base';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import { SessionConfigurationOwner, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
 import {
 	WorkflowActionAuthority,
 	WorkflowActionKind,
@@ -47,7 +47,7 @@ import {
 	WorkflowWaitStatus,
 	WorkflowWorkItemState,
 	WorkflowWorkItemType,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 import {
 	WorkflowAdditionalInputFieldState,
 	WorkflowAttachmentCardinality,
@@ -62,7 +62,7 @@ import {
 	WorkflowPreparationAttachmentState,
 	WorkflowPreparationContributionState,
 	WorkflowPreparationSeverity,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 
 const sanitizedErrorFields: Record<string, WailsEnumSchema> = {
 	category: optionalEnumField(WorkflowErrorCategory),

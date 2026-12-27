@@ -4,11 +4,11 @@ import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';
 import { cleanSearchQuery } from '@/lib/title_utils';
 
-import type { SessionListItem } from '@/appsdk/sessions/base';
-import type { SessionClosing } from '@/appsdk/sessions/workflow';
+import type { SessionListItem } from '@/appsdk/spec/sessions/base';
+import type { SessionClosing } from '@/appsdk/spec/sessions/workflow';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import type { DeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,

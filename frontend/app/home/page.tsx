@@ -7,10 +7,10 @@ import { useTitleBarContent } from '@/hooks/use_title_bar';
 
 import { PageFrame } from '@/components/page_frame';
 
-import type { AgentCatalogOption } from '@/appsdk/agents/agent_app_interface';
+import type { AgentCatalogOption } from '@/appsdk/spec/agents/agent_app_interface';
 import type { ProviderSetupState } from '@/home/provider_setup_status_card';
 import type { ModelManagementSnapshot } from '@/managementsdk/models/model_management_page_interface';
-import { agentAppAPI } from '@/appsdk/app/appapi';
+import { agentAppAPI } from '@/appsdk/spec/app/appapi';
 import { DocsCard } from '@/home/docs_card';
 import { docsStarters } from '@/home/docs_starter';
 import { PrimaryActionCard } from '@/home/nav_card';

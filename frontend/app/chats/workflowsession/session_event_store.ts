@@ -3,15 +3,15 @@ import { useSyncExternalStore } from 'react';
 import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
-import type { ReasoningContent } from '@/appsdk/models/inference';
+import type { ReasoningContent } from '@/appsdk/spec/models/inference';
 import type {
 	ConversationBoundary,
 	ConversationMessage,
 	OperationError,
 	SessionConfiguration,
-} from '@/appsdk/sessions/base';
-import type { SessionID } from '@/appsdk/sessions/base_core';
-import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
+} from '@/appsdk/spec/sessions/base';
+import type { SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { UIConversation, UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
 import type {
 	RuntimeEventReplayResult,
 	SessionClosing,
@@ -30,20 +30,20 @@ import type {
 	WorkflowSelection,
 	WorkflowStepOutcomeProjection,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/sessions/workflow';
-import type { WorkflowDestinationPreferenceSet } from '@/appsdk/sessions/workflow_base';
-import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
+} from '@/appsdk/spec/sessions/workflow';
+import type { WorkflowDestinationPreferenceSet } from '@/appsdk/spec/sessions/workflow_base';
+import type { UIToolOutput } from '@/appsdk/spec/tools/ui_tool';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
-import { RoleEnum, Status, ToolType } from '@/appsdk/models/inference';
+import { RoleEnum, Status, ToolType } from '@/appsdk/spec/models/inference';
 import {
 	SessionMessageRole,
 	SessionRuntimeEventKind,
 	SessionTurnState,
 	UnifiedSessionReadState,
-} from '@/appsdk/sessions/base';
-import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/sessions/workflow';
-import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
+} from '@/appsdk/spec/sessions/base';
+import { uiSessionResponseKey } from '@/appsdk/spec/sessions/ui_workflow';
+import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/spec/sessions/workflow';
+import { toolStoreChoiceTypeFromInference } from '@/appsdk/spec/tools/tool';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';
 import { captureSnapshotActions } from '@/chats/workflowsession/runtime_action_scope';
 import {

@@ -10,8 +10,8 @@ import { ManagementPluginSource } from '@/components/managementui/management_plu
 import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import type { StoreSkillListItem } from '@/appsdk/skills/skill';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
 import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

@@ -9,8 +9,8 @@ import {
 	normalizeManualDiffTargetPath,
 } from '@/components/markdown/diff/diff_path_cache';
 
-import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import { RoleEnum, Status } from '@/appsdk/models/inference';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 function message(
 	id: string,

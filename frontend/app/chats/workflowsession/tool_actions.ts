@@ -1,8 +1,8 @@
-import type { SessionToolCall, TurnWait } from '@/appsdk/sessions/base_tool';
-import type { WorkflowActionDescriptor } from '@/appsdk/sessions/workflow';
-import type { UISessionToolCallActions } from '@/appsdk/tools/ui_tool';
-import { SessionToolBindingKind, SessionToolCallState as State } from '@/appsdk/sessions/base_tool';
-import { WorkflowActionKind } from '@/appsdk/sessions/workflow';
+import type { SessionToolCall, TurnWait } from '@/appsdk/spec/sessions/base_tool';
+import type { WorkflowActionDescriptor } from '@/appsdk/spec/sessions/workflow';
+import type { UISessionToolCallActions } from '@/appsdk/spec/tools/ui_tool';
+import { SessionToolBindingKind, SessionToolCallState as State } from '@/appsdk/spec/sessions/base_tool';
+import { WorkflowActionKind } from '@/appsdk/spec/sessions/workflow';
 
 export function isProviderCall(call: SessionToolCall): boolean {
 	return call.providerManaged === true || call.binding?.kind === SessionToolBindingKind.Provider;

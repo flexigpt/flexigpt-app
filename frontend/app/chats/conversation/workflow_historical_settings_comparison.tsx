@@ -3,9 +3,9 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { WorkflowEntryDescription, WorkflowExecutionReuseDraft } from '@/appsdk/sessions/workflow';
-import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
+import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
+import type { WorkflowEntryDescription, WorkflowExecutionReuseDraft } from '@/appsdk/spec/sessions/workflow';
+import { WorkflowAttachmentDestinationKind } from '@/appsdk/spec/sessions/workflow_base';
 
 function workflowChanged(captured: SessionArtifactSelection, current: SessionArtifactSelection): boolean {
 	if (captured.rootID !== current.rootID || captured.artifactID !== current.artifactID) {

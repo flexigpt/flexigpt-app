@@ -33,12 +33,12 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import type { StoreSkillListItem } from '@/appsdk/skills/skill';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
 import type { SkillManagementPresentation } from '@/managementsdk/skills/skill_management_page_interface';
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

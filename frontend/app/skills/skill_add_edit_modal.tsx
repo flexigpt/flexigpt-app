@@ -16,16 +16,16 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type { ArtifactRef, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 import type {
 	ManagedSkillReplaceResult,
 	SkillArgument,
 	SkillDocumentInput,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/appsdk/skills/skill';
-import { SkillInsert } from '@/appsdk/skills/skill';
+} from '@/appsdk/spec/skills/skill';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 import { canonicalSkillSource } from '@/skills/skill_artifact_source';
 import {

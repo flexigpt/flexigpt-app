@@ -1,27 +1,27 @@
 import type { Value } from 'platejs';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
-import type { UIMCPConversationContext } from '@/appsdk/mcps/ui_mcp';
-import type { UIModelSelectionSource } from '@/appsdk/models/ui_model';
-import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
-import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
-import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
-import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
-import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/ui_workflow';
-import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { Attachment, AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import type { UIMCPConversationContext } from '@/appsdk/spec/mcps/ui_mcp';
+import type { UIModelSelectionSource } from '@/appsdk/spec/models/ui_model';
+import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/appsdk/spec/sessions/base';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/spec/sessions/base_core';
+import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
+import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
+import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/spec/sessions/ui_workflow';
+import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/appsdk/spec/sessions/workflow';
 import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 import type {
 	UISelectedToolStoreChoice,
 	UIToolOutput,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/appsdk/tools/ui_tool';
-import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+} from '@/appsdk/spec/tools/ui_tool';
+import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/spec/workspaces/workspace';
 import type { ComposerAttachmentDraft } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { ComposerSkillSelectionSnapshot } from '@/chats/composer/skills/use_composer_skills';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';

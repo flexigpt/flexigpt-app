@@ -1,8 +1,8 @@
 import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
-import { SessionWaitStatus } from '@/appsdk/sessions/base_tool';
-import { uiSessionResponseKey } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowActionKind, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
+import { SessionWaitStatus } from '@/appsdk/spec/sessions/base_tool';
+import { uiSessionResponseKey } from '@/appsdk/spec/sessions/ui_workflow';
+import { WorkflowActionKind, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/spec/sessions/workflow';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
 import { runtimeResponseActions, runtimeResponseTarget } from '@/chats/workflowsession/runtime_presentation';

@@ -1,6 +1,6 @@
 // This is ok as we use generic types for being explicit. TS may not need it, but it is better readability.
 // oxlint-disable typescript/no-unnecessary-type-parameters
-import type { JSONObject } from '@/appsdk/jsonschema/json';
+import type { JSONObject } from '@/appsdk/spec/jsonschema/json';
 
 export function fromWails<T>(value: unknown): T {
 	return value as T;

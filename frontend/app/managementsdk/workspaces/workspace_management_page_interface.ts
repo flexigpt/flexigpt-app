@@ -3,7 +3,7 @@ import type {
 	WorkspaceDefaultPolicyView,
 	WorkspaceDirectoryRef,
 	WorkspaceDirectoryView,
-} from '@/appsdk/workspaces/workspace';
+} from '@/appsdk/spec/workspaces/workspace';
 
 /**
  * Initial data for Workspace management pages.

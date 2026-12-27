@@ -18,8 +18,8 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { WorkflowEntryInput } from '@/appsdk/sessions/workflow_base';
-import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/sessions/ui_workflow';
+import type { WorkflowEntryInput } from '@/appsdk/spec/sessions/workflow_base';
+import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/spec/sessions/ui_workflow';
 import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {

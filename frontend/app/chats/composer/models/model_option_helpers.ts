@@ -1,8 +1,8 @@
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { IncludePreviousMessages } from '@/appsdk/models/model';
-import type { UIModelOption } from '@/appsdk/models/ui_model';
-import { ReasoningType } from '@/appsdk/models/inference';
-import { ModelDefaultField } from '@/appsdk/models/model';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { IncludePreviousMessages } from '@/appsdk/spec/models/model';
+import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
+import { ReasoningType } from '@/appsdk/spec/models/inference';
+import { ModelDefaultField } from '@/appsdk/spec/models/model';
 import { modelRefEqual } from '@/models/model_utils';
 
 function explicitTemperatureCapability(value: unknown): boolean | undefined {

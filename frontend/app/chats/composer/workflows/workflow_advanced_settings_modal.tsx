@@ -3,15 +3,15 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/base';
-import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { SessionInvocationDefaultsOverride } from '@/appsdk/spec/sessions/base';
+import type { SessionID } from '@/appsdk/spec/sessions/base_core';
 import type {
 	WorkflowDestinationOverride,
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/workflow_base';
+import { WorkflowBindingTargetFamily } from '@/appsdk/spec/sessions/workflow_base';
 import { WorkflowDestinationPreferencesModal } from '@/chats/composer/workflows/workflow_destination_preferences_modal';
 import { WorkflowLimitsModal } from '@/chats/composer/workflows/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/composer/workflows/workflow_participant_targets_modal';

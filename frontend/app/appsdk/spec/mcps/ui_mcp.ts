@@ -1,0 +1,118 @@
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type {
+	MCPApprovalRule,
+	MCPAppVisibility,
+	MCPAuthStatus,
+	MCPContent,
+	MCPExecutionMode,
+	MCPOAuthAuthorization,
+	MCPResourceRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
+	MCPRuntimeServerID,
+	MCPServerRuntimeSnapshot,
+} from '@/appsdk/spec/mcps/mcp';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/spec/sessions/base_core';
+import type { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
+import type { WorkflowResponseAppTarget } from '@/appsdk/spec/sessions/workflow';
+
+/**
+ * Frontend-only known values for UI validation. This is not the Wails DTO
+ * type used by MCPCompleteArgumentRequestBody.refType.
+ */
+export enum UIMCPCompletionRefType {
+	Resource = 'resource',
+	Prompt = 'prompt',
+}
+
+/**
+ * Frontend runtime view. It is not a generated backend DTO.
+ */
+export interface UIMCPRuntimeServerView {
+	ref: ArtifactRef;
+	runtimeServerID: MCPRuntimeServerID;
+	authorization?: MCPAuthStatus;
+	pendingAuthorization?: MCPOAuthAuthorization;
+	runtime: MCPServerRuntimeSnapshot;
+}
+
+/**
+ * Frontend-only provider mapping used by rendered conversation content.
+ */
+export interface UIMCPProviderToolMapping {
+	server: MCPRuntimeServerID;
+	providerToolName: string;
+	choiceID: string;
+	toolName: string;
+	toolDigest: string;
+	approvalRule?: MCPApprovalRule;
+	executionMode?: MCPExecutionMode;
+	appResourceUri?: string;
+	visibility?: MCPAppVisibility[];
+}
+
+/**
+ * Frontend-only MCP App render payload.
+ */
+export interface UIMCPToolAppRenderInfo {
+	resourceUri?: string;
+	mimeType?: string;
+	content?: MCPContent[];
+	structuredContent?: SessionOpaqueJSON;
+	isError?: boolean;
+	allowAppInitiatedToolCalls?: boolean;
+	requireApprovalForOpenLink?: boolean;
+	requireApprovalForContextUpdates?: boolean;
+}
+
+/**
+ * Frontend route identity for a Session-owned MCP App.
+ */
+export interface UIMCPAppRenderTarget extends WorkflowResponseAppTarget {
+	serverID: MCPRuntimeServerID;
+	resourceURI?: string;
+	available: boolean;
+	unavailableReason?: string;
+}
+
+/**
+ * Runtime MCP selection is process-local. Session command admission converts
+ * it to durable `MCPServerOverride` records.
+ */
+interface UIMCPRuntimeServerSelection {
+	server: MCPRuntimeServerID;
+	/** Durable Artifact identity captured when the user selected this server. */
+	artifact?: SessionArtifactSelection;
+	snapshotDigest?: string;
+	toolExposure: MCPToolExposure;
+	selectedTools?: UIMCPRuntimeToolSelection[];
+	includeServerInstructions?: boolean;
+}
+
+/**
+ * Frontend conversation rendering context. This is not a durable Session
+ * MCP selection DTO.
+ */
+export interface UIMCPConversationContext {
+	servers: UIMCPRuntimeServerSelection[];
+	resources?: MCPResourceRef[];
+	resourceTemplates?: MCPRuntimeResourceTemplateSelection[];
+	prompts?: MCPRuntimePromptSelection[];
+}
+
+/**
+ * Frontend runtime selection hydrated from MCP discovery. This is distinct
+ * from the durable SessionMCPToolSelection in session_mcp.ts.
+ */
+
+export interface UIMCPRuntimeToolSelection {
+	server: MCPRuntimeServerID;
+	toolName: string;
+	providerToolName?: string;
+	choiceID?: string;
+	digest?: string;
+	approvalRule?: MCPApprovalRule;
+	executionMode?: MCPExecutionMode;
+	appResourceUri?: string;
+	visibility?: MCPAppVisibility[];
+}

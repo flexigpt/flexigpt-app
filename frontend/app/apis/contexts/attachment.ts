@@ -17,7 +17,7 @@ import type {
 	DirectoryAttachmentsResult,
 	FileFilter,
 	PathAttachmentsResult,
-} from '@/appsdk/contexts/attachment';
+} from '@/appsdk/spec/contexts/attachment';
 
 export async function openURLAsAttachment(rawURL: string): Promise<Attachment | undefined> {
 	const attachment = await OpenURLAsAttachment(rawURL);

@@ -12,7 +12,7 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface SkillPluginEditModalProps {

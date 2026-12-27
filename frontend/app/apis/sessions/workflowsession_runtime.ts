@@ -77,21 +77,21 @@ import type {
 	UpdateSessionConfigurationCommand,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/appsdk/sessions/base';
-import type { CommandID, SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
-import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
+} from '@/appsdk/spec/sessions/base';
+import type { CommandID, SessionArtifactSelection, SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
 import type {
 	DirectToolResponse,
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
-} from '@/appsdk/sessions/base_tool';
+} from '@/appsdk/spec/sessions/base_tool';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
-} from '@/appsdk/sessions/store';
+} from '@/appsdk/spec/sessions/store';
 import type {
 	RuntimeEventReplayResult,
 	SessionCommandOutcomeReadResult,
@@ -129,7 +129,7 @@ import type {
 	WorkflowTriggerID,
 	WorkflowTriggerRegistrationCommand,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 import type {
 	WorkflowBindingOption,
 	WorkflowBindingOptionRequest,
@@ -140,10 +140,10 @@ import type {
 	WorkflowDestinationRef,
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
-import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/appsdk/sessions/base_tool';
-import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/sessions/workflow';
-import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
+import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/appsdk/spec/sessions/base_tool';
+import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/spec/sessions/workflow';
+import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/spec/sessions/workflow_base';
 
 type WailsSetTriggerRegistrationStateCommand = Parameters<typeof SetTriggerRegistrationState>[0];
 type WailsResolveWorkflowWaitCommand = Parameters<typeof ResolveWorkflowWait>[0];

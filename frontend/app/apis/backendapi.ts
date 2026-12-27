@@ -5,7 +5,7 @@ import * as settingStoreBridge from '@/apis/settings/settingstore';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
 import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
-import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
+import type { AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
 
 export interface IBackendAPI {
 	appQuit: () => void;

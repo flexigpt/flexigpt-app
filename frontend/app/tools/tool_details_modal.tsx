@@ -10,7 +10,7 @@ import { ManagementInfoRow } from '@/components/managementui/management_info_row
 import { ManagementJSONSource } from '@/components/managementui/management_json_source';
 import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 
-import type { ToolView } from '@/appsdk/tools/tool';
+import type { ToolView } from '@/appsdk/spec/tools/tool';
 import type { ToolDetailsSubject } from '@/tools/tool_details_subject';
 import type { ToolSchemaKind } from '@/tools/tool_schema_source';
 import { toolManagementAPI } from '@/managementsdk/app/managementapi';

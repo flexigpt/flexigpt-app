@@ -1,8 +1,8 @@
 import { getDistinctUserFacingLabel, getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 
 export function skillRefKey(ref: ArtifactRef): string {
 	return artifactRefKey(ref);

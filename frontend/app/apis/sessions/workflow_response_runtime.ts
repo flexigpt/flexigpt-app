@@ -16,11 +16,11 @@ import {
 	StageWorkflowResponseAppContext,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
 
-import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/mcp';
+import type { MCPReadResourceResponseBody } from '@/appsdk/spec/mcps/mcp';
 import type {
 	SessionAttachmentContentReadRequest,
 	SessionAttachmentContentReadResult,
-} from '@/appsdk/sessions/session_attachment';
+} from '@/appsdk/spec/sessions/session_attachment';
 import type {
 	ExecuteWorkflowResponseAppToolCommand,
 	OpenWorkflowResponseAppViewCommand,
@@ -30,11 +30,11 @@ import type {
 	WorkflowResponseAppToolResult,
 	WorkflowResponseControlCommand,
 	WorkflowSessionCommandReceipt,
-} from '@/appsdk/sessions/workflow';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
-import { SessionAutomationHoldScope } from '@/appsdk/sessions/base';
-import { SessionWaitResolution } from '@/appsdk/sessions/base_tool';
-import { WorkflowResponseControlKind } from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import { SessionAutomationHoldScope } from '@/appsdk/spec/sessions/base';
+import { SessionWaitResolution } from '@/appsdk/spec/sessions/base_tool';
+import { WorkflowResponseControlKind } from '@/appsdk/spec/sessions/workflow';
 
 function responseControlToWails(command: WorkflowResponseControlCommand): Parameters<typeof ControlResponse>[0] {
 	const { kind, resolution, holdScope, continuation, ...rest } = command;

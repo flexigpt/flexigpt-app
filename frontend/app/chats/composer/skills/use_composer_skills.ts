@@ -6,13 +6,13 @@ import { resolveStateUpdate } from '@/lib/hook_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interface';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
+import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
 import type { SkillSelectionPinSnapshot } from '@/chats/composer/skills/skill_selection_pins';
-import { skillAppAPI } from '@/appsdk/app/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillAppAPI } from '@/appsdk/spec/app/appapi';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 import { SkillSelectionPins } from '@/chats/composer/skills/skill_selection_pins';
 import { normalizeSkillRefs, skillRefKey } from '@/skills/skill_utils';
 

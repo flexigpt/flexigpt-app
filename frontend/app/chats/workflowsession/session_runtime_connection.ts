@@ -1,15 +1,15 @@
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
 import type {
 	SessionRuntimeEvent,
 	UnifiedSessionReadResult,
 	WorkflowResponseOperationFactsRequest,
-} from '@/appsdk/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
-import { workflowResponseOperationFactsKey } from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
+import { workflowResponseOperationFactsKey } from '@/appsdk/spec/sessions/workflow';
 import { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 
 const MAX_READS_PER_RECOVERY = 8;

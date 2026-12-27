@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
 
-import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import type { WorkflowResponsePresentation } from '@/appsdk/sessions/workflow';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import type { WorkflowResponsePresentation } from '@/appsdk/spec/sessions/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { RoleEnum, Status } from '@/appsdk/models/inference';
-import { SessionTurnState } from '@/appsdk/sessions/base';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+import { SessionTurnState } from '@/appsdk/spec/sessions/base';
 import { ChatMessage } from '@/chats/messages/message';
 
 interface WorkflowTurnActivityProps {

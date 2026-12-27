@@ -21,16 +21,21 @@ import { useEnterSubmit } from '@/hooks/use_enter_submit';
 
 import { HoverTip } from '@/components/hover_tip';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
-import type { UIMCPConversationContext } from '@/appsdk/mcps/ui_mcp';
-import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/base';
-import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
-import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
-import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
-import type { ToolArgsTarget } from '@/appsdk/tools/tool';
-import type { UIToolCatalogEntry, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
-import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/workspace';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
+import type { UIMCPConversationContext } from '@/appsdk/spec/mcps/ui_mcp';
+import type { Continuation, SessionConfiguration } from '@/appsdk/spec/sessions/base';
+import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
+import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/spec/sessions/workflow';
+import type { WorkflowEntryAttachmentDestination } from '@/appsdk/spec/sessions/workflow_base';
+import type { ToolArgsTarget } from '@/appsdk/spec/tools/tool';
+import type {
+	UIToolCatalogEntry,
+	UIToolOutput,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/appsdk/spec/tools/ui_tool';
+import type { WorkspaceConversationSelection } from '@/appsdk/spec/workspaces/workspace';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
@@ -39,7 +44,7 @@ import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conv
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
-import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/ui_workflow';
+import { UIWorkflowAdditionalInputState } from '@/appsdk/spec/sessions/ui_workflow';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';

@@ -11,7 +11,7 @@ import type {
 	ManagedModelReplaceRequest,
 	ManagedProviderCreateRequest,
 	ManagedProviderReplaceRequest,
-} from '@/appsdk/models/model';
+} from '@/appsdk/spec/models/model';
 
 export function managedProviderCreateRequestToWails(
 	request: ManagedProviderCreateRequest

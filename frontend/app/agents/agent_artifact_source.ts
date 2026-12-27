@@ -1,7 +1,7 @@
 import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
 
-import type { AgentExportResult } from '@/appsdk/agents/agent';
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { AgentExportResult } from '@/appsdk/spec/agents/agent';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import { agentManagementAPI } from '@/managementsdk/app/managementapi';
 
 function agentSourceExtension(result: AgentExportResult): string {

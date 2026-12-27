@@ -21,7 +21,7 @@ import {
 	UpdateMCPServer,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpaggregatewrapper';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	ManagedMCPCreateRequest,
 	ManagedMCPCreateResult,
@@ -38,8 +38,8 @@ import type {
 	MCPServerInstallationView,
 	MCPServerRuntimeDetails,
 	MCPServerRuntimeSnapshot,
-} from '@/appsdk/mcps/mcp';
-import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
+import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
 
 export async function getMCPServer(server: ArtifactRef): Promise<MCPServerDetails> {
 	return serverDetailsFromWails(await GetMCPServer(server as Parameters<typeof GetMCPServer>[0]), 'GetMCPServer');

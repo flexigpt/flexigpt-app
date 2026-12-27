@@ -25,7 +25,7 @@ import {
 	UpdateModel,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/modelstorewrapper';
 
-import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	ManagedModelCreateRequest,
 	ManagedModelReplaceRequest,
@@ -36,7 +36,7 @@ import type {
 	ModelView,
 	ProviderAPIKeyStatus,
 	SaveModelSettingsRequest,
-} from '@/appsdk/models/model';
+} from '@/appsdk/spec/models/model';
 
 export async function listProviders(rootID?: ArtifactRootID): Promise<ModelProviderListItem[]> {
 	const providers = fromWails<ModelProviderListItem[]>(

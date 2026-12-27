@@ -12,7 +12,7 @@ import type {
 	CapabilityTarget,
 	StoreArtifact,
 	StoreArtifactSourceSummary,
-} from '@/appsdk/artifacts/artifact';
+} from '@/appsdk/spec/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -24,14 +24,14 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/artifacts/plugin';
+} from '@/appsdk/spec/artifacts/plugin';
 import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/appsdk/sessions/base';
-import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
+} from '@/appsdk/spec/sessions/base';
+import type { IWorkflowSessionAppAPI } from '@/appsdk/spec/sessions/session_app_interface';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,
@@ -47,14 +47,14 @@ import type {
 	SkillPathRegistrationResult,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/appsdk/skills/skill';
+} from '@/appsdk/spec/skills/skill';
 import type {
 	ComposerSkillCatalogItem,
 	ISkillAppAPI,
 	PreparedInstructionSkillSource,
-} from '@/appsdk/skills/skill_app_interface';
-import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
+} from '@/appsdk/spec/skills/skill_app_interface';
+import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
+import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
 import type {
 	ISkillManagementAPI,
@@ -67,8 +67,8 @@ import type {
 	SkillManagementPresentation,
 	SkillPluginSkills,
 } from '@/managementsdk/skills/skill_management_page_interface';
-import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/skills/skill';
+import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/spec/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
 
 interface ComposerSkillSummaryLoad {

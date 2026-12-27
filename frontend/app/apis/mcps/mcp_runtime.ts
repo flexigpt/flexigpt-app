@@ -26,7 +26,7 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
 	MCPToolCapability,
-} from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
 import {
 	MCPApprovalRule,
 	MCPAppVisibility,
@@ -35,7 +35,7 @@ import {
 	MCPServerStatus,
 	MCPTaskSupport,
 	MCPToolRisk,
-} from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
 
 function runtimeSnapshotFromWails(value: unknown, operation: string): MCPServerRuntimeSnapshot {
 	const snapshot = value as MCPServerRuntimeSnapshot;

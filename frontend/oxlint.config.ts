@@ -575,16 +575,16 @@ export default defineConfig({
 
 	overrides: [
 		{
-			files: ['app/appsdk/**/*'],
+			files: ['app/appsdk/spec/**/*'],
 			rules: {
 				'no-restricted-imports': [
 					'error',
 					{
 						patterns: [
 							{
-								group: ['*', '!@/appsdk', '!@/appsdk/**/*'],
+								group: ['*', '!@/appsdk', '!@/appsdk/spec/**/*'],
 								message:
-									'Files inside @/appsdk can only import from @/appsdk/**/* using TypeScript aliases. Relative and external imports are not allowed.',
+									'Files inside @/appsdk can only import from @/appsdk/spec/**/* using TypeScript aliases. Relative and external imports are not allowed.',
 							},
 						],
 					},

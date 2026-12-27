@@ -2,10 +2,10 @@
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { isRecord } from '@/lib/obj_utils';
 
-import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
-import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import { AttachmentKind } from '@/appsdk/contexts/attachment';
-import { RoleEnum, Status } from '@/appsdk/models/inference';
+import type { Attachment, AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 const DEV_NULL = '/dev/null';
 const MAX_CANDIDATES = 1024;

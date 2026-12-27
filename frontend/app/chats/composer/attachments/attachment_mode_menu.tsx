@@ -2,8 +2,8 @@ import { FiChevronDown, FiChevronUp } from 'react-icons/fi';
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
-import { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
+import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
+import { AttachmentContentBlockMode } from '@/appsdk/spec/contexts/attachment';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,

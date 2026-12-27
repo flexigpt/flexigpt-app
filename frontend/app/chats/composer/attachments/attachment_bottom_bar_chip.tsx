@@ -18,11 +18,11 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
-import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
-import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
+import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
+import type { WorkflowEntryAttachmentDestination } from '@/appsdk/spec/sessions/workflow_base';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
-import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
+import { WorkflowAttachmentDestinationKind } from '@/appsdk/spec/sessions/workflow_base';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';
 import {
 	defaultWorkflowAttachmentDestination,

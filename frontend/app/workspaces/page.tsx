@@ -17,11 +17,11 @@ import { ManagementResourceError } from '@/components/managementui/management_re
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 import { PageFrame } from '@/components/page_frame';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/workspace';
-import { workspaceAppAPI } from '@/appsdk/app/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/workspace';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/spec/workspaces/workspace';
+import { workspaceAppAPI } from '@/appsdk/spec/app/appapi';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { workspaceDirectoryListItemFromView } from '@/appsdk/spec/workspaces/workspace';
 import { workspaceManagementAPI } from '@/managementsdk/app/managementapi';
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';

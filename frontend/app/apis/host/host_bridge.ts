@@ -1,8 +1,8 @@
 import { openURL as backendOpenURL } from '@/apis/backend/backend';
 
-import type { AppOpenURLResult, AppSetupRequest, AppSetupResult } from '@/appsdk/host/host';
-import type { IHostAppAPI } from '@/appsdk/host/host_app_interface';
-import { AppOpenURLState, AppSetupState } from '@/appsdk/host/host';
+import type { AppOpenURLResult, AppSetupRequest, AppSetupResult } from '@/appsdk/spec/host/host';
+import type { IHostAppAPI } from '@/appsdk/spec/host/host_app_interface';
+import { AppOpenURLState, AppSetupState } from '@/appsdk/spec/host/host';
 
 export type ShellSetupHandler = (request: AppSetupRequest) => Promise<AppSetupResult>;
 

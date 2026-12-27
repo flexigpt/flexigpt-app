@@ -23,11 +23,11 @@ import type {
 	WorkspacePromptContribution,
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
-} from '@/appsdk/workspaces/workspace';
+} from '@/appsdk/spec/workspaces/workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { workspaceAppAPI } from '@/appsdk/app/appapi';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
-import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
+import { workspaceAppAPI } from '@/appsdk/spec/app/appapi';
+import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
 import { workspaceManagementAPI } from '@/managementsdk/app/managementapi';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { workspacePathParts } from '@/workspaces/workspace_contents_utils';

@@ -1,6 +1,6 @@
 import { recordChatDebugEvent } from '@/lib/chat_debug_trace';
 
-import type { ILogger } from '@/appsdk/logs/log_app_interface';
+import type { ILogger } from '@/appsdk/spec/logs/log_app_interface';
 
 /*
  * Toggle these two local constants manually when chat tracing is needed.

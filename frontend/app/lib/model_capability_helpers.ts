@@ -1,5 +1,9 @@
-import type { OutputFormatKind } from '@/appsdk/models/inference';
-import type { ModelCacheCapabilities, ModelCacheControlCapabilities, ModelCapabilities } from '@/appsdk/models/model';
+import type { OutputFormatKind } from '@/appsdk/spec/models/inference';
+import type {
+	ModelCacheCapabilities,
+	ModelCacheControlCapabilities,
+	ModelCapabilities,
+} from '@/appsdk/spec/models/model';
 import {
 	CacheControlKind,
 	CacheControlTTL,
@@ -7,8 +11,8 @@ import {
 	isReasoningLevel,
 	orderedReasoningLevels,
 	ReasoningLevel,
-} from '@/appsdk/models/inference';
-import { ProviderSDKType } from '@/appsdk/models/provider_sdk';
+} from '@/appsdk/spec/models/inference';
+import { ProviderSDKType } from '@/appsdk/spec/models/provider_sdk';
 
 function pick<T>(modelValue: T | undefined, providerValue: T | undefined): T | undefined {
 	return modelValue !== undefined ? modelValue : providerValue;

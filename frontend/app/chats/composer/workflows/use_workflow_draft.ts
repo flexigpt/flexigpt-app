@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { SessionID } from '@/appsdk/sessions/base_core';
-import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/sessions/ui_workflow';
-import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/spec/sessions/ui_workflow';
+import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/appsdk/spec/sessions/workflow';
 import type {
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
-import { workflowAppAPI, workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/sessions/ui_workflow';
-import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow_base';
+import { workflowAppAPI, workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { SessionRuntimeEventKind } from '@/appsdk/spec/sessions/base';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/spec/sessions/ui_workflow';
+import { WorkflowEntryPresentationMode } from '@/appsdk/spec/sessions/workflow';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowDataForSubmission,

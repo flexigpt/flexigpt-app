@@ -2,8 +2,8 @@
 import { chatReportError } from '@/lib/chat_trace';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
-import { WorkflowSessionCommandRejectionCode } from '@/appsdk/sessions/workflow';
+import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/spec/sessions/workflow';
+import { WorkflowSessionCommandRejectionCode } from '@/appsdk/spec/sessions/workflow';
 
 function commandID(): string {
 	try {

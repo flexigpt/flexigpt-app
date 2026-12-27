@@ -1,9 +1,9 @@
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import type { ReasoningLevel } from '@/appsdk/models/inference';
-import type { ModelRequestDefaults, ModelRequestPatch } from '@/appsdk/models/model';
-import { ReasoningType } from '@/appsdk/models/inference';
-import { ModelDefaultField } from '@/appsdk/models/model';
+import type { ReasoningLevel } from '@/appsdk/spec/models/inference';
+import type { ModelRequestDefaults, ModelRequestPatch } from '@/appsdk/spec/models/model';
+import { ReasoningType } from '@/appsdk/spec/models/inference';
+import { ModelDefaultField } from '@/appsdk/spec/models/model';
 
 const CLEAR_FIELD_DEFAULT_KEY: Record<ModelDefaultField, keyof ModelRequestDefaults> = {
 	[ModelDefaultField.AdapterParameters]: 'adapterParameters',

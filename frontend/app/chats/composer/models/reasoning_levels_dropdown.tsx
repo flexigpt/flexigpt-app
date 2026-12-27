@@ -13,8 +13,8 @@ import {
 import { ComposerCurrentSettingPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
-import { ReasoningLevel } from '@/appsdk/models/inference';
-import { getReasoningLevelDisplayName } from '@/appsdk/models/inference_labels';
+import { ReasoningLevel } from '@/appsdk/spec/models/inference';
+import { getReasoningLevelDisplayName } from '@/appsdk/spec/models/inference_labels';
 
 const COMPOSER_DEFAULT_REASONING_LEVELS: readonly ReasoningLevel[] = [
 	ReasoningLevel.None,

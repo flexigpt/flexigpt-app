@@ -3,7 +3,7 @@ import type {
 	WorkflowActionDescriptor,
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 import type { PendingComposer } from '@/chats/workflowsession/manual_action_plan';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { manualPlan } from '@/chats/workflowsession/manual_action_plan';

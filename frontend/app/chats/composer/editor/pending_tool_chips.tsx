@@ -15,7 +15,7 @@ import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ari
 
 import { actionTriggerChipButtonClasses } from '@/components/action_trigger_chip';
 
-import type { UIToolCall } from '@/appsdk/tools/ui_tool';
+import type { UIToolCall } from '@/appsdk/spec/tools/ui_tool';
 import type { PendingRow } from '@/chats/workflowsession/manual_action_plan';
 
 const chip =

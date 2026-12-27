@@ -17,10 +17,10 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/agents/agent';
+import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/spec/agents/agent';
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
-import { AgentImportIssueSeverity } from '@/appsdk/agents/agent';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { AgentImportIssueSeverity } from '@/appsdk/spec/agents/agent';
+import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import { agentManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface AgentImportModalProps {

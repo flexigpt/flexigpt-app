@@ -10,10 +10,10 @@ import type {
 	WorkspacePromptContribution,
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
-} from '@/appsdk/workspaces/workspace';
+} from '@/appsdk/spec/workspaces/workspace';
 import type { WorkspaceContentSelectionState } from '@/workspaces/workspace_contents_utils';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
-import { WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
+import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
 import {
 	contributionSourceLocators,
 	hasVisibleContext,

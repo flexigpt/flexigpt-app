@@ -8,7 +8,7 @@ import type {
 } from '@/components/markdown/diff/diff_path_cache';
 import { getDiffPathReviewPrefixFingerprint } from '@/components/markdown/diff/diff_path_cache';
 
-import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
 
 export interface DiffPathReviewSource {
 	readonly scopeKey: string;

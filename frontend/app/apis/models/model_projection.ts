@@ -15,8 +15,8 @@ import type {
 	ModelProviderListItem,
 	ModelProviderView,
 	ModelView,
-} from '@/appsdk/models/model';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
+} from '@/appsdk/spec/models/model';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import {
 	CacheControlKind,
 	CacheControlTTL,
@@ -25,7 +25,7 @@ import {
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
-} from '@/appsdk/models/inference';
+} from '@/appsdk/spec/models/inference';
 import {
 	DefaultModelSource,
 	ModelArtifactType,
@@ -38,7 +38,7 @@ import {
 	ModelToolChoiceParameterStyle,
 	ModelToolPolicyMode,
 	ModelToolType,
-} from '@/appsdk/models/model';
+} from '@/appsdk/spec/models/model';
 
 const artifactNameReferenceEnumSchema = objectField({
 	scope: optionalEnumField(ModelLookupScope),

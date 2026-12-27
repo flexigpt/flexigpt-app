@@ -15,9 +15,13 @@ import { SkillManagementAPI } from '@/apis/skills/skill_management';
 import { ToolManagementAPI } from '@/apis/tools/tool_management';
 import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
 
-import type { IAttachmentAppAPI, IAttachmentsDropAppAPI, ITextAppAPI } from '@/appsdk/contexts/context_app_interface';
-import type { ILogger } from '@/appsdk/logs/log_app_interface';
-import { AppAPI, setAppAPI } from '@/appsdk/app/appapi';
+import type {
+	IAttachmentAppAPI,
+	IAttachmentsDropAppAPI,
+	ITextAppAPI,
+} from '@/appsdk/spec/contexts/context_app_interface';
+import type { ILogger } from '@/appsdk/spec/logs/log_app_interface';
+import { AppAPI, setAppAPI } from '@/appsdk/spec/app/appapi';
 import { ManagementAPI, setManagementAPI } from '@/managementsdk/app/managementapi';
 import { ManagementPageAPI, setManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 

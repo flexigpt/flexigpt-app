@@ -12,8 +12,8 @@ import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/conversation/workflow_review_types';
-import { SessionWaitResolution, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
-import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
+import { SessionWaitResolution, SessionWaitStatus } from '@/appsdk/spec/sessions/base_tool';
+import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/spec/sessions/workflow';
 import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';

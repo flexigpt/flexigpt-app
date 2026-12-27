@@ -18,11 +18,11 @@ import {
 	SetToolPluginEnabled,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/toolstorewrapper';
 
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
-import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
-import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
-import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
+import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/spec/tools/tool';
+import { CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
 
 function toolViewFromWails(value: unknown, operation: string): ToolView {
 	const tool = value as ToolView & Record<string, unknown>;

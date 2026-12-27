@@ -5,14 +5,14 @@ import { subscribeSessionRuntimeEvents } from '@/apis/sessions/session_runtime_e
 import * as responseRuntime from '@/apis/sessions/workflow_response_runtime';
 import * as runtime from '@/apis/sessions/workflowsession_runtime';
 
-import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
-import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
-import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
-import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
-import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
-import type { RuntimeEventReplayResult, SessionRuntimeEvent } from '@/appsdk/sessions/workflow';
-import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
+import type { IAgentAppAPI } from '@/appsdk/spec/agents/agent_app_interface';
+import type { IMCPAppAPI } from '@/appsdk/spec/mcps/mcp_app_interface';
+import type { IModelAppAPI } from '@/appsdk/spec/models/model_app_interface';
+import type { SessionArtifactSelection, SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { IWorkflowSessionAppAPI } from '@/appsdk/spec/sessions/session_app_interface';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
+import type { RuntimeEventReplayResult, SessionRuntimeEvent } from '@/appsdk/spec/sessions/workflow';
+import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
 
 interface RuntimeObserver {
 	listener: (event: SessionRuntimeEvent) => void;

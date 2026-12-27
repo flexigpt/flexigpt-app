@@ -28,7 +28,7 @@ import {
 	UpdateMCPPlugin,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpstorewrapper';
 
-import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -39,7 +39,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/artifacts/plugin';
+} from '@/appsdk/spec/artifacts/plugin';
 import type {
 	MCPPluginPage,
 	MCPPolicyListItem,
@@ -48,7 +48,7 @@ import type {
 	MCPServerPage,
 	MCPServerSecretsView,
 	MCPSettings,
-} from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
 
 export async function addMCPPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {
 	return pluginViewFromWails(

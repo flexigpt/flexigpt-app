@@ -3,7 +3,7 @@ import { FiExternalLink } from 'react-icons/fi';
 
 import { backendAPI } from '@/apis/backendapi';
 
-import type { URLCitation } from '@/appsdk/models/inference';
+import type { URLCitation } from '@/appsdk/spec/models/inference';
 
 interface MessageCitationsBarProps {
 	citations?: URLCitation[];

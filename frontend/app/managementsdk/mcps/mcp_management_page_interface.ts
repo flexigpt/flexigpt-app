@@ -1,5 +1,5 @@
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { MCPPluginView, MCPServerSetupView, MCPServerView } from '@/appsdk/mcps/mcp';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { MCPPluginView, MCPServerSetupView, MCPServerView } from '@/appsdk/spec/mcps/mcp';
 
 /**
  * Provides data-loading operations for MCP management pages.

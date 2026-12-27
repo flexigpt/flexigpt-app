@@ -4,15 +4,15 @@ import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import * as toolStore from '@/apis/tools/tool_store';
 
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
-import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
-import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
+import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/spec/tools/tool';
+import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
+import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
 import type { IToolManagementAPI } from '@/managementsdk/tools/tool_management_interface';
 import type { IToolManagementPageAPI, ToolPluginData } from '@/managementsdk/tools/tool_management_page_interface';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { toolListItemFromView as rawToolListItemFromView } from '@/appsdk/tools/tool';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { toolListItemFromView as rawToolListItemFromView } from '@/appsdk/spec/tools/tool';
 import {
 	toolArtifactRef,
 	toolPluginDisplayName,

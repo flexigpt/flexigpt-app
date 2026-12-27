@@ -2,8 +2,8 @@ import { FiChevronRight, FiServer } from 'react-icons/fi';
 
 import { Menu, MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { OperationResolutionSummary } from '@/appsdk/sessions/base';
-import { SessionResolutionState } from '@/appsdk/sessions/base';
+import type { OperationResolutionSummary } from '@/appsdk/spec/sessions/base';
+import { SessionResolutionState } from '@/appsdk/spec/sessions/base';
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
 
 function namedItems(

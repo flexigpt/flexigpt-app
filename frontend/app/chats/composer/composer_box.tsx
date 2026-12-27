@@ -5,30 +5,34 @@ import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
-import type { UIModelOption } from '@/appsdk/models/ui_model';
-import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverride } from '@/appsdk/sessions/base';
-import type { SessionID } from '@/appsdk/sessions/base_core';
-import type { WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
+import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
+import type {
+	Continuation,
+	SessionConfiguration,
+	SessionInvocationDefaultsOverride,
+} from '@/appsdk/spec/sessions/base';
+import type { SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { WorkflowSessionPreparationFailure } from '@/appsdk/spec/sessions/workflow';
 import type {
 	WorkflowDestinationOverride,
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
-import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
+} from '@/appsdk/spec/sessions/workflow_base';
+import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ComposerContextSnapshot } from '@/chats/composer/editor/use_editor_context_state';
 import type { SystemPromptSnapshot } from '@/chats/composer/skills/use_system_prompt';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
-import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/ui_workflow';
+import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/spec/sessions/ui_workflow';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
 	workflowSelectionKey,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';

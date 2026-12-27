@@ -7,17 +7,17 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/base';
-import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { SessionInvocationDefaultsOverride } from '@/appsdk/spec/sessions/base';
+import type { SessionID } from '@/appsdk/spec/sessions/base_core';
 import type {
 	WorkflowDestinationOptionRequest,
 	WorkflowDestinationOverride,
 	WorkflowDestinationTargetChoice,
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
@@ -25,7 +25,7 @@ import {
 	WorkflowOptionAvailability,
 	WorkflowParticipantKind,
 	workflowSelectionKey,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';

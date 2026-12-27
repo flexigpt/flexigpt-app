@@ -10,14 +10,14 @@ import type {
 	DirectoryAttachmentsResult,
 	DirectoryOverflowInfo,
 	PathAttachmentsResult,
-} from '@/appsdk/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/sessions/ui_conversation';
+} from '@/appsdk/spec/contexts/attachment';
+import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
 import type {
 	ComposerAttachmentDraft,
 	DirectoryAttachmentGroup,
 } from '@/chats/composer/attachments/attachment_editor_utils';
-import { attachmentAppAPI } from '@/appsdk/app/appapi';
-import { AttachmentKind } from '@/appsdk/contexts/attachment';
+import { attachmentAppAPI } from '@/appsdk/spec/app/appapi';
+import { AttachmentKind } from '@/appsdk/spec/contexts/attachment';
 import {
 	buildUIAttachmentForLocalPath,
 	buildUIAttachmentForURL,

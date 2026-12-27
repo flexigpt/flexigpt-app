@@ -24,8 +24,8 @@ import type {
 	UIToolOutputUnion,
 	UIToolSelection,
 	UIToolStoreChoice,
-} from '@/appsdk/tools/ui_tool';
-import { UIToolOutputKind } from '@/appsdk/tools/ui_tool';
+} from '@/appsdk/spec/tools/ui_tool';
+import { UIToolOutputKind } from '@/appsdk/spec/tools/ui_tool';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';

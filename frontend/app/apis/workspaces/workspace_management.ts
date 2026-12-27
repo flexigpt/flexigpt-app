@@ -4,9 +4,9 @@ import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 import * as workspaceRuntime from '@/apis/workspaces/workspace_runtime';
 import * as workspaceStore from '@/apis/workspaces/workspace_store';
 
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
+import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -20,10 +20,10 @@ import type {
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
 	WorkspaceSourceExport,
-} from '@/appsdk/workspaces/workspace';
-import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/workspace_app_interface';
-import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/workspaces/workspace_refresh';
-import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/workspace_refresh_app_interface';
+} from '@/appsdk/spec/workspaces/workspace';
+import type { IWorkspaceAppAPI } from '@/appsdk/spec/workspaces/workspace_app_interface';
+import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/spec/workspaces/workspace_refresh';
+import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/spec/workspaces/workspace_refresh_app_interface';
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
 import type { IWorkspaceManagementAPI } from '@/managementsdk/workspaces/workspace_management_interface';
 import type {
@@ -31,7 +31,7 @@ import type {
 	WorkspaceDirectoryManagementPageData,
 	WorkspaceManagementPageData,
 } from '@/managementsdk/workspaces/workspace_management_page_interface';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 
 const COMPOSER_WORKSPACE_PAGE_SIZE = 100;
 const COMPOSER_WORKSPACE_READ_CONCURRENCY = 4;

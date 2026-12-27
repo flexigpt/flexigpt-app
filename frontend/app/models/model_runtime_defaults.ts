@@ -16,9 +16,9 @@ import {
 } from '@/lib/model_capability_helpers';
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 
-import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/appsdk/models/inference';
-import type { ModelCapabilities, ModelDefaults } from '@/appsdk/models/model';
-import type { ProviderSDKType } from '@/appsdk/models/provider_sdk';
+import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/appsdk/spec/models/inference';
+import type { ModelCapabilities, ModelDefaults } from '@/appsdk/spec/models/model';
+import type { ProviderSDKType } from '@/appsdk/spec/models/provider_sdk';
 import {
 	isOutputFormatKind,
 	isOutputVerbosity,
@@ -29,8 +29,8 @@ import {
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
-} from '@/appsdk/models/inference';
-import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/model';
+} from '@/appsdk/spec/models/inference';
+import { DEFAULT_REASONING_TOKENS } from '@/appsdk/spec/models/model';
 
 export const OUTPUT_FORMAT_NONE = '__none__' as const;
 export const OUTPUT_VERBOSITY_NONE = '__none__' as const;

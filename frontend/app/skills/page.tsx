@@ -29,12 +29,12 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { PageFrame } from '@/components/page_frame';
 
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import type { StoreSkillListItem } from '@/appsdk/skills/skill';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
 import type { SkillManagementPresentation } from '@/managementsdk/skills/skill_management_page_interface';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
-import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
-import { SkillInsert } from '@/appsdk/skills/skill';
+import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

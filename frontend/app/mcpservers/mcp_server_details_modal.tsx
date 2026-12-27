@@ -25,8 +25,8 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPToolCapability,
-} from '@/appsdk/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/app/appapi';
+} from '@/appsdk/spec/mcps/mcp';
+import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -37,7 +37,7 @@ import {
 	getMCPTrustLevelLabel,
 	MCPServerType,
 	MCPToolRisk,
-} from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
 import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
 import {

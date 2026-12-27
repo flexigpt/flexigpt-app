@@ -1,5 +1,5 @@
-import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
-import { AttachmentKind } from '@/appsdk/contexts/attachment';
+import type { Attachment, AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import { AttachmentKind } from '@/appsdk/spec/contexts/attachment';
 
 function pathBasename(path: string | undefined): string {
 	const trimmed = path?.trim() ?? '';

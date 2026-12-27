@@ -44,7 +44,7 @@ import type {
 	CapabilityPlan,
 	StoreArtifact,
 	StoreArtifactSourceSummary,
-} from '@/appsdk/artifacts/artifact';
+} from '@/appsdk/spec/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -56,7 +56,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/artifacts/plugin';
+} from '@/appsdk/spec/artifacts/plugin';
 import type {
 	ArtifactSkillDetails,
 	ManagedSkillCreateRequest,
@@ -68,8 +68,8 @@ import type {
 	SkillPathRegistrationResult,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/appsdk/skills/skill';
-import { SkillInsert } from '@/appsdk/skills/skill';
+} from '@/appsdk/spec/skills/skill';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 
 function managedSkillRequestForWails<T extends ManagedSkillCreateRequest | ManagedSkillReplaceRequest>(request: T) {
 	const { files, skillMD, ...rest } = request;

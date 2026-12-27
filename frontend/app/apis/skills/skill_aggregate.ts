@@ -7,9 +7,9 @@ import {
 	ResolveArtifactSkills,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/skillaggregatewrapper';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/appsdk/skills/skill';
-import { SkillInsert } from '@/appsdk/skills/skill';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/appsdk/spec/skills/skill';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
 
 export async function getArtifactSkillsPrompt(filter: ArtifactSkillFilter): Promise<string> {
 	return await GetArtifactSkillsPrompt(filter as Parameters<typeof GetArtifactSkillsPrompt>[0]);

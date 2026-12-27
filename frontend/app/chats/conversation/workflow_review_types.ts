@@ -1,5 +1,5 @@
-import type { SessionID, SessionOpaqueJSON, WaitID } from '@/appsdk/sessions/base_core';
-import type { SessionWaitKind, SessionWaitResolution, TurnWait } from '@/appsdk/sessions/base_tool';
+import type { SessionID, SessionOpaqueJSON, WaitID } from '@/appsdk/spec/sessions/base_core';
+import type { SessionWaitKind, SessionWaitResolution, TurnWait } from '@/appsdk/spec/sessions/base_tool';
 import type {
 	WorkflowActionDescriptor,
 	WorkflowExecutionID,
@@ -7,7 +7,7 @@ import type {
 	WorkflowWaitKind,
 	WorkflowWaitPresentation,
 	WorkflowWaitResolution,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 
 export enum WorkflowSessionReviewOwner {
 	Response = 'response',

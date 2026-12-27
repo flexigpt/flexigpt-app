@@ -10,7 +10,7 @@ import {
 } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
 
-import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/workflow';
+import type { WorkflowExecutionPresentation } from '@/appsdk/spec/sessions/workflow';
 import { conversationUtilityActionButtonClasses } from '@/chats/conversation/workflow_runtime_controls';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 

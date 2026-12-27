@@ -1,5 +1,5 @@
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import type { ToolListItem } from '@/appsdk/tools/tool';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { ToolListItem } from '@/appsdk/spec/tools/tool';
 
 /**
  * Tool data shown under one management Plugin row.

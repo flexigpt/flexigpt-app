@@ -12,7 +12,7 @@ import { ManagementPageContent } from '@/components/managementui/management_page
 import { ManagementPageHeader } from '@/components/managementui/management_page_header';
 import { PageFrame } from '@/components/page_frame';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,

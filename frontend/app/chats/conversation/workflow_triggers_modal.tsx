@@ -12,11 +12,11 @@ import type {
 	WorkflowEntryDescription,
 	WorkflowEntryTrigger,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
-import { WorkflowTriggerRegistrationState } from '@/appsdk/sessions/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { SessionRuntimeEventKind } from '@/appsdk/spec/sessions/base';
+import { WorkflowTriggerRegistrationState } from '@/appsdk/spec/sessions/workflow';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';

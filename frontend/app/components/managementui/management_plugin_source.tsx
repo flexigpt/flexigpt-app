@@ -2,7 +2,7 @@ import { pluginShareableSourceDocument, portableSourceFileName } from '@/lib/sha
 
 import { ManagementYAMLSource } from '@/components/managementui/management_yaml_source';
 
-import type { PluginView } from '@/appsdk/artifacts/plugin';
+import type { PluginView } from '@/appsdk/spec/artifacts/plugin';
 
 interface ManagementPluginSourceProps {
 	label: string;

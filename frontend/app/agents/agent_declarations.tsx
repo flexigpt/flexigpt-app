@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { FiEye, FiFileText } from 'react-icons/fi';
 
-import type { AgentCapabilityOccurrence } from '@/appsdk/agents/agent';
+import type { AgentCapabilityOccurrence } from '@/appsdk/spec/agents/agent';
 import { AgentContributionDetailsModal } from '@/agents/agent_contribution_details_modal';
 import { getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
-import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
 
 function ContributionRow({
 	occurrence,

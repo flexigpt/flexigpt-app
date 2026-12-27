@@ -11,8 +11,8 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { MCPAuthHealth, MCPServerView } from '@/appsdk/mcps/mcp';
-import { MCPAuthHealthState } from '@/appsdk/mcps/mcp';
+import type { MCPAuthHealth, MCPServerView } from '@/appsdk/spec/mcps/mcp';
+import { MCPAuthHealthState } from '@/appsdk/spec/mcps/mcp';
 import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/mcpservers/mcp_utils';
 
 interface MCPOAuthAuthorizationModalProps {

@@ -21,9 +21,9 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
-import type { CacheControlKind } from '@/appsdk/models/inference';
-import type { ModelCapabilities } from '@/appsdk/models/model';
-import type { ProviderSDKType } from '@/appsdk/models/provider_sdk';
+import type { CacheControlKind } from '@/appsdk/spec/models/inference';
+import type { ModelCapabilities } from '@/appsdk/spec/models/model';
+import type { ProviderSDKType } from '@/appsdk/spec/models/provider_sdk';
 import type {
 	ModelRuntimeDefaultsErrors,
 	ModelRuntimeDefaultsForm,
@@ -37,12 +37,12 @@ import {
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
-} from '@/appsdk/models/inference';
+} from '@/appsdk/spec/models/inference';
 import {
 	getOutputFormatDisplayName,
 	getOutputVerbosityDisplayName,
 	getReasoningLevelDisplayName,
-} from '@/appsdk/models/inference_labels';
+} from '@/appsdk/spec/models/inference_labels';
 import {
 	OPTIONAL_BOOLEAN_UNSET,
 	OUTPUT_FORMAT_NONE,

@@ -1,5 +1,5 @@
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type { ModelCatalog } from '@/appsdk/models/model_app_interface';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { ModelCatalog } from '@/appsdk/spec/models/model_app_interface';
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,

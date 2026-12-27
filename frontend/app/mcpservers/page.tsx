@@ -15,7 +15,7 @@ import { ManagementPluginCreateModal } from '@/components/managementui/managemen
 import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { PageFrame } from '@/components/page_frame';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -24,10 +24,10 @@ import type {
 	MCPServerView,
 	MCPSettings,
 	MCPSetupSubmissionValue,
-} from '@/appsdk/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/app/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
-import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
+import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
+import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
 import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';

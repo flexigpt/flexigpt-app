@@ -19,7 +19,7 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/mcp';
+import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/spec/mcps/mcp';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -31,7 +31,7 @@ import {
 	MCPHTTPAuthMode,
 	MCPTransportType,
 	MCPTrustLevel,
-} from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
 import { serverDraftFromView } from '@/mcpservers/mcp_utils';
 
 interface AddEditMCPServerModalProps {

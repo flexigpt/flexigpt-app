@@ -46,13 +46,13 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerView,
 	MCPToolCapability,
-} from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
 import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
-import { mcpAppAPI } from '@/appsdk/app/appapi';
+import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
 import {
 	getMCPStatusBadgeClass,
 	getMCPStatusLabel,
@@ -60,9 +60,9 @@ import {
 	MCPAuthHealthState,
 	MCPHTTPAuthMode,
 	MCPServerStatus,
-} from '@/appsdk/mcps/mcp';
-import { UIMCPCompletionRefType } from '@/appsdk/mcps/ui_mcp';
-import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
+} from '@/appsdk/spec/mcps/mcp';
+import { UIMCPCompletionRefType } from '@/appsdk/spec/mcps/ui_mcp';
+import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
 import {
 	mcpPromptKey,
 	mcpResourceKey,

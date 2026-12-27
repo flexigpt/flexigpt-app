@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import type { ToolArgsTarget } from '@/appsdk/tools/tool';
+import type { ToolArgsTarget } from '@/appsdk/spec/tools/tool';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';

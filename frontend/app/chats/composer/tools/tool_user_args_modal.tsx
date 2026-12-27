@@ -20,8 +20,8 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { JSONObject } from '@/appsdk/jsonschema/json';
-import type { ToolJSONSchema } from '@/appsdk/tools/tool';
+import type { JSONObject } from '@/appsdk/spec/jsonschema/json';
+import type { ToolJSONSchema } from '@/appsdk/spec/tools/tool';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 
 interface ToolUserArgsModalProps {

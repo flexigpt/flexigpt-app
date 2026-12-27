@@ -1,5 +1,5 @@
-import type { SessionListItem } from '@/appsdk/sessions/base';
-import type { WorkflowSessionListItem } from '@/appsdk/sessions/store';
+import type { SessionListItem } from '@/appsdk/spec/sessions/base';
+import type { WorkflowSessionListItem } from '@/appsdk/spec/sessions/store';
 
 export const CACHE_EXPIRY_TIME = 60_000;
 

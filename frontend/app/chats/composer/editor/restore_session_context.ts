@@ -1,18 +1,18 @@
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	MCPPromptRef,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
-} from '@/appsdk/mcps/mcp';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/mcps/ui_mcp';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/ui_tool';
-import { mcpAppAPI, toolAppAPI } from '@/appsdk/app/appapi';
-import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/artifact';
+} from '@/appsdk/spec/mcps/mcp';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/spec/mcps/ui_mcp';
+import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
+import { mcpAppAPI, toolAppAPI } from '@/appsdk/spec/app/appapi';
+import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/spec/artifacts/artifact';
 import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,

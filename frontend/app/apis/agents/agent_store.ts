@@ -55,8 +55,8 @@ import type {
 	AgentResolution,
 	AgentView,
 	ListAgentsRequest,
-} from '@/appsdk/agents/agent';
-import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
+} from '@/appsdk/spec/agents/agent';
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -67,14 +67,14 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/artifacts/plugin';
-import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/appsdk/agents/agent';
+} from '@/appsdk/spec/artifacts/plugin';
+import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/appsdk/spec/agents/agent';
 import {
 	CapabilityResolutionStatus,
 	CapabilityTargetForm,
 	CapabilityTargetProvenance,
-} from '@/appsdk/artifacts/artifact';
-import { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/artifacts/artifact';
+import { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/appsdk/spec/mcps/mcp';
 
 function agentCapabilityPlanFromWails(value: unknown, operation: string): AgentCapabilityPlan {
 	const plan = value as Record<string, unknown>;

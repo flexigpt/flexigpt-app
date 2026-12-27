@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { FiClipboard, FiFastForward, FiPlay, FiTool, FiX } from 'react-icons/fi';
 
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
-import type { UIToolOutput } from '@/appsdk/tools/ui_tool';
+import type { WorkflowResponseTarget } from '@/appsdk/spec/sessions/workflow';
+import type { UIToolOutput } from '@/appsdk/spec/tools/ui_tool';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WorkflowSessionReviewAction } from '@/chats/conversation/workflow_review_types';
 import type { PendingComposer, PendingRow } from '@/chats/workflowsession/manual_action_plan';

@@ -1,6 +1,6 @@
-import type { ResolutionItem } from '@/appsdk/sessions/base';
-import type { WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
-import { SessionDiagnosticSeverity } from '@/appsdk/sessions/base';
+import type { ResolutionItem } from '@/appsdk/spec/sessions/base';
+import type { WorkflowSessionPreparationFailure } from '@/appsdk/spec/sessions/workflow';
+import { SessionDiagnosticSeverity } from '@/appsdk/spec/sessions/base';
 
 interface WorkflowPreparationNoticeProps {
 	failure: WorkflowSessionPreparationFailure;

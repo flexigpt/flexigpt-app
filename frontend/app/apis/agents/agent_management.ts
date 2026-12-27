@@ -15,9 +15,9 @@ import type {
 	AgentResolution,
 	AgentView,
 	ListAgentsRequest,
-} from '@/appsdk/agents/agent';
-import type { AgentCatalogOption, IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
-import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
+} from '@/appsdk/spec/agents/agent';
+import type { AgentCatalogOption, IAgentAppAPI } from '@/appsdk/spec/agents/agent_app_interface';
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -28,14 +28,14 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/artifacts/plugin';
+} from '@/appsdk/spec/artifacts/plugin';
 import type { IAgentManagementAPI } from '@/managementsdk/agents/agent_management_interface';
 import type {
 	AgentManagementPageData,
 	AgentPluginData,
 	IAgentManagementPageAPI,
 } from '@/managementsdk/agents/agent_management_page_interface';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 
 function pluginRef(plugin: PluginListItem): ArtifactRef {
 	return plugin.ref;

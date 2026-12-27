@@ -7,9 +7,9 @@ import type {
 	WorkflowActionDescriptor,
 	WorkflowExecutionPresentation,
 	WorkflowResponsePresentation,
-} from '@/appsdk/sessions/workflow';
-import { SessionTurnState } from '@/appsdk/sessions/base';
-import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
+import { SessionTurnState } from '@/appsdk/spec/sessions/base';
+import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/spec/sessions/workflow';
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/chats/workflowsession/runtime_presentation';
 
 export const conversationActionButtonClasses =

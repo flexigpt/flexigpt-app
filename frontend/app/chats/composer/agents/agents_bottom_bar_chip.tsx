@@ -17,20 +17,20 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
-import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { SessionID } from '@/appsdk/spec/sessions/base_core';
 import type {
 	WorkflowBindingDescriptor,
 	WorkflowBindingOption,
 	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
-} from '@/appsdk/sessions/workflow_base';
+} from '@/appsdk/spec/sessions/workflow_base';
 
 interface AgentSelectorProps {
 	draft: WorkflowSessionDraft;

@@ -4,10 +4,10 @@ import { ElementApi, NodeApi } from 'platejs';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { ToolView } from '@/appsdk/tools/tool';
-import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/tools/ui_tool';
+import type { ToolView } from '@/appsdk/spec/tools/tool';
+import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/spec/tools/ui_tool';
 import type { ToolSelectionElementNode } from '@/chats/composer/document/nodes';
-import { ToolImplType } from '@/appsdk/tools/tool';
+import { ToolImplType } from '@/appsdk/spec/tools/tool';
 import { KEY_TOOL_SELECTION } from '@/chats/composer/document/nodes';
 import { uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
 import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/tools/tool_utils';

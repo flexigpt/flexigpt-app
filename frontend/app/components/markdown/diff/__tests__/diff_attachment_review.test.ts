@@ -15,10 +15,10 @@ import { createDiffPathReviewSource } from '@/components/markdown/diff/diff_path
 import { MessageDiffStore } from '@/components/markdown/diff/diff_scope';
 import { ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
 
-import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
-import type { UIConversationMessage } from '@/appsdk/sessions/ui_conversation';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
-import { RoleEnum, Status } from '@/appsdk/models/inference';
+import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 vi.mock('@/apis/backendapi', () => ({
 	backendAPI: {

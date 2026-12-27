@@ -3,7 +3,7 @@ import { ManagementDetailsModal } from '@/components/managementui/management_det
 import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/components/managementui/management_info_row';
 
-import type { MCPPluginView } from '@/appsdk/mcps/mcp';
+import type { MCPPluginView } from '@/appsdk/spec/mcps/mcp';
 import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface MCPPluginDetailsModalProps {

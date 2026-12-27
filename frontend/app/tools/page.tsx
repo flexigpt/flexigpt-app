@@ -9,11 +9,11 @@ import { ManagementPageHeader } from '@/components/managementui/management_page_
 import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { PageFrame } from '@/components/page_frame';
 
-import type { PluginListItem } from '@/appsdk/artifacts/plugin';
-import type { ToolListItem } from '@/appsdk/tools/tool';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { ToolListItem } from '@/appsdk/spec/tools/tool';
 import type { ToolPluginData } from '@/tools/tool_utils';
-import { toolAppAPI } from '@/appsdk/app/appapi';
-import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
+import { toolAppAPI } from '@/appsdk/spec/app/appapi';
+import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
 import { toolManagementAPI } from '@/managementsdk/app/managementapi';
 import { toolManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 import { ToolPluginCard } from '@/tools/tool_plugin_card';

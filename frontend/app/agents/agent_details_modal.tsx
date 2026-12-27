@@ -15,10 +15,10 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/agents/agent';
+import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/spec/agents/agent';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
-import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
 import { agentManagementAPI } from '@/managementsdk/app/managementapi';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 

@@ -35,15 +35,15 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 import { PageFrame } from '@/components/page_frame';
 
-import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/agent';
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
+import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/spec/agents/agent';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
 import type { AgentManagementPageData, AgentPluginData } from '@/managementsdk/agents/agent_management_page_interface';
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
-import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
+import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
 import { agentManagementAPI } from '@/managementsdk/app/managementapi';
 import { agentManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 

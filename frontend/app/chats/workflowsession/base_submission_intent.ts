@@ -1,7 +1,7 @@
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { UIModelOption } from '@/appsdk/models/ui_model';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
 import type {
 	ActiveSkillOverride,
 	ArtifactOverride,
@@ -13,21 +13,24 @@ import type {
 	SessionHistorySelection,
 	ToolOverride,
 	UserInput,
-} from '@/appsdk/sessions/base';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/sessions/base_mcp';
-import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+} from '@/appsdk/spec/sessions/base';
+import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
+import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/spec/sessions/base_mcp';
+import type {
+	WorkspaceConversationResourceSelectionRef,
+	WorkspaceRuntimePlan,
+} from '@/appsdk/spec/workspaces/workspace';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
-import { ModelDefaultField } from '@/appsdk/models/model';
-import { UIModelSelectionSource } from '@/appsdk/models/ui_model';
+import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
+import { ModelDefaultField } from '@/appsdk/spec/models/model';
+import { UIModelSelectionSource } from '@/appsdk/spec/models/ui_model';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
 	sessionCapabilityKey,
 	SessionCollectionOverrideMode,
-} from '@/appsdk/sessions/base_core';
-import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
+} from '@/appsdk/spec/sessions/base_core';
+import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
 import { sessionUserInputFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,

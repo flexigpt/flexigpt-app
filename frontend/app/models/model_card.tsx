@@ -14,7 +14,7 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/model_management_interface';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 
 interface ModelCardProps {
 	model: ModelManagementItem;

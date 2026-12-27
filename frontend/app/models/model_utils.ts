@@ -1,11 +1,11 @@
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { ModelProviderView } from '@/appsdk/models/model';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ModelProviderView } from '@/appsdk/spec/models/model';
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/model_management_interface';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
-import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/model';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/spec/models/model';
 
 export enum ModelModalMode {
 	Add = 'add',

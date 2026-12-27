@@ -1,7 +1,7 @@
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
-import type { SessionClosing, SessionLifecycleReadResult } from '@/appsdk/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/base';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
+import type { SessionClosing, SessionLifecycleReadResult } from '@/appsdk/spec/sessions/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
 
 interface DeletionLifecycleSnapshot {
 	sessionID: string;

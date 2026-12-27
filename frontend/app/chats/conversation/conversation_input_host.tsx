@@ -1,9 +1,9 @@
 import type { ComponentProps } from 'react';
 import { memo, useCallback } from 'react';
 
-import type { UIModelOption } from '@/appsdk/models/ui_model';
-import type { SessionConfiguration } from '@/appsdk/sessions/base';
-import type { WorkflowResponseTarget } from '@/appsdk/sessions/workflow';
+import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
+import type { SessionConfiguration } from '@/appsdk/spec/sessions/base';
+import type { WorkflowResponseTarget } from '@/appsdk/spec/sessions/workflow';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { ComposerBox } from '@/chats/composer/composer_box';

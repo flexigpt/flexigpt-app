@@ -11,7 +11,7 @@ import * as mcpAggregate from '@/apis/mcps/mcp_aggregate';
 import * as mcpRuntime from '@/apis/mcps/mcp_runtime';
 import * as mcpStore from '@/apis/mcps/mcp_store';
 
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -20,7 +20,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/artifacts/plugin';
+} from '@/appsdk/spec/artifacts/plugin';
 import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthSettings,
@@ -49,17 +49,17 @@ import type {
 	MCPSetupSubmissionValue,
 	MCPToolCapability,
 	PortableSource,
-} from '@/appsdk/mcps/mcp';
-import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/mcps/mcp_app_interface';
-import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/ui_mcp';
-import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
+} from '@/appsdk/spec/mcps/mcp';
+import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/spec/mcps/mcp_app_interface';
+import type { UIMCPRuntimeServerView } from '@/appsdk/spec/mcps/ui_mcp';
+import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
+import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
 import type { IMCPManagementAPI } from '@/managementsdk/mcps/mcp_management_interface';
 import type { IMCPManagementPageAPI } from '@/managementsdk/mcps/mcp_management_page_interface';
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
 import type { MCPSecretTarget } from '@/mcpservers/mcp_utils';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
-import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
+import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
+import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
 import {
 	MCP_SCHEMA_VERSION,
 	MCPHTTPAuthMode,
@@ -67,7 +67,7 @@ import {
 	MCPSecretKind,
 	MCPServerType,
 	MCPTransportType,
-} from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
 import { findSecretTargets, sameSecretSlot, serverDisplayName, setupInputsFor } from '@/mcpservers/mcp_utils';
 
 const MANAGEMENT_PAGE_SIZE = 100;

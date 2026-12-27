@@ -1,15 +1,15 @@
-import type { WorkflowResponseTarget, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
+import type { WorkflowResponseTarget, WorkflowSessionCommandReceipt } from '@/appsdk/spec/sessions/workflow';
 import type { WorkflowSessionReviewAction } from '@/chats/conversation/workflow_review_types';
 import type { ManualActionPlan, PendingComposer, PendingRow } from '@/chats/workflowsession/manual_action_plan';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
-import { workflowSessionAppAPI } from '@/appsdk/app/appapi';
-import { SessionAutomationHoldScope, SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/base';
-import { SessionToolCallState as Call, SessionWaitKind, SessionWaitResolution } from '@/appsdk/sessions/base_tool';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { SessionAutomationHoldScope, SessionTurnState, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
+import { SessionToolCallState as Call, SessionWaitKind, SessionWaitResolution } from '@/appsdk/spec/sessions/base_tool';
 import {
 	WorkflowResponseControlKind as Control,
 	WorkflowWorkItemState as Step,
 	WorkflowWaitResolution,
-} from '@/appsdk/sessions/workflow';
+} from '@/appsdk/spec/sessions/workflow';
 import { WorkflowSessionReviewOwner as Owner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import {

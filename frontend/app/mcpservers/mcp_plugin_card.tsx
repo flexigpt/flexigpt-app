@@ -35,8 +35,8 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPSetupSubmissionValue,
-} from '@/appsdk/mcps/mcp';
-import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/mcp';
+} from '@/appsdk/spec/mcps/mcp';
+import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';
 import { AddEditMCPServerModal } from '@/mcpservers/mcp_server_add_edit_modal';

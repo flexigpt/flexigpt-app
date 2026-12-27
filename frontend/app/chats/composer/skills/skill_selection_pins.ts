@@ -1,5 +1,5 @@
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
 
 export interface SkillSelectionPinSnapshot {
 	enabled: SessionArtifactSelection[];

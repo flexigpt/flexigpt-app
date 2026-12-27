@@ -5,8 +5,8 @@ import { chatReportError } from '@/lib/chat_trace';
 
 import { workflowSessionRuntimeEventFromWails } from '@/apis/sessions/workflowsession_projection';
 
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/ui_workflow';
-import type { SessionRuntimeEvent } from '@/appsdk/sessions/workflow';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
+import type { SessionRuntimeEvent } from '@/appsdk/spec/sessions/workflow';
 
 const EVENT_NAME = 'workflow-session:event';
 
