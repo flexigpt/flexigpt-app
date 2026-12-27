@@ -3,9 +3,8 @@ import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiKey, FiPlus, FiTrash2 } f
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 

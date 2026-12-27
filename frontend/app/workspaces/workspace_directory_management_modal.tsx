@@ -3,8 +3,6 @@ import { FiAlertCircle, FiCheckCircle, FiEye, FiRefreshCw, FiTrash2 } from 'reac
 
 import { throwIfAborted } from '@/lib/async_utils';
 
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDirectoryView,
@@ -17,6 +15,7 @@ import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';

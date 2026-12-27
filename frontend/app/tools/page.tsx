@@ -1,13 +1,12 @@
 import { useCallback } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { Loader } from '@/appsdk/app/components/loader';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 

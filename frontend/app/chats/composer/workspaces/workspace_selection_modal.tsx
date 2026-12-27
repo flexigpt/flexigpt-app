@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	WorkspaceConversationResourceSelectionRef,
@@ -13,6 +11,7 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 

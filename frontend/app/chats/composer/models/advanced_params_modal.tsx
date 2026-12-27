@@ -23,8 +23,6 @@ import {
 } from '@/lib/model_capability_helpers';
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
@@ -32,6 +30,7 @@ import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/appsdk/models/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/appsdk/models/spec/inference_labels';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';

@@ -11,8 +11,6 @@ import {
 } from '@/lib/http_input_utils';
 import { formatJSON } from '@/lib/jsonschema_utils';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
 import type {
 	ModelAuthentication,
 	ModelConnection,
@@ -25,6 +23,7 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';

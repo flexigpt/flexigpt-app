@@ -17,8 +17,6 @@ import { Plate, PlateContent } from 'platejs/react';
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace } from '@/lib/chat_trace';
 
-import { useEnterSubmit } from '@/hooks/use_enter_submit';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
@@ -65,6 +63,7 @@ import {
 	hydrateSessionMCPOverrides,
 	hydrateSessionToolOverrides,
 } from '@/chats/composer/editor/restore_session_context';
+import { useEnterSubmit } from '@/chats/composer/editor/use_enter_submit';
 import { useComposerMCP } from '@/chats/composer/mcp/use_composer_mcp';
 import { useComposerSkills } from '@/chats/composer/skills/use_composer_skills';
 import {

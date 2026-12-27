@@ -6,11 +6,11 @@ import { NavLink } from 'react-router';
 import { throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
 import type { SettingsSchema } from '@/components/settings/setting';
 import { DebugSettingsSection } from '@/components/settings/debug';
 import { ThemeSelector } from '@/components/settings/theme';
+
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 

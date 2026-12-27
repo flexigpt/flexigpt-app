@@ -3,10 +3,9 @@ import { FiArrowRight, FiBookOpen, FiHome } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import { useTitleBarContent } from '@/hooks/use_title_bar';
-
 import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 import { agentAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type { ModelManagementSnapshot } from '@/managementsdk/models/spec/model_management_page_interface';

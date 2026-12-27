@@ -2,9 +2,8 @@ import { useCallback } from 'react';
 
 import { throwIfAborted } from '@/lib/async_utils';
 
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
 import type { ToolView } from '@/appsdk/tools/spec/tool';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';

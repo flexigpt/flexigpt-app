@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 
 import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
 import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';

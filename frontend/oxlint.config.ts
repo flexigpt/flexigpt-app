@@ -118,7 +118,6 @@ const chatsImportPattern = {
 		'!@udecode/cn',
 
 		'!@/lib/**',
-		'!@/hooks/**',
 
 		'!@/chats/**',
 		'!@/appsdk/**',

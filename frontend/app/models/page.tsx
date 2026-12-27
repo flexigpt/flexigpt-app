@@ -3,13 +3,12 @@ import { FiPlus, FiRefreshCw } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { Loader } from '@/appsdk/app/components/loader';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 
 import type {
 	ModelManagementItem,

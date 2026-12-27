@@ -6,10 +6,11 @@ import type { MermaidConfig } from 'mermaid';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { renderMermaidQueued, useIsDarkMermaid } from '@/hooks/use_mermaid';
+import { useIsDarkTheme } from '@/hooks/use_theme_dark';
 
 import { DownloadButton } from '@/appsdk/app/components/download_button';
 import { MermaidZoomModal } from '@/appsdk/app/components/markdown/mermaid_zoom_modal';
+import { renderMermaidQueued } from '@/appsdk/app/components/markdown/use_mermaid';
 
 export type MermaidRenderStatus = 'idle' | 'rendering' | 'rendered' | 'error';
 
@@ -230,7 +231,7 @@ export function MermaidDiagram({
 	showThemeToggle = true,
 	onRenderStatusChange,
 }: MermaidDiagramProps) {
-	const isDark = useIsDarkMermaid();
+	const isDark = useIsDarkTheme();
 
 	const wrapperRef = useRef<HTMLDivElement | null>(null);
 

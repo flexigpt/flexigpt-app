@@ -5,8 +5,6 @@ import { FiAlertCircle } from 'react-icons/fi';
 import { getErrorMessage } from '@/lib/error_utils';
 import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
 import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/spec/model';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -14,6 +12,7 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
 import { ModelArtifactType, ModelLookupScope } from '@/appsdk/models/spec/model';
 import { getProviderSDKType } from '@/appsdk/models/spec/provider_sdk';

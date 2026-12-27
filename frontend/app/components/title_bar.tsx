@@ -3,9 +3,9 @@ import { FiCopy, FiMaximize2, FiMenu, FiMinus, FiX } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import { useTitleBarSlots } from '@/hooks/use_title_bar';
-
 import { SettingsMenu } from '@/components/settings/settings_menu';
+
+import { useTitleBarSlots } from '@/appsdk/app/hooks/use_title_bar';
 
 import { backendAPI } from '@/apis/backendapi';
 

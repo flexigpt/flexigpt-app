@@ -8,8 +8,6 @@ import {
 } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
 import type {
 	UIToolCall,
 	UIToolOutput,
@@ -21,6 +19,7 @@ import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_co
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { UIToolOutputKind } from '@/appsdk/tools/spec/ui_tool';
 
 import { MessageMediaContent } from '@/chats/messages/message_media_content';

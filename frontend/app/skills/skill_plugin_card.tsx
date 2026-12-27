@@ -14,8 +14,6 @@ import {
 	FiX,
 } from 'react-icons/fi';
 
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
@@ -25,6 +23,7 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 

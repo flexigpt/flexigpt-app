@@ -1,8 +1,7 @@
 import { useCallback } from 'react';
 
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
 import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 
 export function useTools() {

@@ -2,8 +2,8 @@ import type { DialogHTMLAttributes, ReactNode } from 'react';
 import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { ModalDialogController } from '@/hooks/use_dialog_controller';
-import { ModalDialogControllerContext, useDialogController } from '@/hooks/use_dialog_controller';
+import type { ModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { ModalDialogControllerContext, useDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 
 type ModalDialogRender = (controller: ModalDialogController) => ReactNode;
 type ModalDialogChildren = ReactNode | ModalDialogRender;

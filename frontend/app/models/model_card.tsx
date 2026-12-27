@@ -2,8 +2,7 @@ import { FiCheck, FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type {

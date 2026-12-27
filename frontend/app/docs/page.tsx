@@ -3,10 +3,9 @@ import { FiBookOpen, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 import { useLocation, useNavigate } from 'react-router';
 
-import { useTitleBarContent } from '@/hooks/use_title_bar';
-
 import { EnhancedMarkdown } from '@/appsdk/app/components/markdown/markdown_enhanced';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 
 import { docsCategories } from '@/docs/manifest';
 

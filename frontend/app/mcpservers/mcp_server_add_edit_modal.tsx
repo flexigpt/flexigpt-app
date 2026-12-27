@@ -5,8 +5,6 @@ import { FiAlertCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 import { validateHTTPURLSecurity } from '@/lib/http_input_utils';
 import { validateSlug } from '@/lib/text_utils';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/spec/mcp';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
@@ -15,6 +13,7 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,

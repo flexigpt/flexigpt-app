@@ -4,8 +4,6 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { collectAllPages } from '@/lib/pagination_util';
 
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -17,6 +15,7 @@ import type {
 	MCPToolCapability,
 } from '@/appsdk/mcps/spec/mcp';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	getMCPApprovalRuleLabel,

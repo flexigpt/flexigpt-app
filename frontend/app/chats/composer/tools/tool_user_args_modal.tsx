@@ -10,14 +10,13 @@ import {
 	getRequiredFromJSONSchema,
 } from '@/lib/jsonschema_utils';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
 import type { JSONObject } from '@/appsdk/jsonschema/spec/json';
 import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
 import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 
 interface ToolUserArgsModalProps {
 	isOpen: boolean;

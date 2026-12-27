@@ -16,8 +16,6 @@ import {
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -28,6 +26,7 @@ import type {
 } from '@/appsdk/mcps/spec/mcp';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
