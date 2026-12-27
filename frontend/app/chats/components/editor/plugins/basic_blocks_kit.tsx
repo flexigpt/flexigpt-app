@@ -10,7 +10,7 @@ import {
 } from '@platejs/basic-nodes/react';
 import { ParagraphPlugin } from 'platejs/react';
 
-import { BlockquoteElement } from '@/components/editor/nodes/blockquote_node';
+import { BlockquoteElement } from '@/chats/components/editor/nodes/blockquote_node';
 import {
 	H1Element,
 	H2Element,
@@ -18,9 +18,9 @@ import {
 	H4Element,
 	H5Element,
 	H6Element,
-} from '@/components/editor/nodes/heading_node';
-import { HrElement } from '@/components/editor/nodes/hr_node';
-import { ParagraphElement } from '@/components/editor/nodes/paragraph_node';
+} from '@/chats/components/editor/nodes/heading_node';
+import { HrElement } from '@/chats/components/editor/nodes/hr_node';
+import { ParagraphElement } from '@/chats/components/editor/nodes/paragraph_node';
 
 export const BasicBlocksKit = [
 	ParagraphPlugin.withComponent(ParagraphElement),

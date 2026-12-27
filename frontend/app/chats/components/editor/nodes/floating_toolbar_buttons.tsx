@@ -1,8 +1,8 @@
 import { KEYS } from 'platejs';
 import { useEditorReadOnly } from 'platejs/react';
 
-import { MarkToolbarButton } from '@/components/editor/nodes/mark_toolbar_button';
-import { ToolbarGroup } from '@/components/editor/nodes/toolbar';
+import { MarkToolbarButton } from '@/chats/components/editor/nodes/mark_toolbar_button';
+import { ToolbarGroup } from '@/chats/components/editor/nodes/toolbar';
 
 function useModAndShiftSymbols() {
 	const isMac = typeof navigator !== 'undefined' && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform || '');

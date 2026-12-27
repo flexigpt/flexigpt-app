@@ -1,7 +1,7 @@
 import { createPlatePlugin } from 'platejs/react';
 
-import { FloatingToolbar } from '@/components/editor/nodes/floating_toolbar';
-import { FloatingToolbarButtons } from '@/components/editor/nodes/floating_toolbar_buttons';
+import { FloatingToolbar } from '@/chats/components/editor/nodes/floating_toolbar';
+import { FloatingToolbarButtons } from '@/chats/components/editor/nodes/floating_toolbar_buttons';
 
 export const FloatingToolbarKit = [
 	createPlatePlugin({

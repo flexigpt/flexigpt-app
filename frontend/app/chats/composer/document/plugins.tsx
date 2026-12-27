@@ -1,14 +1,13 @@
 import { createSlatePlugin, SingleBlockPlugin } from 'platejs';
 
-import { AlignKit } from '@/components/editor/plugins/align_kit';
-import { BasicBlocksKit } from '@/components/editor/plugins/basic_blocks_kit';
-import { BasicMarksKit } from '@/components/editor/plugins/basic_marks_kit';
-import { FloatingToolbarKit } from '@/components/editor/plugins/floating_toolbar_kit';
-import { IndentKit } from '@/components/editor/plugins/indent_kit';
-import { LineHeightKit } from '@/components/editor/plugins/line_height_kit';
-import { ListKit } from '@/components/editor/plugins/list_kit';
-import { TabbableKit } from '@/components/editor/plugins/tabbable_kit';
-
+import { AlignKit } from '@/chats/components/editor/plugins/align_kit';
+import { BasicBlocksKit } from '@/chats/components/editor/plugins/basic_blocks_kit';
+import { BasicMarksKit } from '@/chats/components/editor/plugins/basic_marks_kit';
+import { FloatingToolbarKit } from '@/chats/components/editor/plugins/floating_toolbar_kit';
+import { IndentKit } from '@/chats/components/editor/plugins/indent_kit';
+import { LineHeightKit } from '@/chats/components/editor/plugins/line_height_kit';
+import { ListKit } from '@/chats/components/editor/plugins/list_kit';
+import { TabbableKit } from '@/chats/components/editor/plugins/tabbable_kit';
 import { KEY_TOOL_SELECTION } from '@/chats/composer/document/nodes';
 import { ToolSelectionElement } from '@/chats/composer/document/tool_selection_element';
 

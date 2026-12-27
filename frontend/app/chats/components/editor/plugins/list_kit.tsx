@@ -2,7 +2,7 @@ import { IndentPlugin } from '@platejs/indent/react';
 import { ListPlugin } from '@platejs/list/react';
 import { KEYS } from 'platejs';
 
-import { BlockList } from '@/components/editor/nodes/block_list';
+import { BlockList } from '@/chats/components/editor/nodes/block_list';
 
 export const ListKit = [
 	IndentPlugin.configure({

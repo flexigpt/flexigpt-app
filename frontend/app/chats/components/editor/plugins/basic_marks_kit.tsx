@@ -10,9 +10,9 @@ import {
 	UnderlinePlugin,
 } from '@platejs/basic-nodes/react';
 
-import { CodeLeaf } from '@/components/editor/nodes/code_node';
-import { HighlightLeaf } from '@/components/editor/nodes/highlight_node';
-import { KbdLeaf } from '@/components/editor/nodes/kbd_node';
+import { CodeLeaf } from '@/chats/components/editor/nodes/code_node';
+import { HighlightLeaf } from '@/chats/components/editor/nodes/highlight_node';
+import { KbdLeaf } from '@/chats/components/editor/nodes/kbd_node';
 
 export const BasicMarksKit = [
 	BoldPlugin,

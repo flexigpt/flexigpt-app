@@ -6,7 +6,7 @@ import { cn, useComposedRef } from '@udecode/cn';
 import { KEYS } from 'platejs';
 import { useEditorId, useEventEditorValue, usePluginOption } from 'platejs/react';
 
-import { Toolbar } from '@/components/editor/nodes/toolbar';
+import { Toolbar } from '@/chats/components/editor/nodes/toolbar';
 
 export function FloatingToolbar({
 	children,
