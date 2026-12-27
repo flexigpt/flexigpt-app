@@ -1,5 +1,3 @@
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
@@ -13,6 +11,7 @@ import { toolListItemFromView as rawToolListItemFromView } from '@/appsdk/tools/
 import type { IToolManagementAPI } from '@/managementsdk/tools/spec/tool_management_interface';
 import type { IToolManagementPageAPI, ToolPluginData } from '@/managementsdk/tools/spec/tool_management_page_interface';
 
+import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';
 import * as toolStore from '@/apis/tools/tool_store';
 
 import { toolArtifactRef, toolPluginDisplayName, toolPluginRef } from '@/tools/tool_utils';

@@ -1,5 +1,3 @@
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
@@ -31,6 +29,7 @@ import type {
 	WorkspaceManagementPageData,
 } from '@/managementsdk/workspaces/spec/workspace_management_page_interface';
 
+import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';
 import * as workspaceRuntime from '@/apis/workspaces/workspace_runtime';
 import * as workspaceStore from '@/apis/workspaces/workspace_store';
 

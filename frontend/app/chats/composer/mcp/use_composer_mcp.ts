@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
-import { collectAllPages } from '@/lib/pagination_util';
 
 import type {
 	MCPPromptRef,
@@ -19,6 +18,7 @@ import type {
 } from '@/appsdk/mcps/spec/ui_mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import {

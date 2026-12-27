@@ -1,5 +1,3 @@
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
 import type {
 	ArtifactRef,
 	ArtifactRootID,
@@ -68,6 +66,7 @@ import type {
 	SkillPluginSkills,
 } from '@/managementsdk/skills/spec/skill_management_page_interface';
 
+import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';
 import * as skillAggregate from '@/apis/skills/skill_aggregate';
 import * as skillStore from '@/apis/skills/skill_store';
 

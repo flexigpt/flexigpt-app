@@ -2,14 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import {
-	httpHeadersEqual,
-	omitSensitiveHTTPHeaders,
-	parseHTTPHeadersJSON,
-	validateHTTPHeaderName,
-} from '@/lib/http_input_utils';
-import { formatJSON } from '@/lib/jsonschema_utils';
-
 import type {
 	ModelAuthentication,
 	ModelConnection,
@@ -25,6 +17,13 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import {
+	httpHeadersEqual,
+	omitSensitiveHTTPHeaders,
+	parseHTTPHeadersJSON,
+	validateHTTPHeaderName,
+} from '@/appsdk/app/lib/http_input_utils';
+import { formatJSON } from '@/appsdk/app/lib/jsonschema_utils';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 

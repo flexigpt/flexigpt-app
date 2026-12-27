@@ -1,5 +1,6 @@
-import { isRecord } from '@/lib/obj_utils';
-
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 const INTERNAL_PRESENTATION_FIELDS = new Set([
 	'id',
 	'choiceid',
@@ -72,25 +73,6 @@ const CONTENT_PRESENTATION_FIELDS = new Set([
 
 function normalizedField(key: string): string {
 	return key.replaceAll(/[_-]/g, '').toLocaleLowerCase();
-}
-
-function normalizedLabel(value: string): string {
-	return value.replaceAll(/\s+/g, ' ').trim().toLocaleLowerCase();
-}
-
-export function getPrimaryUserFacingLabel(...candidates: Array<string | null | undefined>): string {
-	for (const candidate of candidates) {
-		const value = candidate?.trim();
-		if (value) {
-			return value;
-		}
-	}
-	return 'Unnamed item';
-}
-
-export function getDistinctUserFacingLabel(primary: string, candidate: string | null | undefined): string | undefined {
-	const value = candidate?.trim();
-	return value && normalizedLabel(primary) !== normalizedLabel(value) ? value : undefined;
 }
 
 function visit(value: unknown, path: WeakSet<object>, depth: number, preserveContent: boolean): unknown {

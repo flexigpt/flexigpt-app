@@ -2,27 +2,9 @@ import type { Dispatch, SetStateAction, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
-import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
-import { focusTextInputAtEnd } from '@/lib/focus_input';
-import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/lib/jsonschema_utils';
-import {
-	buildCacheControlFromForm,
-	buildCacheControlKindDropdownItems,
-	buildCacheControlTTLDropdownItems,
-	getInitialCacheControlKind,
-	getInitialCacheControlTTLSelection,
-	resolveSupportedCacheControlKinds,
-	resolveSupportedCacheControlTTLs,
-} from '@/lib/model_cache_control_helpers';
-import {
-	getEffectiveCacheCapabilities,
-	getStopSequencesPolicy,
-	getSupportedOutputFormats,
-	getTopLevelCacheControlCapabilities,
-	supportsOutputVerbosity,
-} from '@/lib/model_capability_helpers';
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 
+import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_control_helpers';
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
@@ -31,6 +13,23 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
+import {
+	buildCacheControlFromForm,
+	buildCacheControlKindDropdownItems,
+	buildCacheControlTTLDropdownItems,
+	getInitialCacheControlKind,
+	getInitialCacheControlTTLSelection,
+	resolveSupportedCacheControlKinds,
+	resolveSupportedCacheControlTTLs,
+} from '@/appsdk/models/lib/model_cache_control_helpers';
+import {
+	getEffectiveCacheCapabilities,
+	getStopSequencesPolicy,
+	getSupportedOutputFormats,
+	getTopLevelCacheControlCapabilities,
+	supportsOutputVerbosity,
+} from '@/appsdk/models/lib/model_capability_helpers';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/appsdk/models/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/appsdk/models/spec/inference_labels';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
@@ -38,6 +37,7 @@ import { ModelDefaultField } from '@/appsdk/models/spec/model';
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
 import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
+import { focusTextInputAtEnd } from '@/chats/lib/focus_input';
 import {
 	clearRequestDefault,
 	editRequestDefaults,

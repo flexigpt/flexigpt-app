@@ -1,9 +1,8 @@
 import type { ErrorInfo, ReactNode } from 'react';
 import { Component } from 'react';
 
-import { recordFrontendCrash, reportFrontendError } from '@/lib/frontend_error_reporter';
-
-import { ErrorRecoveryScreen } from '@/components/error_recovery_screen';
+import { ErrorRecoveryScreen } from '@/components/apperror/error_recovery_screen';
+import { recordFrontendCrash, reportFrontendError } from '@/components/apperror/frontend_error_reporter';
 
 interface AppFatalBoundaryProps {
 	children: ReactNode;

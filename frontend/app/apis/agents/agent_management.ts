@@ -1,5 +1,3 @@
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
 import type {
 	AgentCapabilityPlan,
 	AgentExportResult,
@@ -37,6 +35,7 @@ import type {
 } from '@/managementsdk/agents/spec/agent_management_page_interface';
 
 import * as agentStore from '@/apis/agents/agent_store';
+import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';
 
 function pluginRef(plugin: PluginListItem): ArtifactRef {
 	return plugin.ref;

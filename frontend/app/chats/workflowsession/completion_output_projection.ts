@@ -1,5 +1,6 @@
-import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
-import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
+import { buildJSONOrTextCodeBlock } from '@/appsdk/app/lib/jsonschema_utils';
+
+import { redactInternalPresentationFields } from '@/chats/lib/user_facing_presentation';
 
 export function getDebugDetailsMarkdown(
 	debugObj?: unknown,

@@ -1,8 +1,25 @@
-import { getDistinctUserFacingLabel, getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+
+function normalizedLabel(value: string): string {
+	return value.replaceAll(/\s+/g, ' ').trim().toLocaleLowerCase();
+}
+
+function getPrimaryUserFacingLabel(...candidates: Array<string | null | undefined>): string {
+	for (const candidate of candidates) {
+		const value = candidate?.trim();
+		if (value) {
+			return value;
+		}
+	}
+	return 'Unnamed item';
+}
+
+function getDistinctUserFacingLabel(primary: string, candidate: string | null | undefined): string | undefined {
+	const value = candidate?.trim();
+	return value && normalizedLabel(primary) !== normalizedLabel(value) ? value : undefined;
+}
 
 export function skillRefKey(ref: ArtifactRef): string {
 	return artifactRefKey(ref);

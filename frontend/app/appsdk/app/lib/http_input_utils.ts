@@ -1,4 +1,6 @@
-import { isRecord } from '@/lib/obj_utils';
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 const HTTP_HEADER_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 const HTTP_HEADER_CONTROL_CHAR_RE = /[\r\n\u0000]/;

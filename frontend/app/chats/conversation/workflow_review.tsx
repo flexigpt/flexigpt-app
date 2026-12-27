@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
-import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
-
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
@@ -18,6 +16,7 @@ import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_revi
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
+import { redactInternalPresentationFields } from '@/chats/lib/user_facing_presentation';
 import { isChatActionTransition } from '@/chats/workflowsession/workflow_commands';
 
 interface WorkflowSessionReviewModalProps {

@@ -1,5 +1,6 @@
 import { setChatTraceBackendLogger } from '@/lib/chat_trace';
-import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
+
+import { setFrontendErrorLogger } from '@/components/apperror/frontend_error_reporter';
 
 import type {
 	IAttachmentAppAPI,

@@ -2,14 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiRefreshCcw, FiTool } from 'react-icons/fi';
 
-import { focusTextInputAtEnd } from '@/lib/focus_input';
-import {
-	buildExampleFromDraft7Schema,
-	getJSONObject,
-	getPropertiesFromJSONSchema,
-	getRequiredFromJSONSchema,
-} from '@/lib/jsonschema_utils';
-
 import type { JSONObject } from '@/appsdk/jsonschema/spec/json';
 import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
 import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
@@ -17,6 +9,14 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import {
+	buildExampleFromDraft7Schema,
+	getJSONObject,
+	getPropertiesFromJSONSchema,
+	getRequiredFromJSONSchema,
+} from '@/appsdk/app/lib/jsonschema_utils';
+
+import { focusTextInputAtEnd } from '@/chats/lib/focus_input';
 
 interface ToolUserArgsModalProps {
 	isOpen: boolean;

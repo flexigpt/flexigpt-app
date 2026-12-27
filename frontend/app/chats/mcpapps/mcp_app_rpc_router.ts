@@ -1,6 +1,5 @@
-import { isJSONObject } from '@/lib/jsonschema_utils';
-
 import type { MCPContent, MCPResourceContents } from '@/appsdk/mcps/spec/mcp';
+import { isJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
 import { isMCPContentType, MCPContentType } from '@/appsdk/mcps/spec/mcp';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
 

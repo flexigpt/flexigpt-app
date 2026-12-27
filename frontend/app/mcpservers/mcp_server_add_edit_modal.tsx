@@ -2,7 +2,6 @@ import type { ChangeEvent, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 
-import { validateHTTPURLSecurity } from '@/lib/http_input_utils';
 import { validateSlug } from '@/lib/text_utils';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
@@ -14,6 +13,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { validateHTTPURLSecurity } from '@/appsdk/app/lib/http_input_utils';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,

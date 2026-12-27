@@ -2,8 +2,6 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import { collectAllPages } from '@/lib/pagination_util';
-
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -16,6 +14,7 @@ import type {
 } from '@/appsdk/mcps/spec/mcp';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	getMCPApprovalRuleLabel,

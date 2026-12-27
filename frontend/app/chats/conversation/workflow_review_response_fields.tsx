@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 
+import { Dropdown } from '@/appsdk/app/components/dropdown';
 import {
 	getJSONObject,
 	getPropertiesFromJSONSchema,
 	getRequiredFromJSONSchema,
 	jsonPointerValue,
 	withJSONPointerValue,
-} from '@/lib/jsonschema_utils';
-
-import { Dropdown } from '@/appsdk/app/components/dropdown';
+} from '@/appsdk/app/lib/jsonschema_utils';
 
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';

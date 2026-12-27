@@ -1,4 +1,4 @@
-import { reloadFrontend, resetLocalFrontendStateAndReload } from '@/lib/frontend_error_reporter';
+import { reloadFrontend, resetLocalFrontendStateAndReload } from '@/components/apperror/frontend_error_reporter';
 
 interface ErrorRecoveryScreenProps {
 	title?: string;

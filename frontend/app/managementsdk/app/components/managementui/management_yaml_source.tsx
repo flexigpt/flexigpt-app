@@ -1,6 +1,5 @@
-import { createPortableYAMLSource } from '@/lib/shareable_source';
-
 import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { createPortableYAMLSource } from '@/managementsdk/app/lib/shareable_source';
 
 interface ManagementYAMLSourceProps<T> {
 	label: string;

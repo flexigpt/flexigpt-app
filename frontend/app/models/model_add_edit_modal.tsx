@@ -2,8 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
-
 import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/spec/model';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -14,6 +12,7 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { mergeModelCapabilities } from '@/appsdk/models/lib/model_capability_helpers';
 import { ModelArtifactType, ModelLookupScope } from '@/appsdk/models/spec/model';
 import { getProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
 

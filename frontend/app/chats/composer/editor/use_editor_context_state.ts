@@ -1,8 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ReasoningLevel } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages } from '@/appsdk/models/spec/model';
@@ -11,6 +9,7 @@ import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/spec/base';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { getSupportedReasoningLevels } from '@/appsdk/models/lib/model_capability_helpers';
 import { ReasoningType } from '@/appsdk/models/spec/inference';
 import { isModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';

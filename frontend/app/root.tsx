@@ -12,13 +12,12 @@ import {
 	useNavigate,
 } from 'react-router';
 
-import { recordFrontendCrash, reportFrontendError } from '@/lib/frontend_error_reporter';
-
 import { ensureWorker } from '@/hooks/use_highlight';
 import { GenericThemeProvider } from '@/hooks/use_theme_provider';
 
 import type { AppTheme } from '@/components/settings/setting';
-import { ErrorRecoveryScreen } from '@/components/error_recovery_screen';
+import { ErrorRecoveryScreen } from '@/components/apperror/error_recovery_screen';
+import { recordFrontendCrash, reportFrontendError } from '@/components/apperror/frontend_error_reporter';
 import { CustomThemeDark, CustomThemeLight, ThemeType } from '@/components/settings/setting';
 import { getStartupThemeSync, initStartupTheme } from '@/components/settings/use_startup_theme';
 import { Sidebar } from '@/components/sidebar';
