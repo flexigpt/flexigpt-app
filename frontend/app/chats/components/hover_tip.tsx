@@ -251,7 +251,6 @@ export function HoverTip({
 	);
 
 	if (!hasContent || disabled) {
-		// oxlint-disable-next-line react/jsx-no-useless-fragment
 		return <>{children}</>;
 	}
 

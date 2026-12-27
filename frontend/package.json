@@ -163,7 +163,8 @@
 			"enumMembers"
 		],
 		"ignore": [
-			"app/apis/wailsbinding/**"
+			"app/apis/wailsbinding/**",
+			"app/appsdk/app/components/markdown_v2/**"
 		],
 		"ignoreBinaries": [],
 		"ignoreDependencies": [

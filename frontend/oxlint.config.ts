@@ -474,6 +474,7 @@ const reactRules: DummyRuleMap = {
 	// Style. Default on.
 	'react/jsx-curly-brace-presence': 'error',
 	'react/jsx-fragments': 'error',
+
 	'react/jsx-pascal-case': 'error',
 	'react/no-redundant-should-component-update': 'error',
 	'react/prefer-es6-class': 'error',
@@ -486,6 +487,7 @@ const reactRules: DummyRuleMap = {
 	'react/jsx-props-no-spreading': 'off',
 	'react/no-set-state': 'off',
 	'react/state-in-constructor': 'off',
+	'react/jsx-no-useless-fragment': 'off',
 
 	// Nursery. Default Off.
 	'react/require-render-return': 'error',
