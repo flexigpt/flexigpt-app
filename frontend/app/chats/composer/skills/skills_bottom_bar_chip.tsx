@@ -1,16 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-	FiAlertCircle,
-	FiCheck,
-	FiEye,
-	FiFilePlus,
-	FiGitBranch,
-	FiPlus,
-	FiRefreshCw,
-	FiX,
-	FiZap,
-} from 'react-icons/fi';
+import { FiAlertCircle, FiCheck, FiEye, FiFilePlus, FiPlus, FiRefreshCw, FiX, FiZap } from 'react-icons/fi';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
@@ -497,31 +487,6 @@ export function SkillsBottomBarChip({
 
 		setPendingAction(action);
 		store.hide();
-	};
-
-	const openFork = async (item: ComposerSkillCatalogItem) => {
-		setActionError('');
-		try {
-			const document = await skillManagementAPI.copySkillDocument({
-				ref: item.ref,
-				name: item.name,
-				displayName: item.displayName,
-				description: item.description,
-				state: item.state,
-				enabled: item.enabled,
-				revision: item.revision,
-				definitionDigest: item.definitionDigest,
-				builtIn: item.builtIn,
-				managed: item.managed,
-			});
-			await openManagedAction({
-				mode: 'fork',
-				seed: { document, enabled: true },
-			});
-		} catch (cause) {
-			setActionError(cause instanceof Error ? cause.message : 'Source document could not be loaded.');
-			store.show();
-		}
 	};
 
 	const removeFromSkillSession = (item: ComposerSkillCatalogItem) => {
@@ -1112,17 +1077,6 @@ export function SkillsBottomBarChip({
 														</button>
 													</>
 												)}
-												<button
-													type="button"
-													className="btn btn-ghost btn-xs rounded-lg"
-													disabled={isInputLocked || !skill.document}
-													title="Copy the verified document; resource files are not copied."
-													onClick={() => {
-														void openFork(skill);
-													}}
-												>
-													<FiGitBranch size={12} /> Fork
-												</button>
 												<button
 													type="button"
 													className="btn btn-ghost btn-xs rounded-lg"
