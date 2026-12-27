@@ -8,14 +8,10 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Dropdown } from '@/components/dropdown';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 type CredentialAction = 'replace' | 'remove';
 
@@ -86,7 +82,7 @@ function ProviderCredentialModalContent({
 
 	return (
 		<>
-			<ManagementModalPanel width="compact">
+			<ModalPanelLayout width="compact">
 				<ModalHeader
 					title={`API Key for ${provider.list.displayName}`}
 					description="API keys are write-only and are never shown after saving."
@@ -97,7 +93,7 @@ function ProviderCredentialModalContent({
 				/>
 
 				<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" aria-busy={saving}>
-					<ManagementModalBody>
+					<ModalBodyLayout>
 						{error ? (
 							<div className="alert alert-error rounded-xl text-sm" role="alert">
 								<div className="flex items-center gap-2">
@@ -142,7 +138,7 @@ function ProviderCredentialModalContent({
 								Requests using this provider will fail until a replacement credential is configured.
 							</div>
 						)}
-					</ManagementModalBody>
+					</ModalBodyLayout>
 
 					<ModalActions>
 						<button
@@ -160,7 +156,7 @@ function ProviderCredentialModalContent({
 						</button>
 					</ModalActions>
 				</form>
-			</ManagementModalPanel>
+			</ModalPanelLayout>
 
 			<DeleteConfirmationModal
 				isOpen={confirmRemoval}
@@ -187,8 +183,8 @@ export function ProviderCredentialModal({ isOpen, provider, onClose, onSave }: P
 	const key = `${provider.list.ref.rootID}:${provider.list.ref.artifactID}:${provider.apiKey.apiKeyRevision}`;
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose} blockCancel>
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose} blockCancel>
 			<ProviderCredentialModalContent key={key} provider={provider} onSave={onSave} />
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

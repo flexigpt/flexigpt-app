@@ -33,13 +33,9 @@ import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { Dropdown } from '@/components/dropdown';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
@@ -665,7 +661,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 	};
 
 	return (
-		<ManagementModalPanel>
+		<ModalPanelLayout>
 			<ModalHeader
 				title="Model settings"
 				onClose={() => {
@@ -674,7 +670,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 			/>
 
 			<form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{showTemperaturePreference && composerContext ? (
 						<TemperaturePreferenceField temperature={temperature} setTemperature={setTemperature} />
 					) : null}
@@ -1083,7 +1079,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 							) : null}
 						</div>
 					</div>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button
@@ -1100,7 +1096,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -1120,13 +1116,13 @@ export function AdvancedParamsModal({
 		: `${currentModel.providerName}::${currentModel.logicalName}`;
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose} blockCancel>
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose} blockCancel>
 			<AdvancedParamsModalInner
 				key={modelIdentity}
 				currentModel={currentModel}
 				composerContext={composerContext}
 				onSave={onSave}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

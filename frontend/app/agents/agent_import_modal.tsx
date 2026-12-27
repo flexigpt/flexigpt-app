@@ -12,18 +12,14 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { backendAPI } from '@/apis/backendapi';
 
 import { Dropdown } from '@/components/dropdown';
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 
 interface AgentImportModalProps {
 	isOpen: boolean;
@@ -216,8 +212,8 @@ function AgentImportModalContent({
 	};
 
 	return (
-		<ManagementModalDialog isOpen onClose={onClose} blockCancel>
-			<ManagementModalPanel width="wide">
+		<ModalDialogLayout isOpen onClose={onClose} blockCancel>
+			<ModalPanelLayout width="wide">
 				<ModalHeader
 					title="Import Managed Agent"
 					description="Preview a JSON or YAML Agent declaration, accept required confirmations, then publish it into the selected Plugin."
@@ -225,7 +221,7 @@ function AgentImportModalContent({
 					closeDisabled={isPickingFile || isPreviewing || isCommitting}
 				/>
 
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					<div className="space-y-5">
 						{error ? (
 							<div className="alert alert-error rounded-2xl text-sm">
@@ -451,7 +447,7 @@ function AgentImportModalContent({
 							</>
 						) : null}
 					</div>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button
@@ -480,8 +476,8 @@ function AgentImportModalContent({
 						<span>{isCommitting ? 'Importing...' : 'Import Agent'}</span>
 					</button>
 				</ModalActions>
-			</ManagementModalPanel>
-		</ManagementModalDialog>
+			</ModalPanelLayout>
+		</ModalDialogLayout>
 	);
 }
 

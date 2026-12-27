@@ -17,14 +17,14 @@ import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { Loader } from '@/components/loader';
-import { DefaultArtifactControl } from '@/components/managementui/default_artifact_control';
-import { ManagementEmptyState } from '@/components/managementui/management_empty_state';
-import { ManagementPageContent } from '@/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/components/managementui/management_page_header';
-import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 import { PageFrame } from '@/components/page_frame';
 
+import { DefaultArtifactControl } from '@/managementsdk/components/managementui/default_artifact_control';
+import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
+import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
+import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';

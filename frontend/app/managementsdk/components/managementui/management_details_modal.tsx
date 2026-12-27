@@ -2,13 +2,9 @@ import type { ReactNode } from 'react';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 interface ManagementDetailsModalProps {
 	isOpen: boolean;
@@ -34,7 +30,7 @@ function ManagementDetailsModalContent({
 	const { requestClose } = useModalDialogController();
 
 	return (
-		<ManagementModalPanel width={width} className={height === 'tall' ? 'max-h-[calc(100dvh-1rem)]' : ''}>
+		<ModalPanelLayout width={width} className={height === 'tall' ? 'max-h-[calc(100dvh-1rem)]' : ''}>
 			<ModalHeader
 				title={title}
 				description={description}
@@ -43,7 +39,7 @@ function ManagementDetailsModalContent({
 				}}
 			/>
 
-			<ManagementModalBody>{children}</ManagementModalBody>
+			<ModalBodyLayout>{children}</ModalBodyLayout>
 
 			<ModalActions>
 				<button
@@ -56,7 +52,7 @@ function ManagementDetailsModalContent({
 					{closeLabel}
 				</button>
 			</ModalActions>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -77,7 +73,7 @@ export function ManagementDetailsModal({
 	}
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose} allowBackdropClose={allowBackdropClose}>
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose} allowBackdropClose={allowBackdropClose}>
 			<ManagementDetailsModalContent
 				key={modalKey}
 				title={title}
@@ -88,6 +84,6 @@ export function ManagementDetailsModal({
 			>
 				{children}
 			</ManagementDetailsModalContent>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

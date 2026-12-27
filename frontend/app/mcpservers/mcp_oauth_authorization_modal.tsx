@@ -6,13 +6,9 @@ import { MCPAuthHealthState } from '@/appsdk/spec/mcps/mcp';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/mcpservers/mcp_utils';
 
@@ -81,7 +77,7 @@ function MCPOAuthAuthorizationModalContent({
 	};
 
 	return (
-		<ManagementModalPanel width="compact">
+		<ModalPanelLayout width="compact">
 			<ModalHeader
 				title={isAuthorized ? 'OAuth authorization completed' : 'Connect with OAuth'}
 				description={
@@ -95,7 +91,7 @@ function MCPOAuthAuthorizationModalContent({
 				closeDisabled={isCancelling}
 			/>
 
-			<ManagementModalBody>
+			<ModalBodyLayout>
 				<div className="mb-4 flex flex-wrap items-center gap-2">
 					<span className={`badge rounded-xl ${getMCPServerAuthHealthBadgeClass(server, authHealth)}`}>
 						{getMCPServerAuthHealthLabel(server, authHealth)}
@@ -166,7 +162,7 @@ function MCPOAuthAuthorizationModalContent({
 						) : null}
 					</div>
 				)}
-			</ManagementModalBody>
+			</ModalBodyLayout>
 
 			<ModalActions>
 				{(isPending || isConnecting) && onCancel ? (
@@ -207,7 +203,7 @@ function MCPOAuthAuthorizationModalContent({
 					Close
 				</button>
 			</ModalActions>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -215,9 +211,9 @@ function MCPOAuthAuthorizationModalSession(props: MCPOAuthAuthorizationModalProp
 	const [isCancelling, setIsCancelling] = useState(false);
 
 	return (
-		<ManagementModalDialog isOpen={props.isOpen} onClose={props.onClose} isBusy={isCancelling}>
+		<ModalDialogLayout isOpen={props.isOpen} onClose={props.onClose} isBusy={isCancelling}>
 			<MCPOAuthAuthorizationModalContent {...props} isCancelling={isCancelling} setIsCancelling={setIsCancelling} />
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }
 

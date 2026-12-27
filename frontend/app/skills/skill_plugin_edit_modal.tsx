@@ -6,14 +6,10 @@ import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 
 import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 
 interface SkillPluginEditModalProps {
@@ -64,11 +60,11 @@ function SkillPluginEditModalContent({
 	};
 
 	return (
-		<ManagementModalPanel width="compact">
+		<ModalPanelLayout width="compact">
 			<ModalHeader title="Edit Skill Plugin" onClose={onClose} closeDisabled={saving} />
 
 			<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{error ? (
 						<div className="alert alert-error rounded-2xl text-sm">
 							<FiAlertCircle size={14} />
@@ -102,7 +98,7 @@ function SkillPluginEditModalContent({
 							/>
 						</ModalField>
 					</ModalSection>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button type="button" className="btn bg-base-300 rounded-xl" disabled={saving} onClick={onClose}>
@@ -113,7 +109,7 @@ function SkillPluginEditModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -123,13 +119,13 @@ export function SkillPluginEditModal(props: SkillPluginEditModalProps) {
 	}
 
 	return (
-		<ManagementModalDialog isOpen onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen onClose={props.onClose} blockCancel>
 			<SkillPluginEditModalContent
 				key={`${props.plugin.ref.rootID}:${props.plugin.ref.artifactID}:${props.plugin.revision}`}
 				plugin={props.plugin}
 				onClose={props.onClose}
 				onSaved={props.onSaved}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

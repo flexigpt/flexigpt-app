@@ -8,20 +8,16 @@ import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/components/managementui/management_info_row';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
+import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 
 interface AgentDetailsModalProps {
@@ -77,10 +73,10 @@ function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentPr
 
 	return (
 		<>
-			<ManagementModalPanel width="wide">
+			<ModalPanelLayout width="wide">
 				<ModalHeader title={displayName} onClose={onClose} />
 
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					<div className="space-y-5 pb-1">
 						<ModalSection title="Agent metadata">
 							<ManagementInfoGrid>
@@ -135,14 +131,14 @@ function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentPr
 							) : null}
 						</ModalSection>
 					</div>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 						Close
 					</button>
 				</ModalActions>
-			</ManagementModalPanel>
+			</ModalPanelLayout>
 
 			<MCPInstallationSetupModal
 				isOpen={setupDescriptor !== null}
@@ -162,12 +158,12 @@ export function AgentDetailsModal({ isOpen, agent, onClose }: AgentDetailsModalP
 	}
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose}>
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose}>
 			<AgentDetailsModalContent
 				key={`${agent.ref.rootID}:${agent.ref.artifactID}:${agent.revision}`}
 				agent={agent}
 				onClose={onClose}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

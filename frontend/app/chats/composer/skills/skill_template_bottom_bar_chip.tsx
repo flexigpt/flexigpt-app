@@ -27,14 +27,9 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,
@@ -44,6 +39,7 @@ import {
 } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';
@@ -566,7 +562,7 @@ function SkillTemplateRenderModalContent({
 	}
 
 	return (
-		<ManagementModalPanel>
+		<ModalPanelLayout>
 			<ModalHeader
 				title="Use Template"
 				description={`${getSkillTemplateLabel(item)} will be rendered before insertion.`}
@@ -577,7 +573,7 @@ function SkillTemplateRenderModalContent({
 			/>
 
 			<form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm">
 							<FiAlertCircle size={14} />
@@ -771,7 +767,7 @@ function SkillTemplateRenderModalContent({
 							) : null}
 						</section>
 					) : null}
-				</ManagementModalBody>
+				</ModalBodyLayout>
 				<ModalActions>
 					{inserted ? (
 						<button
@@ -807,7 +803,7 @@ function SkillTemplateRenderModalContent({
 					)}
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -819,13 +815,13 @@ function SkillTemplateRenderModal(props: SkillTemplateRenderModalProps) {
 	}
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen={isOpen} onClose={props.onClose} blockCancel>
 			<SkillTemplateRenderModalContent
 				key={`${skillTemplateKey(item)}:${item.revision}`}
 				item={item}
 				onInsert={props.onInsert}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }
 

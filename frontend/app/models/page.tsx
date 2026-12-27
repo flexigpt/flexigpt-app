@@ -18,12 +18,12 @@ import { usePendingActions } from '@/hooks/use_pending_actions';
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Loader } from '@/components/loader';
-import { ManagementPageContent } from '@/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/components/managementui/management_page_header';
 import { PageFrame } from '@/components/page_frame';
 
 import type { ModelEditorSubmission } from '@/models/model_add_edit_modal';
 import type { ProviderEditorSubmission } from '@/models/model_provider_add_edit_modal';
+import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
 import { DefaultProviderControl } from '@/models/default_provider_control';
 import { ModelAddEditModal } from '@/models/model_add_edit_modal';
 import { ModelProviderAddEditModal } from '@/models/model_provider_add_edit_modal';

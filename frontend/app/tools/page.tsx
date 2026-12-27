@@ -12,12 +12,12 @@ import { toolManagementPageAPI } from '@/managementsdk/spec/app/managementpageap
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import { Loader } from '@/components/loader';
-import { ManagementPageContent } from '@/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/components/managementui/management_page_header';
-import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { PageFrame } from '@/components/page_frame';
 
 import type { ToolPluginData } from '@/tools/tool_utils';
+import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
+import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { ToolPluginCard } from '@/tools/tool_plugin_card';
 import { toolArtifactKey, toolArtifactRef, toolPluginRef } from '@/tools/tool_utils';
 

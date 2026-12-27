@@ -18,17 +18,13 @@ import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';
 import { Loader } from '@/components/loader';
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { canonicalSkillSource } from '@/skills/skill_artifact_source';
 import {
 	encodeSkillDocument,
@@ -331,11 +327,11 @@ function ManagedSkillEditorModalContent({
 		mode === 'edit' ? 'Edit Managed Skill' : mode === 'fork' ? 'Fork into Managed Skill' : 'Create Managed Skill';
 
 	return (
-		<ManagementModalPanel>
+		<ModalPanelLayout>
 			<ModalHeader title={title} onClose={onClose} closeDisabled={saving} />
 
 			<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{error ? (
 						<div className="alert alert-error rounded-2xl text-sm">
 							<FiAlertCircle size={15} />
@@ -534,7 +530,7 @@ function ManagedSkillEditorModalContent({
 							)}
 						</>
 					)}
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button type="button" className="btn bg-base-300 rounded-xl" disabled={saving} onClick={onClose}>
@@ -550,7 +546,7 @@ function ManagedSkillEditorModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -560,13 +556,13 @@ export function ManagedSkillEditorModal(props: ManagedSkillEditorModalProps) {
 	}
 
 	return (
-		<ManagementModalDialog isOpen onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen onClose={props.onClose} blockCancel>
 			<ManagedSkillEditorModalContent
 				key={`${props.plugin.ref.rootID}:${props.plugin.ref.artifactID}:${props.skill?.ref.artifactID ?? 'new'}:${
 					props.skill?.revision ?? props.plugin.revision
 				}:${props.mode ?? 'create'}`}
 				{...props}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

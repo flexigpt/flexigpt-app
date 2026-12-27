@@ -23,14 +23,10 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 
 import { serverDraftFromView } from '@/mcpservers/mcp_utils';
@@ -611,7 +607,7 @@ function AddEditMCPServerModalContent({
 	const allValid = Object.keys(validate(form)).length === 0;
 
 	return (
-		<ManagementModalPanel width="form">
+		<ModalPanelLayout width="form">
 			<ModalHeader
 				title={isEdit ? 'Edit MCP Server' : 'Add MCP Server'}
 				description={
@@ -626,7 +622,7 @@ function AddEditMCPServerModalContent({
 			/>
 
 			<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm">
 							<FiAlertCircle size={14} />
@@ -1275,7 +1271,7 @@ function AddEditMCPServerModalContent({
 							/>
 						</ModalField>
 					</ModalSection>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button
@@ -1293,7 +1289,7 @@ function AddEditMCPServerModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -1307,8 +1303,8 @@ export function AddEditMCPServerModal(props: AddEditMCPServerModalProps) {
 		: 'new';
 
 	return (
-		<ManagementModalDialog isOpen={props.isOpen} onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen={props.isOpen} onClose={props.onClose} blockCancel>
 			<AddEditMCPServerModalContent key={modalKey} {...props} />
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

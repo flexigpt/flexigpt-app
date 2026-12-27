@@ -26,19 +26,15 @@ import { formatJSON } from '@/lib/jsonschema_utils';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { Dropdown } from '@/components/dropdown';
-import { MANAGEMENT_MODAL_FORM_CLASS } from '@/components/managementui/management_class_consts';
-import { ManagementJSONSource } from '@/components/managementui/management_json_source';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
+import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/components/managementui/management_class_consts';
+import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
 import { parseProviderAuthentication, parseProviderConnection } from '@/models/model_provider_connection_utils';
 import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_utils';
@@ -424,7 +420,7 @@ function ModelProviderAddEditModalContent({
 	};
 
 	return (
-		<ManagementModalPanel width="form">
+		<ModalPanelLayout width="form">
 			<ModalHeader
 				title={title}
 				description={
@@ -439,7 +435,7 @@ function ModelProviderAddEditModalContent({
 			/>
 
 			<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" aria-busy={isSubmitting}>
-				<ManagementModalBody className={MANAGEMENT_MODAL_FORM_CLASS}>
+				<ModalBodyLayout className={MANAGEMENT_MODAL_FORM_CLASS}>
 					{submitError ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
 							<div className="flex items-center gap-2">
@@ -711,7 +707,7 @@ function ModelProviderAddEditModalContent({
 							)}
 						</ModalField>
 					</ModalSection>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button
@@ -736,7 +732,7 @@ function ModelProviderAddEditModalContent({
 					) : null}
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -760,7 +756,7 @@ export function ModelProviderAddEditModal({
 				}:${provider?.list.revision ?? 0}`;
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose} blockCancel={mode !== ModelProviderModalMode.View}>
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose} blockCancel={mode !== ModelProviderModalMode.View}>
 			<ModelProviderAddEditModalContent
 				key={key}
 				mode={mode}
@@ -768,6 +764,6 @@ export function ModelProviderAddEditModal({
 				allProviders={allProviders}
 				onSubmit={onSubmit}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

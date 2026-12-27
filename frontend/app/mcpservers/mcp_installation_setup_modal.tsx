@@ -14,15 +14,12 @@ import { useAsyncResource } from '@/hooks/use_async_resource';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { Loader } from '@/components/loader';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
-import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
+
+import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 
 interface MCPInstallationSetupModalProps {
 	isOpen: boolean;
@@ -120,7 +117,7 @@ function MCPInstallationForm({
 	};
 
 	return (
-		<ManagementModalPanel width="compact">
+		<ModalPanelLayout width="compact">
 			<ModalHeader
 				title={`Configure ${setup.displayName || 'MCP server'}`}
 				description="Installation values are saved by the backend. Stored secret values are never displayed."
@@ -128,7 +125,7 @@ function MCPInstallationForm({
 				closeDisabled={saving}
 			/>
 			<form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col" aria-busy={saving}>
-				<ManagementModalBody className="space-y-4">
+				<ModalBodyLayout className="space-y-4">
 					{setup.note ? <p className="bg-base-100 rounded-xl p-3 text-sm">{setup.note}</p> : null}
 					{error ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
@@ -224,7 +221,7 @@ function MCPInstallationForm({
 							Reset saved values that are not supplied here
 						</label>
 					) : null}
-				</ManagementModalBody>
+				</ModalBodyLayout>
 				<ModalActions>
 					<button
 						type="button"
@@ -241,7 +238,7 @@ function MCPInstallationForm({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -270,9 +267,9 @@ function MCPInstallationSetupContent({
 	}
 
 	return (
-		<ManagementModalPanel width="compact">
+		<ModalPanelLayout width="compact">
 			<ModalHeader title={`Configure ${displayName}`} onClose={onClose} />
-			<ManagementModalBody>
+			<ModalBodyLayout>
 				{error ? (
 					<ManagementResourceError
 						title="MCP setup could not be loaded"
@@ -283,8 +280,8 @@ function MCPInstallationSetupContent({
 				) : isLoading ? (
 					<Loader text="Loading MCP installation inputs..." />
 				) : null}
-			</ManagementModalBody>
-		</ManagementModalPanel>
+			</ModalBodyLayout>
+		</ModalPanelLayout>
 	);
 }
 
@@ -294,7 +291,7 @@ export function MCPInstallationSetupModal(props: MCPInstallationSetupModalProps)
 	}
 
 	return (
-		<ManagementModalDialog isOpen onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen onClose={props.onClose} blockCancel>
 			{props.artifact ? (
 				<MCPInstallationSetupContent
 					key={`${props.artifact.rootID}:${props.artifact.artifactID}`}
@@ -305,20 +302,20 @@ export function MCPInstallationSetupModal(props: MCPInstallationSetupModalProps)
 					onSaved={props.onSaved}
 				/>
 			) : (
-				<ManagementModalPanel width="compact">
+				<ModalPanelLayout width="compact">
 					<ModalHeader title={`Configure ${props.displayName}`} onClose={props.onClose} />
-					<ManagementModalBody>
+					<ModalBodyLayout>
 						<p className="text-warning text-sm">
 							This dependency does not currently resolve to an MCP server. Repair the dependency before configuring it.
 						</p>
-					</ManagementModalBody>
+					</ModalBodyLayout>
 					<ModalActions>
 						<button type="button" className="btn bg-base-300 rounded-xl" onClick={props.onClose}>
 							Close
 						</button>
 					</ModalActions>
-				</ManagementModalPanel>
+				</ModalPanelLayout>
 			)}
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

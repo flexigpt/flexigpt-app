@@ -23,34 +23,30 @@ import { usePendingActions } from '@/hooks/use_pending_actions';
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Loader } from '@/components/loader';
-import { ActionRow } from '@/components/managementui/action_row';
-import { EnabledControl } from '@/components/managementui/enabled_control';
-import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
-import { ManagementEmptyState } from '@/components/managementui/management_empty_state';
-import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/components/managementui/management_item_card';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
-import { ManagementPageContent } from '@/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/components/managementui/management_page_header';
-import { ManagementPluginCard } from '@/components/managementui/management_plugin_card';
-import { ManagementPluginCreateModal } from '@/components/managementui/management_plugin_create_modal';
-import { ManagementPluginSource } from '@/components/managementui/management_plugin_source';
-import { ManagementResourceError } from '@/components/managementui/management_resource_error';
-import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 import { PageFrame } from '@/components/page_frame';
 
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
+import { ActionRow } from '@/managementsdk/components/managementui/action_row';
+import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
+import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
+import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
+import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
+import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
+import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
+import { ManagementPluginCard } from '@/managementsdk/components/managementui/management_plugin_card';
+import { ManagementPluginCreateModal } from '@/managementsdk/components/managementui/management_plugin_create_modal';
+import { ManagementPluginSource } from '@/managementsdk/components/managementui/management_plugin_source';
+import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
+import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 
 const AGENT_MANAGEMENT_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 const EMPTY_AGENT_MANAGEMENT_PAGE_DATA: AgentManagementPageData = {
@@ -507,7 +503,7 @@ function AgentPluginEditModalContent({
 	};
 
 	return (
-		<ManagementModalPanel width="compact">
+		<ModalPanelLayout width="compact">
 			<ModalHeader
 				title="Edit Agent Plugin"
 				description="Imported Agents remain immutable."
@@ -522,7 +518,7 @@ function AgentPluginEditModalContent({
 					void submit();
 				}}
 			>
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{error ? <div className="alert alert-error rounded-2xl text-sm">{error}</div> : null}
 
 					<ModalSection title="Plugin details">
@@ -552,7 +548,7 @@ function AgentPluginEditModalContent({
 							/>
 						</ModalField>
 					</ModalSection>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button type="button" className="btn bg-base-300 rounded-xl" disabled={isSubmitting} onClick={onClose}>
@@ -563,7 +559,7 @@ function AgentPluginEditModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -581,14 +577,14 @@ function AgentPluginEditModal({
 	}
 
 	return (
-		<ManagementModalDialog isOpen onClose={onClose} blockCancel>
+		<ModalDialogLayout isOpen onClose={onClose} blockCancel>
 			<AgentPluginEditModalContent
 				key={`${plugin.ref.rootID}:${plugin.ref.artifactID}:${plugin.revision}`}
 				plugin={plugin}
 				onClose={onClose}
 				onSubmit={(displayName, description) => onSubmit(plugin, displayName, description)}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }
 

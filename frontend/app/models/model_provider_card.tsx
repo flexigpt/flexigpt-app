@@ -14,14 +14,14 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { EnabledControl } from '@/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/components/managementui/management_empty_state';
-import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/components/managementui/management_info_row';
-import { ManagementPluginCard } from '@/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/components/managementui/metadata_pill';
-import { StatusBadge } from '@/components/managementui/status_badge';
 
+import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
+import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
+import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
+import { ManagementPluginCard } from '@/managementsdk/components/managementui/management_plugin_card';
+import { MetadataPill } from '@/managementsdk/components/managementui/metadata_pill';
+import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { ModelCard } from '@/models/model_card';
 import { isProviderDefaultModel, modelRefEqual } from '@/models/model_utils';
 

@@ -4,13 +4,9 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 interface MCPSettingsModalProps {
 	isOpen: boolean;
@@ -142,7 +138,7 @@ function MCPSettingsModalContent({
 	};
 
 	return (
-		<ManagementModalPanel width="compact">
+		<ModalPanelLayout width="compact">
 			<ModalHeader
 				title="MCP OAuth Settings"
 				onClose={() => {
@@ -152,7 +148,7 @@ function MCPSettingsModalContent({
 			/>
 
 			<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" aria-busy={isSubmitting}>
-				<ManagementModalBody className="space-y-8">
+				<ModalBodyLayout className="space-y-8">
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm">
 							<FiAlertCircle size={14} />
@@ -221,7 +217,7 @@ function MCPSettingsModalContent({
 							Changing this address takes effect after restarting FlexiGPT.
 						</p>
 					</div>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 				<ModalActions>
 					<button
 						type="button"
@@ -238,7 +234,7 @@ function MCPSettingsModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -248,8 +244,8 @@ export function MCPSettingsModal(props: MCPSettingsModalProps) {
 	}
 
 	return (
-		<ManagementModalDialog isOpen={props.isOpen} onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen={props.isOpen} onClose={props.onClose} blockCancel>
 			<MCPSettingsModalContent key="mcp-settings-modal" {...props} />
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

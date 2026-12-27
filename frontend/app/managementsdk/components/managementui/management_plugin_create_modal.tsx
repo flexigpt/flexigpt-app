@@ -7,14 +7,10 @@ import { validateSlug } from '@/lib/text_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 interface ManagementPluginCreateModalProps {
 	isOpen: boolean;
@@ -178,7 +174,7 @@ function ManagementPluginCreateModalContent({
 	};
 
 	return (
-		<ManagementModalPanel>
+		<ModalPanelLayout>
 			<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" aria-busy={isSubmitting}>
 				<ModalHeader
 					title={<span id={`${displayNameID}-modal-title`}>{title}</span>}
@@ -189,7 +185,7 @@ function ManagementPluginCreateModalContent({
 					closeDisabled={isSubmitting}
 				/>
 
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm" role="alert">
 							<FiAlertCircle className="shrink-0" size={14} />
@@ -256,7 +252,7 @@ function ManagementPluginCreateModalContent({
 							disabled={isSubmitting}
 						/>
 					</ModalField>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button
@@ -278,7 +274,7 @@ function ManagementPluginCreateModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -288,8 +284,8 @@ export function ManagementPluginCreateModal(props: ManagementPluginCreateModalPr
 	}
 
 	return (
-		<ManagementModalDialog isOpen={props.isOpen} onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen={props.isOpen} onClose={props.onClose} blockCancel>
 			<ManagementPluginCreateModalContent key={`${props.entityLabel}:create-plugin`} {...props} />
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

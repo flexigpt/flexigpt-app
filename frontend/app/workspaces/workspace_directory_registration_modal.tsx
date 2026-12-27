@@ -4,14 +4,10 @@ import { FiAlertCircle, FiFolder } from 'react-icons/fi';
 
 import { backendAPI } from '@/apis/backendapi';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 interface WorkspaceDirectoryRegistrationModalProps {
 	isOpen: boolean;
@@ -68,11 +64,11 @@ function WorkspaceDirectoryRegistrationModalContent({
 	};
 
 	return (
-		<ManagementModalPanel width="compact">
+		<ModalPanelLayout width="compact">
 			<ModalHeader title={title} description={description} onClose={onClose} closeDisabled={isSubmitting} />
 
 			<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit} aria-busy={isSubmitting}>
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{error ? (
 						<div className="alert alert-error rounded-2xl text-sm" role="alert">
 							<FiAlertCircle size={14} />
@@ -113,7 +109,7 @@ function WorkspaceDirectoryRegistrationModalContent({
 							</button>
 						</div>
 					</ModalField>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button type="button" className="btn bg-base-300 rounded-xl" disabled={isSubmitting} onClick={onClose}>
@@ -124,7 +120,7 @@ function WorkspaceDirectoryRegistrationModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -134,13 +130,13 @@ export function WorkspaceDirectoryRegistrationModal(props: WorkspaceDirectoryReg
 	}
 
 	return (
-		<ManagementModalDialog isOpen onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen onClose={props.onClose} blockCancel>
 			<WorkspaceDirectoryRegistrationModalContent
 				onClose={props.onClose}
 				onRegister={props.onRegister}
 				title={props.title}
 				description={props.description}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

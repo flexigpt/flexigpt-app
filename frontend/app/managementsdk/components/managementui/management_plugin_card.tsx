@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { ActionRow } from '@/components/managementui/action_row';
+import { ActionRow } from '@/managementsdk/components/managementui/action_row';
 
 interface ManagementPluginCardProps {
 	title: ReactNode;

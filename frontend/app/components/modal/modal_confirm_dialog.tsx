@@ -4,13 +4,9 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 type ConfirmButtonTone = 'primary' | 'error' | 'warning';
 type NativeDialogProps = Omit<
@@ -114,7 +110,7 @@ function ModalConfirmDialogContent({
 	const displayError = error ?? confirmError;
 
 	return (
-		<ManagementModalDialog
+		<ModalDialogLayout
 			{...dialogProps}
 			isOpen={isOpen}
 			onClose={onClose}
@@ -172,7 +168,7 @@ function ModalConfirmDialogContent({
 				};
 
 				return (
-					<ManagementModalPanel width="confirmation" className={modalBoxClassName}>
+					<ModalPanelLayout width="confirmation" className={modalBoxClassName}>
 						<ModalHeader
 							title={headerTitle}
 							description={description}
@@ -180,7 +176,7 @@ function ModalConfirmDialogContent({
 							closeDisabled={effectiveBusy}
 						/>
 
-						<ManagementModalBody className={bodyClassName}>
+						<ModalBodyLayout className={bodyClassName}>
 							{displayError ? (
 								<div className="alert alert-error rounded-2xl text-sm" role="alert">
 									<FiAlertCircle className="shrink-0" size={14} />
@@ -189,7 +185,7 @@ function ModalConfirmDialogContent({
 							) : null}
 							{message ? <div className={displayError ? 'mt-4' : ''}>{message}</div> : null}
 							{children ? <div className={displayError || message ? 'mt-4' : ''}>{children}</div> : null}
-						</ManagementModalBody>
+						</ModalBodyLayout>
 
 						<ModalActions className={actionsClassName}>
 							{showCancel ? (
@@ -214,10 +210,10 @@ function ModalConfirmDialogContent({
 								{effectiveBusy ? busyLabel : resolvedConfirmLabel}
 							</button>
 						</ModalActions>
-					</ManagementModalPanel>
+					</ModalPanelLayout>
 				);
 			}}
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }
 

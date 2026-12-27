@@ -20,17 +20,13 @@ import { throwIfAborted } from '@/lib/async_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import { Loader } from '@/components/loader';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
-import { ManagementResourceError } from '@/components/managementui/management_resource_error';
-import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
+import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { workspacePathParts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
@@ -383,7 +379,7 @@ function WorkspaceDirectoryManagementModalContent({
 
 	return (
 		<>
-			<ManagementModalPanel width="wide">
+			<ModalPanelLayout width="wide">
 				<ModalHeader
 					title={`Manage ${directory.root.displayName}`}
 					description="Review the files, Skills, and integrations this repository adds. Advanced discovery controls remain available below."
@@ -391,7 +387,7 @@ function WorkspaceDirectoryManagementModalContent({
 					closeDisabled={Boolean(busy)}
 				/>
 
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{actionError ? (
 						<div className="alert alert-error rounded-2xl text-sm" role="alert">
 							<FiAlertCircle size={15} />
@@ -612,7 +608,7 @@ function WorkspaceDirectoryManagementModalContent({
 								})}
 						</section>
 					) : null}
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions
 					leading={
@@ -656,7 +652,7 @@ function WorkspaceDirectoryManagementModalContent({
 						Done
 					</button>
 				</ModalActions>
-			</ManagementModalPanel>
+			</ModalPanelLayout>
 
 			<WorkspaceContributionDetailsModal
 				isOpen={viewedContribution !== null}
@@ -675,7 +671,7 @@ export function WorkspaceDirectoryManagementModal(props: WorkspaceDirectoryManag
 	}
 
 	return (
-		<ManagementModalDialog isOpen onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen onClose={props.onClose} blockCancel>
 			<WorkspaceDirectoryManagementModalContent
 				key={props.directory.ref.rootID}
 				directory={props.directory}
@@ -683,6 +679,6 @@ export function WorkspaceDirectoryManagementModal(props: WorkspaceDirectoryManag
 				onChanged={props.onChanged}
 				onRequestRemove={props.onRequestRemove}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

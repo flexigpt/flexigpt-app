@@ -6,19 +6,15 @@ import { skillAppAPI } from '@/appsdk/spec/app/appapi';
 import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/spec/skills/skill';
 
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { getSkillDisplayName, getSkillSourceLabel } from '@/skills/skill_utils';
 
@@ -271,7 +267,7 @@ function SkillDetailsModalContent({
 	const canRenderPreview = showPreview && (sourceDetails?.document.arguments?.length ?? 0) > 0;
 
 	return (
-		<ManagementModalPanel>
+		<ModalPanelLayout>
 			<ModalHeader
 				title={
 					<span className="flex items-center gap-2">
@@ -283,7 +279,7 @@ function SkillDetailsModalContent({
 				onClose={onClose}
 			/>
 
-			<ManagementModalBody className="space-y-5">
+			<ModalBodyLayout className="space-y-5">
 				<ModalSection title="About">
 					<div className="border-base-300 bg-base-100 grid gap-3 rounded-2xl border p-3 text-sm sm:grid-cols-3">
 						<div>
@@ -372,14 +368,14 @@ function SkillDetailsModalContent({
 						source={source}
 					/>
 				) : null}
-			</ManagementModalBody>
+			</ModalBodyLayout>
 
 			<ModalActions>
 				<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 					Close
 				</button>
 			</ModalActions>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -389,7 +385,7 @@ export function SkillDetailsModal({ isOpen, skill, onClose, showPreview = false 
 	}
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose}>
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose}>
 			<SkillDetailsModalContent
 				key={`${skill.ref.rootID}:${skill.ref.artifactID}:${skill.revision ?? 'current'}:${
 					showPreview ? 'preview' : 'readonly'
@@ -398,6 +394,6 @@ export function SkillDetailsModal({ isOpen, skill, onClose, showPreview = false 
 				onClose={onClose}
 				showPreview={showPreview}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

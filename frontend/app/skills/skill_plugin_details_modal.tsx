@@ -8,14 +8,14 @@ import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
 
 import { Loader } from '@/components/loader';
-import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/components/managementui/management_item_card';
-import { ManagementPluginSource } from '@/components/managementui/management_plugin_source';
-import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
+import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
+import { ManagementPluginSource } from '@/managementsdk/components/managementui/management_plugin_source';
+import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 

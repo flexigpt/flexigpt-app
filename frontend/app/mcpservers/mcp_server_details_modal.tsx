@@ -31,16 +31,16 @@ import { collectAllPages } from '@/lib/pagination_util';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/components/managementui/management_item_card';
-import { ManagementJSONSource } from '@/components/managementui/management_json_source';
-import { MetadataPill } from '@/components/managementui/metadata_pill';
-import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
+import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
+import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
+import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
+import { MetadataPill } from '@/managementsdk/components/managementui/metadata_pill';
+import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
 import {
 	getAuthMode,

@@ -24,21 +24,17 @@ import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Dropdown } from '@/components/dropdown';
 import { Loader } from '@/components/loader';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
-import { ManagementPageContent } from '@/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/components/managementui/management_page_header';
-import { ManagementPluginCreateModal } from '@/components/managementui/management_plugin_create_modal';
-import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { PageFrame } from '@/components/page_frame';
 
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
+import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
+import { ManagementPluginCreateModal } from '@/managementsdk/components/managementui/management_plugin_create_modal';
+import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 import { SkillManagementInsertFilter, skillMatchesManagementFilter } from '@/skills/skill_management_utils';
@@ -222,8 +218,8 @@ function SkillDirectoryRegistrationModal({
 	};
 
 	return (
-		<ManagementModalDialog isOpen onClose={onClose} blockCancel>
-			<ManagementModalPanel>
+		<ModalDialogLayout isOpen onClose={onClose} blockCancel>
+			<ModalPanelLayout>
 				<ModalHeader
 					title="Import Skills"
 					description="Choose the source directory and the Skill Plugin that will receive the discovered Skills."
@@ -231,7 +227,7 @@ function SkillDirectoryRegistrationModal({
 					closeDisabled={saving}
 				/>
 				<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
-					<ManagementModalBody>
+					<ModalBodyLayout>
 						{error ? <div className="alert alert-error rounded-2xl text-sm">{error}</div> : null}
 						<ModalField label="Destination Plugin" required>
 							<Dropdown<string>
@@ -288,7 +284,7 @@ function SkillDirectoryRegistrationModal({
 						<div className="alert alert-info rounded-2xl text-sm">
 							Every discovered Skill from this Source is attached to the selected Plugin.
 						</div>
-					</ManagementModalBody>
+					</ModalBodyLayout>
 
 					<ModalActions>
 						<button type="button" className="btn bg-base-300 rounded-xl" disabled={saving} onClick={onClose}>
@@ -299,8 +295,8 @@ function SkillDirectoryRegistrationModal({
 						</button>
 					</ModalActions>
 				</form>
-			</ManagementModalPanel>
-		</ManagementModalDialog>
+			</ModalPanelLayout>
+		</ModalDialogLayout>
 	);
 }
 

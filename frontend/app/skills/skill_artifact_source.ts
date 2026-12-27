@@ -3,8 +3,7 @@ import type { ArtifactSkillDetails, SkillDocumentInput } from '@/appsdk/spec/ski
 
 import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
-import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
-
+import type { ManagementArtifactSourceValue } from '@/managementsdk/components/managementui/management_artifact_source';
 import { encodeSkillDocument } from '@/skills/skill_management_utils';
 
 export interface LoadedSkillSource {

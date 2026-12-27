@@ -1,11 +1,8 @@
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
+
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 
 export interface InstructionSourceDetails {
 	displayName: string;
@@ -25,11 +22,11 @@ export function InstructionSourceDetailsModal({ isOpen, source, onClose }: Instr
 	}
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose}>
-			<ManagementModalPanel width="compact">
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose}>
+			<ModalPanelLayout width="compact">
 				<ModalHeader title={source.displayName} description={source.sourceLabel} onClose={onClose} />
 
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					<ManagementArtifactSource
 						label="instruction text"
 						prefetched={{
@@ -45,14 +42,14 @@ export function InstructionSourceDetailsModal({ isOpen, source, onClose }: Instr
 							extension: 'md',
 						})}
 					/>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 						Close
 					</button>
 				</ModalActions>
-			</ManagementModalPanel>
-		</ManagementModalDialog>
+			</ModalPanelLayout>
+		</ModalDialogLayout>
 	);
 }

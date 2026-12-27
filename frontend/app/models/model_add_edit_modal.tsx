@@ -18,20 +18,16 @@ import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { Dropdown } from '@/components/dropdown';
-import { MANAGEMENT_MODAL_FORM_CLASS } from '@/components/managementui/management_class_consts';
-import { ManagementJSONSource } from '@/components/managementui/management_json_source';
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
+import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/components/managementui/management_class_consts';
+import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
 import { displayModelName, makeUniqueLogicalName } from '@/models/model_form_utils';
 import {
 	buildModelDefaultsFromRuntimeForm,
@@ -307,7 +303,7 @@ function ModelAddEditModalContent({ mode, model, provider, allModels, onSubmit }
 	};
 
 	return (
-		<ManagementModalPanel width="form">
+		<ModalPanelLayout width="form">
 			<ModalHeader
 				title={title}
 				description={`Provider: ${provider.list.displayName || 'Provider'}`}
@@ -318,7 +314,7 @@ function ModelAddEditModalContent({ mode, model, provider, allModels, onSubmit }
 			/>
 
 			<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" aria-busy={isSubmitting}>
-				<ManagementModalBody className={MANAGEMENT_MODAL_FORM_CLASS}>
+				<ModalBodyLayout className={MANAGEMENT_MODAL_FORM_CLASS}>
 					{submitError ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
 							<div className="flex items-center gap-2">
@@ -445,7 +441,7 @@ function ModelAddEditModalContent({ mode, model, provider, allModels, onSubmit }
 							});
 						}}
 					/>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				<ModalActions>
 					<button
@@ -470,29 +466,29 @@ function ModelAddEditModalContent({ mode, model, provider, allModels, onSubmit }
 					) : null}
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
 function MissingProviderModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose}>
-			<ManagementModalPanel width="compact">
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose}>
+			<ModalPanelLayout width="compact">
 				<ModalHeader
 					title="Model Unavailable"
 					description="The provider for this model is no longer available."
 					onClose={onClose}
 				/>
-				<ManagementModalBody className="text-sm">
+				<ModalBodyLayout className="text-sm">
 					Choose an available provider before adding a model, or reload the page if this model was changed elsewhere.
-				</ManagementModalBody>
+				</ModalBodyLayout>
 				<ModalActions>
 					<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 						Close
 					</button>
 				</ModalActions>
-			</ManagementModalPanel>
-		</ManagementModalDialog>
+			</ModalPanelLayout>
+		</ModalDialogLayout>
 	);
 }
 
@@ -523,7 +519,7 @@ export function ModelAddEditModal({
 				}:${model?.list.revision ?? 0}`;
 
 	return (
-		<ManagementModalDialog isOpen={isOpen} onClose={onClose} blockCancel={mode !== ModelModalMode.View}>
+		<ModalDialogLayout isOpen={isOpen} onClose={onClose} blockCancel={mode !== ModelModalMode.View}>
 			<ModelAddEditModalContent
 				key={key}
 				mode={mode}
@@ -532,6 +528,6 @@ export function ModelAddEditModal({
 				allModels={allModels}
 				onSubmit={onSubmit}
 			/>
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

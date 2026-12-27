@@ -11,10 +11,9 @@ import type {
 import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import { WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
 
-import { ManagementEmptyState } from '@/components/managementui/management_empty_state';
-import { StatusBadge } from '@/components/managementui/status_badge';
-
 import type { WorkspaceContentSelectionState } from '@/workspaces/workspace_contents_utils';
+import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
+import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import {
 	contributionSourceLocators,
 	hasVisibleContext,

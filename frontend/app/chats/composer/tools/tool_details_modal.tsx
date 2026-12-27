@@ -19,13 +19,9 @@ import { redactInternalPresentationFields } from '@/lib/user_facing_presentation
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
@@ -281,7 +277,7 @@ function ToolDetailsModalContent({ state }: ToolDetailsModalProps) {
 	}
 
 	return (
-		<ManagementModalPanel width="wide">
+		<ModalPanelLayout width="wide">
 			<ModalHeader
 				title={
 					<span className="flex items-center gap-2">
@@ -293,7 +289,7 @@ function ToolDetailsModalContent({ state }: ToolDetailsModalProps) {
 					requestClose();
 				}}
 			/>
-			<ManagementModalBody>
+			<ModalBodyLayout>
 				{/* Primary, human-friendly view (semantics first) */}
 				{primaryContent.trim().length > 0 && (
 					<div className="mb-4">
@@ -326,7 +322,7 @@ function ToolDetailsModalContent({ state }: ToolDetailsModalProps) {
 						defaultCodeBlockExpanded={false}
 					/>
 				</div>
-			</ManagementModalBody>
+			</ModalBodyLayout>
 			<ModalActions>
 				<button
 					type="button"
@@ -338,7 +334,7 @@ function ToolDetailsModalContent({ state }: ToolDetailsModalProps) {
 					Close
 				</button>
 			</ModalActions>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -348,8 +344,8 @@ export function ToolDetailsModal(props: ToolDetailsModalProps) {
 	}
 
 	return (
-		<ManagementModalDialog isOpen onClose={props.onClose}>
+		<ModalDialogLayout isOpen onClose={props.onClose}>
 			<ToolDetailsModalContent {...props} />
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

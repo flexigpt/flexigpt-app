@@ -15,13 +15,9 @@ import {
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import {
-	ManagementModalBody,
-	ManagementModalDialog,
-	ManagementModalPanel,
-} from '@/components/managementui/management_modal_layout';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/components/modal/modal_layout';
 
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 
@@ -166,7 +162,7 @@ function ToolUserArgsModalContent({
 	};
 
 	return (
-		<ManagementModalPanel width="form">
+		<ModalPanelLayout width="form">
 			<ModalHeader
 				title={
 					<span className="flex items-center gap-2">
@@ -190,7 +186,7 @@ function ToolUserArgsModalContent({
 					e.stopPropagation();
 				}}
 			>
-				<ManagementModalBody>
+				<ModalBodyLayout>
 					{/* small summary (optional but useful) */}
 					<div className="space-y-1 text-xs">
 						{schemaObj ? (
@@ -304,7 +300,7 @@ function ToolUserArgsModalContent({
 							<div className="text-xs opacity-80">No schema provided for this tool.</div>
 						)}
 					</div>
-				</ManagementModalBody>
+				</ModalBodyLayout>
 
 				{/* footer */}
 				<ModalActions>
@@ -322,7 +318,7 @@ function ToolUserArgsModalContent({
 					</button>
 				</ModalActions>
 			</form>
-		</ManagementModalPanel>
+		</ModalPanelLayout>
 	);
 }
 
@@ -337,8 +333,8 @@ export function ToolUserArgsModal(props: ToolUserArgsModalProps) {
 	});
 
 	return (
-		<ManagementModalDialog isOpen={props.isOpen} onClose={props.onClose} blockCancel>
+		<ModalDialogLayout isOpen={props.isOpen} onClose={props.onClose} blockCancel>
 			<ToolUserArgsModalContent key={remountKey} {...props} />
-		</ManagementModalDialog>
+		</ModalDialogLayout>
 	);
 }

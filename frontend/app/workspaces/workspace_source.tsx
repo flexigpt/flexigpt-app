@@ -3,9 +3,8 @@ import type { WorkspaceDirectoryRef, WorkspaceSourceExport } from '@/appsdk/spec
 
 import { workspaceManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
-import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-
+import type { ManagementArtifactSourceValue } from '@/managementsdk/components/managementui/management_artifact_source';
+import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { workspaceSourceExtension } from '@/workspaces/workspace_source_utils';
 
 async function loadWorkspaceSource(
