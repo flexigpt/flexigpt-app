@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { omitManyKeys } from '@/lib/obj_utils';
-
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowBindingDescriptor,
@@ -13,6 +11,7 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import {

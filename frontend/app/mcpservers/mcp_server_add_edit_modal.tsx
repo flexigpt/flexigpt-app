@@ -2,8 +2,6 @@ import type { ChangeEvent, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 
-import { validateSlug } from '@/lib/text_utils';
-
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/spec/mcp';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
@@ -13,7 +11,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import { validateHTTPURLSecurity } from '@/appsdk/app/lib/http_input_utils';
+import { validateHTTPURLSecurity } from '@/appsdk/app/lib/url_utils';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -28,6 +26,20 @@ import {
 } from '@/appsdk/mcps/spec/mcp';
 
 import { serverDraftFromView } from '@/mcpservers/mcp_utils';
+
+function validateSlug(slug: string): string | undefined {
+	const trimmed = slug.trim();
+	if (!trimmed) {
+		return 'Slug is required.';
+	}
+	if (trimmed.length > 64) {
+		return 'Slug must be at most 64 characters.';
+	}
+	if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(trimmed)) {
+		return 'Slug must start with a letter, and contain only letters, numbers, and "-".';
+	}
+	return undefined;
+}
 
 interface AddEditMCPServerModalProps {
 	isOpen: boolean;

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
-import { areComparableValuesEqual } from '@/lib/obj_utils';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
@@ -45,6 +44,7 @@ import { useWorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow
 import { WorkflowAdditionalInputModal } from '@/chats/composer/workflows/workflow_additional_input_modal';
 import { WorkflowAdvancedSettingsModal } from '@/chats/composer/workflows/workflow_advanced_settings_modal';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
+import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 import {
 	sessionConfigurationFromInvocationDefaults,
 	workflowDestinationConfigurationFromSessionConfiguration,

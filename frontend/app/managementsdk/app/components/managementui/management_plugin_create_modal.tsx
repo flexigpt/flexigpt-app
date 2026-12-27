@@ -2,8 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import { validateSlug } from '@/lib/text_utils';
-
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -50,6 +48,20 @@ function normalizePluginSlugInput(value: string): string {
 
 function normalizeIdentity(value: string): string {
 	return value.trim().toLowerCase();
+}
+
+function validateSlug(slug: string): string | undefined {
+	const trimmed = slug.trim();
+	if (!trimmed) {
+		return 'Slug is required.';
+	}
+	if (trimmed.length > 64) {
+		return 'Slug must be at most 64 characters.';
+	}
+	if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(trimmed)) {
+		return 'Slug must start with a letter, and contain only letters, numbers, and "-".';
+	}
+	return undefined;
 }
 
 function validatePluginForm(

@@ -1,10 +1,9 @@
-import { parseOptionalPositiveInteger } from '@/lib/number_utils';
-
 import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_control_helpers';
 import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/appsdk/models/spec/inference';
 import type { ModelCapabilities, ModelDefaults } from '@/appsdk/models/spec/model';
 import type { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
 import { formatJSON, MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
+import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
 import {
 	buildCacheControlFromForm,
 	CACHE_CONTROL_TTL_PROVIDER_DEFAULT,

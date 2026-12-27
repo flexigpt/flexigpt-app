@@ -1,6 +1,5 @@
-import { isRecord } from '@/lib/obj_utils';
-
 import type { JSONObject, JSONValue } from '@/appsdk/jsonschema/spec/json';
+import { isRecord } from '@/appsdk/app/lib/obj_utils';
 
 export const MAX_JSON_SCHEMA_INPUT_CHARS = 50_000;
 

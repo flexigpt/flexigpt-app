@@ -1,8 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
-import { omitManyKeys } from '@/lib/obj_utils';
-
 import type { WorkflowEntryInput } from '@/appsdk/sessions/spec/workflow_base';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -18,6 +16,7 @@ import {
 	jsonPointerValue,
 	withJSONPointerValue,
 } from '@/appsdk/app/lib/jsonschema_utils';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/sessions/spec/ui_workflow';
 
 import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';

@@ -1,8 +1,7 @@
-import { omitManyKeys } from '@/lib/obj_utils';
-
 import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
 import type { SessionAttachmentContentReadResult } from '@/appsdk/sessions/spec/session_attachment';
 import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import {
 	AttachmentContentBlockKind,
 	AttachmentContentBlockMode,

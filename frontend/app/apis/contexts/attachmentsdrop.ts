@@ -1,8 +1,7 @@
 import { Events } from '@wailsio/runtime';
 
-import { getUUIDv7 } from '@/lib/uuid_utils';
-
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
+import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { MAX_DIRECTORY_FILES_TO_SCAN } from '@/appsdk/contexts/spec/attachment';
 
 import { pathAttachmentsResultFromWails } from '@/apis/contexts/attachment_projection';

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';
-import { cleanSearchQuery } from '@/lib/title_utils';
 
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionClosing } from '@/appsdk/sessions/spec/workflow';
@@ -10,6 +9,7 @@ import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import type { DeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
+import { cleanSearchQuery } from '@/chats/lib/title_utils';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,

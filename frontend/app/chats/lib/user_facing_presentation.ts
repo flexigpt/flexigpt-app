@@ -1,6 +1,5 @@
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
+import { isRecord } from '@/appsdk/app/lib/obj_utils';
+
 const INTERNAL_PRESENTATION_FIELDS = new Set([
 	'id',
 	'choiceid',

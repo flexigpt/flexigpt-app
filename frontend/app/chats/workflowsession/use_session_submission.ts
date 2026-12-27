@@ -2,8 +2,6 @@ import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
-import { generateTitle } from '@/lib/title_utils';
-import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
@@ -12,6 +10,7 @@ import type {
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
 } from '@/appsdk/sessions/spec/workflow';
+import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
 import {
@@ -30,6 +29,7 @@ import {
 } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowInputJSON, workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
+import { generateTitle } from '@/chats/lib/title_utils';
 import {
 	pendingChatSubmissionExpectsDurableMessage,
 	pendingChatSubmissionIsAcknowledged,

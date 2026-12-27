@@ -4,13 +4,12 @@ import { FiMoon, FiSun } from 'react-icons/fi';
 
 import type { MermaidConfig } from 'mermaid';
 
-import { getUUIDv7 } from '@/lib/uuid_utils';
-
 import { useIsDarkTheme } from '@/hooks/use_theme_dark';
 
 import { DownloadButton } from '@/appsdk/app/components/download_button';
 import { MermaidZoomModal } from '@/appsdk/app/components/markdown/mermaid_zoom_modal';
 import { renderMermaidQueued } from '@/appsdk/app/components/markdown/use_mermaid';
+import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 
 export type MermaidRenderStatus = 'idle' | 'rendering' | 'rendered' | 'error';
 

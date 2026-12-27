@@ -1,5 +1,3 @@
-import { omitManyKeys } from '@/lib/obj_utils';
-
 import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -44,6 +42,7 @@ import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/spec/ui_mcp';
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import {

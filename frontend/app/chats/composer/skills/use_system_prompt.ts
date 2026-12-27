@@ -1,7 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { dedupeStringArray } from '@/lib/obj_utils';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ModelParam } from '@/appsdk/models/spec/inference';
 import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
@@ -15,6 +13,7 @@ import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core'
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
 import { retainInstructionOverrides } from '@/chats/composer/skills/retained_instruction_overrides';
+import { dedupeStringArray } from '@/chats/lib/compare_utils';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import { skillRefKey } from '@/skills/skill_utils';
 

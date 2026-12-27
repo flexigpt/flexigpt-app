@@ -2,8 +2,6 @@ import type { Dispatch, SetStateAction, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
-import { parseOptionalPositiveInteger } from '@/lib/number_utils';
-
 import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_control_helpers';
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
@@ -14,6 +12,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
+import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
 import {
 	buildCacheControlFromForm,
 	buildCacheControlKindDropdownItems,

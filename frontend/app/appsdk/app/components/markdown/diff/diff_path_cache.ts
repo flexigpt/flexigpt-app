@@ -1,9 +1,9 @@
 // oxlint-disable max-classes-per-file
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { isRecord } from '@/lib/obj_utils';
 
 import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import { isRecord } from '@/appsdk/app/lib/obj_utils';
 import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 

@@ -1,5 +1,3 @@
-import { areComparableValuesEqual } from '@/lib/obj_utils';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type {
@@ -34,6 +32,7 @@ import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
 import { sessionUserInputFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
+import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,

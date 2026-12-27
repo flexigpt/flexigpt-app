@@ -3,8 +3,7 @@ import { FiCheck } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { parseOptionalPositiveInteger } from '@/lib/number_utils';
-
+import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
 import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
 
 import {

@@ -1,5 +1,3 @@
-import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
-
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	MCPPromptRef,
@@ -11,6 +9,7 @@ import type {
 import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/mcps/spec/ui_mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { ensureMakeID, getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { mcpAppAPI, toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/spec/artifact';
 

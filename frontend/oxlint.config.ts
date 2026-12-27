@@ -62,6 +62,7 @@ const appsdkImportPattern = {
 		'!react-router',
 		'!react-icons/fi',
 		'!@ariakit/**',
+		'!uuid',
 
 		'!remark-*',
 		'!rehype-*',
@@ -111,6 +112,8 @@ const chatsImportPattern = {
 		'!react-router',
 		'!react-icons/fi',
 		'!@ariakit/**',
+		'!compromise',
+		'!stopword',
 
 		'!platejs',
 		'!@platejs/**',

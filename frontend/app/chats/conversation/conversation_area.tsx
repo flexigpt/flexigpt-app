@@ -13,8 +13,6 @@ import {
 } from 'react';
 import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
-import { omitManyKeys } from '@/lib/obj_utils';
-
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
@@ -34,6 +32,7 @@ import {
 	getConversationDiffPathCache,
 } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import { ConversationDiffPathProvider } from '@/appsdk/app/components/markdown/diff/diff_path_context';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/spec/base';

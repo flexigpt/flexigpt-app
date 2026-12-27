@@ -1,8 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { areComparableValuesEqual } from '@/lib/obj_utils';
-
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
@@ -17,6 +15,7 @@ import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
 import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { normalizeWebSearchChoiceTemplates, webSearchTemplateFromChoice } from '@/chats/composer/tools/websearch_utils';
+import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 import { resolveStateUpdate } from '@/chats/lib/hook_utils';
 
 interface UseComposerToolConfigArgs {

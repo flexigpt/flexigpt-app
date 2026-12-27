@@ -1,5 +1,3 @@
-import { omitManyKeys } from '@/lib/obj_utils';
-
 import type {
 	MCPAuthHealth,
 	MCPHTTPSecretDraft,
@@ -15,6 +13,7 @@ import type {
 	MCPToolCapability,
 } from '@/appsdk/mcps/spec/mcp';
 import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/spec/ui_mcp';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import {
 	getMCPServerAuthHealthStateBadgeClass,
