@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import type { ToolListItem } from '@/appsdk/spec/tools/tool';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 

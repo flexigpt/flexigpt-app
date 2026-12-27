@@ -1,7 +1,7 @@
-import type { AgentCapabilityOccurrence } from '@/appsdk/spec/agents/agent';
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import { textAppAPI } from '@/appsdk/spec/app/appapi';
-import { CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
+import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { textAppAPI } from '@/appsdk/app/spec/appapi';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

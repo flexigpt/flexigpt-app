@@ -1,8 +1,8 @@
-import type { MCPReadResourceResponseBody } from '@/appsdk/spec/mcps/mcp';
+import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
 import type {
 	SessionAttachmentContentReadRequest,
 	SessionAttachmentContentReadResult,
-} from '@/appsdk/spec/sessions/session_attachment';
+} from '@/appsdk/sessions/spec/session_attachment';
 import type {
 	ExecuteWorkflowResponseAppToolCommand,
 	OpenWorkflowResponseAppViewCommand,
@@ -12,11 +12,11 @@ import type {
 	WorkflowResponseAppToolResult,
 	WorkflowResponseControlCommand,
 	WorkflowSessionCommandReceipt,
-} from '@/appsdk/spec/sessions/workflow';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
-import { SessionAutomationHoldScope } from '@/appsdk/spec/sessions/base';
-import { SessionWaitResolution } from '@/appsdk/spec/sessions/base_tool';
-import { WorkflowResponseControlKind } from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import { SessionAutomationHoldScope } from '@/appsdk/sessions/spec/base';
+import { SessionWaitResolution } from '@/appsdk/sessions/spec/base_tool';
+import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
 
 import { enumToWails, toWails } from '@/apis/apiutils/transport';
 import {

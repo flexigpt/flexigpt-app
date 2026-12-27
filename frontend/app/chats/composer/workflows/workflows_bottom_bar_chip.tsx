@@ -3,8 +3,8 @@ import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/appsdk/spec/sessions/workflow_base';
-import { WorkflowOptionAvailability } from '@/appsdk/spec/sessions/workflow_base';
+import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
+import { WorkflowOptionAvailability } from '@/appsdk/sessions/spec/workflow_base';
 
 import {
 	actionTriggerChipButtonClasses,

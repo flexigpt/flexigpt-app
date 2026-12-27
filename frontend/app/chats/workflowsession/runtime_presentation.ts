@@ -1,30 +1,30 @@
-import type { SessionConfiguration } from '@/appsdk/spec/sessions/base';
-import type { SessionToolCall, SessionToolResult } from '@/appsdk/spec/sessions/base_tool';
+import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
+import type { SessionToolCall, SessionToolResult } from '@/appsdk/sessions/spec/base_tool';
 import type {
 	SessionClosing,
 	WorkflowActionDescriptor,
 	WorkflowExecutionPresentation,
 	WorkflowResponsePresentation,
 	WorkflowResponseTarget,
-} from '@/appsdk/spec/sessions/workflow';
-import type { UIToolCall, UIToolOutput, UIToolOutputUnion } from '@/appsdk/spec/tools/ui_tool';
-import { ContentItemKind, ToolType } from '@/appsdk/spec/models/inference';
-import { SessionTurnState } from '@/appsdk/spec/sessions/base';
+} from '@/appsdk/sessions/spec/workflow';
+import type { UIToolCall, UIToolOutput, UIToolOutputUnion } from '@/appsdk/tools/spec/ui_tool';
+import { ContentItemKind, ToolType } from '@/appsdk/models/spec/inference';
+import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import {
 	SessionToolCallState,
 	SessionToolResultKind,
 	SessionWaitKind,
 	SessionWaitResolution,
 	SessionWaitStatus,
-} from '@/appsdk/spec/sessions/base_tool';
-import { uiSessionResponseKey } from '@/appsdk/spec/sessions/ui_workflow';
+} from '@/appsdk/sessions/spec/base_tool';
+import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	WorkflowActionKind,
 	WorkflowExecutionState,
 	WorkflowSessionClosingPhase,
-} from '@/appsdk/spec/sessions/workflow';
-import { toolStoreChoiceTypeFromInference } from '@/appsdk/spec/tools/tool';
-import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/spec/tools/ui_tool';
+} from '@/appsdk/sessions/spec/workflow';
+import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/spec/tool';
+import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/spec/ui_tool';
 
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';

@@ -21,8 +21,8 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPSetupSubmissionValue,
-} from '@/appsdk/spec/mcps/mcp';
-import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
+import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { getErrorMessage } from '@/lib/error_utils';
 

@@ -1,5 +1,5 @@
-import type { UIMCPAppRenderTarget } from '@/appsdk/spec/mcps/ui_mcp';
-import type { UIToolOutput } from '@/appsdk/spec/tools/ui_tool';
+import type { UIMCPAppRenderTarget } from '@/appsdk/mcps/spec/ui_mcp';
+import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
 
 /**
  * Runtime-only handle for one MCP App view. Apps are never persisted; this

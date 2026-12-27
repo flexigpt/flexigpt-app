@@ -2,12 +2,15 @@ import type { Dispatch, SetStateAction, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
-import type { CacheControlKind, OutputVerbosity } from '@/appsdk/spec/models/inference';
-import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/spec/models/model';
-import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
-import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/appsdk/spec/models/inference';
-import { getOutputVerbosityDisplayName } from '@/appsdk/spec/models/inference_labels';
-import { ModelDefaultField } from '@/appsdk/spec/models/model';
+import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
+import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/appsdk/models/spec/inference';
+import { getOutputVerbosityDisplayName } from '@/appsdk/models/spec/inference_labels';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
 
 import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import { focusTextInputAtEnd } from '@/lib/focus_input';
@@ -35,9 +38,6 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 import { Dropdown } from '@/components/dropdown';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
 import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
 import {

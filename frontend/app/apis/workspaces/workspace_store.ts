@@ -1,4 +1,4 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -7,9 +7,9 @@ import type {
 	WorkspacePage,
 	WorkspacePageRequest,
 	WorkspaceSourceExport,
-} from '@/appsdk/spec/workspaces/workspace';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/workspaces/spec/workspace';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/appsdk/workspaces/spec/workspace';
 
 import {
 	artifactDiagnosticsFromWails,

@@ -5,9 +5,9 @@ import { FiAlertCircle, FiArrowRight, FiCheck, FiRefreshCw } from 'react-icons/f
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
-import { modelAppAPI } from '@/appsdk/spec/app/appapi';
-import { UIModelSelectionSource } from '@/appsdk/spec/models/ui_model';
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { modelAppAPI } from '@/appsdk/app/spec/appapi';
+import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 
 import {
 	actionTriggerChipButtonClasses,

@@ -1,6 +1,6 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/appsdk/spec/skills/skill';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/appsdk/skills/spec/skill';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import { enumFromWails, fromWails } from '@/apis/apiutils/transport';
 import {

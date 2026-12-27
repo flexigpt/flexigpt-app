@@ -1,12 +1,12 @@
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/spec/ui_workflow';
 import type {
 	SessionRuntimeEvent,
 	UnifiedSessionReadResult,
 	WorkflowResponseOperationFactsRequest,
-} from '@/appsdk/spec/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
-import { workflowResponseOperationFactsKey } from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
+import { workflowResponseOperationFactsKey } from '@/appsdk/sessions/spec/workflow';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';

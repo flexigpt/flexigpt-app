@@ -16,11 +16,11 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
-import { skillAppAPI } from '@/appsdk/spec/app/appapi';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import {
 	actionTriggerChipButtonClasses,

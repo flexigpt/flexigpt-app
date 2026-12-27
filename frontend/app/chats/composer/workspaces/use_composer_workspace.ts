@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef, CapabilityOccurrence } from '@/appsdk/spec/artifacts/artifact';
-import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/appsdk/spec/sessions/base';
-import type { MCPServerOverride } from '@/appsdk/spec/sessions/base_mcp';
+import type { ArtifactRef, CapabilityOccurrence } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/appsdk/sessions/spec/base';
+import type { MCPServerOverride } from '@/appsdk/sessions/spec/base_mcp';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceConversationSelection,
@@ -12,11 +12,11 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceRuntimeSelection,
 	WorkspaceSkill,
-} from '@/appsdk/spec/workspaces/workspace';
-import { workspaceAppAPI } from '@/appsdk/spec/app/appapi';
-import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { SessionCollectionOverrideMode } from '@/appsdk/spec/sessions/base_core';
-import { WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/workspaces/spec/workspace';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
+import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import { throwIfAborted } from '@/lib/async_utils';
 

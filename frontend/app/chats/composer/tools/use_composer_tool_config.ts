@@ -1,10 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
-import type { UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
-import { toolAppAPI } from '@/appsdk/spec/app/appapi';
-import { ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
+import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
+import type { UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { toolAppAPI } from '@/appsdk/app/spec/appapi';
+import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';

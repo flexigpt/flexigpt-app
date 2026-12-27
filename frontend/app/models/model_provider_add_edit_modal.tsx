@@ -7,9 +7,14 @@ import type {
 	ModelConnection,
 	ModelHeaderPatch,
 	ModelProviderDocument,
-} from '@/appsdk/spec/models/model';
-import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/spec/models/model';
-import { getProviderSDKOption } from '@/appsdk/spec/models/provider_sdk';
+} from '@/appsdk/models/spec/model';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
+import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 
 import type { ModelProviderManagementItem } from '@/managementsdk/spec/models/model_management_interface';
 import { modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
@@ -28,11 +33,6 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 import { Dropdown } from '@/components/dropdown';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/components/managementui/management_class_consts';
 import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';

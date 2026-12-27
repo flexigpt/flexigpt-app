@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
 
-import type { SessionInvocationDefaultsOverride } from '@/appsdk/spec/sessions/base';
-import type { SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowDestinationOptionRequest,
 	WorkflowDestinationOverride,
 	WorkflowDestinationTargetChoice,
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
-} from '@/appsdk/spec/sessions/workflow_base';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+} from '@/appsdk/sessions/spec/workflow_base';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
@@ -18,15 +22,11 @@ import {
 	WorkflowOptionAvailability,
 	WorkflowParticipantKind,
 	workflowSelectionKey,
-} from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow_base';
 
 import { Dropdown } from '@/components/dropdown';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';

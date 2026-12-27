@@ -13,7 +13,7 @@ import {
 
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { UIToolCall } from '@/appsdk/spec/tools/ui_tool';
+import type { UIToolCall } from '@/appsdk/tools/spec/ui_tool';
 
 import { actionTriggerChipButtonClasses } from '@/components/action_trigger_chip';
 

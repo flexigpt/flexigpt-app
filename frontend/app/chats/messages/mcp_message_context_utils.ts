@@ -1,5 +1,5 @@
-import type { MCPContent } from '@/appsdk/spec/mcps/mcp';
-import type { UIToolOutput } from '@/appsdk/spec/tools/ui_tool';
+import type { MCPContent } from '@/appsdk/mcps/spec/mcp';
+import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 

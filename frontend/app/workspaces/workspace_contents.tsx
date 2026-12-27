@@ -7,9 +7,9 @@ import type {
 	WorkspacePromptContribution,
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
-} from '@/appsdk/spec/workspaces/workspace';
-import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/workspaces/spec/workspace';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import type { WorkspaceContentSelectionState } from '@/workspaces/workspace_contents_utils';
 import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';

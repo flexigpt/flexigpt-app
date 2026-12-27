@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiSettings } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -10,10 +10,10 @@ import type {
 	MCPServerView,
 	MCPSettings,
 	MCPSetupSubmissionValue,
-} from '@/appsdk/spec/mcps/mcp';
-import { hostAppAPI, mcpAppAPI } from '@/appsdk/spec/app/appapi';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
-import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
+import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

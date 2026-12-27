@@ -1,4 +1,4 @@
-import type { RoleEnum } from '@/appsdk/spec/models/inference';
+import type { RoleEnum } from '@/appsdk/models/spec/inference';
 
 import type { MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 

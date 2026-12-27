@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApplyUnifiedDiffOut } from '@/appsdk/spec/host/unified_diff';
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import { hostAppAPI } from '@/appsdk/spec/app/appapi';
-import { ApplyUnifiedDiffStatus } from '@/appsdk/spec/host/unified_diff';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+import type { ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
 import type { DiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
@@ -14,7 +14,7 @@ import { EMPTY_DIFF_PATH_CACHE } from '@/chats/components/markdown/diff/diff_pat
 import { sameDiffPathReviewPrefix } from '@/chats/components/markdown/diff/diff_path_context';
 import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
 
-vi.mock('@/appsdk/spec/app/appapi', () => ({
+vi.mock('@/appsdk/app/spec/appapi', () => ({
 	hostAppAPI: {
 		applyUnifiedDiff: vi.fn(),
 	},

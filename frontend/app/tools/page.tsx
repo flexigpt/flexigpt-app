@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import type { ToolListItem } from '@/appsdk/spec/tools/tool';
-import { toolAppAPI } from '@/appsdk/spec/app/appapi';
-import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import type { ToolListItem } from '@/appsdk/tools/spec/tool';
+import { toolAppAPI } from '@/appsdk/app/spec/appapi';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 
 import { toolManagementAPI } from '@/managementsdk/spec/app/managementapi';
 import { toolManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';

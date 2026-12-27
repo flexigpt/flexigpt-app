@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
 
-import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/spec/agents/agent';
-import { AgentImportIssueSeverity } from '@/appsdk/spec/agents/agent';
-import { hostAppAPI } from '@/appsdk/spec/app/appapi';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
+import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/agents/spec/agent';
+import { AgentImportIssueSeverity } from '@/appsdk/agents/spec/agent';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 
 import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
@@ -13,11 +18,6 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { Dropdown } from '@/components/dropdown';
 
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 
 interface AgentImportModalProps {

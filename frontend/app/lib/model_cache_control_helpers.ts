@@ -1,6 +1,6 @@
-import type { CacheControl, CacheControlKind, CacheControlTTL } from '@/appsdk/spec/models/inference';
-import type { ModelRequestCacheControl } from '@/appsdk/spec/models/model';
-import { CACHE_CONTROL_KIND_LABELS, CACHE_CONTROL_TTL_LABELS } from '@/appsdk/spec/models/inference_labels';
+import type { CacheControl, CacheControlKind, CacheControlTTL } from '@/appsdk/models/spec/inference';
+import type { ModelRequestCacheControl } from '@/appsdk/models/spec/model';
+import { CACHE_CONTROL_KIND_LABELS, CACHE_CONTROL_TTL_LABELS } from '@/appsdk/models/spec/inference_labels';
 
 export const CACHE_CONTROL_TTL_PROVIDER_DEFAULT = '__provider_default__' as const;
 

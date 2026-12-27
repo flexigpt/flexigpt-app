@@ -1,7 +1,7 @@
 import { Events } from '@wailsio/runtime';
 
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
-import type { SessionRuntimeEvent } from '@/appsdk/spec/sessions/workflow';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/spec/ui_workflow';
+import type { SessionRuntimeEvent } from '@/appsdk/sessions/spec/workflow';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';

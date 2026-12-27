@@ -3,8 +3,8 @@ import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { FiDownload } from 'react-icons/fi';
 
-import type { FileExt, FileFilter } from '@/appsdk/spec/contexts/attachment';
-import { attachmentAppAPI } from '@/appsdk/spec/app/appapi';
+import type { FileExt, FileFilter } from '@/appsdk/contexts/spec/attachment';
+import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
 
 import { Base64EncodeUTF8, GenerateRandomString } from '@/lib/encode_decode';
 import { MimeTypeMap, ProgrammingLanguages } from '@/lib/extension_utils';

@@ -1,4 +1,4 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	ManagedMCPCreateRequest,
 	ManagedMCPCreateResult,
@@ -15,8 +15,8 @@ import type {
 	MCPServerInstallationView,
 	MCPServerRuntimeDetails,
 	MCPServerRuntimeSnapshot,
-} from '@/appsdk/spec/mcps/mcp';
-import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
+import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { artifactFromWails, pluginResultFromWails } from '@/apis/apiutils/list_item_projection';
 import { enumFromWails, fromWails } from '@/apis/apiutils/transport';

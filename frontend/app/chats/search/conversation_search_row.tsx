@@ -1,6 +1,6 @@
 import { FiTrash2 } from 'react-icons/fi';
 
-import type { SessionListItem } from '@/appsdk/spec/sessions/base';
+import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 
 import { formatDateAsString } from '@/lib/date_utils';
 

@@ -1,4 +1,4 @@
-import type { AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
+import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 
 import { setNoTargetHandler, startListener } from '@/apis/contexts/attachmentsdrop';
 

@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FiFolderPlus, FiSearch, FiX } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/spec/workspaces/workspace';
-import { workspaceAppAPI } from '@/appsdk/spec/app/appapi';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { workspaceDirectoryListItemFromView } from '@/appsdk/spec/workspaces/workspace';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
+import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
 
 import { workspaceManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
@@ -19,7 +20,6 @@ import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { Loader } from '@/components/loader';
 import { PageFrame } from '@/components/page_frame';
 
-import { ModalConfirmDialog } from '@/appsdk/components/modal/modal_confirm_dialog';
 import { DefaultArtifactControl } from '@/managementsdk/components/managementui/default_artifact_control';
 import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
 import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';

@@ -1,5 +1,5 @@
-import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
-import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
+import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 

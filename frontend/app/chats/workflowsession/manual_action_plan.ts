@@ -1,13 +1,13 @@
-import type { WorkflowResponsePresentation, WorkflowResponseTarget } from '@/appsdk/spec/sessions/workflow';
-import type { UIToolCall, UIToolOutput } from '@/appsdk/spec/tools/ui_tool';
-import { SessionTurnState } from '@/appsdk/spec/sessions/base';
+import type { WorkflowResponsePresentation, WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
+import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
+import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import {
 	SessionToolCallState as Call,
 	SessionWaitKind,
 	SessionWaitResolution,
 	SessionWaitStatus,
-} from '@/appsdk/spec/sessions/base_tool';
-import { uiSessionResponseKey, uiSessionToolCallKey } from '@/appsdk/spec/sessions/ui_workflow';
+} from '@/appsdk/sessions/spec/base_tool';
+import { uiSessionResponseKey, uiSessionToolCallKey } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	WorkflowActionKind as Action,
 	WorkflowWorkItemState as Step,
@@ -15,7 +15,7 @@ import {
 	WorkflowWaitKind,
 	WorkflowWaitResolution,
 	WorkflowWorkItemType,
-} from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
 
 import type {
 	WorkflowSessionReviewAction,

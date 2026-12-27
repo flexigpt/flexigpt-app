@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
-import type { MCPContent } from '@/appsdk/spec/mcps/mcp';
-import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
-import type { WorkflowResponseAppToolResult } from '@/appsdk/spec/sessions/workflow';
-import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { AppOpenURLState } from '@/appsdk/spec/host/url';
-import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/spec/mcps/mcp';
-import { SessionRuntimeEventKind } from '@/appsdk/spec/sessions/base';
+import type { MCPContent } from '@/appsdk/mcps/spec/mcp';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
+import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
+import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { AppOpenURLState } from '@/appsdk/host/spec/url';
+import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/mcps/spec/mcp';
+import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';

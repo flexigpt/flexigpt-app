@@ -6,8 +6,8 @@ import type {
 	ModelRequestCacheControl,
 	ModelRequestDefaults,
 	ModelRequestPatch,
-} from '@/appsdk/spec/models/model';
-import type { ModelDefaultsOverride, ModelOutputJSONSchemaOverride } from '@/appsdk/spec/sessions/base';
+} from '@/appsdk/models/spec/model';
+import type { ModelDefaultsOverride, ModelOutputJSONSchemaOverride } from '@/appsdk/sessions/spec/base';
 
 function reasoningFromSession(source: ModelDefaultsOverride): ModelReasoningDefaults | undefined {
 	const value = source.reasoning;

@@ -1,4 +1,4 @@
-import type { MCPContent, MCPResourceContents } from '@/appsdk/spec/mcps/mcp';
+import type { MCPContent, MCPResourceContents } from '@/appsdk/mcps/spec/mcp';
 
 function bytesToBase64(bytes: readonly number[]): string {
 	let binary = '';

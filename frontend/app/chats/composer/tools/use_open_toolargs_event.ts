@@ -1,4 +1,4 @@
-import type { ToolArgsTarget } from '@/appsdk/spec/tools/tool';
+import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
 
 import { emitCustomEvent, useEvent } from '@/hooks/use_event';
 

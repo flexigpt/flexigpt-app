@@ -1,7 +1,7 @@
-import type { ReasoningLevel } from '@/appsdk/spec/models/inference';
-import type { ModelRequestDefaults, ModelRequestPatch } from '@/appsdk/spec/models/model';
-import { ReasoningType } from '@/appsdk/spec/models/inference';
-import { ModelDefaultField } from '@/appsdk/spec/models/model';
+import type { ReasoningLevel } from '@/appsdk/models/spec/inference';
+import type { ModelRequestDefaults, ModelRequestPatch } from '@/appsdk/models/spec/model';
+import { ReasoningType } from '@/appsdk/models/spec/inference';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 

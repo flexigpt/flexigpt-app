@@ -6,7 +6,7 @@ import type {
 	CapabilityTarget,
 	StoreArtifact,
 	StoreArtifactSourceSummary,
-} from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -18,14 +18,14 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/artifacts/spec/plugin';
 import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/appsdk/spec/sessions/base';
-import type { IWorkflowSessionAppAPI } from '@/appsdk/spec/sessions/session_app_interface';
+} from '@/appsdk/sessions/spec/base';
+import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/spec/session_app_interface';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,
@@ -41,16 +41,16 @@ import type {
 	SkillPathRegistrationResult,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/appsdk/spec/skills/skill';
+} from '@/appsdk/skills/spec/skill';
 import type {
 	ComposerSkillCatalogItem,
 	ISkillAppAPI,
 	PreparedInstructionSkillSource,
-} from '@/appsdk/spec/skills/skill_app_interface';
-import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
-import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/spec/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
+} from '@/appsdk/skills/spec/skill_app_interface';
+import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
+import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
+import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/spec/artifact';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
 import type {

@@ -1,6 +1,6 @@
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
-import { CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
 export function toolIdentityKey(target: CapabilityTarget): string {
 	if (target.form === CapabilityTargetForm.Artifact) {

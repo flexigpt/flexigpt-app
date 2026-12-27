@@ -3,9 +3,9 @@ import type {
 	WorkflowResponseControlKind,
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
-} from '@/appsdk/spec/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
+} from '@/appsdk/sessions/spec/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatTrace } from '@/lib/chat_trace';

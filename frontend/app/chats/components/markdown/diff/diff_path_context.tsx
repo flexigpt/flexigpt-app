@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 
 import type {
 	ConversationDiffPathCache,

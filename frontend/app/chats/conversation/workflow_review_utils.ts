@@ -1,6 +1,6 @@
-import { SessionWaitStatus } from '@/appsdk/spec/sessions/base_tool';
-import { uiSessionResponseKey } from '@/appsdk/spec/sessions/ui_workflow';
-import { WorkflowActionKind, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/spec/sessions/workflow';
+import { SessionWaitStatus } from '@/appsdk/sessions/spec/base_tool';
+import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
+import { WorkflowActionKind, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/sessions/spec/workflow';
 
 import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';

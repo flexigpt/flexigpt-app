@@ -14,22 +14,22 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiX 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
-import type { UIMCPConversationContext } from '@/appsdk/spec/mcps/ui_mcp';
-import type { Continuation, SessionConfiguration } from '@/appsdk/spec/sessions/base';
-import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
-import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/spec/sessions/workflow';
-import type { WorkflowEntryAttachmentDestination } from '@/appsdk/spec/sessions/workflow_base';
-import type { ToolArgsTarget } from '@/appsdk/spec/tools/tool';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
+import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
+import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/spec/base';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
+import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/spec/workflow';
+import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
+import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
 import type {
 	UIToolCatalogEntry,
 	UIToolOutput,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/appsdk/spec/tools/ui_tool';
-import type { WorkspaceConversationSelection } from '@/appsdk/spec/workspaces/workspace';
-import { UIWorkflowAdditionalInputState } from '@/appsdk/spec/sessions/ui_workflow';
+} from '@/appsdk/tools/spec/ui_tool';
+import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
+import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace } from '@/lib/chat_trace';

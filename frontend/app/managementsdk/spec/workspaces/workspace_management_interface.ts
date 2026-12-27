@@ -1,4 +1,4 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -7,7 +7,7 @@ import type {
 	WorkspacePage,
 	WorkspacePageRequest,
 	WorkspaceSourceExport,
-} from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/workspaces/spec/workspace';
 
 /**
  * Manages Workspace directories, directory Artifact enablement, and default

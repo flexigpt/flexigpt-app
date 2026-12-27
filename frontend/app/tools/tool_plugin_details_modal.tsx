@@ -1,4 +1,4 @@
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 
 import { toolManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

@@ -1,4 +1,4 @@
-import type { PortableSource } from '@/appsdk/spec/mcps/mcp';
+import type { PortableSource } from '@/appsdk/mcps/spec/mcp';
 
 type PortableScalar = string | number | boolean | null;
 type PortableValue = PortableScalar | PortableValue[] | { [key: string]: PortableValue };

@@ -1,4 +1,4 @@
-import type { PluginView } from '@/appsdk/spec/artifacts/plugin';
+import type { PluginView } from '@/appsdk/artifacts/spec/plugin';
 
 import { pluginShareableSourceDocument, portableSourceFileName } from '@/lib/shareable_source';
 

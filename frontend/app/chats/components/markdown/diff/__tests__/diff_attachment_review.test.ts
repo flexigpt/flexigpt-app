@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
-import type { ApplyUnifiedDiffOut } from '@/appsdk/spec/host/unified_diff';
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import { hostAppAPI } from '@/appsdk/spec/app/appapi';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
-import { ApplyUnifiedDiffStatus } from '@/appsdk/spec/host/unified_diff';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import type { ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import { ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 import type { MessageDiffBlockSource } from '@/chats/components/markdown/diff/diff_inventory';
 import type { DiffPathFileLike } from '@/chats/components/markdown/diff/diff_path_cache';
@@ -19,7 +19,7 @@ import {
 import { createDiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
 import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
 
-vi.mock('@/appsdk/spec/app/appapi', () => ({
+vi.mock('@/appsdk/app/spec/appapi', () => ({
 	hostAppAPI: {
 		applyUnifiedDiff: vi.fn(),
 	},

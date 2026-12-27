@@ -1,6 +1,6 @@
 // oxlint-disable max-classes-per-file
-import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/spec/sessions/workflow';
-import { WorkflowSessionCommandRejectionCode } from '@/appsdk/spec/sessions/workflow';
+import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/spec/workflow';
+import { WorkflowSessionCommandRejectionCode } from '@/appsdk/sessions/spec/workflow';
 
 import { chatReportError } from '@/lib/chat_trace';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';

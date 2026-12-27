@@ -1,4 +1,4 @@
-import type { AgentImportRelationshipStatus } from '@/appsdk/spec/agents/agent';
+import type { AgentImportRelationshipStatus } from '@/appsdk/agents/spec/agent';
 
 export function formatDateish(value: string | Date | undefined | null): string {
 	if (!value) {

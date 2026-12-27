@@ -1,4 +1,4 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
 import type { ModelProviderManagementItem } from '@/managementsdk/spec/models/model_management_interface';
 

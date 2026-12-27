@@ -2,7 +2,12 @@ import type { ChangeEvent, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 
-import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/spec/mcps/mcp';
+import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/spec/mcp';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -14,7 +19,7 @@ import {
 	MCPHTTPAuthMode,
 	MCPTransportType,
 	MCPTrustLevel,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 
 import { validateHTTPURLSecurity } from '@/lib/http_input_utils';
 import { validateSlug } from '@/lib/text_utils';
@@ -24,11 +29,6 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';
 
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { serverDraftFromView } from '@/mcpservers/mcp_utils';
 
 interface AddEditMCPServerModalProps {

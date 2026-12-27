@@ -1,23 +1,23 @@
 import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspacePromptContribution,
 	WorkspaceSkill,
-} from '@/appsdk/spec/workspaces/workspace';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
-import { WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/workspaces/spec/workspace';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { workspacePathParts } from '@/workspaces/workspace_contents_utils';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';

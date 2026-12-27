@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from 'react';
 
-import type { ReasoningContent } from '@/appsdk/spec/models/inference';
+import type { ReasoningContent } from '@/appsdk/models/spec/inference';
 import type {
 	ConversationBoundary,
 	ConversationMessage,
 	OperationError,
 	SessionConfiguration,
-} from '@/appsdk/spec/sessions/base';
-import type { SessionID } from '@/appsdk/spec/sessions/base_core';
-import type { UIConversation, UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+} from '@/appsdk/sessions/spec/base';
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
 	RuntimeEventReplayResult,
 	SessionClosing,
@@ -27,19 +27,19 @@ import type {
 	WorkflowSelection,
 	WorkflowStepOutcomeProjection,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/spec/sessions/workflow';
-import type { WorkflowDestinationPreferenceSet } from '@/appsdk/spec/sessions/workflow_base';
-import type { UIToolOutput } from '@/appsdk/spec/tools/ui_tool';
-import { RoleEnum, Status, ToolType } from '@/appsdk/spec/models/inference';
+} from '@/appsdk/sessions/spec/workflow';
+import type { WorkflowDestinationPreferenceSet } from '@/appsdk/sessions/spec/workflow_base';
+import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
+import { RoleEnum, Status, ToolType } from '@/appsdk/models/spec/inference';
 import {
 	SessionMessageRole,
 	SessionRuntimeEventKind,
 	SessionTurnState,
 	UnifiedSessionReadState,
-} from '@/appsdk/spec/sessions/base';
-import { uiSessionResponseKey } from '@/appsdk/spec/sessions/ui_workflow';
-import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/spec/sessions/workflow';
-import { toolStoreChoiceTypeFromInference } from '@/appsdk/spec/tools/tool';
+} from '@/appsdk/sessions/spec/base';
+import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
+import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/sessions/spec/workflow';
+import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/spec/tool';
 
 import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';

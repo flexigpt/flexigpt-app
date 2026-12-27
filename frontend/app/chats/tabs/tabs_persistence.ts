@@ -1,4 +1,4 @@
-import { UIWorkflowSessionViewLifecycle } from '@/appsdk/spec/sessions/ui_workflow';
+import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 
 import type { ChatTabState, SubmissionRecoveryMetadata } from '@/chats/tabs/tabs_model';
 import { createEmptyTab, initConversation, MAX_TABS } from '@/chats/tabs/tabs_model';

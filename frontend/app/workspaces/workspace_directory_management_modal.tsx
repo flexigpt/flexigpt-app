@@ -8,10 +8,13 @@ import type {
 	WorkspacePromptContribution,
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
-} from '@/appsdk/spec/workspaces/workspace';
-import { workspaceAppAPI } from '@/appsdk/spec/app/appapi';
-import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/workspaces/spec/workspace';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import { workspaceManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
@@ -22,9 +25,6 @@ import { useAsyncResource } from '@/hooks/use_async_resource';
 import { Loader } from '@/components/loader';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';

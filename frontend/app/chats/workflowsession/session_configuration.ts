@@ -10,14 +10,14 @@ import type {
 	SessionToolSelection,
 	ToolOverride,
 	WorkspaceSelectionOverrides,
-} from '@/appsdk/spec/sessions/base';
-import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
-import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/spec/sessions/base_mcp';
+} from '@/appsdk/sessions/spec/base';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/sessions/spec/base_mcp';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
 	SessionCollectionOverrideMode,
-} from '@/appsdk/spec/sessions/base_core';
+} from '@/appsdk/sessions/spec/base_core';
 
 export function sessionArtifactSelectionsFromOverrides(
 	overrides: readonly ArtifactOverride[] | undefined

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionListItem } from '@/appsdk/spec/sessions/base';
-import type { SessionClosing } from '@/appsdk/spec/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import type { SessionListItem } from '@/appsdk/sessions/spec/base';
+import type { SessionClosing } from '@/appsdk/sessions/spec/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';

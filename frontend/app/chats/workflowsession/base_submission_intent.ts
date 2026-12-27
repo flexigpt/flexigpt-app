@@ -1,5 +1,5 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type {
 	ActiveSkillOverride,
 	ArtifactOverride,
@@ -11,23 +11,23 @@ import type {
 	SessionHistorySelection,
 	ToolOverride,
 	UserInput,
-} from '@/appsdk/spec/sessions/base';
-import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
-import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/spec/sessions/base_mcp';
+} from '@/appsdk/sessions/spec/base';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/sessions/spec/base_mcp';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceRuntimePlan,
-} from '@/appsdk/spec/workspaces/workspace';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
-import { ModelDefaultField } from '@/appsdk/spec/models/model';
-import { UIModelSelectionSource } from '@/appsdk/spec/models/ui_model';
+} from '@/appsdk/workspaces/spec/workspace';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
 	sessionCapabilityKey,
 	SessionCollectionOverrideMode,
-} from '@/appsdk/spec/sessions/base_core';
-import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
+} from '@/appsdk/sessions/spec/base_core';
+import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 

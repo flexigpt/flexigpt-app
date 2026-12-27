@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 import type { DiffPathFileLike } from '@/chats/components/markdown/diff/diff_path_cache';
 import {

@@ -1,6 +1,6 @@
 import { Events } from '@wailsio/runtime';
 
-import type { AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
+import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 

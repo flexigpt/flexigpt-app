@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	ManagedModelCreateRequest,
 	ManagedModelReplaceRequest,
@@ -9,7 +9,7 @@ import type {
 	ModelView,
 	ProviderAPIKeyStatus,
 	SaveModelSettingsRequest,
-} from '@/appsdk/spec/models/model';
+} from '@/appsdk/models/spec/model';
 
 import { artifactFromWails } from '@/apis/apiutils/list_item_projection';
 import { fromWails } from '@/apis/apiutils/transport';

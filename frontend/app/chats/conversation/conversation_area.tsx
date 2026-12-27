@@ -13,26 +13,26 @@ import {
 } from 'react';
 import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
-import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
 	WorkflowEntryDescription,
 	WorkflowExecutionReuseDraft,
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationState,
-} from '@/appsdk/spec/sessions/workflow';
-import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/spec/sessions/workflow_base';
-import { workflowSessionAppAPI as api } from '@/appsdk/spec/app/appapi';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
-import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/spec/sessions/base';
-import { UIWorkflowSessionViewLifecycle as Life } from '@/appsdk/spec/sessions/ui_workflow';
+} from '@/appsdk/sessions/spec/workflow';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
+import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/spec/base';
+import { UIWorkflowSessionViewLifecycle as Life } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	WorkflowResponseControlKind as Control,
 	WorkflowExecutionState,
 	workflowResponseOperationFactsKey,
-} from '@/appsdk/spec/sessions/workflow';
-import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow';
+import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/spec/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';

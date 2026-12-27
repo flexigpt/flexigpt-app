@@ -1,21 +1,21 @@
 import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
-import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
-import type { SessionConfiguration } from '@/appsdk/spec/sessions/base';
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type {
 	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
-} from '@/appsdk/spec/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { RoleEnum } from '@/appsdk/spec/models/inference';
+} from '@/appsdk/sessions/spec/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { RoleEnum } from '@/appsdk/models/spec/inference';
 import {
 	UIWorkflowInputOrigin,
 	UIWorkflowSessionPreferenceScope,
 	UIWorkflowSessionViewLifecycle,
-} from '@/appsdk/spec/sessions/ui_workflow';
-import { WorkflowResponseControlKind } from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/ui_workflow';
+import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
 
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { generateTitle } from '@/lib/title_utils';

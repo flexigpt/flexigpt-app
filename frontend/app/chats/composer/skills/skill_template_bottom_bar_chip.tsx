@@ -15,12 +15,15 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { PathAttachmentsResult } from '@/appsdk/spec/contexts/attachment';
-import type { SkillArgument } from '@/appsdk/spec/skills/skill';
-import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
-import { skillAppAPI } from '@/appsdk/spec/app/appapi';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
+import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
+import type { SkillArgument } from '@/appsdk/skills/spec/skill';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
@@ -38,9 +41,6 @@ import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {

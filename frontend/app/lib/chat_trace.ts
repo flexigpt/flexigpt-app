@@ -1,4 +1,4 @@
-import type { ILogger } from '@/appsdk/spec/logs/log_app_interface';
+import type { ILogger } from '@/appsdk/logs/spec/log_app_interface';
 
 import { recordChatDebugEvent } from '@/lib/chat_debug_trace';
 

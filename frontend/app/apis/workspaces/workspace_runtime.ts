@@ -1,12 +1,12 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	WorkspaceMCPServerLoadPlan,
 	WorkspacePromptPlan,
 	WorkspaceRuntimePlan,
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
-} from '@/appsdk/spec/workspaces/workspace';
-import { WorkspaceInsertTarget, WorkspacePromptCompositionStatus } from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/workspaces/spec/workspace';
+import { WorkspaceInsertTarget, WorkspacePromptCompositionStatus } from '@/appsdk/workspaces/spec/workspace';
 
 import {
 	artifactDiagnosticsFromWails,

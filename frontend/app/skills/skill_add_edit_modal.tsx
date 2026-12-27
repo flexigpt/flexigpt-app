@@ -2,16 +2,21 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText } from 'react-icons/fi';
 
-import type { ArtifactRef, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type {
 	ManagedSkillReplaceResult,
 	SkillArgument,
 	SkillDocumentInput,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/appsdk/spec/skills/skill';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
+} from '@/appsdk/skills/spec/skill';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
@@ -19,11 +24,6 @@ import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';
 import { Loader } from '@/components/loader';
 
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { canonicalSkillSource } from '@/skills/skill_artifact_source';
 import {

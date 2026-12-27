@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
-import type { WorkflowExecutionPresentation } from '@/appsdk/spec/sessions/workflow';
+import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
 
 import type { WorkflowTimelineActivity } from '@/chats/conversation/conversation_timeline';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';

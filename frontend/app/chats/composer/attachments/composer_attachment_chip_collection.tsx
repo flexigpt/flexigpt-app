@@ -3,9 +3,9 @@ import { FiChevronDown, FiChevronUp, FiFileText, FiImage, FiLink, FiPaperclip, F
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { AttachmentContentBlockMode, AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
-import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import type { AttachmentContentBlockMode, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 
 import {
 	actionTriggerChipButtonClasses,

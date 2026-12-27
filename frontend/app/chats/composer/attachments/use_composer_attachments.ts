@@ -8,10 +8,10 @@ import type {
 	DirectoryAttachmentsResult,
 	DirectoryOverflowInfo,
 	PathAttachmentsResult,
-} from '@/appsdk/spec/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
-import { attachmentAppAPI } from '@/appsdk/spec/app/appapi';
-import { AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+} from '@/appsdk/contexts/spec/attachment';
+import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
+import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 
 import { resolveStateUpdate } from '@/lib/hook_utils';
 

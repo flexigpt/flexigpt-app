@@ -1,12 +1,12 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
-import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
-import { skillAppAPI } from '@/appsdk/spec/app/appapi';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';

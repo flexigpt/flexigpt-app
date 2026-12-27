@@ -5,7 +5,7 @@ import type {
 	CapabilityPlan,
 	StoreArtifact,
 	StoreArtifactSourceSummary,
-} from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -17,7 +17,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/artifacts/spec/plugin';
 import type {
 	ArtifactSkillDetails,
 	ManagedSkillCreateRequest,
@@ -30,7 +30,7 @@ import type {
 	SkillPathRegistrationResult,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/appsdk/spec/skills/skill';
+} from '@/appsdk/skills/spec/skill';
 
 /**
  * Result of directory registration and optional Plugin attachment.

@@ -4,8 +4,8 @@ import type {
 	ModelProviderListItem,
 	ModelProviderView,
 	ModelView,
-} from '@/appsdk/spec/models/model';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/models/spec/model';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import {
 	CacheControlKind,
 	CacheControlTTL,
@@ -14,7 +14,7 @@ import {
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
-} from '@/appsdk/spec/models/inference';
+} from '@/appsdk/models/spec/inference';
 import {
 	DefaultModelSource,
 	ModelArtifactType,
@@ -27,7 +27,7 @@ import {
 	ModelToolChoiceParameterStyle,
 	ModelToolPolicyMode,
 	ModelToolType,
-} from '@/appsdk/spec/models/model';
+} from '@/appsdk/models/spec/model';
 
 import {
 	arrayField,

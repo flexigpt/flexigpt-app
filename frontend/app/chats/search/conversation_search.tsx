@@ -4,7 +4,7 @@ import { FiSearch } from 'react-icons/fi';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { SessionListItem } from '@/appsdk/spec/sessions/base';
+import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 
 import { chatReportError } from '@/lib/chat_trace';
 

@@ -2,9 +2,9 @@ import type { Path } from 'platejs';
 import type { PlateEditor } from 'platejs/react';
 import { ElementApi, NodeApi } from 'platejs';
 
-import type { ToolView } from '@/appsdk/spec/tools/tool';
-import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/spec/tools/ui_tool';
-import { ToolImplType } from '@/appsdk/spec/tools/tool';
+import type { ToolView } from '@/appsdk/tools/spec/tool';
+import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
+import { ToolImplType } from '@/appsdk/tools/spec/tool';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 

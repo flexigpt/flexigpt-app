@@ -2,15 +2,16 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FiChevronRight } from 'react-icons/fi';
 
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+
 import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';
 
 import type { DiffApplyController, DiffApplyFileView } from '@/chats/components/markdown/diff/diff_apply_controller';
 import type { DiffApplyOutcome, DiffApplyOutcomeStatus } from '@/chats/components/markdown/diff/diff_apply_model';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import {
 	diffStatusTint,
 	isDiffApplyOutcomeComplete,

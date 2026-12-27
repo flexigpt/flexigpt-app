@@ -1,16 +1,16 @@
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	MCPPromptRef,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
-} from '@/appsdk/spec/mcps/mcp';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/spec/mcps/ui_mcp';
-import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
-import { mcpAppAPI, toolAppAPI } from '@/appsdk/spec/app/appapi';
-import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/mcps/spec/mcp';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/mcps/spec/ui_mcp';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { mcpAppAPI, toolAppAPI } from '@/appsdk/app/spec/appapi';
+import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/spec/artifact';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 

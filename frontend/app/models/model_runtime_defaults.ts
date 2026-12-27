@@ -1,6 +1,6 @@
-import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/appsdk/spec/models/inference';
-import type { ModelCapabilities, ModelDefaults } from '@/appsdk/spec/models/model';
-import type { ProviderSDKType } from '@/appsdk/spec/models/provider_sdk';
+import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/appsdk/models/spec/inference';
+import type { ModelCapabilities, ModelDefaults } from '@/appsdk/models/spec/model';
+import type { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
 import {
 	isOutputFormatKind,
 	isOutputVerbosity,
@@ -11,8 +11,8 @@ import {
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
-} from '@/appsdk/spec/models/inference';
-import { DEFAULT_REASONING_TOKENS } from '@/appsdk/spec/models/model';
+} from '@/appsdk/models/spec/inference';
+import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
 
 import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import { formatJSON, MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/lib/jsonschema_utils';

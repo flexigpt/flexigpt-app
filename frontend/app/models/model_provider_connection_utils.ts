@@ -1,5 +1,5 @@
-import type { ModelAuthentication, ModelConnection } from '@/appsdk/spec/models/model';
-import { ModelAuthenticationMode } from '@/appsdk/spec/models/model';
+import type { ModelAuthentication, ModelConnection } from '@/appsdk/models/spec/model';
+import { ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 
 import {
 	containsHTTPControlCharacters,

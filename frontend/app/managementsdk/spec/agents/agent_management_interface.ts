@@ -9,8 +9,8 @@ import type {
 	AgentResolution,
 	AgentView,
 	ListAgentsRequest,
-} from '@/appsdk/spec/agents/agent';
-import type { ArtifactRef, ArtifactRootID } from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/agents/spec/agent';
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -21,7 +21,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/artifacts/spec/plugin';
 
 /**
  * Manages Agent Artifacts, Agent Plugins, imports, exports, and default

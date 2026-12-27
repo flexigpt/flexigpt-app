@@ -1,8 +1,8 @@
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
-import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/spec/tools/tool';
-import { CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
-import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import type { CapabilityTarget as WailsCapabilityTarget } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition/models';
 import {

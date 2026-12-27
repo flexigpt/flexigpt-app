@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -9,7 +9,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/artifacts/spec/plugin';
 import type {
 	MCPPluginPage,
 	MCPPolicyListItem,
@@ -18,7 +18,7 @@ import type {
 	MCPServerPage,
 	MCPServerSecretsView,
 	MCPSettings,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 
 import {
 	artifactPluginMembershipFromWails,

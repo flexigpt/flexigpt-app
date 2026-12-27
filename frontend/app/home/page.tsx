@@ -3,8 +3,8 @@ import { FiArrowRight, FiBookOpen, FiHome } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import type { AgentCatalogOption } from '@/appsdk/spec/agents/agent_app_interface';
-import { agentAppAPI } from '@/appsdk/spec/app/appapi';
+import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
+import { agentAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type { ModelManagementSnapshot } from '@/managementsdk/spec/models/model_management_page_interface';
 import { modelManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';

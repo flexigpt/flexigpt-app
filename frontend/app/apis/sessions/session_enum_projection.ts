@@ -1,6 +1,6 @@
-import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/appsdk/spec/contexts/attachment';
-import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/spec/models/inference';
-import { ModelDefaultField } from '@/appsdk/spec/models/model';
+import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/spec/attachment';
+import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/models/spec/inference';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
 import {
 	SessionAutomationHoldScope,
 	SessionConfigurationOwner,
@@ -16,9 +16,9 @@ import {
 	SessionTurnOwnerCategory,
 	SessionTurnState,
 	SessionWorkspaceContextOutcome,
-} from '@/appsdk/spec/sessions/base';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/appsdk/spec/sessions/base_core';
-import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
+} from '@/appsdk/sessions/spec/base';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
+import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 import {
 	DirectToolState,
 	SessionToolAttemptState,
@@ -29,7 +29,7 @@ import {
 	SessionWaitKind,
 	SessionWaitResolution,
 	SessionWaitStatus,
-} from '@/appsdk/spec/sessions/base_tool';
+} from '@/appsdk/sessions/spec/base_tool';
 
 import type { WailsEnumSchema } from '@/apis/apiutils/enum_projection';
 import {

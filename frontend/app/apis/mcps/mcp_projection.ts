@@ -6,7 +6,7 @@ import type {
 	MCPPolicyView,
 	MCPServerDocument,
 	MCPServerSecretsView,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 import {
 	MCPApprovalRule,
 	MCPExecutionMode,
@@ -14,7 +14,7 @@ import {
 	MCPInputKind,
 	MCPServerType,
 	MCPTrustLevel,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 
 import type {
 	ManagedMCPCreateRequest as WailsManagedMCPCreateRequest,

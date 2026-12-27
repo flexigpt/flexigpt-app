@@ -1,10 +1,10 @@
 import { Browser } from '@wailsio/runtime';
 
-import type { IHostAppAPI } from '@/appsdk/spec/host/host_app_interface';
-import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/appsdk/spec/host/unified_diff';
-import type { AppOpenURLResult } from '@/appsdk/spec/host/url';
-import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/spec/host/unified_diff';
-import { AppOpenURLState } from '@/appsdk/spec/host/url';
+import type { IHostAppAPI } from '@/appsdk/host/spec/host_app_interface';
+import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
+import type { AppOpenURLResult } from '@/appsdk/host/spec/url';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
+import { AppOpenURLState } from '@/appsdk/host/spec/url';
 
 import { enumFromWails } from '@/apis/apiutils/transport';
 import {

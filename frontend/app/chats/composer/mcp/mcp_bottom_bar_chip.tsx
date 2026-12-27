@@ -28,8 +28,8 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerView,
 	MCPToolCapability,
-} from '@/appsdk/spec/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+} from '@/appsdk/mcps/spec/mcp';
+import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	getMCPStatusBadgeClass,
 	getMCPStatusLabel,
@@ -37,9 +37,9 @@ import {
 	MCPAuthHealthState,
 	MCPHTTPAuthMode,
 	MCPServerStatus,
-} from '@/appsdk/spec/mcps/mcp';
-import { UIMCPCompletionRefType } from '@/appsdk/spec/mcps/ui_mcp';
-import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
+} from '@/appsdk/mcps/spec/mcp';
+import { UIMCPCompletionRefType } from '@/appsdk/mcps/spec/ui_mcp';
+import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
 import {
 	actionTriggerChipButtonClasses,

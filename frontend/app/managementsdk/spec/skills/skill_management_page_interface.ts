@@ -1,12 +1,12 @@
-import type { ArtifactDiagnostic } from '@/appsdk/spec/artifacts/artifact';
-import type { ArtifactPluginMembershipView, PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
+import type { ArtifactDiagnostic } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactPluginMembershipView, PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillSummary,
 	SkillDocumentInput,
 	SkillResourceInfo,
 	StoreSkillListItem,
-} from '@/appsdk/spec/skills/skill';
+} from '@/appsdk/skills/spec/skill';
 
 /**
  * Management presentation for one Skill Artifact.

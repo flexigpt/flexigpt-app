@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { FiEye, FiFileText } from 'react-icons/fi';
 
-import type { AgentCapabilityOccurrence } from '@/appsdk/spec/agents/agent';
-import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
+import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
+import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
 import { AgentContributionDetailsModal } from '@/agents/agent_contribution_details_modal';
 import { getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';

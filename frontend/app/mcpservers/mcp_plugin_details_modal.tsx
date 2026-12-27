@@ -1,4 +1,4 @@
-import type { MCPPluginView } from '@/appsdk/spec/mcps/mcp';
+import type { MCPPluginView } from '@/appsdk/mcps/spec/mcp';
 
 import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

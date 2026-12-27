@@ -4,19 +4,19 @@ import { FiArrowRight, FiCheck, FiLayers, FiRefreshCw } from 'react-icons/fi';
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowBindingDescriptor,
 	WorkflowBindingOption,
 	WorkflowSelectionRequest,
-} from '@/appsdk/spec/sessions/workflow_base';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/sessions/spec/workflow_base';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
-} from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow_base';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 

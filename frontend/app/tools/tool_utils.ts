@@ -1,6 +1,6 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
-import type { ToolListItem, ToolView } from '@/appsdk/spec/tools/tool';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+import type { ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
 
 export interface ToolPluginData {
 	plugin: PluginListItem;

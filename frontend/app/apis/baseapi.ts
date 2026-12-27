@@ -2,9 +2,9 @@ import type {
 	IAttachmentAppAPI,
 	IAttachmentsDropAppAPI,
 	ITextAppAPI,
-} from '@/appsdk/spec/contexts/context_app_interface';
-import type { ILogger } from '@/appsdk/spec/logs/log_app_interface';
-import { AppAPI, setAppAPI } from '@/appsdk/spec/app/appapi';
+} from '@/appsdk/contexts/spec/context_app_interface';
+import type { ILogger } from '@/appsdk/logs/spec/log_app_interface';
+import { AppAPI, setAppAPI } from '@/appsdk/app/spec/appapi';
 
 import { ManagementAPI, setManagementAPI } from '@/managementsdk/spec/app/managementapi';
 import { ManagementPageAPI, setManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';

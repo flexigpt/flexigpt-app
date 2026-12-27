@@ -1,12 +1,12 @@
-import type { MCPReadResourceResponseBody } from '@/appsdk/spec/mcps/mcp';
-import type { SessionAttachmentContentReadResult } from '@/appsdk/spec/sessions/session_attachment';
-import type { WorkflowResponseAppToolResult } from '@/appsdk/spec/sessions/workflow';
+import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
+import type { SessionAttachmentContentReadResult } from '@/appsdk/sessions/spec/session_attachment';
+import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
 import {
 	AttachmentContentBlockKind,
 	AttachmentContentBlockMode,
 	AttachmentKind,
-} from '@/appsdk/spec/contexts/attachment';
-import { MCPContentType } from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/contexts/spec/attachment';
+import { MCPContentType } from '@/appsdk/mcps/spec/mcp';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 

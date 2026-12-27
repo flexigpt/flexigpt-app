@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -7,7 +7,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/artifacts/spec/plugin';
 import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthSettings,
@@ -36,13 +36,13 @@ import type {
 	MCPSetupSubmissionValue,
 	MCPToolCapability,
 	PortableSource,
-} from '@/appsdk/spec/mcps/mcp';
-import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/spec/mcps/mcp_app_interface';
-import type { UIMCPRuntimeServerView } from '@/appsdk/spec/mcps/ui_mcp';
-import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
-import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/mcps/spec/mcp';
+import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/mcps/spec/mcp_app_interface';
+import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/spec/ui_mcp';
+import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
+import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import {
 	MCP_SCHEMA_VERSION,
 	MCPHTTPAuthMode,
@@ -50,7 +50,7 @@ import {
 	MCPSecretKind,
 	MCPServerType,
 	MCPTransportType,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 
 import type { IMCPManagementAPI } from '@/managementsdk/spec/mcps/mcp_management_interface';
 import type { IMCPManagementPageAPI } from '@/managementsdk/spec/mcps/mcp_management_page_interface';

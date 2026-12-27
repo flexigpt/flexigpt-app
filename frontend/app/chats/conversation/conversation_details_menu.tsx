@@ -2,7 +2,7 @@ import { FiInfo } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore } from '@ariakit/react';
 
-import type { WorkflowExecutionPresentation } from '@/appsdk/spec/sessions/workflow';
+import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
 
 import {
 	ActionTriggerMenu,

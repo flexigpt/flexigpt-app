@@ -1,4 +1,4 @@
-import type { WorkflowSessionCommandReceipt } from '@/appsdk/spec/sessions/workflow';
+import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/spec/workflow';
 
 import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { chatTrace } from '@/lib/chat_trace';

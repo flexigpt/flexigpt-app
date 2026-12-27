@@ -5,9 +5,9 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { WorkspaceDirectoryOrigin } from '@/appsdk/spec/workspaces/workspace';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
 
 import {
 	actionTriggerChipButtonClasses,

@@ -1,5 +1,5 @@
-import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/appsdk/spec/host/unified_diff';
-import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/spec/host/unified_diff';
+import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 

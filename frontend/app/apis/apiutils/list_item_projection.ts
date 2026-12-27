@@ -1,27 +1,27 @@
-import type { AgentView } from '@/appsdk/spec/agents/agent';
-import type { CapabilityPlan, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { AgentView } from '@/appsdk/agents/spec/agent';
+import type { CapabilityPlan, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	ArtifactPluginMembershipView,
 	PluginCapabilityPlan,
 	PluginDirectMembership,
 	PluginListItem,
 	PluginView,
-} from '@/appsdk/spec/artifacts/plugin';
-import type { MCPPolicyListItem, MCPServerListItem } from '@/appsdk/spec/mcps/mcp';
-import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
-import type { ToolListItem } from '@/appsdk/spec/tools/tool';
-import type { WorkspaceDirectoryListItem } from '@/appsdk/spec/workspaces/workspace';
+} from '@/appsdk/artifacts/spec/plugin';
+import type { MCPPolicyListItem, MCPServerListItem } from '@/appsdk/mcps/spec/mcp';
+import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import type { ToolListItem } from '@/appsdk/tools/spec/tool';
+import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
 import {
 	ArtifactDiagnosticSeverity,
 	ArtifactState,
 	CapabilityResolutionStatus,
 	CapabilityTargetForm,
 	CapabilityTargetProvenance,
-} from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/artifacts/spec/artifact';
 import {
 	PluginMemberForm as PluginMemberFormValue,
 	PluginMembershipMode as PluginMembershipModeValue,
-} from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/artifacts/spec/plugin';
 
 import { enumFromWails, fromWails, jsonFromWails } from '@/apis/apiutils/transport';
 

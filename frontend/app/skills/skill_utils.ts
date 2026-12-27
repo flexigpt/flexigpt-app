@@ -1,6 +1,6 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import { getDistinctUserFacingLabel, getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
 

@@ -1,7 +1,7 @@
-import type { Attachment, AttachmentHandle, AttachmentReference } from '@/appsdk/spec/contexts/attachment';
-import type { Continuation, SessionConfiguration, UserInput } from '@/appsdk/spec/sessions/base';
-import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
-import { AttachmentKind, AttachmentReferenceKind } from '@/appsdk/spec/contexts/attachment';
+import type { Attachment, AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/spec/attachment';
+import type { Continuation, SessionConfiguration, UserInput } from '@/appsdk/sessions/spec/base';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
+import { AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/spec/attachment';
 
 import { attachmentHandleKey } from '@/chats/composer/attachments/attachment_presentation';
 

@@ -1,5 +1,5 @@
-import type { InstructionOverride } from '@/appsdk/spec/sessions/base';
-import { SessionCollectionOverrideMode } from '@/appsdk/spec/sessions/base_core';
+import type { InstructionOverride } from '@/appsdk/sessions/spec/base';
+import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
 
 export function retainInstructionOverrides(
 	overrides: readonly InstructionOverride[],

@@ -2,9 +2,13 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/spec/mcps/mcp';
-import { MCPInputKind } from '@/appsdk/spec/mcps/mcp';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/spec/mcp';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { MCPInputKind } from '@/appsdk/mcps/spec/mcp';
 
 import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
@@ -15,10 +19,6 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { Loader } from '@/components/loader';
 
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 
 interface MCPInstallationSetupModalProps {

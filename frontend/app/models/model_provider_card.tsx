@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiKey, FiPlus, FiTrash2 } from 'react-icons/fi';
 
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { getProviderSDKOption } from '@/appsdk/spec/models/provider_sdk';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 
 import type {
 	ModelManagementItem,

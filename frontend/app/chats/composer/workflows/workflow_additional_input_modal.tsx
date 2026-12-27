@@ -1,8 +1,12 @@
 import { useId, useMemo, useState } from 'react';
 import { FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
-import type { WorkflowEntryInput } from '@/appsdk/spec/sessions/workflow_base';
-import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/spec/sessions/ui_workflow';
+import type { WorkflowEntryInput } from '@/appsdk/sessions/spec/workflow_base';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/sessions/spec/ui_workflow';
 
 import {
 	buildExampleFromDraft7Schema,
@@ -17,10 +21,6 @@ import { omitManyKeys } from '@/lib/obj_utils';
 
 import { Dropdown } from '@/components/dropdown';
 
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {

@@ -2,10 +2,10 @@ import { FiSettings, FiSliders } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import type { SessionID } from '@/appsdk/spec/sessions/base_core';
-import { ReasoningLevel, ReasoningType } from '@/appsdk/spec/models/inference';
-import { ModelDefaultField } from '@/appsdk/spec/models/model';
-import { WorkflowBindingTargetFamily } from '@/appsdk/spec/sessions/workflow_base';
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import { ReasoningLevel, ReasoningType } from '@/appsdk/models/spec/inference';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
 
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';

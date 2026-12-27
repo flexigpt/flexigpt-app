@@ -3,7 +3,7 @@ import type {
 	DirectoryAttachmentsResult,
 	FileFilter,
 	PathAttachmentsResult,
-} from '@/appsdk/spec/contexts/attachment';
+} from '@/appsdk/contexts/spec/attachment';
 
 import { fromWails, toWails } from '@/apis/apiutils/transport';
 import {

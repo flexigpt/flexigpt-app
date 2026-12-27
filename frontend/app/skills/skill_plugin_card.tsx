@@ -14,10 +14,14 @@ import {
 	FiX,
 } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
-import { hostAppAPI } from '@/appsdk/spec/app/appapi';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { SkillManagementPresentation } from '@/managementsdk/spec/skills/skill_management_page_interface';
 import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
@@ -30,10 +34,6 @@ import { Dropdown } from '@/components/dropdown';
 
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { ActionRow } from '@/managementsdk/components/managementui/action_row';
 import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
 import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';

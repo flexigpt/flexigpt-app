@@ -1,6 +1,6 @@
 import { FiCheck, FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
 
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type {
 	ModelManagementItem,

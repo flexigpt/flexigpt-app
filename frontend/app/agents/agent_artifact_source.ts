@@ -1,5 +1,5 @@
-import type { AgentExportResult } from '@/appsdk/spec/agents/agent';
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { AgentExportResult } from '@/appsdk/agents/spec/agent';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
 import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

@@ -11,7 +11,7 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
 	MCPToolCapability,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 import {
 	MCPApprovalRule,
 	MCPAppVisibility,
@@ -20,7 +20,7 @@ import {
 	MCPServerStatus,
 	MCPTaskSupport,
 	MCPToolRisk,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 
 import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/transport';
 import {

@@ -4,19 +4,19 @@ import type {
 	WorkflowEntryDescription,
 	WorkflowEntryTrigger,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/spec/sessions/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { SessionRuntimeEventKind } from '@/appsdk/spec/sessions/base';
-import { WorkflowTriggerRegistrationState } from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
+import { WorkflowTriggerRegistrationState } from '@/appsdk/sessions/spec/workflow';
 
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';

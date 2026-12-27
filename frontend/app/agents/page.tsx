@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiPlus, FiRefreshCw, FiTrash2, FiUpload } from 'react-icons/fi';
 
-import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/spec/agents/agent';
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
-import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
+import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 
 import type {
 	AgentManagementPageData,
@@ -28,11 +33,6 @@ import { PageFrame } from '@/components/page_frame';
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ActionRow } from '@/managementsdk/components/managementui/action_row';
 import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
 import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';

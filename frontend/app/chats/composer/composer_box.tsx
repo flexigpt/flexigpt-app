@@ -1,28 +1,28 @@
 import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
-import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type {
 	Continuation,
 	SessionConfiguration,
 	SessionInvocationDefaultsOverride,
-} from '@/appsdk/spec/sessions/base';
-import type { SessionID } from '@/appsdk/spec/sessions/base_core';
-import type { WorkflowSessionPreparationFailure } from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/base';
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import type { WorkflowSessionPreparationFailure } from '@/appsdk/sessions/spec/workflow';
 import type {
 	WorkflowDestinationOverride,
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
-} from '@/appsdk/spec/sessions/workflow_base';
-import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
-import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/spec/sessions/ui_workflow';
+} from '@/appsdk/sessions/spec/workflow_base';
+import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
 	workflowSelectionKey,
-} from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';

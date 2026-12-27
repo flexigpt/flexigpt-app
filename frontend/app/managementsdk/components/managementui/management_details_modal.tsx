@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
+import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 interface ManagementDetailsModalProps {
 	isOpen: boolean;

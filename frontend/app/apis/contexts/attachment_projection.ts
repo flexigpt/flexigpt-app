@@ -1,10 +1,10 @@
-import type { Attachment, DirectoryAttachmentsResult, PathAttachmentsResult } from '@/appsdk/spec/contexts/attachment';
+import type { Attachment, DirectoryAttachmentsResult, PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import {
 	AttachmentContentBlockKind,
 	AttachmentContentBlockMode,
 	AttachmentKind,
 	MIMEType,
-} from '@/appsdk/spec/contexts/attachment';
+} from '@/appsdk/contexts/spec/attachment';
 
 import { enumFromWails } from '@/apis/apiutils/transport';
 

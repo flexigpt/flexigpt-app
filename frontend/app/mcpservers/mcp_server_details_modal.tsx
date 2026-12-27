@@ -11,8 +11,9 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPToolCapability,
-} from '@/appsdk/spec/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+} from '@/appsdk/mcps/spec/mcp';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -23,7 +24,7 @@ import {
 	getMCPTrustLevelLabel,
 	MCPServerType,
 	MCPToolRisk,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 
 import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
@@ -31,7 +32,6 @@ import { collectAllPages } from '@/lib/pagination_util';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';

@@ -1,6 +1,6 @@
-import type { ToolView } from '@/appsdk/spec/tools/tool';
-import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/appsdk/spec/tools/ui_tool';
-import { ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
+import type { ToolView } from '@/appsdk/tools/spec/tool';
+import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/appsdk/tools/spec/ui_tool';
+import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
 

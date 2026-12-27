@@ -5,9 +5,9 @@ import type {
 	WorkflowActionDescriptor,
 	WorkflowExecutionPresentation,
 	WorkflowResponsePresentation,
-} from '@/appsdk/spec/sessions/workflow';
-import { SessionTurnState } from '@/appsdk/spec/sessions/base';
-import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
+import { SessionTurnState } from '@/appsdk/sessions/spec/base';
+import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';
 
 import { HoverTip } from '@/components/hover_tip';
 

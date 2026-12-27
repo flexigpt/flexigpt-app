@@ -52,6 +52,24 @@ const titleBarApiImportPattern = {
 	message: 'Only files under @/apis can import API modules. @/components/title_bar can also import @/apis/backendapi.',
 };
 
+const appsdkImportPattern = {
+	group: [
+		'*',
+		'!react',
+		'!react-dom',
+		'!react/**',
+		'!vitest',
+		'!react-router',
+		'!react-icons/fi',
+		'!@ariakit/**',
+
+		'!@/appsdk/**',
+		'!@/hooks/**',
+		'!@/lib/**',
+	],
+	message: 'Files under @/appsdk can only import a restricted set of imports.',
+};
+
 const chatsImportPattern = {
 	group: [
 		'*',
@@ -630,23 +648,6 @@ export default defineConfig({
 
 	overrides: [
 		{
-			files: ['app/appsdk/spec/**/*'],
-			rules: {
-				'no-restricted-imports': [
-					'error',
-					{
-						patterns: [
-							{
-								group: ['*', '!@/appsdk', '!@/appsdk/spec/**/*'],
-								message:
-									'Files inside @/appsdk can only import from @/appsdk/spec/**/* using TypeScript aliases. Relative and external imports are not allowed.',
-							},
-						],
-					},
-				],
-			},
-		},
-		{
 			files: ['app/apis/**/*'],
 			rules: {
 				...createNoRestrictedImportsRules([relativeImportPattern]),
@@ -675,6 +676,12 @@ export default defineConfig({
 			files: ['app/components/title_bar.ts', 'app/components/title_bar.tsx'],
 			rules: {
 				...createNoRestrictedImportsRules([relativeImportPattern, titleBarApiImportPattern]),
+			},
+		},
+		{
+			files: ['app/appsdk/**/*'],
+			rules: {
+				...createNoRestrictedImportsRules([relativeImportPattern, appsdkImportPattern]),
 			},
 		},
 		{

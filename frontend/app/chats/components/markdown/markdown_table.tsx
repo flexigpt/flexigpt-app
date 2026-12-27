@@ -3,11 +3,12 @@ import type { ExtraProps } from 'react-markdown';
 import { useContext, useId, useState } from 'react';
 import { FiZoomIn } from 'react-icons/fi';
 
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { MarkdownCodeRendererContext } from '@/chats/components/markdown/markdown_code_renderer_context';
 
 type TableProps = TableHTMLAttributes<HTMLTableElement>;

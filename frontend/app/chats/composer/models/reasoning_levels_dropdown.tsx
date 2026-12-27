@@ -1,7 +1,7 @@
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { ReasoningLevel } from '@/appsdk/spec/models/inference';
-import { getReasoningLevelDisplayName } from '@/appsdk/spec/models/inference_labels';
+import { ReasoningLevel } from '@/appsdk/models/spec/inference';
+import { getReasoningLevelDisplayName } from '@/appsdk/models/spec/inference_labels';
 
 import {
 	actionTriggerChipButtonClasses,

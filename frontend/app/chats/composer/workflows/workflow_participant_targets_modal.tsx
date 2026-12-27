@@ -1,28 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { SessionID } from '@/appsdk/spec/sessions/base_core';
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowBindingDescriptor,
 	WorkflowBindingOption,
 	WorkflowSelectionRequest,
-} from '@/appsdk/spec/sessions/workflow_base';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/sessions/spec/workflow_base';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
-} from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow_base';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { Dropdown } from '@/components/dropdown';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;

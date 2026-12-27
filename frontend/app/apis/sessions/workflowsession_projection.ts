@@ -1,8 +1,8 @@
 // oxlint-disable typescript/no-dynamic-delete
-import type { ConversationMessage, ConversationProjection } from '@/appsdk/spec/sessions/base';
-import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
-import type { DirectToolResponse } from '@/appsdk/spec/sessions/base_tool';
-import type { WorkflowExecutionListItem } from '@/appsdk/spec/sessions/store';
+import type { ConversationMessage, ConversationProjection } from '@/appsdk/sessions/spec/base';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
+import type { DirectToolResponse } from '@/appsdk/sessions/spec/base_tool';
+import type { WorkflowExecutionListItem } from '@/appsdk/sessions/spec/store';
 import type {
 	RuntimeEventReplayResult,
 	SessionCommandOutcomeReadResult,
@@ -17,14 +17,14 @@ import type {
 	WorkflowResponseOperationFacts,
 	WorkflowSessionCommandReceipt,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
 import type {
 	WorkflowBindingOption,
 	WorkflowCatalogOption,
 	WorkflowDestinationPreferenceSet,
 	WorkflowDestinationTargetChoice,
-} from '@/appsdk/spec/sessions/workflow_base';
-import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
+} from '@/appsdk/sessions/spec/workflow_base';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 
 import { enumFromWails, fromWails, goBytesFromWails, jsonSchemaFromWails } from '@/apis/apiutils/transport';
 import {

@@ -5,21 +5,21 @@ import type {
 	UpdateSessionConfigurationCommand,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/appsdk/spec/sessions/base';
-import type { CommandID, SessionArtifactSelection, SessionID } from '@/appsdk/spec/sessions/base_core';
-import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
+} from '@/appsdk/sessions/spec/base';
+import type { CommandID, SessionArtifactSelection, SessionID } from '@/appsdk/sessions/spec/base_core';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
 import type {
 	DirectToolResponse,
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
-} from '@/appsdk/spec/sessions/base_tool';
+} from '@/appsdk/sessions/spec/base_tool';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
-} from '@/appsdk/spec/sessions/store';
+} from '@/appsdk/sessions/spec/store';
 import type {
 	RuntimeEventReplayResult,
 	SessionCommandOutcomeReadResult,
@@ -57,7 +57,7 @@ import type {
 	WorkflowTriggerID,
 	WorkflowTriggerRegistrationCommand,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
 import type {
 	WorkflowBindingOption,
 	WorkflowBindingOptionRequest,
@@ -68,10 +68,10 @@ import type {
 	WorkflowDestinationRef,
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
-} from '@/appsdk/spec/sessions/workflow_base';
-import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/appsdk/spec/sessions/base_tool';
-import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/spec/sessions/workflow';
-import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow_base';
+import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/appsdk/sessions/spec/base_tool';
+import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/sessions/spec/workflow';
+import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/sessions/spec/workflow_base';
 
 import { chatReportError } from '@/lib/chat_trace';
 

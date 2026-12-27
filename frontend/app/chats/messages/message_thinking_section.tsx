@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 
-import type { ReasoningContent } from '@/appsdk/spec/models/inference';
+import type { ReasoningContent } from '@/appsdk/models/spec/inference';
 
 import { ThinkingFence } from '@/chats/components/markdown/thinking_fence';
 

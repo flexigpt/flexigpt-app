@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import type { IncludePreviousMessages } from '@/appsdk/spec/models/model';
+import type { IncludePreviousMessages } from '@/appsdk/models/spec/model';
 
 import { Dropdown } from '@/components/dropdown';
 

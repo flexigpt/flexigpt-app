@@ -2,7 +2,7 @@ import {
 	ATTACHMENT_MODE_DESC,
 	ATTACHMENT_MODE_LABELS,
 	AttachmentContentBlockMode,
-} from '@/appsdk/spec/contexts/attachment';
+} from '@/appsdk/contexts/spec/attachment';
 
 export function getAttachmentContentBlockModeLabel(mode: AttachmentContentBlockMode): string {
 	return ATTACHMENT_MODE_LABELS[mode] ?? mode;

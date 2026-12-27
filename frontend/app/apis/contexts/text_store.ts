@@ -1,6 +1,6 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { TextMaterialization } from '@/appsdk/spec/contexts/text';
-import { TextInsert } from '@/appsdk/spec/contexts/text';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { TextMaterialization } from '@/appsdk/contexts/spec/text';
+import { TextInsert } from '@/appsdk/contexts/spec/text';
 
 import { enumFromWails, fromWails } from '@/apis/apiutils/transport';
 import { MaterializeText } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/textstorewrapper';

@@ -1,5 +1,5 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
-import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/spec/models/inference';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
+import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/spec/inference';
 import type {
 	DefaultModelSelection,
 	ManagedModelCreateRequest,
@@ -19,14 +19,14 @@ import type {
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
 	SetProviderAPIKeyRequest,
-} from '@/appsdk/spec/models/model';
-import type { IModelAppAPI } from '@/appsdk/spec/models/model_app_interface';
-import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
-import { CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
-import { DefaultModelParams } from '@/appsdk/spec/models/inference';
-import { ModelLookupScope } from '@/appsdk/spec/models/model';
-import { ModelCatalogUnavailableError } from '@/appsdk/spec/models/model_catalog_error';
-import { getProviderSDKType } from '@/appsdk/spec/models/provider_sdk';
+} from '@/appsdk/models/spec/model';
+import type { IModelAppAPI } from '@/appsdk/models/spec/model_app_interface';
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
+import { DefaultModelParams } from '@/appsdk/models/spec/inference';
+import { ModelLookupScope } from '@/appsdk/models/spec/model';
+import { ModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
+import { getProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
 
 import type { IModelManagementAPI } from '@/managementsdk/spec/models/model_management_interface';
 import type { IModelManagementPageAPI } from '@/managementsdk/spec/models/model_management_page_interface';

@@ -5,10 +5,10 @@ import { FiFolder, FiLink, FiPaperclip, FiUpload } from 'react-icons/fi';
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
-import type { WorkflowEntryAttachmentDestination } from '@/appsdk/spec/sessions/workflow_base';
-import { WorkflowAttachmentDestinationKind } from '@/appsdk/spec/sessions/workflow_base';
+import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
+import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
 
 import {
 	actionTriggerChipButtonClasses,

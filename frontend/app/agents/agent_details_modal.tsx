@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/spec/agents/agent';
-import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
+import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
 import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
@@ -10,10 +14,6 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';

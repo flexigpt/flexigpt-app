@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -7,7 +7,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
+} from '@/appsdk/artifacts/spec/plugin';
 import type {
 	MCPAuthSettings,
 	MCPPluginView,
@@ -22,8 +22,8 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 	PortableSource,
-} from '@/appsdk/spec/mcps/mcp';
-import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
+} from '@/appsdk/mcps/spec/mcp';
+import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 
 import type { ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
 

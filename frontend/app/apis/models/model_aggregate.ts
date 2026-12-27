@@ -1,4 +1,4 @@
-import type { ArtifactRef, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	DefaultModelSelection,
 	ManagedProviderCreateRequest,
@@ -8,7 +8,7 @@ import type {
 	ProviderAPIKeyStatus,
 	SaveProviderSettingsRequest,
 	SetProviderAPIKeyRequest,
-} from '@/appsdk/spec/models/model';
+} from '@/appsdk/models/spec/model';
 
 import { artifactFromWails } from '@/apis/apiutils/list_item_projection';
 import { fromWails } from '@/apis/apiutils/transport';

@@ -1,5 +1,5 @@
-import type { MCPReadResourceResponseBody, MCPResourceRef, MCPRuntimeServerID } from '@/appsdk/spec/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+import type { MCPReadResourceResponseBody, MCPResourceRef, MCPRuntimeServerID } from '@/appsdk/mcps/spec/mcp';
+import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 
 import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 

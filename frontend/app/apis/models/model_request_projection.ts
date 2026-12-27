@@ -3,7 +3,7 @@ import type {
 	ManagedModelReplaceRequest,
 	ManagedProviderCreateRequest,
 	ManagedProviderReplaceRequest,
-} from '@/appsdk/spec/models/model';
+} from '@/appsdk/models/spec/model';
 
 import type {
 	ManagedModelCreateRequest as WailsManagedModelCreateRequest,

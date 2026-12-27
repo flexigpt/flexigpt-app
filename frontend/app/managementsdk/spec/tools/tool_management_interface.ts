@@ -1,6 +1,6 @@
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
-import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/spec/tools/tool';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
 
 /**
  * Manages Tool Plugins and Tool enablement.

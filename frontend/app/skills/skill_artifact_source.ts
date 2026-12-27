@@ -1,5 +1,5 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { ArtifactSkillDetails, SkillDocumentInput } from '@/appsdk/spec/skills/skill';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactSkillDetails, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
 
 import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

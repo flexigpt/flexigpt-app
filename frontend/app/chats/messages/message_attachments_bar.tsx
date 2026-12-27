@@ -15,14 +15,14 @@ import {
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
-import type { OperationResolutionSummary } from '@/appsdk/spec/sessions/base';
-import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
-import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
-import { MCPExecutionMode } from '@/appsdk/spec/mcps/mcp';
-import { SessionToolCallSource } from '@/appsdk/spec/sessions/base_tool';
-import { ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
+import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import type { OperationResolutionSummary } from '@/appsdk/sessions/spec/base';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import { MCPExecutionMode } from '@/appsdk/mcps/spec/mcp';
+import { SessionToolCallSource } from '@/appsdk/sessions/spec/base_tool';
+import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import type { MessageBarChipTone } from '@/chats/messages/message_bar_chip_utils';
 import {

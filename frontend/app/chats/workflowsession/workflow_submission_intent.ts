@@ -1,11 +1,11 @@
-import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
-import type { SessionConfiguration } from '@/appsdk/spec/sessions/base';
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type {
 	WorkflowResultSourceReference,
 	WorkflowSubmissionInput,
 	WorkflowSubmissionLimits,
-} from '@/appsdk/spec/sessions/workflow';
-import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { compactWorkflowSubmissionLimits } from '@/chats/composer/workflows/workflow_limits';

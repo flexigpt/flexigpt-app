@@ -2,9 +2,9 @@ import type {
 	UnifiedSessionSnapshot,
 	WorkflowActionDescriptor,
 	WorkflowResponsePresentation,
-} from '@/appsdk/spec/sessions/workflow';
-import { SessionTurnState } from '@/appsdk/spec/sessions/base';
-import { WorkflowActionKind as Kind, WorkflowActionOwner as Owner } from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
+import { SessionTurnState } from '@/appsdk/sessions/spec/base';
+import { WorkflowActionKind as Kind, WorkflowActionOwner as Owner } from '@/appsdk/sessions/spec/workflow';
 
 import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 

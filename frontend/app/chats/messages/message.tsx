@@ -2,10 +2,10 @@ import type { ComponentProps } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
-import type { SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';

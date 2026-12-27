@@ -1,6 +1,6 @@
-import type { Attachment, DirectoryOverflowInfo } from '@/appsdk/spec/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
-import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import type { Attachment, DirectoryOverflowInfo } from '@/appsdk/contexts/spec/attachment';
+import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 
 import { attachmentDisplayLabel } from '@/chats/composer/attachments/attachment_presentation';
 

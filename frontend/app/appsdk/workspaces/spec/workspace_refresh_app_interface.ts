@@ -1,0 +1,11 @@
+import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/workspaces/spec/workspace_refresh';
+
+/**
+ * Synchronizes contents of an already app-visible registered Workspace.
+ *
+ * It does not register a directory, edit source configuration, enable resources,
+ * change policy, or change the default Workspace.
+ */
+export interface IWorkspaceContentRefreshAppAPI {
+	refresh(request: AppWorkspaceRefreshRequest): Promise<AppWorkspaceRefreshResult>;
+}

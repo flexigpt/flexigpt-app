@@ -1,4 +1,4 @@
-import type { JSONObject, JSONValue } from '@/appsdk/spec/jsonschema/json';
+import type { JSONObject, JSONValue } from '@/appsdk/jsonschema/spec/json';
 
 import { isRecord } from '@/lib/obj_utils';
 

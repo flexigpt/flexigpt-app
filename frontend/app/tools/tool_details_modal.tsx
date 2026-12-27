@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import type { ToolView } from '@/appsdk/spec/tools/tool';
+import type { ToolView } from '@/appsdk/tools/spec/tool';
 
 import { toolManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

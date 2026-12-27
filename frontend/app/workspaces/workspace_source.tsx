@@ -1,5 +1,5 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { WorkspaceDirectoryRef, WorkspaceSourceExport } from '@/appsdk/spec/workspaces/workspace';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { WorkspaceDirectoryRef, WorkspaceSourceExport } from '@/appsdk/workspaces/spec/workspace';
 
 import { workspaceManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

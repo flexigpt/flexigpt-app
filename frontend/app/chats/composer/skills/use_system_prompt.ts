@@ -1,14 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { ModelParam } from '@/appsdk/spec/models/inference';
-import type { InstructionOverride, SessionConfiguration } from '@/appsdk/spec/sessions/base';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ModelParam } from '@/appsdk/models/spec/inference';
+import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import {
 	ModelDefaultField,
 	PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
 	PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
-} from '@/appsdk/spec/models/model';
-import { SessionCollectionOverrideMode } from '@/appsdk/spec/sessions/base_core';
+} from '@/appsdk/models/spec/model';
+import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 

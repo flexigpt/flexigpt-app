@@ -12,10 +12,10 @@ import type {
 	MCPServerView,
 	MCPToolCapability,
 	MCPTransportType,
-} from '@/appsdk/spec/mcps/mcp';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/spec/mcps/ui_mcp';
-import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
-import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
+} from '@/appsdk/mcps/spec/mcp';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/mcps/spec/ui_mcp';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
 export interface MCPComposerServerOption {
 	plugin: MCPPluginView;

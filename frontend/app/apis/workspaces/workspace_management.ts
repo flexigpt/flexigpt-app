@@ -1,6 +1,6 @@
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
-import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
-import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
+import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -14,11 +14,11 @@ import type {
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
 	WorkspaceSourceExport,
-} from '@/appsdk/spec/workspaces/workspace';
-import type { IWorkspaceAppAPI } from '@/appsdk/spec/workspaces/workspace_app_interface';
-import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/spec/workspaces/workspace_refresh';
-import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/spec/workspaces/workspace_refresh_app_interface';
-import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/workspaces/spec/workspace';
+import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/spec/workspace_app_interface';
+import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/workspaces/spec/workspace_refresh';
+import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/spec/workspace_refresh_app_interface';
+import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
 import type { IWorkspaceManagementAPI } from '@/managementsdk/spec/workspaces/workspace_management_interface';

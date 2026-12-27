@@ -1,11 +1,11 @@
-import type { IAgentAppAPI } from '@/appsdk/spec/agents/agent_app_interface';
-import type { IMCPAppAPI } from '@/appsdk/spec/mcps/mcp_app_interface';
-import type { IModelAppAPI } from '@/appsdk/spec/models/model_app_interface';
-import type { SessionArtifactSelection, SessionID } from '@/appsdk/spec/sessions/base_core';
-import type { IWorkflowSessionAppAPI } from '@/appsdk/spec/sessions/session_app_interface';
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
-import type { RuntimeEventReplayResult, SessionRuntimeEvent } from '@/appsdk/spec/sessions/workflow';
-import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
+import type { IAgentAppAPI } from '@/appsdk/agents/spec/agent_app_interface';
+import type { IMCPAppAPI } from '@/appsdk/mcps/spec/mcp_app_interface';
+import type { IModelAppAPI } from '@/appsdk/models/spec/model_app_interface';
+import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/spec/base_core';
+import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/spec/session_app_interface';
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/spec/ui_workflow';
+import type { RuntimeEventReplayResult, SessionRuntimeEvent } from '@/appsdk/sessions/spec/workflow';
+import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 
 import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';

@@ -1,13 +1,13 @@
-import type { SessionConfiguration } from '@/appsdk/spec/sessions/base';
-import type { SessionID } from '@/appsdk/spec/sessions/base_core';
-import type { UIConversation, UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
 	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
-} from '@/appsdk/spec/sessions/workflow';
-import { RoleEnum } from '@/appsdk/spec/models/inference';
-import { UIWorkflowSessionViewLifecycle } from '@/appsdk/spec/sessions/ui_workflow';
+} from '@/appsdk/sessions/spec/workflow';
+import { RoleEnum } from '@/appsdk/models/spec/inference';
+import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 
 import { generateTitle } from '@/lib/title_utils';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';

@@ -1,5 +1,5 @@
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
-import { SessionConfigurationOwner, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import { SessionConfigurationOwner, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 import {
 	WorkflowActionAuthority,
 	WorkflowActionKind,
@@ -29,7 +29,7 @@ import {
 	WorkflowWaitStatus,
 	WorkflowWorkItemState,
 	WorkflowWorkItemType,
-} from '@/appsdk/spec/sessions/workflow';
+} from '@/appsdk/sessions/spec/workflow';
 import {
 	WorkflowAdditionalInputFieldState,
 	WorkflowAttachmentCardinality,
@@ -44,7 +44,7 @@ import {
 	WorkflowPreparationAttachmentState,
 	WorkflowPreparationContributionState,
 	WorkflowPreparationSeverity,
-} from '@/appsdk/spec/sessions/workflow_base';
+} from '@/appsdk/sessions/spec/workflow_base';
 
 import type { WailsEnumSchema } from '@/apis/apiutils/enum_projection';
 import {

@@ -11,9 +11,9 @@ import type {
 	MCPSetupSecretTarget,
 	MCPStdioSecretDraft,
 	MCPToolCapability,
-} from '@/appsdk/spec/mcps/mcp';
-import type { UIMCPRuntimeServerView } from '@/appsdk/spec/mcps/ui_mcp';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+} from '@/appsdk/mcps/spec/mcp';
+import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/spec/ui_mcp';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import {
 	getMCPServerAuthHealthStateBadgeClass,
 	getMCPServerAuthHealthStateLabel,
@@ -29,7 +29,7 @@ import {
 	MCPServerType,
 	MCPTransportType,
 	MCPTrustLevel,
-} from '@/appsdk/spec/mcps/mcp';
+} from '@/appsdk/mcps/spec/mcp';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 

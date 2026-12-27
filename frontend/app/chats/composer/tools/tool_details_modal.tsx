@@ -6,8 +6,11 @@ import type {
 	UIToolOutputUnion,
 	UIToolSelection,
 	UIToolStoreChoice,
-} from '@/appsdk/spec/tools/ui_tool';
-import { UIToolOutputKind } from '@/appsdk/spec/tools/ui_tool';
+} from '@/appsdk/tools/spec/ui_tool';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { UIToolOutputKind } from '@/appsdk/tools/spec/ui_tool';
 
 import {
 	buildJSONCodeBlock,
@@ -19,9 +22,6 @@ import { redactInternalPresentationFields } from '@/lib/user_facing_presentation
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/components/modal/modal_layout';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';

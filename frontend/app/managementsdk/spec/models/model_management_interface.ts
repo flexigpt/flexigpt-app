@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	DefaultModelSelection,
 	ManagedModelCreateRequest,
@@ -15,7 +15,7 @@ import type {
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
 	SetProviderAPIKeyRequest,
-} from '@/appsdk/spec/models/model';
+} from '@/appsdk/models/spec/model';
 
 export interface ModelProviderManagementItem {
 	list: ModelProviderListItem;

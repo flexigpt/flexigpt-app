@@ -1,5 +1,5 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import { textAppAPI } from '@/appsdk/spec/app/appapi';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { textAppAPI } from '@/appsdk/app/spec/appapi';
 
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
 

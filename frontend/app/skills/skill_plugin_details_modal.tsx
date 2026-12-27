@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { FiEye } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 
 import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
 
 import { Loader } from '@/components/loader';
 
-import { ModalSection } from '@/appsdk/components/modal/modal_section';
 import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';

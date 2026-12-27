@@ -1,7 +1,7 @@
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { ModelProviderView } from '@/appsdk/spec/models/model';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/spec/models/model';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ModelProviderView } from '@/appsdk/models/spec/model';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/spec/model';
 
 import type {
 	ModelManagementItem,
