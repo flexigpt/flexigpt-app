@@ -1,18 +1,14 @@
-import type { AppOpenURLResult, AppSetupRequest, AppSetupResult } from '@/appsdk/spec/host/host';
+import type { AppOpenURLResult } from '@/appsdk/spec/host/host';
 import type { IHostAppAPI } from '@/appsdk/spec/host/host_app_interface';
-import { AppOpenURLState, AppSetupState } from '@/appsdk/spec/host/host';
+import { AppOpenURLState } from '@/appsdk/spec/host/host';
 
 import { openURL as backendOpenURL } from '@/apis/backend/backend';
-
-export type ShellSetupHandler = (request: AppSetupRequest) => Promise<AppSetupResult>;
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error && error.message.trim() ? error.message : String(error);
 }
 
 export class HostAppAPI implements IHostAppAPI {
-	constructor(private readonly setupHandler?: ShellSetupHandler) {}
-
 	async openExternalURL(url: string): Promise<AppOpenURLResult> {
 		let parsed: URL;
 		try {
@@ -40,16 +36,5 @@ export class HostAppAPI implements IHostAppAPI {
 				message: errorMessage(error),
 			};
 		}
-	}
-
-	async requestSetup(request: AppSetupRequest): Promise<AppSetupResult> {
-		if (!this.setupHandler) {
-			return {
-				state: AppSetupState.Unavailable,
-				message: 'Shell-owned setup UI is not available in this host.',
-			};
-		}
-
-		return this.setupHandler(request);
 	}
 }

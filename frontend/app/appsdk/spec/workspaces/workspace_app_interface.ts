@@ -1,5 +1,3 @@
-// appsdk/spec/workspaces/workspace_app_interface.ts
-
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	WorkspaceDirectoryRef,

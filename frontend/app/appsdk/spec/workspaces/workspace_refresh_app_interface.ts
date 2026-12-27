@@ -1,5 +1,3 @@
-// appsdk/spec/workspaces/workspace_refresh_app_interface.ts
-
 import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/spec/workspaces/workspace_refresh';
 
 /**

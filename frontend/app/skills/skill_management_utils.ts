@@ -12,7 +12,7 @@ export enum SkillManagementInsertFilter {
 	All = 'all',
 }
 
-export function makeUniqueSkillName(seed: string, existingNames: readonly string[]): string {
+function makeUniqueSkillName(seed: string, existingNames: readonly string[]): string {
 	const base =
 		seed
 			.trim()

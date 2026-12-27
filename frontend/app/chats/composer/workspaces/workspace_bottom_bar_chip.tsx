@@ -5,9 +5,7 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { AppSetupArea, AppSetupIntent, AppSetupState } from '@/appsdk/spec/host/host';
 import { WorkspaceDirectoryOrigin } from '@/appsdk/spec/workspaces/workspace';
 
 import {
@@ -165,44 +163,6 @@ function WorkspaceBottomBarChipContent({
 
 	const hoverContent = selected ? 'Change the attached Workspace' : 'Choose a Workspace';
 
-	const requestWorkspaceSetup = () => {
-		if (!hostAppAPI.requestSetup) {
-			setActionError('Workspace setup is unavailable in this host.');
-			return;
-		}
-
-		setActionError(null);
-
-		void hostAppAPI
-			.requestSetup({
-				area: AppSetupArea.Workspaces,
-				intent: AppSetupIntent.Create,
-			})
-			.then(async result => {
-				if (result.state === AppSetupState.Unavailable) {
-					throw new Error(result.message ?? 'Workspace setup is unavailable in this host.');
-				}
-
-				if (result.state !== AppSetupState.Completed) {
-					return;
-				}
-
-				if (result.selection) {
-					await state.attachWorkspaceByRef({
-						rootID: result.selection.rootID,
-						artifactID: result.selection.artifactID,
-					});
-				} else {
-					await state.refreshWorkspaces();
-				}
-
-				store.hide();
-			})
-			.catch((error: unknown) => {
-				setActionError(error instanceof Error ? error.message : 'Workspace setup could not be opened.');
-			});
-	};
-
 	const selectedWorkspacePanel = selected ? (
 		<div className="border-secondary/30 bg-secondary/10 rounded-xl border p-2">
 			<div className="truncate text-xs font-semibold">{selectedName}</div>
@@ -350,21 +310,6 @@ function WorkspaceBottomBarChipContent({
 							})}
 						</div>
 					)}
-
-					<div className="border-base-300 flex justify-end border-t pt-2">
-						<button
-							type="button"
-							className="btn btn-ghost btn-sm rounded-xl"
-							disabled={isInputLocked}
-							onClick={() => {
-								store.hide();
-								requestWorkspaceSetup();
-							}}
-						>
-							<FiFolderPlus size={14} />
-							Open Workspace Setup
-						</button>
-					</div>
 				</ActionTriggerMenuBody>
 
 				<ComposerDropdownSelectedPanel

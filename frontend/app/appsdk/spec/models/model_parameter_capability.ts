@@ -1,5 +1,3 @@
-// appsdk/spec/models/model_parameter_capability.ts
-
 /** Unknown information is not equivalent to support. */
 enum ModelParameterSupport {
 	Supported = 'supported',

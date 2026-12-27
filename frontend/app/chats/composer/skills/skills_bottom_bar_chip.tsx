@@ -1,22 +1,27 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertCircle, FiCheck, FiEye, FiFilePlus, FiPlus, FiRefreshCw, FiX, FiZap } from 'react-icons/fi';
+import {
+	FiAlertCircle,
+	FiArrowRight,
+	FiCheck,
+	FiEye,
+	FiFilePlus,
+	FiPlus,
+	FiRefreshCw,
+	FiX,
+	FiZap,
+} from 'react-icons/fi';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
+import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
 import { skillAppAPI } from '@/appsdk/spec/app/appapi';
 import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/spec/skills/skill';
 
-import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
-import { getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
-
-import type { DropdownItem } from '@/components/dropdown';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -27,19 +32,13 @@ import {
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { Dropdown } from '@/components/dropdown';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
-import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import { ModalActions } from '@/appsdk/components/modal/modal_actions';
-import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
-import { ModalField } from '@/appsdk/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/components/modal/modal_header';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
@@ -49,17 +48,9 @@ import {
 	useSearchableMenuState,
 } from '@/chats/components/searchmenu/searchable_menu_utils';
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
-import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill, skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
-import { makeUniqueSkillName } from '@/skills/skill_management_utils';
-import {
-	canWriteSkillPlugin,
-	getSkillDisplayName,
-	getSkillSecondaryLabel,
-	getSkillSourceLabel,
-	skillRefKey,
-} from '@/skills/skill_utils';
+import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel, skillRefKey } from '@/skills/skill_utils';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {
@@ -113,11 +104,6 @@ interface SkillsBottomBarChipProps {
 	isInputLocked?: boolean;
 }
 
-interface PendingManagedSkillAction {
-	mode: 'create' | 'fork';
-	seed?: ManagedSkillEditorSeed;
-}
-
 function skillRef(item: ComposerSkillCatalogItem): ArtifactRef {
 	return {
 		rootID: item.ref.rootID,
@@ -146,98 +132,6 @@ function canActivate(item: ComposerSkillCatalogItem): boolean {
 	return !item.hasArguments;
 }
 
-function ComposerSkillDestinationModal({
-	isOpen,
-	plugins,
-	action,
-	busy,
-	onClose,
-	onChoose,
-}: {
-	isOpen: boolean;
-	plugins: PluginListItem[];
-	action: PendingManagedSkillAction | null;
-	busy: boolean;
-	onClose: () => void;
-	onChoose: (plugin: PluginListItem, action: PendingManagedSkillAction) => void;
-}) {
-	const [selectedKey, setSelectedKey] = useState('');
-
-	if (!isOpen || !action) {
-		return null;
-	}
-
-	const writablePlugins = plugins.filter(p => {
-		return canWriteSkillPlugin(p);
-	});
-	const writablePluginDropdownItems = Object.fromEntries(
-		writablePlugins.map(plugin => [`${plugin.ref.rootID}:${plugin.ref.artifactID}`, { isEnabled: true }])
-	) as Record<string, DropdownItem>;
-	const selected = writablePlugins.find(plugin => `${plugin.ref.rootID}:${plugin.ref.artifactID}` === selectedKey);
-
-	return (
-		<ModalDialog isOpen onClose={onClose}>
-			<div className="modal-box bg-base-200 w-[calc(100%-1rem)] max-w-xl rounded-2xl p-0">
-				<ModalHeader
-					title={action.mode === 'fork' ? 'Choose Fork Destination' : 'Choose Skill Destination'}
-					onClose={onClose}
-				/>
-
-				<div className="space-y-4 p-4 sm:p-6">
-					<div className="text-base-content/70 text-sm">
-						Managed Skills are created inside an editable, enabled Skill Plugin.
-					</div>
-
-					<ModalField label="Skill Plugin" required>
-						<Dropdown<string>
-							dropdownItems={writablePluginDropdownItems}
-							orderedKeys={writablePlugins.map(plugin => `${plugin.ref.rootID}:${plugin.ref.artifactID}`)}
-							selectedKey={selected ? selectedKey : ''}
-							onChange={setSelectedKey}
-							filterDisabled={false}
-							title="Select a Skill Plugin"
-							placeholderLabel="Select a Skill Plugin"
-							getDisplayName={key => {
-								const plugin = writablePlugins.find(
-									candidate => `${candidate.ref.rootID}:${candidate.ref.artifactID}` === key
-								);
-								return plugin ? getPrimaryUserFacingLabel(plugin.displayName, plugin.name) : 'Skill Plugin';
-							}}
-							disabled={busy || writablePlugins.length === 0}
-							inlineMenu
-							maxMenuHeight={240}
-						/>
-					</ModalField>
-
-					{writablePlugins.length === 0 ? (
-						<div className="alert alert-warning rounded-2xl text-sm">
-							Create or enable an editable Skill Plugin in Skill management before creating a managed Skill.
-						</div>
-					) : null}
-
-					<ModalActions>
-						<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
-							Cancel
-						</button>
-						<button
-							type="button"
-							className="btn btn-primary rounded-xl"
-							disabled={!selected || busy}
-							onClick={() => {
-								if (selected) {
-									onChoose(selected, action);
-								}
-							}}
-						>
-							Continue
-						</button>
-					</ModalActions>
-				</div>
-			</div>
-		</ModalDialog>
-	);
-}
-
 export function SkillsBottomBarChip({
 	store,
 	shortcut,
@@ -261,14 +155,6 @@ export function SkillsBottomBarChip({
 	const menuContentElement = useStoreState(store, 'contentElement');
 	const [searchQuery, setSearchQuery] = useSearchableMenuState(open);
 	const [actionError, setActionError] = useState('');
-	const [plugins, setPlugins] = useState<PluginListItem[]>([]);
-	const [pluginsLoading, setPluginsLoading] = useState(false);
-	const [pendingAction, setPendingAction] = useState<PendingManagedSkillAction | null>(null);
-	const [editorAction, setEditorAction] = useState<{
-		plugin: PluginListItem;
-		action: PendingManagedSkillAction;
-		existingNames: string[];
-	} | null>(null);
 	const [viewedSkillSubject, setViewedSkillSubject] = useState<SkillDetailsSubject | null>(null);
 	const [viewedInstructionSource, setViewedInstructionSource] = useState<InstructionSourceDetails | null>(null);
 
@@ -461,34 +347,6 @@ export function SkillsBottomBarChip({
 		setActiveSkillRefs(previous => removeSkillRef(previous, ref));
 	};
 
-	const loadWritablePlugins = async () => {
-		if (pluginsLoading) {
-			return false;
-		}
-
-		setPluginsLoading(true);
-		setActionError('');
-
-		try {
-			setPlugins(await skillManagementAPI.listSkillPluginsForManagement());
-			return true;
-		} catch (cause) {
-			setActionError(cause instanceof Error ? cause.message : 'Skill Plugins could not be loaded.');
-			return false;
-		} finally {
-			setPluginsLoading(false);
-		}
-	};
-
-	const openManagedAction = async (action: PendingManagedSkillAction) => {
-		if (!(await loadWritablePlugins())) {
-			return;
-		}
-
-		setPendingAction(action);
-		store.hide();
-	};
-
 	const removeFromSkillSession = (item: ComposerSkillCatalogItem) => {
 		const ref = skillRef(item);
 		setEnabledSkillRefs(previous => removeSkillRef(previous, ref));
@@ -557,7 +415,7 @@ export function SkillsBottomBarChip({
 				? 'border-base-300 bg-base-300/60'
 				: 'border-transparent';
 
-	const hoverTip = shortcut ? `Manage instruction Skills (${shortcut})` : 'Manage instruction Skills';
+	const hoverTip = shortcut ? `Choose instruction Skills (${shortcut})` : 'Choose instruction Skills';
 
 	const selectedSkillsPanel = (
 		<>
@@ -770,7 +628,7 @@ export function SkillsBottomBarChip({
 					<MenuButton
 						store={store}
 						className={`${actionTriggerChipButtonClasses} ${chipTone} ${isInputLocked ? 'opacity-60' : ''}`}
-						aria-label={shortcut ? `Manage instruction Skills (${shortcut})` : 'Manage instruction Skills'}
+						aria-label={shortcut ? `Choose instruction Skills (${shortcut})` : 'Choose instruction Skills'}
 						disabled={isInputLocked}
 					>
 						<ActionTriggerChipContent
@@ -808,32 +666,16 @@ export function SkillsBottomBarChip({
 							<div className="flex shrink-0 items-center gap-2">
 								<span className={actionTriggerMenuMetaClasses}>{skillHeaderMeta}</span>
 								<div className="flex items-center gap-1">
-									<button
-										type="button"
+									<Link
+										to="/skills"
 										className="btn btn-ghost btn-xs rounded-lg"
-										disabled={isInputLocked || pluginsLoading}
 										onClick={() => {
-											void openManagedAction({
-												mode: 'create',
-												seed: {
-													document: {
-														name: 'instruction-skill',
-														displayName: 'Instruction Skill',
-														description: 'Instruction Skill created from the composer.',
-														insert: SkillInsert.Instructions,
-														arguments: [],
-														tags: ['composer'],
-														markdownBody: '',
-													},
-													enabled: true,
-												},
-											});
+											store.hide();
 										}}
-										title="Create managed instruction Skill"
 									>
-										<FiPlus size={12} />
-										Create
-									</button>
+										Create/Manage Skills
+										<FiArrowRight size={12} />
+									</Link>
 									<button
 										type="button"
 										className="btn btn-ghost btn-xs rounded-lg"
@@ -1145,101 +987,6 @@ export function SkillsBottomBarChip({
 					</ComposerDropdownSelectedPanel>
 				</ActionTriggerMenu>
 			</div>
-
-			<ComposerSkillDestinationModal
-				isOpen={pendingAction !== null}
-				plugins={plugins}
-				action={pendingAction}
-				busy={pluginsLoading}
-				onClose={() => {
-					setPendingAction(null);
-				}}
-				onChoose={(plugin, action) => {
-					if (pluginsLoading) {
-						return;
-					}
-					setPluginsLoading(true);
-					void skillManagementAPI
-						.listSkills(plugin.ref.rootID)
-						.then(skills => {
-							const existingNames = skills.map(skill => skill.name);
-							const selectedAction =
-								action.mode === 'create' && action.seed
-									? {
-											...action,
-											seed: {
-												...action.seed,
-												document: {
-													...action.seed.document,
-													name: makeUniqueSkillName(action.seed.document.name, existingNames),
-												},
-											},
-										}
-									: action;
-							setPendingAction(null);
-							setEditorAction({ plugin, action: selectedAction, existingNames });
-						})
-						.catch((cause: unknown) => {
-							setActionError(cause instanceof Error ? cause.message : 'Destination could not be inspected.');
-							setPendingAction(null);
-							store.show();
-						})
-						.finally(() => {
-							setPluginsLoading(false);
-						});
-				}}
-			/>
-
-			<ManagedSkillEditorModal
-				isOpen={editorAction !== null}
-				plugin={
-					editorAction?.plugin ?? {
-						ref: { rootID: '', artifactID: '' },
-						sourceID: '',
-						name: '',
-						displayName: '',
-						state: ArtifactState.Available,
-						enabled: false,
-						revision: 0,
-						memberCount: 0,
-						builtIn: false,
-						editable: false,
-						deletable: false,
-						baseline: false,
-					}
-				}
-				mode={editorAction?.action.mode}
-				seed={editorAction?.action.seed}
-				existingNames={editorAction?.existingNames}
-				onClose={() => {
-					setEditorAction(null);
-				}}
-				onSaved={async (artifact, document, enabled) => {
-					setEditorAction(null);
-					if (enabled && document.insert === SkillInsert.Instructions) {
-						if ((document.arguments?.length ?? 0) === 0) {
-							// This is the user's newly saved document copy, not trusted
-							// effective execution content or an adopted Agent baseline.
-							systemPrompt.addAndSelectInstructionSkillSource({
-								displayName: document.displayName || document.name,
-								prompt: document.markdownBody,
-								skillRef: artifact,
-								sourceTags: document.tags,
-							});
-						} else {
-							setEnabledSkillRefs(previous => addSkillRef(previous, artifact));
-						}
-					}
-					try {
-						await onRefreshSkills();
-					} catch (cause) {
-						setActionError(
-							`Skill saved, but catalog refresh failed: ${cause instanceof Error ? cause.message : 'unknown error'}`
-						);
-						store.show();
-					}
-				}}
-			/>
 
 			<SkillDetailsModal
 				isOpen={viewedSkillSubject !== null}
