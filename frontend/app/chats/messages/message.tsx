@@ -7,15 +7,14 @@ import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversati
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
 import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import { sameDiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
-
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
+import { sameDiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import { MessageDiffScope } from '@/chats/components/markdown/diff/diff_scope';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
 import { MCPAppView } from '@/chats/mcpapps/workflow_mcp_app_view';

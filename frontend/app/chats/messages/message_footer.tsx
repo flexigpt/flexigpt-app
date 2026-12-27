@@ -7,10 +7,10 @@ import type { SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
 
 import { CopyButton } from '@/components/copy_button';
 import { HoverTip } from '@/components/hover_tip';
-import { stripCustomMDFences } from '@/components/markdown/custom_md_utils';
 
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
+import { stripCustomMDFences } from '@/chats/components/markdown/custom_md_utils';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
 import { MessageDiffActions } from '@/chats/messages/message_diff_actions';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';

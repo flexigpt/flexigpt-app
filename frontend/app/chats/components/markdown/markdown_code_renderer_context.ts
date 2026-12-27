@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
 
 export interface MarkdownCodeRendererSettings {
 	isBusy: boolean;

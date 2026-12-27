@@ -20,13 +20,14 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
-import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
+
+import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,
 	isSearchQueryActive,
 	rankSearchableItems,
 	useSearchableMenuState,
-} from '@/components/searchmenu/searchable_menu_utils';
+} from '@/chats/components/searchmenu/searchable_menu_utils';
 
 interface ProviderModelGroup {
 	providerName: string;

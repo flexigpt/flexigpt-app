@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 
 import type { ReasoningContent } from '@/appsdk/spec/models/inference';
 
-import { ThinkingFence } from '@/components/markdown/thinking_fence';
+import { ThinkingFence } from '@/chats/components/markdown/thinking_fence';
 
 function joinReasoningParts(reasoning: ReasoningContent[] | undefined, key: 'summary' | 'thinking'): string {
 	const items = reasoning ?? [];

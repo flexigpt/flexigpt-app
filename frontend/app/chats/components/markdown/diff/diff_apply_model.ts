@@ -1,7 +1,7 @@
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 
-import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
-import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
+import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/chats/components/markdown/diff/unified_diff';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/chats/components/markdown/diff/unified_diff';
 
 const DEV_NULL = '/dev/null';
 export type DiffApplyOutcomeStatus = 'ready' | 'needs-info' | 'blocked' | 'applied' | 'already-applied' | 'partial';

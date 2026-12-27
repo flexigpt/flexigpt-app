@@ -1,9 +1,9 @@
 import { memo } from 'react';
 
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import { BoundedMarkdown, PlainMessageText } from '@/components/markdown/bounded_markdown';
-import { sameDiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import { MarkdownDiffInventory } from '@/components/markdown/markdown_enhanced';
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import { BoundedMarkdown, PlainMessageText } from '@/chats/components/markdown/bounded_markdown';
+import { sameDiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import { MarkdownDiffInventory } from '@/chats/components/markdown/markdown_enhanced';
 
 interface MessageContentCardProps {
 	messageID: string;

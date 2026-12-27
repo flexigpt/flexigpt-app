@@ -5,20 +5,20 @@ import { createContext, memo, useContext, useLayoutEffect, useMemo, useSyncExter
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { getErrorMessage } from '@/lib/error_utils';
 
-import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff/diff_apply_controller';
-import type { InteractiveDiffFile, ParsedInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import type { DiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
-import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
-import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
-import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
+import type { DiffApplyController, DiffApplyFileView } from '@/chats/components/markdown/diff/diff_apply_controller';
+import type { InteractiveDiffFile, ParsedInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
+import type { MessageDiffBlockSource } from '@/chats/components/markdown/diff/diff_inventory';
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import type { DiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
+import { useDiffApplyController } from '@/chats/components/markdown/diff/diff_apply_controller';
+import { DiffApplyModal } from '@/chats/components/markdown/diff/diff_apply_modal';
+import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
 import {
 	EMPTY_DIFF_PATH_CACHE,
 	normalizeManualDiffTargetPath,
 	sameDiffPathCacheSnapshot,
-} from '@/components/markdown/diff/diff_path_cache';
-import { useConversationDiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
+} from '@/chats/components/markdown/diff/diff_path_cache';
+import { useConversationDiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
 
 interface MessageDiffBlock extends MessageDiffBlockSource {
 	parsed?: ParsedInteractiveDiff;

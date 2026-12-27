@@ -9,8 +9,8 @@ import {
 	Ping,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/backendapi';
 
-import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
-import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
+import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/chats/components/markdown/diff/unified_diff';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/chats/components/markdown/diff/unified_diff';
 
 function applyUnifiedDiffDiagnosticsFromWails(value: unknown, operation: string): void {
 	if (!Array.isArray(value)) {

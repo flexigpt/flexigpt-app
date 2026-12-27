@@ -51,19 +51,19 @@ import {
 } from '@/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
-import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
-import {
-	focusFirstSearchableMenuItem,
-	isSearchQueryActive,
-	rankSearchableItems,
-	useSearchableMenuState,
-} from '@/components/searchmenu/searchable_menu_utils';
 
 import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
+import {
+	focusFirstSearchableMenuItem,
+	isSearchQueryActive,
+	rankSearchableItems,
+	useSearchableMenuState,
+} from '@/chats/components/searchmenu/searchable_menu_utils';
 import {
 	mcpPromptKey,
 	mcpResourceKey,

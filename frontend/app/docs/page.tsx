@@ -5,9 +5,9 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { useTitleBarContent } from '@/hooks/use_title_bar';
 
-import { EnhancedMarkdown } from '@/components/markdown/markdown_enhanced';
 import { PageFrame } from '@/components/page_frame';
 
+import { EnhancedMarkdown } from '@/chats/components/markdown/markdown_enhanced';
 import { docsCategories } from '@/docs/manifest';
 
 const DOC_QUERY_PARAM = 'doc';

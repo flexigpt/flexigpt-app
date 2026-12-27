@@ -11,16 +11,16 @@ import type {
 	DiffApplyPhase,
 	InteractiveDiffFile,
 	ParsedInteractiveDiff,
-} from '@/components/markdown/diff/diff_apply_model';
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import type { ApplyUnifiedDiffDiagnostic } from '@/components/markdown/diff/unified_diff';
+} from '@/chats/components/markdown/diff/diff_apply_model';
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import type { ApplyUnifiedDiffDiagnostic } from '@/chats/components/markdown/diff/unified_diff';
 import {
 	buildInteractiveDiffRequest,
 	createDiffApplyOutcome,
 	interpretScopedApplyResult,
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
-} from '@/components/markdown/diff/diff_apply_model';
+} from '@/chats/components/markdown/diff/diff_apply_model';
 import {
 	EMPTY_DIFF_PATH_CACHE,
 	inferInteractiveDiffTargets,
@@ -28,7 +28,7 @@ import {
 	normalizeDiffTargetPaths,
 	normalizeManualDiffTargetPath,
 	sameDiffPathCacheSnapshot,
-} from '@/components/markdown/diff/diff_path_cache';
+} from '@/chats/components/markdown/diff/diff_path_cache';
 
 const REVIEW_CONCURRENCY = 3;
 const WRITE_CONCURRENCY = 3;

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 
-import type { Status } from '@/components/markdown/diff/diff_apply_model';
-import { isDiffApplyOutcomeComplete } from '@/components/markdown/diff/diff_apply_model';
+import type { Status } from '@/chats/components/markdown/diff/diff_apply_model';
+import { isDiffApplyOutcomeComplete } from '@/chats/components/markdown/diff/diff_apply_model';
 
 type Bucket = 'pending' | 'ready' | 'needs-info' | 'blocked' | 'partial' | 'applied';
 

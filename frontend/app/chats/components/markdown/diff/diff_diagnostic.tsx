@@ -1,7 +1,7 @@
 import { FiAlertTriangle, FiChevronRight, FiInfo, FiX } from 'react-icons/fi';
 
-import type { ApplyUnifiedDiffDiagnostic } from '@/components/markdown/diff/unified_diff';
-import { ApplyUnifiedDiffDiagnosticLevel } from '@/components/markdown/diff/unified_diff';
+import type { ApplyUnifiedDiffDiagnostic } from '@/chats/components/markdown/diff/unified_diff';
+import { ApplyUnifiedDiffDiagnosticLevel } from '@/chats/components/markdown/diff/unified_diff';
 
 interface DiagnosticSeverityCounts {
 	total: number;

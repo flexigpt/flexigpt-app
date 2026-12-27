@@ -4,13 +4,14 @@ import { FiAlertTriangle, FiChevronDown, FiChevronUp } from 'react-icons/fi';
 
 import { useHighlight } from '@/hooks/use_highlight';
 
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import type { MermaidRenderStatus } from '@/components/markdown/mermaid_diagram_card';
 import { CopyButton } from '@/components/copy_button';
 import { DownloadButton } from '@/components/download_button';
-import { DiffApplyControl } from '@/components/markdown/diff/diff_apply_control';
-import { looksLikeInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import { MermaidDiagram } from '@/components/markdown/mermaid_diagram_card';
+
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import type { MermaidRenderStatus } from '@/chats/components/markdown/mermaid_diagram_card';
+import { DiffApplyControl } from '@/chats/components/markdown/diff/diff_apply_control';
+import { looksLikeInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
+import { MermaidDiagram } from '@/chats/components/markdown/mermaid_diagram_card';
 
 interface CodeProps {
 	language: string;

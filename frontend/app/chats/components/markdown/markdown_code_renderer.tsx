@@ -3,10 +3,10 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import type { ExtraProps } from 'react-markdown';
 import { Children, isValidElement, useContext } from 'react';
 
-import { CustomMDLanguage } from '@/components/markdown/custom_md_utils';
-import { CodeBlock } from '@/components/markdown/markdown_code_block';
-import { MarkdownCodeRendererContext } from '@/components/markdown/markdown_code_renderer_context';
-import { ThinkingFence } from '@/components/markdown/thinking_fence';
+import { CustomMDLanguage } from '@/chats/components/markdown/custom_md_utils';
+import { CodeBlock } from '@/chats/components/markdown/markdown_code_block';
+import { MarkdownCodeRendererContext } from '@/chats/components/markdown/markdown_code_renderer_context';
+import { ThinkingFence } from '@/chats/components/markdown/thinking_fence';
 
 interface MarkdownCodeRendererProps extends HTMLAttributes<HTMLElement>, ExtraProps {
 	inline?: boolean;

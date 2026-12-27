@@ -21,18 +21,18 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
-import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
-import {
-	focusFirstSearchableMenuItem,
-	isSearchQueryActive,
-	rankSearchableItems,
-	useSearchableMenuState,
-} from '@/components/searchmenu/searchable_menu_utils';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
+import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
+import {
+	focusFirstSearchableMenuItem,
+	isSearchQueryActive,
+	rankSearchableItems,
+	useSearchableMenuState,
+} from '@/chats/components/searchmenu/searchable_menu_utils';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { ToolMenuRow } from '@/chats/composer/tools/tool_menu_row';
 import { dispatchOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';

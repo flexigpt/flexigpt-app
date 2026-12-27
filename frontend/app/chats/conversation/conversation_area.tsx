@@ -41,13 +41,6 @@ import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scr
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
-import { disposeDiffApplyControllerCaches } from '@/components/markdown/diff/diff_apply_controller';
-import {
-	disposeConversationDiffPathCaches,
-	EMPTY_DIFF_PATH_CACHE,
-	getConversationDiffPathCache,
-} from '@/components/markdown/diff/diff_path_cache';
-import { ConversationDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
@@ -56,6 +49,13 @@ import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events'
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
+import { disposeDiffApplyControllerCaches } from '@/chats/components/markdown/diff/diff_apply_controller';
+import {
+	disposeConversationDiffPathCaches,
+	EMPTY_DIFF_PATH_CACHE,
+	getConversationDiffPathCache,
+} from '@/chats/components/markdown/diff/diff_path_cache';
+import { ConversationDiffPathProvider } from '@/chats/components/markdown/diff/diff_path_context';
 import { ComposerAggregateActions, ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';

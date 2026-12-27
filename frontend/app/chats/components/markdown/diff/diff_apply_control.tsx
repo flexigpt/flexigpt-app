@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { ParsedInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import { DiffApplyActions, getDiffBlockPresentation } from '@/components/markdown/diff/diff_apply_actions';
-import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
-import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
-import { parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import { useMessageDiffScope, useMessageDiffSnapshot } from '@/components/markdown/diff/diff_scope';
+import type { ParsedInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import { DiffApplyActions, getDiffBlockPresentation } from '@/chats/components/markdown/diff/diff_apply_actions';
+import { useDiffApplyController } from '@/chats/components/markdown/diff/diff_apply_controller';
+import { DiffApplyModal } from '@/chats/components/markdown/diff/diff_apply_modal';
+import { parseInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
+import { useMessageDiffScope, useMessageDiffSnapshot } from '@/chats/components/markdown/diff/diff_scope';
 
 interface DiffApplyControlProps {
 	language: string;

@@ -5,15 +5,15 @@ import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 import { backendAPI } from '@/apis/backendapi';
 
-import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
-import type { DiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
-import type { ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
-import { DiffApplyRuntime } from '@/components/markdown/diff/diff_apply_controller';
-import { parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
-import { EMPTY_DIFF_PATH_CACHE } from '@/components/markdown/diff/diff_path_cache';
-import { sameDiffPathReviewPrefix } from '@/components/markdown/diff/diff_path_context';
-import { MessageDiffStore } from '@/components/markdown/diff/diff_scope';
-import { ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
+import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
+import type { DiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
+import type { ApplyUnifiedDiffOut } from '@/chats/components/markdown/diff/unified_diff';
+import { DiffApplyRuntime } from '@/chats/components/markdown/diff/diff_apply_controller';
+import { parseInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
+import { EMPTY_DIFF_PATH_CACHE } from '@/chats/components/markdown/diff/diff_path_cache';
+import { sameDiffPathReviewPrefix } from '@/chats/components/markdown/diff/diff_path_context';
+import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
+import { ApplyUnifiedDiffStatus } from '@/chats/components/markdown/diff/unified_diff';
 
 vi.mock('@/apis/backendapi', () => ({
 	backendAPI: {
@@ -21,7 +21,7 @@ vi.mock('@/apis/backendapi', () => ({
 	},
 }));
 
-vi.mock('@/components/markdown/diff/diff_apply_modal', () => ({
+vi.mock('@/chats/components/markdown/diff/diff_apply_modal', () => ({
 	DiffApplyModal: () => null,
 }));
 

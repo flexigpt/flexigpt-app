@@ -1,7 +1,7 @@
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 
-import { CustomMDLanguage } from '@/components/markdown/custom_md_utils';
-import { looksLikeInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
+import { CustomMDLanguage } from '@/chats/components/markdown/custom_md_utils';
+import { looksLikeInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
 
 export interface MessageDiffBlockSource {
 	id: string;

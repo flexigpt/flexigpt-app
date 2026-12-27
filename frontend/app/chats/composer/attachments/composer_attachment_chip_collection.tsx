@@ -18,9 +18,9 @@ import {
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
-import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
-import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
+import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
+import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
 import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 import {
 	attachmentDisplayLabel,

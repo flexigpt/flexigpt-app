@@ -7,8 +7,8 @@ import type {
 	ConversationDiffPathCache,
 	DiffPathCacheSnapshot,
 	DiffPathFileLike,
-} from '@/components/markdown/diff/diff_path_cache';
-import { getDiffPathReviewPrefixFingerprint } from '@/components/markdown/diff/diff_path_cache';
+} from '@/chats/components/markdown/diff/diff_path_cache';
+import { getDiffPathReviewPrefixFingerprint } from '@/chats/components/markdown/diff/diff_path_cache';
 
 export interface DiffPathReviewSource {
 	readonly scopeKey: string;

@@ -18,15 +18,15 @@ import {
 } from '@/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
-import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
+
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,
 	isSearchQueryActive,
 	rankSearchableItems,
 	useSearchableMenuState,
-} from '@/components/searchmenu/searchable_menu_utils';
-
-import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+} from '@/chats/components/searchmenu/searchable_menu_utils';
 
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;

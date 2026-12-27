@@ -9,7 +9,8 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 import { renderMermaidQueued, useIsDarkMermaid } from '@/hooks/use_mermaid';
 
 import { DownloadButton } from '@/components/download_button';
-import { MermaidZoomModal } from '@/components/markdown/mermaid_zoom_modal';
+
+import { MermaidZoomModal } from '@/chats/components/markdown/mermaid_zoom_modal';
 
 export type MermaidRenderStatus = 'idle' | 'rendering' | 'rendered' | 'error';
 

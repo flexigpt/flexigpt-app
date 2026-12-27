@@ -22,8 +22,6 @@ import {
 } from '@/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
-import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
-import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
 import type {
 	ComposerWorkspaceCandidate,
@@ -31,6 +29,8 @@ import type {
 } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceMCPSetupRequest } from '@/chats/composer/workspaces/workspace_selection_modal';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
+import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents_utils';

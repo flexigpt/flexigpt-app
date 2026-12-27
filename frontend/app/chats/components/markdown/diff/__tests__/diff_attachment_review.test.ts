@@ -7,18 +7,18 @@ import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 import { backendAPI } from '@/apis/backendapi';
 
-import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
-import type { DiffPathFileLike } from '@/components/markdown/diff/diff_path_cache';
-import type { ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
-import { DiffApplyRuntime } from '@/components/markdown/diff/diff_apply_controller';
+import type { MessageDiffBlockSource } from '@/chats/components/markdown/diff/diff_inventory';
+import type { DiffPathFileLike } from '@/chats/components/markdown/diff/diff_path_cache';
+import type { ApplyUnifiedDiffOut } from '@/chats/components/markdown/diff/unified_diff';
+import { DiffApplyRuntime } from '@/chats/components/markdown/diff/diff_apply_controller';
 import {
 	ConversationDiffPathCache,
 	EMPTY_DIFF_PATH_CACHE,
 	inferInteractiveDiffTargets,
-} from '@/components/markdown/diff/diff_path_cache';
-import { createDiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
-import { MessageDiffStore } from '@/components/markdown/diff/diff_scope';
-import { ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
+} from '@/chats/components/markdown/diff/diff_path_cache';
+import { createDiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
+import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
+import { ApplyUnifiedDiffStatus } from '@/chats/components/markdown/diff/unified_diff';
 
 vi.mock('@/apis/backendapi', () => ({
 	backendAPI: {
@@ -26,7 +26,7 @@ vi.mock('@/apis/backendapi', () => ({
 	},
 }));
 
-vi.mock('@/components/markdown/diff/diff_apply_modal', () => ({
+vi.mock('@/chats/components/markdown/diff/diff_apply_modal', () => ({
 	DiffApplyModal: () => null,
 }));
 
