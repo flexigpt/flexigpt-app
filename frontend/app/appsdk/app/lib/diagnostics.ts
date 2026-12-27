@@ -152,6 +152,15 @@ export interface DiagnosticsOptions<TCounter extends string, TGauge extends stri
 	backendLogger?: IDiagnosticsLogger;
 }
 
+type DiagnosticsRuntimeOptions = Pick<
+	DiagnosticsConfig,
+	'debugEnabled' | 'frontendTraceEnabled' | 'frontendErrorEnabled' | 'backendLogEnabled'
+>;
+
+type ConfigurableDiagnostics<TCounter extends string, TGauge extends string> = IDiagnostics<TCounter, TGauge> & {
+	configureRuntimeOptions(options: DiagnosticsRuntimeOptions): void;
+};
+
 /**
  * Create a zero-initialized metric collection.
  */
@@ -213,7 +222,7 @@ function tracePayload(scope: string, event: string, fields: TraceFields): TraceF
  */
 export function createDiagnostics<TCounter extends string, TGauge extends string>(
 	options: DiagnosticsOptions<TCounter, TGauge>
-): IDiagnostics<TCounter, TGauge> {
+): ConfigurableDiagnostics<TCounter, TGauge> {
 	const config = { ...options.config };
 
 	if (!Number.isSafeInteger(config.maxEvents) || config.maxEvents < 0) {
@@ -230,15 +239,21 @@ export function createDiagnostics<TCounter extends string, TGauge extends string
 	const events: DebugEvent[] = [];
 	const eventCounts = new Map<string, number>();
 
-	let enabled = config.debugEnabled;
 	let backendLogger = options.backendLogger;
 
 	function setBackendLogger(logger: IDiagnosticsLogger | undefined): void {
 		backendLogger = logger;
 	}
 
+	function configureRuntimeOptions(opt: DiagnosticsRuntimeOptions): void {
+		config.debugEnabled = opt.debugEnabled;
+		config.frontendTraceEnabled = opt.frontendTraceEnabled;
+		config.frontendErrorEnabled = opt.frontendErrorEnabled;
+		config.backendLogEnabled = opt.backendLogEnabled;
+	}
+
 	function count(name: TCounter): void {
-		if (enabled) {
+		if (config.debugEnabled) {
 			counters[name] += 1;
 		}
 	}
@@ -263,7 +278,7 @@ export function createDiagnostics<TCounter extends string, TGauge extends string
 	 * credentials, or complete configurations.
 	 */
 	function recordEvent(event: string, fields: TraceFields = {}): void {
-		if (!enabled) {
+		if (!config.debugEnabled) {
 			return;
 		}
 
@@ -354,17 +369,17 @@ export function createDiagnostics<TCounter extends string, TGauge extends string
 	}
 
 	function enable(): void {
-		enabled = true;
+		config.debugEnabled = true;
 		reset();
 	}
 
 	function disable(): void {
-		enabled = false;
+		config.debugEnabled = false;
 	}
 
 	function snapshot(): DiagnosticsSnapshot<TCounter, TGauge> {
 		return {
-			enabled,
+			enabled: config.debugEnabled,
 			counters: { ...counters },
 			gauges: { ...gauges },
 			eventCounts: Object.fromEntries(eventCounts),
@@ -397,8 +412,9 @@ export function createDiagnostics<TCounter extends string, TGauge extends string
 		});
 	}
 
-	const diagnostics: IDiagnostics<TCounter, TGauge> = {
+	const diagnostics: ConfigurableDiagnostics<TCounter, TGauge> = {
 		...controls,
+		configureRuntimeOptions,
 		count,
 		setGauge,
 		changeGauge,

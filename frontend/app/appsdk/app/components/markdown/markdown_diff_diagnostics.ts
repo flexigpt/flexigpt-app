@@ -61,6 +61,11 @@ const markdownDiffDiagnosticsConfig: DiagnosticsConfig = {
 	errorLabel: '### markdown diff error',
 };
 
+type MarkdownDiffDiagnosticsInitializationOptions = Pick<
+	DiagnosticsConfig,
+	'debugEnabled' | 'frontendTraceEnabled' | 'frontendErrorEnabled' | 'backendLogEnabled'
+>;
+
 /**
  * Counter and gauge names are derived from their definitions.
  */
@@ -85,11 +90,13 @@ type MarkdownDiffDiagnosticsControls = IDiagnosticsControls<MarkdownDiffCounter,
  *
  * The backend logger can be injected during application startup.
  */
-export const markdownDiffDiagnostics: MarkdownDiffDiagnostics = createDiagnostics({
+const markdownDiffDiagnosticsInstance = createDiagnostics({
 	counters: markdownDiffCounters,
 	gauges: markdownDiffGauges,
 	config: markdownDiffDiagnosticsConfig,
 });
+
+export const markdownDiffDiagnostics: MarkdownDiffDiagnostics = markdownDiffDiagnosticsInstance;
 
 /**
  * Optional browser-global typing for developer tools and tests.
@@ -101,11 +108,12 @@ declare global {
 }
 
 /**
- * Connect Markdown diff diagnostics to the application backend logger.
+ * Apply startup diagnostic settings and connect the backend logger.
  *
  * Call this during application startup after the application API has
  * initialized its logger.
  */
-export function initializeMarkdownDiffDiagnostics(): void {
-	markdownDiffDiagnostics.setBackendLogger(appLogger);
+export function initializeMarkdownDiffDiagnostics(options: MarkdownDiffDiagnosticsInitializationOptions): void {
+	markdownDiffDiagnosticsInstance.configureRuntimeOptions(options);
+	markdownDiffDiagnosticsInstance.setBackendLogger(appLogger);
 }

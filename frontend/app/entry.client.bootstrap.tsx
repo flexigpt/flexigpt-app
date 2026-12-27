@@ -21,9 +21,21 @@ import { initializeChatDiagnostics } from '@/chats/lib/chat_diagnostics';
 
 import '@/globals.css';
 
-initializeApiDiagnostics();
-initializeChatDiagnostics();
-initializeMarkdownDiffDiagnostics();
+/**
+ * The single client-side diagnostics switchboard.
+ *
+ * These settings apply to API, chat, and Markdown diff diagnostics.
+ */
+const diagnosticsStartupOptions = {
+	debugEnabled: false,
+	frontendTraceEnabled: false,
+	frontendErrorEnabled: true,
+	backendLogEnabled: false,
+};
+
+initializeApiDiagnostics(diagnosticsStartupOptions);
+initializeChatDiagnostics(diagnosticsStartupOptions);
+initializeMarkdownDiffDiagnostics(diagnosticsStartupOptions);
 
 try {
 	ReactDOM.hydrateRoot(

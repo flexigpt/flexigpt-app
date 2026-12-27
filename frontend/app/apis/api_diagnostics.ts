@@ -48,6 +48,11 @@ const apiDiagnosticsConfig: DiagnosticsConfig = {
 	errorLabel: '### api error',
 };
 
+type ApiDiagnosticsInitializationOptions = Pick<
+	DiagnosticsConfig,
+	'debugEnabled' | 'frontendTraceEnabled' | 'frontendErrorEnabled' | 'backendLogEnabled'
+>;
+
 /**
  * Counter and gauge names are derived from their definitions.
  */
@@ -72,11 +77,13 @@ type ApiDiagnosticsControls = IDiagnosticsControls<ApiCounter, ApiGauge>;
  *
  * The backend logger is connected during application startup.
  */
-export const apiDiagnostics: ApiDiagnostics = createDiagnostics({
+const apiDiagnosticsInstance = createDiagnostics({
 	counters: apiCounters,
 	gauges: apiGauges,
 	config: apiDiagnosticsConfig,
 });
+
+export const apiDiagnostics: ApiDiagnostics = apiDiagnosticsInstance;
 
 /**
  * Optional browser-global typing for developer tools and tests.
@@ -88,11 +95,12 @@ declare global {
 }
 
 /**
- * Connect API diagnostics to the application backend logger.
+ * Apply startup diagnostic settings and connect the backend logger.
  *
  * Call this during application startup after the application API has
  * initialized its logger.
  */
-export function initializeApiDiagnostics(): void {
-	apiDiagnostics.setBackendLogger(appLogger);
+export function initializeApiDiagnostics(options: ApiDiagnosticsInitializationOptions): void {
+	apiDiagnosticsInstance.configureRuntimeOptions(options);
+	apiDiagnosticsInstance.setBackendLogger(appLogger);
 }

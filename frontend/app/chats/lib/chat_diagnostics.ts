@@ -116,6 +116,11 @@ const chatDiagnosticsConfig: DiagnosticsConfig = {
 	errorLabel: '### chat error',
 };
 
+type ChatDiagnosticsInitializationOptions = Pick<
+	DiagnosticsConfig,
+	'debugEnabled' | 'frontendTraceEnabled' | 'frontendErrorEnabled' | 'backendLogEnabled'
+>;
+
 /**
  * Counter and gauge names are derived from their definitions.
  */
@@ -140,11 +145,13 @@ type ChatDiagnosticsControls = IDiagnosticsControls<ChatCounter, ChatGauge>;
  *
  * The backend logger can be injected during application startup.
  */
-export const chatDiagnostics: ChatDiagnostics = createDiagnostics({
+const chatDiagnosticsInstance = createDiagnostics({
 	counters: chatCounters,
 	gauges: chatGauges,
 	config: chatDiagnosticsConfig,
 });
+
+export const chatDiagnostics: ChatDiagnostics = chatDiagnosticsInstance;
 
 /**
  * Optional browser-global typing for developer tools and tests.
@@ -156,11 +163,12 @@ declare global {
 }
 
 /**
- * Connect chat diagnostics to the application backend logger.
+ * Apply startup diagnostic settings and connect the backend logger.
  *
  * Call this during application startup after the application API has
  * initialized its logger.
  */
-export function initializeChatDiagnostics(): void {
-	chatDiagnostics.setBackendLogger(appLogger);
+export function initializeChatDiagnostics(options: ChatDiagnosticsInitializationOptions): void {
+	chatDiagnosticsInstance.configureRuntimeOptions(options);
+	chatDiagnosticsInstance.setBackendLogger(appLogger);
 }
