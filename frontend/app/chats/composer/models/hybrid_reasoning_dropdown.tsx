@@ -19,8 +19,9 @@ import {
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerCurrentSettingPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
+
+import { ComposerCurrentSettingPanel } from '@/chats/components/composer_dropdown_selected_panel';
 
 const TOKEN_PRESETS = [DEFAULT_REASONING_TOKENS, 8192, 32000] as const;
 

@@ -24,9 +24,9 @@ import {
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
 import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 import { MAX_FILES_PER_DIRECTORY } from '@/chats/composer/attachments/attachment_editor_utils';

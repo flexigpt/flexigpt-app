@@ -18,7 +18,6 @@ import {
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
 
@@ -26,6 +25,7 @@ import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
+import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,

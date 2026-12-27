@@ -20,10 +20,10 @@ import {
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';
 import {
 	defaultWorkflowAttachmentDestination,

@@ -49,7 +49,6 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
 import type {
@@ -57,6 +56,7 @@ import type {
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,

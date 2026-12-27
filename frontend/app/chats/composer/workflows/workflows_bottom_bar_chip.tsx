@@ -16,10 +16,10 @@ import {
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,

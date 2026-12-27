@@ -37,7 +37,6 @@ import {
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { Dropdown } from '@/components/dropdown';
 import { HoverTip } from '@/components/hover_tip';
 
@@ -51,6 +50,7 @@ import { ModalActions } from '@/appsdk/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/components/modal/modal_dialog';
 import { ModalField } from '@/appsdk/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/components/modal/modal_header';
+import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,

@@ -37,7 +37,6 @@ import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/spec/
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
@@ -49,6 +48,7 @@ import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events'
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
+import { ButtonScrollToBottom, ButtonScrollToTop } from '@/chats/components/button_scroll_top_bottom';
 import { disposeDiffApplyControllerCaches } from '@/chats/components/markdown/diff/diff_apply_controller';
 import {
 	disposeConversationDiffPathCaches,

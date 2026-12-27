@@ -13,8 +13,9 @@ import {
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerCurrentSettingPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
+
+import { ComposerCurrentSettingPanel } from '@/chats/components/composer_dropdown_selected_panel';
 
 const COMPOSER_DEFAULT_REASONING_LEVELS: readonly ReasoningLevel[] = [
 	ReasoningLevel.None,
