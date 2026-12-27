@@ -673,7 +673,7 @@ export function SkillsBottomBarChip({
 											store.hide();
 										}}
 									>
-										Create/Manage Skills
+										Create/Manage
 										<FiArrowRight size={12} />
 									</Link>
 									<button
@@ -685,8 +685,8 @@ export function SkillsBottomBarChip({
 										}}
 										title="Refresh Skill catalog"
 									>
-										<FiRefreshCw size={12} />
-										Refresh
+										<FiRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+										<span className="ml-1">Refresh</span>
 									</button>
 								</div>
 							</div>

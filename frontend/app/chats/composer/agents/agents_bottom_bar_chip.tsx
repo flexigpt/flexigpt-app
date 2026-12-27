@@ -271,7 +271,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 									menu.hide();
 								}}
 							>
-								Create/Manage Agents
+								Create/Manage
 								<FiArrowRight size={12} />
 							</Link>
 							<button
@@ -283,8 +283,8 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 								}}
 								title="Refresh agent choices"
 							>
-								<FiRefreshCw size={13} />
-								<span>Refresh</span>
+								<FiRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+								<span className="ml-1">Refresh</span>
 							</button>
 						</div>
 					</div>

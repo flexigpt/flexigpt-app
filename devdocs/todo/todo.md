@@ -9,6 +9,12 @@
   - [ ] test workspace
   - [ ] test all management pages again properly
 
+- [ ] ui jank
+  - [ ] after send of user message, composer closes temporarily
+  - [ ] then it opens with soem message as pending actions or waiting for actiosn et
+  - [ ] then a assistatn bubble flashes
+  - [ ] then composer stays open only
+
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.

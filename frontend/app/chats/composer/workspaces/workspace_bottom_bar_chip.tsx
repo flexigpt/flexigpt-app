@@ -228,7 +228,7 @@ function WorkspaceBottomBarChipContent({
 									store.hide();
 								}}
 							>
-								Create/Manage Workspaces
+								Create/Manage
 								<FiArrowRight size={12} />
 							</Link>
 							<button
@@ -241,7 +241,8 @@ function WorkspaceBottomBarChipContent({
 								aria-label="Refresh Workspace directory list"
 								title="Refresh Workspace directory list"
 							>
-								<FiRefreshCw size={12} />
+								<FiRefreshCw size={12} className={state.workspacesLoading ? 'animate-spin' : undefined} />
+								<span className="ml-1">Refresh</span>
 							</button>
 						</div>
 					</div>

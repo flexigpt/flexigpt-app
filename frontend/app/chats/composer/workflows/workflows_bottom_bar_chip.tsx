@@ -137,7 +137,8 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 								}}
 								title="Refresh Workflow choices"
 							>
-								<FiRefreshCw size={13} />
+								<FiRefreshCw size={12} className={draft.loading ? 'animate-spin' : undefined} />
+								<span className="ml-1">Refresh</span>
 							</button>
 						</div>
 					</div>

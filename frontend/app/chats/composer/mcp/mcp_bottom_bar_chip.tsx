@@ -1223,7 +1223,7 @@ export function MCPBottomBarChip({
 										menu.hide();
 									}}
 								>
-									Create/Manage MCP Servers
+									Create/Manage
 									<FiArrowRight size={12} />
 								</Link>
 								<button
@@ -1235,7 +1235,7 @@ export function MCPBottomBarChip({
 									}}
 									disabled={isInputLocked || state.loading}
 								>
-									<FiRefreshCw size={12} />
+									<FiRefreshCw size={12} className={state.loading ? 'animate-spin' : undefined} />
 									<span className="ml-1">Refresh</span>
 								</button>
 							</div>

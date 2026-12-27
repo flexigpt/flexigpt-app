@@ -415,7 +415,7 @@ function SkillTemplateDropdown({
 											store.hide();
 										}}
 									>
-										Create/Manage Templates
+										Create/Manage
 										<FiArrowRight size={12} />
 									</Link>
 									<button
@@ -427,8 +427,8 @@ function SkillTemplateDropdown({
 										}}
 										title="Refresh template catalog"
 									>
-										<FiRefreshCw size={12} />
-										<span>Refresh</span>
+										<FiRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+										<span className="ml-1">Refresh</span>
 									</button>
 								</div>
 							</div>

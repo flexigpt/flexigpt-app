@@ -247,7 +247,7 @@ export function ModelDropdown({
 											menu.hide();
 										}}
 									>
-										Create/Manage Models
+										Create/Manage
 										<FiArrowRight size={12} />
 									</Link>
 									<button
@@ -258,7 +258,7 @@ export function ModelDropdown({
 										title="Refresh model catalog"
 									>
 										<FiRefreshCw size={12} className={isRefreshing ? 'animate-spin' : undefined} />
-										<span>Refresh</span>
+										<span className="ml-1">Refresh</span>
 									</button>
 								</div>
 							</div>
