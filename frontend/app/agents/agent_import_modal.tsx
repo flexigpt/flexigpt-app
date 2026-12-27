@@ -3,13 +3,12 @@ import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
 
 import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/spec/agents/agent';
 import { AgentImportIssueSeverity } from '@/appsdk/spec/agents/agent';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 
 import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
 import { getErrorMessage } from '@/lib/error_utils';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import { Dropdown } from '@/components/dropdown';
 
@@ -126,7 +125,7 @@ function AgentImportModalContent({
 		setError('');
 
 		try {
-			const paths = await backendAPI.pickFilePaths(false);
+			const paths = await hostAppAPI.pickFilePaths(false);
 			const selectedPath = paths[0]?.trim();
 
 			if (selectedPath) {

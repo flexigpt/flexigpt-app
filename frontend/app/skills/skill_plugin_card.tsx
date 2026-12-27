@@ -16,14 +16,13 @@ import {
 
 import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 
 import type { SkillManagementPresentation } from '@/managementsdk/spec/skills/skill_management_page_interface';
 import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -149,7 +148,7 @@ function SkillPathAttachModal({
 								className="btn btn-ghost rounded-xl"
 								disabled={submitting}
 								onClick={() => {
-									void backendAPI
+									void hostAppAPI
 										.pickDirectoryPath()
 										.then(selected => {
 											if (selected) {

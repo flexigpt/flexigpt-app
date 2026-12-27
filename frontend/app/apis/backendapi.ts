@@ -6,8 +6,6 @@ import * as settingStoreBridge from '@/apis/settings/settingstore';
 
 import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
-import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/chats/components/markdown/diff/unified_diff';
-
 export interface IBackendAPI {
 	appQuit: () => void;
 	appWindowMinimise: () => void;
@@ -16,12 +14,6 @@ export interface IBackendAPI {
 
 	getAppVersion: () => Promise<string>;
 	ping: () => Promise<string>;
-
-	pickDirectoryPath: () => Promise<string | undefined>;
-	pickFilePaths: (allowMultiple: boolean) => Promise<string[]>;
-	openURL(url: string): void;
-
-	applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut>;
 }
 
 export const backendAPI: IBackendAPI = {
@@ -31,10 +23,6 @@ export const backendAPI: IBackendAPI = {
 	isAppWindowMaximised: backendBridge.isAppWindowMaximised,
 	getAppVersion: backendBridge.getAppVersion,
 	ping: backendBridge.ping,
-	pickDirectoryPath: backendBridge.pickDirectoryPath,
-	pickFilePaths: backendBridge.pickFilePaths,
-	openURL: backendBridge.openURL,
-	applyUnifiedDiff: backendBridge.applyUnifiedDiff,
 };
 
 /**

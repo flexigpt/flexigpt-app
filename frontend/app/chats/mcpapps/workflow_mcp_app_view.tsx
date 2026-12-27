@@ -5,7 +5,7 @@ import type { MCPContent } from '@/appsdk/spec/mcps/mcp';
 import type { MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
 import type { WorkflowResponseAppToolResult } from '@/appsdk/spec/sessions/workflow';
 import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { AppOpenURLState } from '@/appsdk/spec/host/host';
+import { AppOpenURLState } from '@/appsdk/spec/host/url';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/spec/mcps/mcp';
 import { SessionRuntimeEventKind } from '@/appsdk/spec/sessions/base';
 

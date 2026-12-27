@@ -2,7 +2,7 @@ import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import { FiAlertCircle, FiFolder } from 'react-icons/fi';
 
-import { backendAPI } from '@/apis/backendapi';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 
 import { ModalActions } from '@/appsdk/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/components/modal/modal_field';
@@ -31,7 +31,7 @@ function WorkspaceDirectoryRegistrationModalContent({
 		setError('');
 
 		try {
-			const selected = await backendAPI.pickDirectoryPath();
+			const selected = await hostAppAPI.pickDirectoryPath();
 			if (selected) {
 				setPath(selected);
 			}

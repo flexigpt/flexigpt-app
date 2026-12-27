@@ -15,7 +15,7 @@ import type {
 	UIMCPRuntimeToolSelection,
 } from '@/appsdk/spec/mcps/ui_mcp';
 import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
-import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+import { hostAppAPI, mcpAppAPI } from '@/appsdk/spec/app/appapi';
 import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import {
 	MCPAuthHealthState,
@@ -29,8 +29,6 @@ import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
 import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
 import { collectAllPages } from '@/lib/pagination_util';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import type {
 	MCPComposerServerOption,
@@ -919,7 +917,7 @@ export function useComposerMCP(
 
 	const openAuthURL = useCallback((url: string) => {
 		if (url) {
-			backendAPI.openURL(url);
+			void hostAppAPI.openExternalURL(url);
 		}
 	}, []);
 

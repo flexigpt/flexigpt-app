@@ -1,9 +1,10 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
+import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/spec/host/unified_diff';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
+
 import { changeChatDebugGauge, countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { getErrorMessage } from '@/lib/error_utils';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import type {
 	DiffApplyOutcome,
@@ -13,7 +14,6 @@ import type {
 	ParsedInteractiveDiff,
 } from '@/chats/components/markdown/diff/diff_apply_model';
 import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
-import type { ApplyUnifiedDiffDiagnostic } from '@/chats/components/markdown/diff/unified_diff';
 import {
 	buildInteractiveDiffRequest,
 	createDiffApplyOutcome,
@@ -558,7 +558,7 @@ export class DiffApplyRuntime {
 			 * patch applicability, and every resulting status.
 			 */
 			countChatDebugEvent(phase === 'dry-run' ? 'backendReviews' : 'backendApplies');
-			const output = await backendAPI.applyUnifiedDiff({
+			const output = await hostAppAPI.applyUnifiedDiff({
 				diffText: buildInteractiveDiffRequest(view.file, hunkIDs),
 				dryRun: phase === 'dry-run',
 				strict: this.strict,

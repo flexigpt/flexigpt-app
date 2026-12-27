@@ -11,7 +11,7 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/spec/mcps/mcp';
-import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+import { hostAppAPI, mcpAppAPI } from '@/appsdk/spec/app/appapi';
 import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
 
@@ -19,8 +19,6 @@ import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
 
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -114,7 +112,7 @@ export default function MCPServersPage() {
 		openedAuthorizationURLsRef.current.add(key);
 
 		try {
-			backendAPI.openURL(url);
+			void hostAppAPI.openExternalURL(url);
 		} catch {
 			openedAuthorizationURLsRef.current.delete(key);
 			if (mountedRef.current) {

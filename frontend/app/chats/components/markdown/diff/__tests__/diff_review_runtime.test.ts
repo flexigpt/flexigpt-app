@@ -1,22 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ApplyUnifiedDiffOut } from '@/appsdk/spec/host/unified_diff';
 import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
+import { ApplyUnifiedDiffStatus } from '@/appsdk/spec/host/unified_diff';
 import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
 import type { DiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
-import type { ApplyUnifiedDiffOut } from '@/chats/components/markdown/diff/unified_diff';
 import { DiffApplyRuntime } from '@/chats/components/markdown/diff/diff_apply_controller';
 import { parseInteractiveDiff } from '@/chats/components/markdown/diff/diff_apply_model';
 import { EMPTY_DIFF_PATH_CACHE } from '@/chats/components/markdown/diff/diff_path_cache';
 import { sameDiffPathReviewPrefix } from '@/chats/components/markdown/diff/diff_path_context';
 import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
-import { ApplyUnifiedDiffStatus } from '@/chats/components/markdown/diff/unified_diff';
 
-vi.mock('@/apis/backendapi', () => ({
-	backendAPI: {
+vi.mock('@/appsdk/spec/app/appapi', () => ({
+	hostAppAPI: {
 		applyUnifiedDiff: vi.fn(),
 	},
 }));
@@ -44,7 +43,7 @@ const PATHS: DiffPathCacheSnapshot = {
 };
 
 // oxlint-disable-next-line typescript/unbound-method
-const applyUnifiedDiff = vi.mocked(backendAPI.applyUnifiedDiff);
+const applyUnifiedDiff = vi.mocked(hostAppAPI.applyUnifiedDiff);
 
 function result(dryRun = true, resolvedPath = '/repo/src/file.ts'): ApplyUnifiedDiffOut {
 	const status = dryRun ? ApplyUnifiedDiffStatus.Applicable : ApplyUnifiedDiffStatus.Applied;

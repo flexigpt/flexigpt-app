@@ -1,11 +1,53 @@
-import type { AppOpenURLResult } from '@/appsdk/spec/host/host';
-import type { IHostAppAPI } from '@/appsdk/spec/host/host_app_interface';
-import { AppOpenURLState } from '@/appsdk/spec/host/host';
+import { Browser } from '@wailsio/runtime';
 
-import { openURL as backendOpenURL } from '@/apis/backend/backend';
+import type { IHostAppAPI } from '@/appsdk/spec/host/host_app_interface';
+import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/appsdk/spec/host/unified_diff';
+import type { AppOpenURLResult } from '@/appsdk/spec/host/url';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/spec/host/unified_diff';
+import { AppOpenURLState } from '@/appsdk/spec/host/url';
+
+import { enumFromWails } from '@/apis/apiutils/transport';
+import {
+	ApplyUnifiedDiff,
+	PickDirectory,
+	PickFiles,
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/backendapi';
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error && error.message.trim() ? error.message : String(error);
+}
+
+function applyUnifiedDiffDiagnosticsFromWails(value: unknown, operation: string): void {
+	if (!Array.isArray(value)) {
+		return;
+	}
+
+	value.forEach((diagnostic, index) => {
+		const record = diagnostic as Record<string, unknown>;
+		record.level = enumFromWails(record.level, ApplyUnifiedDiffDiagnosticLevel, `${operation}[${index}].level`);
+	});
+}
+
+function applyUnifiedDiffFileFromWails(value: unknown, operation: string): void {
+	const file = value as Record<string, unknown>;
+	file.status = enumFromWails(file.status, ApplyUnifiedDiffStatus, `${operation}.status`);
+	applyUnifiedDiffDiagnosticsFromWails(file.diagnostics, `${operation}.diagnostics`);
+}
+
+function applyUnifiedDiffFromWails(value: unknown, operation: string): ApplyUnifiedDiffOut {
+	const output = value as Record<string, unknown>;
+
+	output.status = enumFromWails(output.status, ApplyUnifiedDiffStatus, `${operation}.status`);
+
+	applyUnifiedDiffDiagnosticsFromWails(output.diagnostics, `${operation}.diagnostics`);
+
+	if (Array.isArray(output.files)) {
+		output.files.forEach((file, index) => {
+			applyUnifiedDiffFileFromWails(file, `${operation}.files[${index}]`);
+		});
+	}
+
+	return value as ApplyUnifiedDiffOut;
 }
 
 export class HostAppAPI implements IHostAppAPI {
@@ -28,7 +70,7 @@ export class HostAppAPI implements IHostAppAPI {
 		}
 
 		try {
-			backendOpenURL(parsed.toString());
+			void Browser.OpenURL(parsed.toString());
 			return { state: AppOpenURLState.Opened };
 		} catch (error) {
 			return {
@@ -36,5 +78,18 @@ export class HostAppAPI implements IHostAppAPI {
 				message: errorMessage(error),
 			};
 		}
+	}
+
+	async pickDirectoryPath(): Promise<string | undefined> {
+		return (await PickDirectory()) || undefined;
+	}
+
+	async pickFilePaths(allowMultiple: boolean): Promise<string[]> {
+		return (await PickFiles(allowMultiple)) ?? [];
+	}
+
+	async applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut> {
+		const resp = await ApplyUnifiedDiff(args as Parameters<typeof ApplyUnifiedDiff>[0]);
+		return applyUnifiedDiffFromWails(resp, 'ApplyUnifiedDiff');
 	}
 }

@@ -2,8 +2,7 @@
 import { FiExternalLink } from 'react-icons/fi';
 
 import type { URLCitation } from '@/appsdk/spec/models/inference';
-
-import { backendAPI } from '@/apis/backendapi';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 
 interface MessageCitationsBarProps {
 	citations?: URLCitation[];
@@ -60,7 +59,7 @@ export function MessageCitationsBar({ citations }: MessageCitationsBarProps) {
 						type="button"
 						className="btn btn-xs btn-ghost border-base-300 bg-base-200 inline-flex max-w-36 items-center gap-2 rounded-2xl border px-2 py-0 text-left font-normal"
 						onClick={() => {
-							backendAPI.openURL(u.url);
+							void hostAppAPI.openExternalURL(u.url);
 						}}
 						aria-label={display}
 						title={tooltipText}

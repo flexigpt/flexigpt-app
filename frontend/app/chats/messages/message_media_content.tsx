@@ -1,6 +1,6 @@
 import { FiExternalLink, FiFile, FiImage } from 'react-icons/fi';
 
-import { backendAPI } from '@/apis/backendapi';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 
 import { DownloadButton } from '@/components/download_button';
 
@@ -66,7 +66,7 @@ function OpenExternalMediaButton({ url }: { url: string }) {
 			type="button"
 			className="btn btn-ghost btn-xs rounded-lg"
 			onClick={() => {
-				backendAPI.openURL(url);
+				void hostAppAPI.openExternalURL(url);
 			}}
 			title="Open generated media"
 			aria-label="Open generated media"

@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import type { ApplyUnifiedDiffOut } from '@/appsdk/spec/host/unified_diff';
 import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import { ApplyUnifiedDiffStatus } from '@/appsdk/spec/host/unified_diff';
 import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import type { MessageDiffBlockSource } from '@/chats/components/markdown/diff/diff_inventory';
 import type { DiffPathFileLike } from '@/chats/components/markdown/diff/diff_path_cache';
-import type { ApplyUnifiedDiffOut } from '@/chats/components/markdown/diff/unified_diff';
 import { DiffApplyRuntime } from '@/chats/components/markdown/diff/diff_apply_controller';
 import {
 	ConversationDiffPathCache,
@@ -18,10 +18,9 @@ import {
 } from '@/chats/components/markdown/diff/diff_path_cache';
 import { createDiffPathReviewSource } from '@/chats/components/markdown/diff/diff_path_context';
 import { MessageDiffStore } from '@/chats/components/markdown/diff/diff_scope';
-import { ApplyUnifiedDiffStatus } from '@/chats/components/markdown/diff/unified_diff';
 
-vi.mock('@/apis/backendapi', () => ({
-	backendAPI: {
+vi.mock('@/appsdk/spec/app/appapi', () => ({
+	hostAppAPI: {
 		applyUnifiedDiff: vi.fn(),
 	},
 }));
@@ -31,7 +30,7 @@ vi.mock('@/chats/components/markdown/diff/diff_apply_modal', () => ({
 }));
 
 // oxlint-disable-next-line typescript/unbound-method
-const applyUnifiedDiff = vi.mocked(backendAPI.applyUnifiedDiff);
+const applyUnifiedDiff = vi.mocked(hostAppAPI.applyUnifiedDiff);
 
 function message(
 	id: string,

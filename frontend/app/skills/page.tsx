@@ -4,6 +4,7 @@ import { FiFolder, FiFolderPlus, FiPlus, FiRefreshCw, FiSearch } from 'react-ico
 
 import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 import type { StoreSkillListItem } from '@/appsdk/spec/skills/skill';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
 import { SkillInsert } from '@/appsdk/spec/skills/skill';
 
@@ -16,8 +17,6 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
-
-import { backendAPI } from '@/apis/backendapi';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
@@ -165,7 +164,7 @@ function SkillDirectoryRegistrationModal({
 
 	const chooseDirectory = async () => {
 		try {
-			const selected = await backendAPI.pickDirectoryPath();
+			const selected = await hostAppAPI.pickDirectoryPath();
 			if (selected) {
 				setPath(selected);
 			}

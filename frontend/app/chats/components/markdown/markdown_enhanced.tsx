@@ -19,7 +19,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import supersub from 'remark-supersub';
 
-import { backendAPI } from '@/apis/backendapi';
+import { hostAppAPI } from '@/appsdk/spec/app/appapi';
 
 import type { MessageDiffBlockSource } from '@/chats/components/markdown/diff/diff_inventory';
 import type { DiffPathCacheSnapshot } from '@/chats/components/markdown/diff/diff_path_cache';
@@ -210,7 +210,7 @@ function createMarkdownComponents(): Components {
 							return;
 						}
 						e.preventDefault();
-						backendAPI.openURL(href);
+						void hostAppAPI.openExternalURL(href);
 					}}
 				>
 					{children}
