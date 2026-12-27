@@ -92,10 +92,8 @@ const chatsImportPattern = {
 		'!@/models/model_request_patch',
 
 		'!@/skills/skill_utils',
-		'!@/skills/skill_management_utils',
 		'!@/skills/skill_details_subject',
 		'!@/skills/skill_details_modal',
-		'!@/skills/skill_add_edit_modal',
 		'!@/skills/instruction_source_details_modal',
 		'!@/skills/template_resource_selection',
 		'!@/skills/skill_artifact_source',
@@ -106,7 +104,6 @@ const chatsImportPattern = {
 		'!@/workspaces/workspace_contents',
 		'!@/workspaces/workspace_contribution_details_modal',
 		'!@/workspaces/workspace_source',
-		'!@/workspaces/workspace_contents_utils',
 	],
 	message: 'Files under @/chats can only import a restricted set of imports.',
 };
