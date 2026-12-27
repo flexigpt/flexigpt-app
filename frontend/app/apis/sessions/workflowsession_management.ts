@@ -1,6 +1,3 @@
-import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
-import { chatReportError } from '@/lib/chat_trace';
-
 import type { IAgentAppAPI } from '@/appsdk/agents/spec/agent_app_interface';
 import type { IMCPAppAPI } from '@/appsdk/mcps/spec/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/spec/model_app_interface';
@@ -10,6 +7,7 @@ import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/spec/ui_wo
 import type { RuntimeEventReplayResult, SessionRuntimeEvent } from '@/appsdk/sessions/spec/workflow';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 
+import { apiDiagnostics } from '@/apis/api_diagnostics';
 import { subscribeSessionRuntimeEvents } from '@/apis/sessions/session_runtime_events';
 import * as responseRuntime from '@/apis/sessions/workflow_response_runtime';
 import * as runtime from '@/apis/sessions/workflowsession_runtime';
@@ -186,7 +184,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		this.sessionObservers.clear();
 		this.globalObservers.clear();
 		this.candidateRead = undefined;
-		setChatDebugGauge('runtimeSessionObservers', 0);
+		apiDiagnostics.setGauge('runtimeSessionObservers', 0);
 		unsubscribe?.();
 	}
 
@@ -225,10 +223,10 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 				for (const observer of observers) {
 					try {
 						observer.listener(event);
-						countChatDebugEvent('runtimeSessionEventsForwarded');
+						apiDiagnostics.count('runtimeSessionEventsForwarded');
 					} catch (error) {
-						countChatDebugEvent('runtimeSessionListenerFailures');
-						chatReportError('runtime.management.observer.failed', error, {
+						apiDiagnostics.count('runtimeSessionListenerFailures');
+						apiDiagnostics.reportError('runtime.management.observer.failed', error, {
 							sessionID: event.sessionID,
 							kind: event.kind,
 							eventSequence: event.eventSequence,
@@ -264,8 +262,8 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		try {
 			observer.onInvalidated?.(invalidation);
 		} catch (error) {
-			countChatDebugEvent('runtimeSessionListenerFailures');
-			chatReportError('runtime.management.invalidation-observer.failed', error, {
+			apiDiagnostics.count('runtimeSessionListenerFailures');
+			apiDiagnostics.reportError('runtime.management.invalidation-observer.failed', error, {
 				sessionID: invalidation.sessionID,
 				reason: invalidation.reason,
 			});
@@ -277,7 +275,7 @@ export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 		for (const observers of this.sessionObservers.values()) {
 			count += observers.size;
 		}
-		setChatDebugGauge('runtimeSessionObservers', count);
+		apiDiagnostics.setGauge('runtimeSessionObservers', count);
 	}
 
 	private stopWhenUnused(): void {

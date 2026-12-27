@@ -1,8 +1,6 @@
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError } from '@/lib/chat_trace';
-
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { UTF8DeltaResult } from '@/chats/workflowsession/utf8_delta_buffer';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { UTF8DeltaBuffer } from '@/chats/workflowsession/utf8_delta_buffer';
 
 export class ResponseStreamSource implements MessageStreamSource {
@@ -102,14 +100,14 @@ export class ResponseStreamSource implements MessageStreamSource {
 				return;
 			}
 			this.version += 1;
-			countChatDebugEvent('runtimeResponseStreamPublishes');
+			chatDiagnostics.count('runtimeResponseStreamPublishes');
 
 			for (const listener of this.listeners) {
 				try {
 					listener();
 				} catch (error) {
-					countChatDebugEvent('runtimeResponseStreamListenerFailures');
-					chatReportError('runtime.response-stream.listener.failed', error);
+					chatDiagnostics.count('runtimeResponseStreamListenerFailures');
+					chatDiagnostics.reportError('runtime.response-stream.listener.failed', error);
 				}
 			}
 		};

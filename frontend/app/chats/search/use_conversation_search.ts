@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError } from '@/lib/chat_trace';
-
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionClosing } from '@/appsdk/sessions/spec/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import type { DeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { cleanSearchQuery } from '@/chats/lib/title_utils';
 import {
 	CACHE_EXPIRY_TIME,
@@ -328,7 +326,7 @@ export function useConversationSearch({
 		deleteLoadingRef.current = true;
 		setDeleteLoading(true);
 		setDeleteError(undefined);
-		countChatDebugEvent('runtimeSearchDeletions');
+		chatDiagnostics.count('runtimeSearchDeletions');
 		try {
 			const retryID = closing?.retryCommandID;
 			const commandID = retryID ?? deletionCommandIDs.current.get(target.id);
@@ -352,7 +350,7 @@ export function useConversationSearch({
 				);
 			}
 		} catch (error) {
-			chatReportError('runtime.search-delete.failed', error, { sessionID: target.id });
+			chatDiagnostics.reportError('runtime.search-delete.failed', error, { sessionID: target.id });
 			if (deleteTargetRef.current?.id === target.id) {
 				setDeleteError(error instanceof Error ? error.message : 'Deletion failed.');
 				setDeleteClosingMessage(undefined);

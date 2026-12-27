@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
@@ -44,6 +42,7 @@ import { useWorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow
 import { WorkflowAdditionalInputModal } from '@/chats/composer/workflows/workflow_additional_input_modal';
 import { WorkflowAdvancedSettingsModal } from '@/chats/composer/workflows/workflow_advanced_settings_modal';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 import {
 	sessionConfigurationFromInvocationDefaults,
@@ -381,7 +380,7 @@ export const ComposerBox = memo(
 				}
 
 				const generation = restoreGuardRef.current.begin();
-				chatTrace('composer.external-message.restore.requested', {
+				chatDiagnostics.trace('composer.external-message.restore.requested', {
 					tabID,
 					generation,
 					editingMessage: message.isEditing === true,
@@ -411,7 +410,7 @@ export const ComposerBox = memo(
 
 				const editorApplied = await editor.loadExternalMessage(message);
 				if (!editorApplied || !restoreGuardRef.current.isCurrent(generation)) {
-					chatTrace('composer.external-message.restore.superseded', { tabID, generation });
+					chatDiagnostics.trace('composer.external-message.restore.superseded', { tabID, generation });
 					return false;
 				}
 
@@ -449,7 +448,7 @@ export const ComposerBox = memo(
 				}
 
 				const applied = editorAreaRef.current?.captureDraft();
-				chatTrace('composer.external-message.restore.applied', {
+				chatDiagnostics.trace('composer.external-message.restore.applied', {
 					tabID,
 					generation,
 					editingMessage: message.isEditing === true,
@@ -499,7 +498,7 @@ export const ComposerBox = memo(
 				clearPreEditSnapshots();
 				onCancelEditing();
 			})().catch((error: unknown) => {
-				chatReportError('composer.edit.cancel-restore.failed', error, { tabID });
+				chatDiagnostics.reportError('composer.edit.cancel-restore.failed', error, { tabID });
 			});
 		}, [clearPreEditSnapshots, composerContext, onCancelEditing, systemPrompt, tabID, workflowDraft]);
 
@@ -535,7 +534,7 @@ export const ComposerBox = memo(
 		const handleSubmit = useCallback(
 			async (payload: EditorSubmitPayload): Promise<void> => {
 				if (isAdmissionClosed) {
-					chatTrace('composer.submit.rejected-locally', {
+					chatDiagnostics.trace('composer.submit.rejected-locally', {
 						tabID,
 						reason: 'admission-closed',
 					});
@@ -544,7 +543,7 @@ export const ComposerBox = memo(
 
 				const generation = restoreGuardRef.current.capture();
 				const workflowPayload = continuationMode ? payload : enrichWorkflowSubmissionPayload(payload);
-				chatTrace('composer.submit.to-send', {
+				chatDiagnostics.trace('composer.submit.to-send', {
 					tabID,
 					sessionID,
 					textLength: payload.text.length,
@@ -559,7 +558,7 @@ export const ComposerBox = memo(
 				const acceptedConfiguration = await onSend(workflowPayload, composerContext.modelOptions);
 
 				if (!acceptedConfiguration) {
-					chatTrace('composer.submit.not-accepted', {
+					chatDiagnostics.trace('composer.submit.not-accepted', {
 						tabID,
 						sessionID,
 					});
@@ -572,7 +571,7 @@ export const ComposerBox = memo(
 					composerConfigurationRef.current = structuredClone(acceptedConfiguration);
 					clearPreEditSnapshots();
 				}
-				chatTrace('composer.submit.accepted', {
+				chatDiagnostics.trace('composer.submit.accepted', {
 					tabID,
 					sessionID,
 					hasModelSelection: acceptedConfiguration.model !== undefined,
@@ -661,7 +660,7 @@ export const ComposerBox = memo(
 						throw new Error('The composer configuration restore was superseded.');
 					}
 					if (retainLocalComposer) {
-						chatTrace('composer.configuration.restore.retained-local-draft', { tabID, generation });
+						chatDiagnostics.trace('composer.configuration.restore.retained-local-draft', { tabID, generation });
 						return;
 					}
 

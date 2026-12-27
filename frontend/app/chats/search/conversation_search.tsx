@@ -4,11 +4,10 @@ import { FiSearch } from 'react-icons/fi';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import { chatReportError } from '@/lib/chat_trace';
-
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { ConversationSearchDropdown } from '@/chats/search/conversation_search_dropdown';
 import { useConversationSearch } from '@/chats/search/use_conversation_search';
 import { workflowSessionDeleteMessage, workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
@@ -93,7 +92,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 				setFocusedIndex(-1);
 				inputRef.current?.blur();
 				void pickSession(session).catch((error: unknown) => {
-					chatReportError('runtime.search-open.failed', error, { sessionID: session.id });
+					chatDiagnostics.reportError('runtime.search-open.failed', error, { sessionID: session.id });
 				});
 			},
 			[pickSession, popover]

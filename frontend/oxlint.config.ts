@@ -31,7 +31,13 @@ const apiConsumersImportPattern = {
 };
 
 const bootstrapApiImportPattern = {
-	group: ['!@/apis/backendapi', '!@/apis/baseapi', '!@/apis/setting_store_api', '!@/apis/attachment_drop_api'],
+	group: [
+		'!@/apis/backendapi',
+		'!@/apis/baseapi',
+		'!@/apis/setting_store_api',
+		'!@/apis/attachment_drop_api',
+		'!@/chats/lib/chat_diagnostics',
+	],
 	message:
 		'Only files under @/apis can import API modules. This bootstrap file can also import @/apis/baseapi, @/apis/setting_store_api, and @/apis/attachment_drop_api.',
 };
@@ -71,9 +77,9 @@ const appsdkImportPattern = {
 		'!katex/**',
 		'!mermaid',
 
-		'!@/appsdk/**',
 		'!@/hooks/**',
-		'!@/lib/**',
+
+		'!@/appsdk/**',
 	],
 	message: 'Files under @/appsdk can only import a restricted set of imports.',
 };
@@ -88,9 +94,6 @@ const managementsdkImportPattern = {
 		'!react-router',
 		'!react-icons/fi',
 		'!@ariakit/**',
-
-		'!@/lib/**',
-		'!@/hooks/**',
 
 		'!@/managementsdk/**',
 		'!@/appsdk/**',
@@ -119,8 +122,6 @@ const chatsImportPattern = {
 		'!@platejs/**',
 		'!class-variance-authority',
 		'!@udecode/cn',
-
-		'!@/lib/**',
 
 		'!@/chats/**',
 		'!@/appsdk/**',

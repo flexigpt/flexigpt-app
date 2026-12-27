@@ -1,9 +1,7 @@
-import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
-import { chatTrace } from '@/lib/chat_trace';
-
 import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/spec/workflow';
 import { ensureMakeID, getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import {
 	reportChatFailure,
 	requireAcceptedWorkflowSessionCommand,
@@ -37,7 +35,7 @@ function semanticFingerprint(command: CommandWithID): string {
 }
 
 function updateGauge(): void {
-	setChatDebugGauge('runtimePendingCommands', pendingCommands.size);
+	chatDiagnostics.setGauge('runtimePendingCommands', pendingCommands.size);
 }
 
 /**
@@ -73,13 +71,13 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 	}
 
 	if (pending.inFlight) {
-		countChatDebugEvent('runtimeCommandCoalesced');
+		chatDiagnostics.count('runtimeCommandCoalesced');
 		return pending.inFlight;
 	}
 
 	const entry = pending;
-	countChatDebugEvent('runtimeCommandAttempts');
-	chatTrace('runtime.command.requested', {
+	chatDiagnostics.count('runtimeCommandAttempts');
+	chatDiagnostics.trace('runtime.command.requested', {
 		sessionID,
 		commandID: entry.command.meta.id,
 		operation: label,
@@ -88,7 +86,7 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 	const request = (async () => {
 		try {
 			const receipt = await execute(entry.command as T);
-			countChatDebugEvent('runtimeCommandReceipts');
+			chatDiagnostics.count('runtimeCommandReceipts');
 
 			if (receipt.commandID !== entry.command.meta.id || (receipt.sessionID && receipt.sessionID !== sessionID)) {
 				throw new Error('The backend returned a command receipt for another command or conversation.');
@@ -97,7 +95,7 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
 			pendingCommands.delete(key);
 			updateGauge();
-			chatTrace('runtime.command.accepted', {
+			chatDiagnostics.trace('runtime.command.accepted', {
 				sessionID,
 				commandID: receipt.commandID,
 				accepted: receipt.accepted,
@@ -112,9 +110,9 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 			if (rejected) {
 				pendingCommands.delete(key);
 				updateGauge();
-				countChatDebugEvent('runtimeCommandRejected');
+				chatDiagnostics.count('runtimeCommandRejected');
 			} else {
-				countChatDebugEvent('runtimeCommandUnknownOutcomes');
+				chatDiagnostics.count('runtimeCommandUnknownOutcomes');
 			}
 
 			throw reportChatFailure('runtime.command.failed', error, {

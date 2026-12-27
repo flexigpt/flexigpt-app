@@ -1,5 +1,3 @@
-import { chatReportError } from '@/lib/chat_trace';
-
 import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
@@ -75,6 +73,7 @@ import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/sessions/spec/workflow';
 import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/sessions/spec/workflow_base';
 
+import { apiDiagnostics } from '@/apis/api_diagnostics';
 import { enumToWails, fromWails, goBytesToWails, jsonTextFromWails, toWails } from '@/apis/apiutils/transport';
 import {
 	workflowResponseOperationFactsFromWails,
@@ -732,7 +731,7 @@ export async function applySessionPreferencesAndSubmit(
 			'ApplySessionPreferencesAndSubmit'
 		);
 	} catch (error) {
-		chatReportError('transport.apply-submit.failed', error, {
+		apiDiagnostics.reportError('transport.apply-submit.failed', error, {
 			commandID: command.meta.id,
 			sessionID: command.sessionID,
 		});

@@ -1,6 +1,3 @@
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatTrace } from '@/lib/chat_trace';
-
 import type {
 	WorkflowResponseControlCommand,
 	WorkflowResponseControlKind,
@@ -11,6 +8,7 @@ import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 import { noteToolActionCommand } from '@/chats/workflowsession/tool_action_inspection';
 import { ChatActionChanged, WorkflowSessionCommandError } from '@/chats/workflowsession/workflow_commands';
@@ -45,8 +43,8 @@ export async function controlRuntimeResponse(
 		throw new ChatActionChanged();
 	}
 
-	countChatDebugEvent('runtimeResponseCommands');
-	chatTrace('runtime.response-command.requested', {
+	chatDiagnostics.count('runtimeResponseCommands');
+	chatDiagnostics.trace('runtime.response-command.requested', {
 		sessionID: target.sessionID,
 		executionID: target.executionID,
 		workItemID: target.workItemID,
@@ -87,7 +85,7 @@ export async function controlRuntimeResponse(
 	});
 	noteToolActionCommand(store, 'receipt', kind, target, ids, fields.waitID, fields.continue, receipt);
 
-	chatTrace('runtime.response-command.accepted', {
+	chatDiagnostics.trace('runtime.response-command.accepted', {
 		sessionID: target.sessionID,
 		executionID: target.executionID,
 		workItemID: target.workItemID,

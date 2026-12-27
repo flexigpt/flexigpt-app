@@ -14,8 +14,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiX 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
-import { chatTrace } from '@/lib/chat_trace';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
@@ -81,6 +79,7 @@ import { buildWebSearchChoicesForSubmit, getWebSearchConfiguration } from '@/cha
 import { workflowAttachmentInputsFromComposer } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
@@ -1255,7 +1254,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setSubmitError(undefined);
 		setSubmitting(true);
 
-		chatTrace('editor.submit.requested', {
+		chatDiagnostics.trace('editor.submit.requested', {
 			submissionMode,
 			editingMessage: editingMessageId !== null,
 			textLength: editor.api.string([]).length,
@@ -1328,7 +1327,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 			await onSubmit(payload);
 
-			chatTrace('editor.submit.accepted', {
+			chatDiagnostics.trace('editor.submit.accepted', {
 				submissionMode,
 				editingMessage: editingMessageId !== null,
 				draftIdentityLength: submittedDraftIdentity.length,
@@ -1668,7 +1667,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 
 			isLoadingExternalMessageRef.current = true;
-			chatTrace('editor.external-message.restore.requested', {
+			chatDiagnostics.trace('editor.external-message.restore.requested', {
 				editingMessage: incoming.isEditing === true,
 				textLength: incoming.text?.length ?? 0,
 				sourceAttachmentCount: incoming.attachments?.length ?? 0,
@@ -1738,7 +1737,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						: buildEditorValueFromPlainText(incoming.text ?? ''),
 					'end'
 				);
-				chatTrace('editor.external-message.restore.document-applied', {
+				chatDiagnostics.trace('editor.external-message.restore.document-applied', {
 					editingMessage: incoming.isEditing === true,
 					requestedTextLength: incoming.text?.length ?? 0,
 					documentTextLength: editor.api.string([]).length,
@@ -1805,7 +1804,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				}
 				setToolOutputs(incoming.toolOutputs ?? []);
 				setAppContext(structuredClone(incoming.appContext ?? []));
-				chatTrace('editor.external-message.restore.applied', {
+				chatDiagnostics.trace('editor.external-message.restore.applied', {
 					editingMessage: incoming.isEditing === true,
 					documentTextLength: editor.api.string([]).length,
 					attachmentHandleCount: nextAttachmentHandles.length,

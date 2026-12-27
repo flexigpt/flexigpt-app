@@ -1,9 +1,9 @@
 // oxlint-disable max-classes-per-file
-import { chatReportError } from '@/lib/chat_trace';
-
 import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/spec/workflow';
 import { ensureMakeID, getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { WorkflowSessionCommandRejectionCode } from '@/appsdk/sessions/spec/workflow';
+
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 
 function commandID(): string {
 	try {
@@ -71,12 +71,12 @@ const reported = new WeakSet<Error>();
 export function reportChatFailure(
 	event: string,
 	cause: unknown,
-	fields?: Parameters<typeof chatReportError>[2]
+	fields?: Parameters<typeof chatDiagnostics.reportError>[2]
 ): Error {
 	const error = cause instanceof Error ? cause : new Error('Chat request failed.', { cause });
 	if (!isChatActionTransition(error) && !reported.has(error)) {
 		reported.add(error);
-		chatReportError(event, error, fields);
+		chatDiagnostics.reportError(event, error, fields);
 	}
 	return error;
 }

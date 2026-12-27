@@ -1,6 +1,5 @@
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-
 import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
+import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/markdown_diff_diagnostics';
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
 
 const DEV_NULL = '/dev/null';
@@ -883,7 +882,7 @@ export function looksLikeInteractiveDiff(value: string, language = ''): boolean 
 }
 
 export function parseInteractiveDiff(value: string, language = ''): ParsedInteractiveDiff {
-	countChatDebugEvent('patchParses');
+	markdownDiffDiagnostics.count('patchParses');
 	/*
 	 * Preserve line bodies as supplied. In particular, do not normalize bare
 	 * carriage returns, whitespace, hunk counts, or line numbers. The backend

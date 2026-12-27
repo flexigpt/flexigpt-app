@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
-
 import type {
 	WorkflowEntryDescription,
 	WorkflowEntryTrigger,
@@ -18,6 +15,7 @@ import { WorkflowTriggerRegistrationState } from '@/appsdk/sessions/spec/workflo
 
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';
 
@@ -83,8 +81,8 @@ export function WorkflowTriggersModal({
 			}
 			running = true;
 			requested = false;
-			countChatDebugEvent('runtimeTriggerReads');
-			chatTrace('runtime.triggers.narrow-read', { sessionID });
+			chatDiagnostics.count('runtimeTriggerReads');
+			chatDiagnostics.trace('runtime.triggers.narrow-read', { sessionID });
 			try {
 				const [description, registrations] = await Promise.all([
 					workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID }),
@@ -144,7 +142,7 @@ export function WorkflowTriggersModal({
 				await refreshRef.current?.();
 			}
 		} catch (cause) {
-			chatReportError('runtime.trigger-command.failed', cause, { sessionID, operation });
+			chatDiagnostics.reportError('runtime.trigger-command.failed', cause, { sessionID, operation });
 			if (activeRef.current) {
 				setError(cause instanceof Error ? cause.message : 'The trigger command failed.');
 			}

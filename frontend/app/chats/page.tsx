@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { useSearchParams } from 'react-router';
 
-import { chatReportError } from '@/lib/chat_trace';
-
 import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 
@@ -14,6 +12,7 @@ import {
 	parseChatWorkflowStarterSearchParams,
 	removeChatWorkflowStarterSearchParams,
 } from '@/chats/conversation/starter_intent';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { ConversationSearch } from '@/chats/search/conversation_search';
 import { ChatTabsBar } from '@/chats/tabs/chat_tabs_bar';
 import { useChatsController } from '@/chats/tabs/use_chats_controller';
@@ -61,14 +60,14 @@ export default function ChatsPage() {
 
 	useEffect(() => {
 		const onWindowError = (event: ErrorEvent) => {
-			chatReportError('chat.page.window-error', event.error ?? new Error(event.message), {
+			chatDiagnostics.reportError('chat.page.window-error', event.error ?? new Error(event.message), {
 				filename: event.filename || undefined,
 				line: event.lineno || undefined,
 				column: event.colno || undefined,
 			});
 		};
 		const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-			chatReportError('chat.page.unhandled-rejection', event.reason);
+			chatDiagnostics.reportError('chat.page.unhandled-rejection', event.reason);
 		};
 
 		window.addEventListener('error', onWindowError, true);
@@ -103,7 +102,7 @@ export default function ChatsPage() {
 				setSearchParams(nextParams, { replace: true });
 			})
 			.catch((error: unknown) => {
-				chatReportError('chat.workflow-starter.preload.failed', error);
+				chatDiagnostics.reportError('chat.workflow-starter.preload.failed', error);
 				appliedWorkflowStarterSearchRef.current = null;
 			});
 	}, [preloadWorkflowStarter, setSearchParams, workflowStarter, workflowStarterSearch]);

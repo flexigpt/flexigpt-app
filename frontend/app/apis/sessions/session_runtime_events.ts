@@ -1,11 +1,9 @@
 import { Events } from '@wailsio/runtime';
 
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError } from '@/lib/chat_trace';
-
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/spec/ui_workflow';
 import type { SessionRuntimeEvent } from '@/appsdk/sessions/spec/workflow';
 
+import { apiDiagnostics } from '@/apis/api_diagnostics';
 import { workflowSessionRuntimeEventFromWails } from '@/apis/sessions/workflowsession_projection';
 
 const EVENT_NAME = 'workflow-session:event';
@@ -42,8 +40,8 @@ function invalidate(invalidation: UIWorkflowSessionInvalidation): void {
 		try {
 			subscription.onInvalidated?.(invalidation);
 		} catch (error) {
-			countChatDebugEvent('runtimeSessionListenerFailures');
-			chatReportError('runtime.bridge.invalidation-listener.failed', error, {
+			apiDiagnostics.count('runtimeSessionListenerFailures');
+			apiDiagnostics.reportError('runtime.bridge.invalidation-listener.failed', error, {
 				sessionID: invalidation.sessionID,
 				reason: invalidation.reason,
 			});
@@ -58,8 +56,8 @@ function dispatch(raw: unknown): void {
 	try {
 		event = workflowSessionRuntimeEventFromWails(value, EVENT_NAME);
 	} catch (error) {
-		countChatDebugEvent('runtimeSessionInvalidEvents');
-		chatReportError('runtime.bridge.projection.failed', error, {
+		apiDiagnostics.count('runtimeSessionInvalidEvents');
+		apiDiagnostics.reportError('runtime.bridge.projection.failed', error, {
 			sessionID: sessionIdentity(value),
 		});
 		invalidate({ sessionID: sessionIdentity(value), reason: 'invalid-event' });
@@ -74,8 +72,8 @@ function dispatch(raw: unknown): void {
 		try {
 			subscription.listener(event);
 		} catch (error) {
-			countChatDebugEvent('runtimeSessionListenerFailures');
-			chatReportError('runtime.bridge.listener.failed', error, {
+			apiDiagnostics.count('runtimeSessionListenerFailures');
+			apiDiagnostics.reportError('runtime.bridge.listener.failed', error, {
 				sessionID: event.sessionID,
 				kind: event.kind,
 				eventSequence: event.eventSequence,
@@ -87,7 +85,7 @@ function dispatch(raw: unknown): void {
 					reason: 'listener-failure',
 				});
 			} catch (invalidationError) {
-				chatReportError('runtime.bridge.listener-invalidation.failed', invalidationError, {
+				apiDiagnostics.reportError('runtime.bridge.listener-invalidation.failed', invalidationError, {
 					sessionID: event.sessionID,
 				});
 			}
@@ -103,9 +101,9 @@ function detachBridge(): void {
 		try {
 			unsubscribe();
 		} catch (error) {
-			chatReportError('runtime.bridge.detach.failed', error);
+			apiDiagnostics.reportError('runtime.bridge.detach.failed', error);
 		}
-		countChatDebugEvent('runtimeSessionBridgeDetaches');
+		apiDiagnostics.count('runtimeSessionBridgeDetaches');
 	}
 }
 
@@ -115,7 +113,7 @@ function attachBridge(): void {
 	}
 
 	unsubscribeBridge = Events.On(EVENT_NAME, dispatch);
-	countChatDebugEvent('runtimeSessionBridgeAttaches');
+	apiDiagnostics.count('runtimeSessionBridgeAttaches');
 }
 
 function onPageShow(event: PageTransitionEvent): void {
@@ -129,10 +127,10 @@ function onPageShow(event: PageTransitionEvent): void {
 
 	try {
 		attachBridge();
-		countChatDebugEvent('runtimeSessionBridgeReattachments');
+		apiDiagnostics.count('runtimeSessionBridgeReattachments');
 		invalidate({ reason: 'listener-reattached' });
 	} catch (error) {
-		chatReportError('runtime.bridge.reattach.failed', error);
+		apiDiagnostics.reportError('runtime.bridge.reattach.failed', error);
 		invalidate({ reason: 'listener-detached' });
 	}
 }

@@ -1,8 +1,8 @@
 // oxlint-disable max-classes-per-file
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 
 import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/markdown_diff_diagnostics';
 import { isRecord } from '@/appsdk/app/lib/obj_utils';
 import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
@@ -1029,7 +1029,7 @@ export class ConversationDiffPathCache {
 		throughMessageID: string,
 		files: readonly DiffPathFileLike[] = []
 	): DiffPathCacheSnapshot {
-		countChatDebugEvent('pathPrepareCalls');
+		markdownDiffDiagnostics.count('pathPrepareCalls');
 		const filesKey = reviewFilesKey(files);
 		const prepared = this.prepared;
 		if (
@@ -1038,7 +1038,7 @@ export class ConversationDiffPathCache {
 			prepared.filesKey === filesKey &&
 			prepared.messages.deref() === messages
 		) {
-			countChatDebugEvent('preparedSnapshotHits');
+			markdownDiffDiagnostics.count('preparedSnapshotHits');
 			return prepared.snapshot;
 		}
 
@@ -1099,7 +1099,7 @@ export class ConversationDiffPathCache {
 					sources,
 				});
 				this.parsedMessages += 1;
-				countChatDebugEvent('messageEvidenceParses');
+				markdownDiffDiagnostics.count('messageEvidenceParses');
 				paths.addSources(sources);
 				while (this.evidence.size > MAX_RETAINED_MESSAGES) {
 					const oldest = this.evidence.entries().next().value;

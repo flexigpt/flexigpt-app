@@ -1,5 +1,3 @@
-import { setChatTraceBackendLogger } from '@/lib/chat_trace';
-
 import { setFrontendErrorLogger } from '@/components/apperror/frontend_error_reporter';
 
 import type {
@@ -40,7 +38,6 @@ const backendLogAPI: ILogger = {
 	warn: loggerBridge.warn,
 };
 setFrontendErrorLogger(backendLogAPI);
-setChatTraceBackendLogger(backendLogAPI);
 
 const attachmentAPI: IAttachmentAppAPI = {
 	openURLAsAttachment: attachmentBridge.openURLAsAttachment,

@@ -1,8 +1,5 @@
 import { useSyncExternalStore } from 'react';
 
-import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
-
 import type { ReasoningContent } from '@/appsdk/models/spec/inference';
 import type {
 	ConversationBoundary,
@@ -45,6 +42,7 @@ import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/app
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/spec/tool';
 
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';
 import { captureSnapshotActions } from '@/chats/workflowsession/runtime_action_scope';
 import {
@@ -339,7 +337,7 @@ export class SessionRuntimeStore {
 	constructor(public readonly sessionID: SessionID) {
 		this.conversation = emptyView(sessionID).conversation;
 		this.snapshot = emptyView(sessionID);
-		changeChatDebugGauge('runtimeSessionStores', 1);
+		chatDiagnostics.changeGauge('runtimeSessionStores', 1);
 	}
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
@@ -619,7 +617,7 @@ export class SessionRuntimeStore {
 		}
 
 		const buffered = this.bufferedEvents.splice(0);
-		changeChatDebugGauge('runtimeSessionBufferedEvents', -buffered.length);
+		chatDiagnostics.changeGauge('runtimeSessionBufferedEvents', -buffered.length);
 		this.reading = false;
 		this.needsResync = undefined;
 
@@ -675,12 +673,12 @@ export class SessionRuntimeStore {
 		}
 
 		this.needsResync = reason;
-		countChatDebugEvent('runtimeSessionResyncRequests');
+		chatDiagnostics.count('runtimeSessionResyncRequests');
 		if (reason === 'event-sequence-gap' || reason === 'event-stream-changed') {
-			countChatDebugEvent('runtimeSessionCursorGaps');
+			chatDiagnostics.count('runtimeSessionCursorGaps');
 		}
 
-		chatTrace('runtime.resync.required', {
+		chatDiagnostics.trace('runtime.resync.required', {
 			sessionID: this.sessionID,
 			reason,
 			eventStreamID: this.eventStreamID,
@@ -714,7 +712,7 @@ export class SessionRuntimeStore {
 		const invalidatedDuringRead = this.invalidations > fence.invalidations ? this.needsResync : undefined;
 		const overflowedDuringRead = this.lastOverflowAt > fence.receivedEvents;
 		const buffered = this.bufferedEvents.splice(0);
-		changeChatDebugGauge('runtimeSessionBufferedEvents', -buffered.length);
+		chatDiagnostics.changeGauge('runtimeSessionBufferedEvents', -buffered.length);
 		this.reading = false;
 		this.publishDepth += 1;
 
@@ -876,8 +874,8 @@ export class SessionRuntimeStore {
 				this.upsertAppRow(app);
 			}
 
-			countChatDebugEvent('runtimeSessionHydrations');
-			chatTrace('runtime.hydrated', {
+			chatDiagnostics.count('runtimeSessionHydrations');
+			chatDiagnostics.trace('runtime.hydrated', {
 				sessionID: this.sessionID,
 				eventStreamID: snapshot.eventStreamID,
 				eventSequence: snapshot.eventSequence,
@@ -922,12 +920,12 @@ export class SessionRuntimeStore {
 		}
 
 		this.receivedEvents += 1;
-		countChatDebugEvent('runtimeSessionEventsReceived');
+		chatDiagnostics.count('runtimeSessionEventsReceived');
 		if (
 			event.kind !== SessionRuntimeEventKind.ResponseTextDelta &&
 			event.kind !== SessionRuntimeEventKind.ResponseThinkingDelta
 		) {
-			chatTrace(`runtime.event.${event.kind}`, {
+			chatDiagnostics.trace(`runtime.event.${event.kind}`, {
 				sessionID: event.sessionID,
 				executionID: event.executionID,
 				workItemID: event.workItemID,
@@ -960,11 +958,11 @@ export class SessionRuntimeStore {
 		this.needsResync = undefined;
 		this.clearOperations();
 		this.responseOperationFacts.clear();
-		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
+		chatDiagnostics.changeGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 		this.bufferedEvents.length = 0;
 		this.publish();
 		this.listeners.clear();
-		changeChatDebugGauge('runtimeSessionStores', -1);
+		chatDiagnostics.changeGauge('runtimeSessionStores', -1);
 	}
 
 	private responseKey(executionID: string, workItemID: string): string {
@@ -1014,7 +1012,7 @@ export class SessionRuntimeStore {
 			return;
 		}
 		if (event.eventSequence <= this.eventSequence) {
-			countChatDebugEvent('runtimeSessionCursorDuplicates');
+			chatDiagnostics.count('runtimeSessionCursorDuplicates');
 			return;
 		}
 		if (event.eventSequence !== this.eventSequence + 1) {
@@ -1042,14 +1040,14 @@ export class SessionRuntimeStore {
 		if (event.execution) {
 			const previous = this.executions.get(event.execution.executionID);
 			if (previous && event.execution.revision < previous.revision) {
-				countChatDebugEvent('runtimeExecutionStateRegressions');
+				chatDiagnostics.count('runtimeExecutionStateRegressions');
 			} else if (!sameValue(previous, event.execution)) {
 				this.executions.set(event.execution.executionID, event.execution);
 				// An execution upsert replaces its action list, including removals.
 				const id = event.execution.executionID;
 				this.actions = this.actions.filter(action => action.executionID !== id);
 				changed = true;
-				countChatDebugEvent('runtimeExecutionUpdates');
+				chatDiagnostics.count('runtimeExecutionUpdates');
 			}
 		}
 
@@ -1133,7 +1131,7 @@ export class SessionRuntimeStore {
 			suppressed: false,
 		};
 		this.operations.add(operation);
-		changeChatDebugGauge('runtimeSessionStreamSources', 1);
+		chatDiagnostics.changeGauge('runtimeSessionStreamSources', 1);
 
 		if (responseID) {
 			this.operationByIdentity.set(this.identityKey(targetKey, responseID), operation);
@@ -1365,12 +1363,12 @@ export class SessionRuntimeStore {
 		if (result === 'invalid') {
 			this.requestResync('invalid-response-delta');
 		} else if (result === 'unchanged') {
-			countChatDebugEvent('runtimeResponseDeltaDuplicates');
+			chatDiagnostics.count('runtimeResponseDeltaDuplicates');
 		} else if (result === 'buffered') {
-			countChatDebugEvent('runtimeResponseDeltaChunksBuffered');
+			chatDiagnostics.count('runtimeResponseDeltaChunksBuffered');
 		}
 
-		countChatDebugEvent(
+		chatDiagnostics.count(
 			event.kind === SessionRuntimeEventKind.ResponseTextDelta
 				? 'runtimeResponseTextDeltas'
 				: 'runtimeResponseThinkingDeltas'
@@ -1431,24 +1429,24 @@ export class SessionRuntimeStore {
 		// manufacture a durable history message or timeline item here.
 		this.ensureOperationRow(operation);
 		this.refreshOperationRow(operation);
-		countChatDebugEvent('runtimeResponseCompleted');
+		chatDiagnostics.count('runtimeResponseCompleted');
 	}
 
 	private applyResponse(response: WorkflowResponsePresentation, at: string): boolean {
 		const key = this.responseKey(response.executionID, response.workItemID);
 		const previous = this.responses.get(key);
 		if (previous && (response.revision < previous.revision || response.responseSequence < previous.responseSequence)) {
-			countChatDebugEvent('runtimeResponseStateRegressions');
+			chatDiagnostics.count('runtimeResponseStateRegressions');
 			return false;
 		}
 		if (sameValue(previous, response)) {
-			countChatDebugEvent('runtimeResponseCursorDuplicates');
+			chatDiagnostics.count('runtimeResponseCursorDuplicates');
 			return false;
 		}
 
 		this.responses.set(key, response);
 		this.indexResponseOperations(response);
-		countChatDebugEvent('runtimeResponseStateUpdates');
+		chatDiagnostics.count('runtimeResponseStateUpdates');
 
 		let operation = response.messageID ? this.operationByMessage.get(response.messageID) : undefined;
 		const current = this.currentOperation.get(key);
@@ -1522,7 +1520,7 @@ export class SessionRuntimeStore {
 		}
 
 		operation.source.dispose();
-		changeChatDebugGauge('runtimeSessionStreamSources', -1);
+		chatDiagnostics.changeGauge('runtimeSessionStreamSources', -1);
 
 		if (operation.responseID) {
 			const key = this.identityKey(operation.targetKey, operation.responseID);
@@ -1689,7 +1687,7 @@ export class SessionRuntimeStore {
 					this.composerConfigurationKey = key;
 					this.composerConfiguration = structuredClone(state.composerConfiguration.configuration);
 					this.composerConfigurationVersion += 1;
-					countChatDebugEvent('runtimeComposerConfigurationUpdates');
+					chatDiagnostics.count('runtimeComposerConfigurationUpdates');
 					changed = true;
 				}
 			}
@@ -1889,7 +1887,7 @@ export class SessionRuntimeStore {
 		}
 
 		if (!sameValue(previousRaw, message)) {
-			countChatDebugEvent('runtimeConversationMessageUpserts');
+			chatDiagnostics.count('runtimeConversationMessageUpserts');
 		}
 	}
 
@@ -1912,7 +1910,7 @@ export class SessionRuntimeStore {
 		if (app && app.originToolCallID === result.toolCallID) {
 			this.upsertAppRow(app);
 		}
-		countChatDebugEvent('runtimeAppToolResultUpserts');
+		chatDiagnostics.count('runtimeAppToolResultUpserts');
 	}
 
 	private upsertAppRow(app: WorkflowResponseAppPresentation): void {
@@ -2045,21 +2043,21 @@ export class SessionRuntimeStore {
 
 	private buffer(item: BufferedEvent): void {
 		if (this.bufferedEvents.length >= MAX_BUFFERED_EVENTS) {
-			changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
+			chatDiagnostics.changeGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 			this.bufferedEvents.length = 0;
 			this.lastOverflowAt = item.receivedAt;
 		}
 
 		this.bufferedEvents.push(item);
-		changeChatDebugGauge('runtimeSessionBufferedEvents', 1);
-		countChatDebugEvent('runtimeSessionEventsBuffered');
+		chatDiagnostics.changeGauge('runtimeSessionBufferedEvents', 1);
+		chatDiagnostics.count('runtimeSessionEventsBuffered');
 	}
 
 	private markDeleted(at: string): void {
 		this.reading = false;
 		this.readState = UnifiedSessionReadState.Deleted;
 		this.needsResync = undefined;
-		changeChatDebugGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
+		chatDiagnostics.changeGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 		this.bufferedEvents.length = 0;
 
 		for (const operation of this.operations) {
@@ -2072,7 +2070,7 @@ export class SessionRuntimeStore {
 	private clearOperations(): void {
 		for (const operation of this.operations) {
 			operation.source.dispose();
-			changeChatDebugGauge('runtimeSessionStreamSources', -1);
+			chatDiagnostics.changeGauge('runtimeSessionStreamSources', -1);
 		}
 		this.operations.clear();
 		this.operationByIdentity.clear();
@@ -2170,13 +2168,13 @@ export class SessionRuntimeStore {
 			...(this.needsResync ? { needsResync: this.needsResync } : {}),
 		};
 
-		countChatDebugEvent('runtimeSessionStorePublishes');
+		chatDiagnostics.count('runtimeSessionStorePublishes');
 		for (const listener of this.listeners) {
 			try {
 				listener();
 			} catch (error) {
-				countChatDebugEvent('runtimeSessionListenerFailures');
-				chatReportError('runtime.store.listener.failed', error, { sessionID: this.sessionID });
+				chatDiagnostics.count('runtimeSessionListenerFailures');
+				chatDiagnostics.reportError('runtime.store.listener.failed', error, { sessionID: this.sessionID });
 			}
 		}
 	}

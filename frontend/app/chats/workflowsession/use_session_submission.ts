@@ -1,8 +1,6 @@
 import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
-
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type {
@@ -29,6 +27,7 @@ import {
 } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowInputJSON, workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
+import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { generateTitle } from '@/chats/lib/title_utils';
 import {
 	pendingChatSubmissionExpectsDurableMessage,
@@ -361,7 +360,7 @@ export function useSendMessage({
 					createdSession: tab.sessionID === undefined,
 				};
 
-				chatTrace('send.runtime-command.requested', {
+				chatDiagnostics.trace('send.runtime-command.requested', {
 					tabID,
 					sessionID,
 					commandID: command.meta.id,
@@ -739,7 +738,7 @@ export function useSendMessage({
 						candidate.conversation.messages.some(item => item.id === messageID)
 				);
 
-			chatTrace('edit.draft.requested', {
+			chatDiagnostics.trace('edit.draft.requested', {
 				tabID,
 				sessionID: tab.sessionID,
 				messageID,
@@ -775,7 +774,7 @@ export function useSendMessage({
 						textSource = 'workflow-data';
 					}
 				} catch (error) {
-					chatReportError('edit.draft.primary-text.read-failed', error, {
+					chatDiagnostics.reportError('edit.draft.primary-text.read-failed', error, {
 						tabID,
 						sessionID: tab.sessionID,
 						messageID,
@@ -804,7 +803,7 @@ export function useSendMessage({
 				)
 			);
 
-			chatTrace('edit.draft.prepared', {
+			chatDiagnostics.trace('edit.draft.prepared', {
 				tabID,
 				sessionID: tab.sessionID,
 				messageID,
@@ -840,7 +839,7 @@ export function useSendMessage({
 				},
 			});
 
-			chatTrace('edit.draft.composer-load.completed', {
+			chatDiagnostics.trace('edit.draft.composer-load.completed', {
 				tabID,
 				sessionID: tab.sessionID,
 				messageID,

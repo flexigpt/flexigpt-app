@@ -2,8 +2,6 @@
 import type { ReactNode } from 'react';
 import { createContext, memo, useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-
 import type {
 	DiffApplyController,
 	DiffApplyFileView,
@@ -27,6 +25,7 @@ import {
 	sameDiffPathCacheSnapshot,
 } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import { useConversationDiffPathReviewSource } from '@/appsdk/app/components/markdown/diff/diff_path_context';
+import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/markdown_diff_diagnostics';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 interface MessageDiffBlock extends MessageDiffBlockSource {
@@ -137,7 +136,7 @@ export class MessageDiffStore {
 	};
 
 	private update(update: Partial<MessageDiffSnapshot>): void {
-		countChatDebugEvent('storePublications');
+		markdownDiffDiagnostics.count('storePublications');
 		this.snapshot = { ...this.snapshot, ...update };
 
 		for (const listener of this.listeners) {
@@ -191,7 +190,7 @@ export class MessageDiffStore {
 		}
 
 		this.cancel();
-		countChatDebugEvent('inventorySourceChanges');
+		markdownDiffDiagnostics.count('inventorySourceChanges');
 		this.update({
 			blocks: sources.map(source => ({ ...source })),
 			activeBlockIDs: [],
