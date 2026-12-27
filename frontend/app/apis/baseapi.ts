@@ -1,3 +1,7 @@
+import { setChatTraceBackendLogger } from '@/lib/chat_trace';
+import { IS_WAILS_PLATFORM } from '@/lib/features';
+import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
+
 import type {
 	IAttachmentAppAPI,
 	IAttachmentsDropAppAPI,
@@ -6,12 +10,8 @@ import type {
 import type { ILogger } from '@/appsdk/logs/spec/log_app_interface';
 import { AppAPI, setAppAPI } from '@/appsdk/app/spec/appapi';
 
-import { ManagementAPI, setManagementAPI } from '@/managementsdk/spec/app/managementapi';
-import { ManagementPageAPI, setManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
-
-import { setChatTraceBackendLogger } from '@/lib/chat_trace';
-import { IS_WAILS_PLATFORM } from '@/lib/features';
-import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
+import { ManagementAPI, setManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { ManagementPageAPI, setManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
 import { AgentManagementAPI } from '@/apis/agents/agent_management';
 import * as attachmentBridge from '@/apis/contexts/attachment';

@@ -6,10 +6,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
-import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -22,6 +18,10 @@ import {
 } from '@/components/action_trigger_chip';
 import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';

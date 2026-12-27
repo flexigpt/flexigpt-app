@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
+import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { areComparableValuesEqual } from '@/lib/obj_utils';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
@@ -23,10 +27,6 @@ import {
 	WorkflowDestinationOverrideState,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
-
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
-import { areComparableValuesEqual } from '@/lib/obj_utils';
 
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';

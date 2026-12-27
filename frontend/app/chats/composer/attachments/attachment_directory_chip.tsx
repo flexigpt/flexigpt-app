@@ -12,9 +12,6 @@ import {
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
-import { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -24,6 +21,9 @@ import {
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
 } from '@/components/action_trigger_chip';
+
+import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';

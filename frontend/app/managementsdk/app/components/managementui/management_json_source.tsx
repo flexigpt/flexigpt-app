@@ -1,4 +1,4 @@
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 
 interface ManagementJSONSourceProps<T> {
 	label: string;

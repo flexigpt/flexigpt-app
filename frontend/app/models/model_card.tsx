@@ -1,21 +1,20 @@
 import { FiCheck, FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
 
+import { getErrorMessage } from '@/lib/error_utils';
+
+import { usePendingActions } from '@/hooks/use_pending_actions';
+
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
-} from '@/managementsdk/spec/models/model_management_interface';
-
-import { getErrorMessage } from '@/lib/error_utils';
-
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
-import { ActionRow } from '@/managementsdk/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
-import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
-import { MetadataPill } from '@/managementsdk/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
+} from '@/managementsdk/models/spec/model_management_interface';
+import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
+import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
+import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
+import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
 
 interface ModelCardProps {
 	model: ModelManagementItem;

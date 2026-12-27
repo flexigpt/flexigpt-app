@@ -15,16 +15,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
-import type { SkillArgument } from '@/appsdk/skills/spec/skill';
-import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { skillAppAPI } from '@/appsdk/app/spec/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { SkillInsert } from '@/appsdk/skills/spec/skill';
-
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import {
@@ -40,6 +30,18 @@ import {
 import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
 
+import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
+import type { SkillArgument } from '@/appsdk/skills/spec/skill';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
+
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
@@ -49,7 +51,6 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/chats/components/searchmenu/searchable_menu_utils';
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';

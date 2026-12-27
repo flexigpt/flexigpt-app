@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
+import { isJSONObject } from '@/lib/jsonschema_utils';
+import { getUUIDv7 } from '@/lib/uuid_utils';
+
+import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
+import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+
 import type { MCPContent } from '@/appsdk/mcps/spec/mcp';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
 import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
@@ -8,12 +14,6 @@ import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { AppOpenURLState } from '@/appsdk/host/spec/url';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/mcps/spec/mcp';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
-
-import { isJSONObject } from '@/lib/jsonschema_utils';
-import { getUUIDv7 } from '@/lib/uuid_utils';
-
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 
 import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { MCPAppModelContextUpdatePayload, MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';

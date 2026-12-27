@@ -1,24 +1,24 @@
 import { useCallback } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 
+import { useAsyncResource } from '@/hooks/use_async_resource';
+
+import { Loader } from '@/components/loader';
+import { PageFrame } from '@/components/page_frame';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 
-import { toolManagementAPI } from '@/managementsdk/spec/app/managementapi';
-import { toolManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
-
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
-import { Loader } from '@/components/loader';
-import { PageFrame } from '@/components/page_frame';
+import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
+import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { toolManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
 import type { ToolPluginData } from '@/tools/tool_utils';
-import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
-import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { ToolPluginCard } from '@/tools/tool_plugin_card';
 import { toolArtifactRef, toolPluginRef } from '@/tools/tool_utils';
 

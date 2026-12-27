@@ -2,6 +2,10 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import { collectAllPages } from '@/lib/pagination_util';
+
+import { useAsyncResource } from '@/hooks/use_async_resource';
+
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -26,20 +30,16 @@ import {
 	MCPToolRisk,
 } from '@/appsdk/mcps/spec/mcp';
 
-import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
+import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
+import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import { collectAllPages } from '@/lib/pagination_util';
-
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
-import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
-import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
-import { MetadataPill } from '@/managementsdk/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
 import {
 	getAuthMode,

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
+
 import type {
 	WorkflowEntryDescription,
 	WorkflowEntryTrigger,
@@ -12,9 +15,6 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
 import { WorkflowTriggerRegistrationState } from '@/appsdk/sessions/spec/workflow';
-
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';

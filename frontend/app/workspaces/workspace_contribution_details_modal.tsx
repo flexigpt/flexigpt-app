@@ -1,12 +1,12 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
 
-import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
+import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
+import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
-import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
-import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';

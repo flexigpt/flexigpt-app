@@ -1,6 +1,8 @@
 import type { SetStateAction } from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
+import { resolveStateUpdate } from '@/lib/hook_utils';
+
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
@@ -12,8 +14,6 @@ import type {
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
 import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
 import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
-
-import { resolveStateUpdate } from '@/lib/hook_utils';
 
 import type {
 	ComposerAttachmentDraft,

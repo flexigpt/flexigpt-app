@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
 
+import { Dropdown } from '@/components/dropdown';
+
 import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
@@ -23,8 +25,6 @@ import {
 	WorkflowParticipantKind,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
-
-import { Dropdown } from '@/components/dropdown';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 

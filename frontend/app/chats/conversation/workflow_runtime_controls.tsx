@@ -1,6 +1,8 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { FiGitBranch, FiPause, FiPlay, FiSquare, FiZap, FiZapOff } from 'react-icons/fi';
 
+import { HoverTip } from '@/components/hover_tip';
+
 import type {
 	WorkflowActionDescriptor,
 	WorkflowExecutionPresentation,
@@ -8,8 +10,6 @@ import type {
 } from '@/appsdk/sessions/spec/workflow';
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';
-
-import { HoverTip } from '@/components/hover_tip';
 
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/chats/workflowsession/runtime_presentation';
 

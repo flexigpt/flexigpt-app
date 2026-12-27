@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import type { StatusTone } from '@/managementsdk/components/managementui/management_class_consts';
-import { STATUS_TONE_CLASSES } from '@/managementsdk/components/managementui/management_class_consts';
+import type { StatusTone } from '@/managementsdk/app/components/managementui/management_class_consts';
+import { STATUS_TONE_CLASSES } from '@/managementsdk/app/components/managementui/management_class_consts';
 
 interface StatusBadgeProps {
 	children: ReactNode;

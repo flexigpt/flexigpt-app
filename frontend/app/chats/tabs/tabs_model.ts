@@ -1,3 +1,6 @@
+import { generateTitle } from '@/lib/title_utils';
+import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
+
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
@@ -8,9 +11,6 @@ import type {
 } from '@/appsdk/sessions/spec/workflow';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
-
-import { generateTitle } from '@/lib/title_utils';
-import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';

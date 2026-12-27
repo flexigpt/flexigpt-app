@@ -2,6 +2,14 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import { getErrorMessage } from '@/lib/error_utils';
+import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
+
+import { useModalDialogController } from '@/hooks/use_dialog_controller';
+
+import { Dropdown } from '@/components/dropdown';
+import { ReadOnlyValue } from '@/components/read_only_value';
+
 import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/spec/model';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
@@ -14,20 +22,12 @@ import { getProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
-} from '@/managementsdk/spec/models/model_management_interface';
-import { modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
-import { getErrorMessage } from '@/lib/error_utils';
-import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
-
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
-import { Dropdown } from '@/components/dropdown';
-import { ReadOnlyValue } from '@/components/read_only_value';
+} from '@/managementsdk/models/spec/model_management_interface';
+import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/app/components/managementui/management_class_consts';
+import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
+import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
-import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/components/managementui/management_class_consts';
-import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
 import { displayModelName, makeUniqueLogicalName } from '@/models/model_form_utils';
 import {
 	buildModelDefaultsFromRuntimeForm,

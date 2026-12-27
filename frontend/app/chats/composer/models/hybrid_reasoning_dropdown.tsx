@@ -3,8 +3,6 @@ import { FiCheck } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
-
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 
 import {
@@ -20,6 +18,8 @@ import {
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
+
+import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
 
 import { ComposerCurrentSettingPanel } from '@/chats/components/composer_dropdown_selected_panel';
 

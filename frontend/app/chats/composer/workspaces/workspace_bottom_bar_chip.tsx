@@ -5,10 +5,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -20,6 +16,10 @@ import {
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
 
 import type {
 	ComposerWorkspaceCandidate,

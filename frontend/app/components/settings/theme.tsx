@@ -5,8 +5,6 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { useTheme } from '@/hooks/use_theme_provider';
 
-import { settingstoreAPI } from '@/apis/setting_store_api';
-
 import type { DropdownItem } from '@/components/dropdown';
 import type { AppTheme } from '@/components/settings/setting';
 import { Dropdown } from '@/components/dropdown';
@@ -18,6 +16,8 @@ import {
 	ThemeType,
 } from '@/components/settings/setting';
 import { updateStartupTheme, useStartupTheme } from '@/components/settings/use_startup_theme';
+
+import { settingstoreAPI } from '@/apis/setting_store_api';
 
 function toThemeType(name: string): ThemeType {
 	switch (name) {

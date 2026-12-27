@@ -4,6 +4,19 @@ import { FiArrowRight, FiCheck, FiLayers, FiRefreshCw } from 'react-icons/fi';
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
+import { omitManyKeys } from '@/lib/obj_utils';
+
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+	ActionTriggerMenu,
+	ActionTriggerMenuBody,
+	ActionTriggerMenuHeader,
+	actionTriggerMenuHeaderRowClasses,
+	actionTriggerMenuItemClasses,
+} from '@/components/action_trigger_chip';
+import { HoverTip } from '@/components/hover_tip';
+
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowBindingDescriptor,
@@ -17,19 +30,6 @@ import {
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
-
-import { omitManyKeys } from '@/lib/obj_utils';
-
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuItemClasses,
-} from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';

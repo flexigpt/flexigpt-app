@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { getErrorMessage } from '@/lib/error_utils';
+import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
+import { collectAllPages } from '@/lib/pagination_util';
+
 import type {
 	MCPPromptRef,
 	MCPResourceRef,
@@ -25,10 +29,6 @@ import {
 	MCPTransportType,
 } from '@/appsdk/mcps/spec/mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
-
-import { getErrorMessage } from '@/lib/error_utils';
-import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
-import { collectAllPages } from '@/lib/pagination_util';
 
 import type {
 	MCPComposerServerOption,

@@ -9,7 +9,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 
-import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
+import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 interface SkillPluginEditModalProps {
 	isOpen: boolean;

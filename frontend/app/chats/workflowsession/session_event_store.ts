@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
+import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
+
 import type { ReasoningContent } from '@/appsdk/models/spec/inference';
 import type {
 	ConversationBoundary,
@@ -40,9 +43,6 @@ import {
 import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/sessions/spec/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/spec/tool';
-
-import { changeChatDebugGauge, countChatDebugEvent } from '@/lib/chat_debug_trace';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import { ResponseStreamSource } from '@/chats/workflowsession/response_stream_source';

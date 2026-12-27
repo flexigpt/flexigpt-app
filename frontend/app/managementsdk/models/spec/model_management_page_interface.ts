@@ -4,7 +4,7 @@ import type { ModelCatalog } from '@/appsdk/models/spec/model_app_interface';
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
-} from '@/managementsdk/spec/models/model_management_interface';
+} from '@/managementsdk/models/spec/model_management_interface';
 
 /**
  * Initial state for the Model management page.

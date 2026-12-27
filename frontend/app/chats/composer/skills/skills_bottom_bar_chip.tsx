@@ -16,12 +16,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
-import { skillAppAPI } from '@/appsdk/app/spec/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { SkillInsert } from '@/appsdk/skills/spec/skill';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -33,6 +27,12 @@ import {
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';

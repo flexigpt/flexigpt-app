@@ -14,6 +14,13 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiX 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
+import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { chatTrace } from '@/lib/chat_trace';
+
+import { useEnterSubmit } from '@/hooks/use_enter_submit';
+
+import { HoverTip } from '@/components/hover_tip';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
@@ -30,13 +37,6 @@ import type {
 } from '@/appsdk/tools/spec/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
 import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
-
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatTrace } from '@/lib/chat_trace';
-
-import { useEnterSubmit } from '@/hooks/use_enter_submit';
-
-import { HoverTip } from '@/components/hover_tip';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';

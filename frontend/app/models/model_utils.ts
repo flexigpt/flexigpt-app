@@ -6,7 +6,7 @@ import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/spec/
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
-} from '@/managementsdk/spec/models/model_management_interface';
+} from '@/managementsdk/models/spec/model_management_interface';
 
 export enum ModelModalMode {
 	Add = 'add',

@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
+import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
+
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { SessionWaitResolution, SessionWaitStatus } from '@/appsdk/sessions/spec/base_tool';
 import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/sessions/spec/workflow';
-
-import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import type {
 	WorkflowSessionReviewAction,

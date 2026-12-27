@@ -2,11 +2,11 @@ import type { DialogHTMLAttributes, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import { getErrorMessage } from '@/lib/error_utils';
+
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-
-import { getErrorMessage } from '@/lib/error_utils';
 
 type ConfirmButtonTone = 'primary' | 'error' | 'warning';
 type NativeDialogProps = Omit<

@@ -1,8 +1,8 @@
 import { FiExternalLink, FiFile, FiImage } from 'react-icons/fi';
 
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
-
 import { DownloadButton } from '@/components/download_button';
+
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
 import { safeExternalMediaURL } from '@/chats/messages/message_media_utils';

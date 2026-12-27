@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 
+import { useModalDialogController } from '@/hooks/use_dialog_controller';
+
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
-
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 interface MermaidZoomModalProps {
 	isOpen: boolean;

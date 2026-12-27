@@ -1,3 +1,6 @@
+import { mapWithConcurrency } from '@/lib/async_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
@@ -20,16 +23,13 @@ import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/ap
 import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/spec/workspace_refresh_app_interface';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 
-import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
-import type { IWorkspaceManagementAPI } from '@/managementsdk/spec/workspaces/workspace_management_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';
+import type { IWorkspaceManagementAPI } from '@/managementsdk/workspaces/spec/workspace_management_interface';
 import type {
 	IWorkspaceManagementPageAPI,
 	WorkspaceDirectoryManagementPageData,
 	WorkspaceManagementPageData,
-} from '@/managementsdk/spec/workspaces/workspace_management_page_interface';
-
-import { mapWithConcurrency } from '@/lib/async_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+} from '@/managementsdk/workspaces/spec/workspace_management_page_interface';
 
 import * as workspaceRuntime from '@/apis/workspaces/workspace_runtime';
 import * as workspaceStore from '@/apis/workspaces/workspace_store';

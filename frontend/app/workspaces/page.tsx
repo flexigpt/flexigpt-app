@@ -1,15 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FiFolderPlus, FiSearch, FiX } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
-import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
-import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
-
-import { workspaceManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
 import { throwIfAborted } from '@/lib/async_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
 
@@ -20,11 +11,20 @@ import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { Loader } from '@/components/loader';
 import { PageFrame } from '@/components/page_frame';
 
-import { DefaultArtifactControl } from '@/managementsdk/components/managementui/default_artifact_control';
-import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
-import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
-import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
+import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
+
+import { DefaultArtifactControl } from '@/managementsdk/app/components/managementui/default_artifact_control';
+import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
+import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
+import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
+
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';

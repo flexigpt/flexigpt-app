@@ -14,6 +14,12 @@ import {
 	FiX,
 } from 'react-icons/fi';
 
+import { usePendingActions } from '@/hooks/use_pending_actions';
+
+import type { DropdownItem } from '@/components/dropdown';
+import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+import { Dropdown } from '@/components/dropdown';
+
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -23,24 +29,18 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
-import type { SkillManagementPresentation } from '@/managementsdk/spec/skills/skill_management_page_interface';
-import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
-import type { DropdownItem } from '@/components/dropdown';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { Dropdown } from '@/components/dropdown';
+import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
+import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
+import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
+import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
+import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
+import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
+import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
-import { ActionRow } from '@/managementsdk/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
-import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
-import { ManagementPluginCard } from '@/managementsdk/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/managementsdk/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';

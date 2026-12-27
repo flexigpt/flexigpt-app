@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
+import { dedupeStringArray } from '@/lib/obj_utils';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ModelParam } from '@/appsdk/models/spec/inference';
 import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
@@ -9,8 +11,6 @@ import {
 	PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
 } from '@/appsdk/models/spec/model';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
-
-import { dedupeStringArray } from '@/lib/obj_utils';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';

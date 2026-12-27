@@ -3,15 +3,15 @@ import { memo, useMemo } from 'react';
 
 import type { MenuStore } from '@ariakit/react';
 
+import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { formatShortcut } from '@/lib/keyboard_shortcuts';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
-
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { formatShortcut } from '@/lib/keyboard_shortcuts';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';

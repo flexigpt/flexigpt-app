@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiRefreshCw } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-
-import type {
-	ModelManagementItem,
-	ModelProviderManagementItem,
-} from '@/managementsdk/spec/models/model_management_interface';
-import type { ModelManagementSnapshot } from '@/managementsdk/spec/models/model_management_page_interface';
-import { modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
-import { modelManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
@@ -20,10 +10,20 @@ import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal'
 import { Loader } from '@/components/loader';
 import { PageFrame } from '@/components/page_frame';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
+import type {
+	ModelManagementItem,
+	ModelProviderManagementItem,
+} from '@/managementsdk/models/spec/model_management_interface';
+import type { ModelManagementSnapshot } from '@/managementsdk/models/spec/model_management_page_interface';
+import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
+import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { modelManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
+
 import type { ModelEditorSubmission } from '@/models/model_add_edit_modal';
 import type { ProviderEditorSubmission } from '@/models/model_provider_add_edit_modal';
-import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
 import { DefaultProviderControl } from '@/models/default_provider_control';
 import { ModelAddEditModal } from '@/models/model_add_edit_modal';
 import { ModelProviderAddEditModal } from '@/models/model_provider_add_edit_modal';

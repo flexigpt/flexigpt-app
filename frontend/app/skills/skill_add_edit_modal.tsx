@@ -2,6 +2,10 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText } from 'react-icons/fi';
 
+import type { DropdownItem } from '@/components/dropdown';
+import { Dropdown } from '@/components/dropdown';
+import { Loader } from '@/components/loader';
+
 import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type {
@@ -18,13 +22,9 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
-import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import type { DropdownItem } from '@/components/dropdown';
-import { Dropdown } from '@/components/dropdown';
-import { Loader } from '@/components/loader';
-
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
 import { canonicalSkillSource } from '@/skills/skill_artifact_source';
 import {
 	encodeSkillDocument,

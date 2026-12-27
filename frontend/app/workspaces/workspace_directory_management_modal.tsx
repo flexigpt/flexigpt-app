@@ -1,6 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheckCircle, FiEye, FiRefreshCw, FiTrash2 } from 'react-icons/fi';
 
+import { throwIfAborted } from '@/lib/async_utils';
+
+import { useAsyncResource } from '@/hooks/use_async_resource';
+
+import { Loader } from '@/components/loader';
+
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDirectoryView,
@@ -16,17 +22,11 @@ import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
-import { workspaceManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
-import { throwIfAborted } from '@/lib/async_utils';
-
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
-import { Loader } from '@/components/loader';
+import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { workspacePathParts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';

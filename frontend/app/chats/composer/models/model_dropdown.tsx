@@ -5,10 +5,6 @@ import { FiAlertCircle, FiArrowRight, FiCheck, FiRefreshCw } from 'react-icons/f
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import { modelAppAPI } from '@/appsdk/app/spec/appapi';
-import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -21,6 +17,10 @@ import {
 } from '@/components/action_trigger_chip';
 import { GroupedMenuSection } from '@/components/grouped_menu_sections';
 import { HoverTip } from '@/components/hover_tip';
+
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { modelAppAPI } from '@/appsdk/app/spec/appapi';
+import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';

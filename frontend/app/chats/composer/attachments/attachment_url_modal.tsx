@@ -2,14 +2,14 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiAlertCircle, FiLink } from 'react-icons/fi';
 
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-
 import type { FieldErrorState } from '@/lib/url_utils';
 import { createUrlFieldChangeHandler, MessageEnterValidURL, validateUrlForInput } from '@/lib/url_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
+
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 
 interface UrlAttachmentModalProps {
 	isOpen: boolean;

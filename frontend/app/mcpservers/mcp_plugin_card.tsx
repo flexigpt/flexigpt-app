@@ -14,6 +14,13 @@ import {
 	FiX,
 } from 'react-icons/fi';
 
+import { getErrorMessage } from '@/lib/error_utils';
+
+import { usePendingActions } from '@/hooks/use_pending_actions';
+
+import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
+import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -24,20 +31,14 @@ import type {
 } from '@/appsdk/mcps/spec/mcp';
 import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
-import { getErrorMessage } from '@/lib/error_utils';
+import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
+import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
+import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
+import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
+import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
+import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
 
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-
-import { ActionRow } from '@/managementsdk/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
-import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
-import { ManagementPluginCard } from '@/managementsdk/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/managementsdk/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';
 import { AddEditMCPServerModal } from '@/mcpservers/mcp_server_add_edit_modal';

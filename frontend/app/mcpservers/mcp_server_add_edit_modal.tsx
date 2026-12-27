@@ -2,6 +2,14 @@ import type { ChangeEvent, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 
+import { validateHTTPURLSecurity } from '@/lib/http_input_utils';
+import { validateSlug } from '@/lib/text_utils';
+
+import { useModalDialogController } from '@/hooks/use_dialog_controller';
+
+import type { DropdownItem } from '@/components/dropdown';
+import { Dropdown } from '@/components/dropdown';
+
 import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/spec/mcp';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
@@ -20,14 +28,6 @@ import {
 	MCPTransportType,
 	MCPTrustLevel,
 } from '@/appsdk/mcps/spec/mcp';
-
-import { validateHTTPURLSecurity } from '@/lib/http_input_utils';
-import { validateSlug } from '@/lib/text_utils';
-
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
-
-import type { DropdownItem } from '@/components/dropdown';
-import { Dropdown } from '@/components/dropdown';
 
 import { serverDraftFromView } from '@/mcpservers/mcp_utils';
 

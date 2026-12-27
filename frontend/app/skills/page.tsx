@@ -2,20 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FiFolder, FiFolderPlus, FiPlus, FiRefreshCw, FiSearch } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
-import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/app/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
-import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
-import { SkillInsert } from '@/appsdk/skills/spec/skill';
-
-import type { SkillManagementPresentation } from '@/managementsdk/spec/skills/skill_management_page_interface';
-import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
-import { skillManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
-
 import { throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
@@ -29,11 +15,25 @@ import { Dropdown } from '@/components/dropdown';
 import { Loader } from '@/components/loader';
 import { PageFrame } from '@/components/page_frame';
 
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
+
+import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
+import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
+import { ManagementPluginCreateModal } from '@/managementsdk/app/components/managementui/management_plugin_create_modal';
+import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
+
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
-import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
-import { ManagementPluginCreateModal } from '@/managementsdk/components/managementui/management_plugin_create_modal';
-import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 import { SkillManagementInsertFilter, skillMatchesManagementFilter } from '@/skills/skill_management_utils';

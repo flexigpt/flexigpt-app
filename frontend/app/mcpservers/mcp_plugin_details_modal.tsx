@@ -1,11 +1,10 @@
 import type { MCPPluginView } from '@/appsdk/mcps/spec/mcp';
 
-import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
-import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 interface MCPPluginDetailsModalProps {
 	isOpen: boolean;

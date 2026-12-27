@@ -2,23 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type {
-	ModelAuthentication,
-	ModelConnection,
-	ModelHeaderPatch,
-	ModelProviderDocument,
-} from '@/appsdk/models/spec/model';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/app/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
-import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
-
-import type { ModelProviderManagementItem } from '@/managementsdk/spec/models/model_management_interface';
-import { modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
 import { getErrorMessage } from '@/lib/error_utils';
 import {
 	httpHeadersEqual,
@@ -33,8 +16,25 @@ import { useModalDialogController } from '@/hooks/use_dialog_controller';
 import { Dropdown } from '@/components/dropdown';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
-import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/components/managementui/management_class_consts';
-import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
+import type {
+	ModelAuthentication,
+	ModelConnection,
+	ModelHeaderPatch,
+	ModelProviderDocument,
+} from '@/appsdk/models/spec/model';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
+import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
+
+import type { ModelProviderManagementItem } from '@/managementsdk/models/spec/model_management_interface';
+import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/app/components/managementui/management_class_consts';
+import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
+import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
+
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
 import { parseProviderAuthentication, parseProviderConnection } from '@/models/model_provider_connection_utils';
 import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_utils';

@@ -2,8 +2,8 @@ import { FiEye, FiTrash2 } from 'react-icons/fi';
 
 import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
 
-import { ManagementPluginCard } from '@/managementsdk/components/managementui/management_plugin_card';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
+import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
 
 interface WorkspaceDirectoryCardProps {
 	directory: WorkspaceDirectoryListItem;

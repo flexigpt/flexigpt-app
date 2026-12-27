@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import { getErrorMessage } from '@/lib/error_utils';
+
 import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -8,15 +10,13 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
-import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
-import { getErrorMessage } from '@/lib/error_utils';
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
-import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 
 interface AgentDetailsModalProps {

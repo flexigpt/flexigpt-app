@@ -1,3 +1,7 @@
+import { throwIfAborted } from '@/lib/async_utils';
+import { getErrorMessage } from '@/lib/error_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
 import type {
 	AgentCapabilityPlan,
 	AgentExportResult,
@@ -25,16 +29,12 @@ import type {
 } from '@/appsdk/artifacts/spec/plugin';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
-import type { IAgentManagementAPI } from '@/managementsdk/spec/agents/agent_management_interface';
+import type { IAgentManagementAPI } from '@/managementsdk/agents/spec/agent_management_interface';
 import type {
 	AgentManagementPageData,
 	AgentPluginData,
 	IAgentManagementPageAPI,
-} from '@/managementsdk/spec/agents/agent_management_page_interface';
-
-import { throwIfAborted } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+} from '@/managementsdk/agents/spec/agent_management_page_interface';
 
 import * as agentStore from '@/apis/agents/agent_store';
 

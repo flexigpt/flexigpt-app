@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { omitManyKeys } from '@/lib/obj_utils';
+
+import { Dropdown } from '@/components/dropdown';
+
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowBindingDescriptor,
@@ -17,10 +21,6 @@ import {
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
-
-import { omitManyKeys } from '@/lib/obj_utils';
-
-import { Dropdown } from '@/components/dropdown';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 

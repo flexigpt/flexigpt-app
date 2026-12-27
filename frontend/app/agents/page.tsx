@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiPlus, FiRefreshCw, FiTrash2, FiUpload } from 'react-icons/fi';
 
+import { throwIfAborted } from '@/lib/async_utils';
+import { getErrorMessage } from '@/lib/error_utils';
+
+import { useAsyncResource } from '@/hooks/use_async_resource';
+import { usePendingActions } from '@/hooks/use_pending_actions';
+
+import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
+import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+import { Loader } from '@/components/loader';
+import { PageFrame } from '@/components/page_frame';
+
 import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
@@ -15,38 +26,27 @@ import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import type {
 	AgentManagementPageData,
 	AgentPluginData,
-} from '@/managementsdk/spec/agents/agent_management_page_interface';
-import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
-import { agentManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
-
-import { throwIfAborted } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
-
-import { useAsyncResource } from '@/hooks/use_async_resource';
-import { usePendingActions } from '@/hooks/use_pending_actions';
-
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { Loader } from '@/components/loader';
-import { PageFrame } from '@/components/page_frame';
+} from '@/managementsdk/agents/spec/agent_management_page_interface';
+import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
+import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
+import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
+import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
+import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
+import { ManagementPluginCreateModal } from '@/managementsdk/app/components/managementui/management_plugin_create_modal';
+import { ManagementPluginSource } from '@/managementsdk/app/components/managementui/management_plugin_source';
+import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { agentManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
-import { ActionRow } from '@/managementsdk/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
-import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
-import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
-import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
-import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
-import { ManagementPluginCard } from '@/managementsdk/components/managementui/management_plugin_card';
-import { ManagementPluginCreateModal } from '@/managementsdk/components/managementui/management_plugin_create_modal';
-import { ManagementPluginSource } from '@/managementsdk/components/managementui/management_plugin_source';
-import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 
 const AGENT_MANAGEMENT_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 const EMPTY_AGENT_MANAGEMENT_PAGE_DATA: AgentManagementPageData = {

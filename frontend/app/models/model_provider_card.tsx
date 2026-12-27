@@ -1,27 +1,27 @@
 import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiKey, FiPlus, FiTrash2 } from 'react-icons/fi';
 
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
-
-import type {
-	ModelManagementItem,
-	ModelProviderManagementItem,
-} from '@/managementsdk/spec/models/model_management_interface';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 
-import { EnabledControl } from '@/managementsdk/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/managementsdk/components/managementui/management_empty_state';
-import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
-import { ManagementPluginCard } from '@/managementsdk/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/managementsdk/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
+
+import type {
+	ModelManagementItem,
+	ModelProviderManagementItem,
+} from '@/managementsdk/models/spec/model_management_interface';
+import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
+import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
+import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+
 import { ModelCard } from '@/models/model_card';
 import { isProviderDefaultModel, modelRefEqual } from '@/models/model_utils';
 

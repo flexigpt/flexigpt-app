@@ -18,6 +18,17 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+	ActionTriggerMenu,
+	ActionTriggerMenuBody,
+	ActionTriggerMenuHeader,
+	actionTriggerMenuHeaderRowClasses,
+	actionTriggerMenuMetaClasses,
+} from '@/components/action_trigger_chip';
+import { HoverTip } from '@/components/hover_tip';
+
 import type {
 	MCPAuthHealth,
 	MCPPromptRef,
@@ -40,17 +51,6 @@ import {
 } from '@/appsdk/mcps/spec/mcp';
 import { UIMCPCompletionRefType } from '@/appsdk/mcps/spec/ui_mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
-
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { HoverTip } from '@/components/hover_tip';
 
 import type {
 	MCPComposerServerOption,

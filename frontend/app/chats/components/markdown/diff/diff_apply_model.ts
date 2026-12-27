@@ -1,7 +1,7 @@
+import { countChatDebugEvent } from '@/lib/chat_debug_trace';
+
 import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
-
-import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 
 const DEV_NULL = '/dev/null';
 export type DiffApplyOutcomeStatus = 'ready' | 'needs-info' | 'blocked' | 'applied' | 'already-applied' | 'partial';

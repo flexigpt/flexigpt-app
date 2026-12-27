@@ -2,7 +2,7 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 
-import { ManagementArtifactSource } from '@/managementsdk/components/managementui/management_artifact_source';
+import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 
 export interface InstructionSourceDetails {
 	displayName: string;

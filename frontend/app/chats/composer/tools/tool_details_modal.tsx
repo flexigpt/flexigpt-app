@@ -1,5 +1,15 @@
 import { FiTool } from 'react-icons/fi';
 
+import {
+	buildJSONCodeBlock,
+	buildJSONOrTextCodeBlock,
+	normalizeStructuredDisplayObject,
+	normalizeStructuredJSONStringDeep,
+} from '@/lib/jsonschema_utils';
+import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
+
+import { useModalDialogController } from '@/hooks/use_dialog_controller';
+
 import type {
 	UIToolCall,
 	UIToolOutput,
@@ -11,16 +21,6 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { UIToolOutputKind } from '@/appsdk/tools/spec/ui_tool';
-
-import {
-	buildJSONCodeBlock,
-	buildJSONOrTextCodeBlock,
-	normalizeStructuredDisplayObject,
-	normalizeStructuredJSONStringDeep,
-} from '@/lib/jsonschema_utils';
-import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
-
-import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';

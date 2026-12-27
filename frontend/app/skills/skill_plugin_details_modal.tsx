@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react';
 import { FiEye } from 'react-icons/fi';
 
+import { Loader } from '@/components/loader';
+
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 
-import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
-import { skillManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
+import { ManagementPluginSource } from '@/managementsdk/app/components/managementui/management_plugin_source';
+import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
-import { Loader } from '@/components/loader';
-
-import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/managementsdk/components/managementui/management_item_card';
-import { ManagementPluginSource } from '@/managementsdk/components/managementui/management_plugin_source';
-import { StatusBadge } from '@/managementsdk/components/managementui/status_badge';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 

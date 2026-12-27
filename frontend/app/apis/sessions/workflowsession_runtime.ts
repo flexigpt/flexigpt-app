@@ -1,3 +1,5 @@
+import { chatReportError } from '@/lib/chat_trace';
+
 import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
@@ -72,8 +74,6 @@ import type {
 import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/appsdk/sessions/spec/base_tool';
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/sessions/spec/workflow';
 import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/sessions/spec/workflow_base';
-
-import { chatReportError } from '@/lib/chat_trace';
 
 import { enumToWails, fromWails, goBytesToWails, jsonTextFromWails, toWails } from '@/apis/apiutils/transport';
 import {

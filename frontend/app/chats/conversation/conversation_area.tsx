@@ -13,6 +13,13 @@ import {
 } from 'react';
 import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
+import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { omitManyKeys } from '@/lib/obj_utils';
+
+import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+import { DownloadButton } from '@/components/download_button';
+import { HoverTip } from '@/components/hover_tip';
+
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
@@ -33,13 +40,6 @@ import {
 	workflowResponseOperationFactsKey,
 } from '@/appsdk/sessions/spec/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/spec/workflow_base';
-
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { omitManyKeys } from '@/lib/obj_utils';
-
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { DownloadButton } from '@/components/download_button';
-import { HoverTip } from '@/components/hover_tip';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';

@@ -1,20 +1,20 @@
 import { useCallback } from 'react';
 
-import type { ToolView } from '@/appsdk/tools/spec/tool';
-
-import { toolManagementAPI } from '@/managementsdk/spec/app/managementapi';
-
 import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
+import type { ToolView } from '@/appsdk/tools/spec/tool';
+
+import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
+import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
+
 import type { ToolDetailsSubject } from '@/tools/tool_details_subject';
 import type { ToolSchemaKind } from '@/tools/tool_schema_source';
-import { ManagementDetailsModal } from '@/managementsdk/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/components/managementui/management_info_row';
-import { ManagementJSONSource } from '@/managementsdk/components/managementui/management_json_source';
-import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { getToolSchema, toolSchemaFileName } from '@/tools/tool_schema_source';
 
 interface ToolDetailsModalProps {

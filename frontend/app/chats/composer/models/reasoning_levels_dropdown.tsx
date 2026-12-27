@@ -1,8 +1,5 @@
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { ReasoningLevel } from '@/appsdk/models/spec/inference';
-import { getReasoningLevelDisplayName } from '@/appsdk/models/spec/inference_labels';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -14,6 +11,9 @@ import {
 	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
+
+import { ReasoningLevel } from '@/appsdk/models/spec/inference';
+import { getReasoningLevelDisplayName } from '@/appsdk/models/spec/inference_labels';
 
 import { ComposerCurrentSettingPanel } from '@/chats/components/composer_dropdown_selected_panel';
 

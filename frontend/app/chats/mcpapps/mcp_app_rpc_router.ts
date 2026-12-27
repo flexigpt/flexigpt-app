@@ -1,8 +1,8 @@
+import { isJSONObject } from '@/lib/jsonschema_utils';
+
 import type { MCPContent, MCPResourceContents } from '@/appsdk/mcps/spec/mcp';
 import { isMCPContentType, MCPContentType } from '@/appsdk/mcps/spec/mcp';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
-
-import { isJSONObject } from '@/lib/jsonschema_utils';
 
 import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { JSONRPCRequest, JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';

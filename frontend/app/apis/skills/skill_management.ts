@@ -1,3 +1,6 @@
+import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
 import type {
 	ArtifactRef,
 	ArtifactRootID,
@@ -52,21 +55,18 @@ import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/spec/artifact';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
-import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 import type {
 	ISkillManagementAPI,
 	SkillRegistrationOutcome,
 	SkillRemovalOutcome,
-} from '@/managementsdk/spec/skills/skill_management_interface';
+} from '@/managementsdk/skills/spec/skill_management_interface';
 import type {
 	ISkillManagementPageAPI,
 	SkillManagementPageData,
 	SkillManagementPresentation,
 	SkillPluginSkills,
-} from '@/managementsdk/spec/skills/skill_management_page_interface';
-
-import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+} from '@/managementsdk/skills/spec/skill_management_page_interface';
 
 import * as skillAggregate from '@/apis/skills/skill_aggregate';
 import * as skillStore from '@/apis/skills/skill_store';

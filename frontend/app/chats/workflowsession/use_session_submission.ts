@@ -1,6 +1,10 @@
 import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { generateTitle } from '@/lib/title_utils';
+import { getUUIDv7 } from '@/lib/uuid_utils';
+
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type {
@@ -16,10 +20,6 @@ import {
 	UIWorkflowSessionViewLifecycle,
 } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
-
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
-import { generateTitle } from '@/lib/title_utils';
-import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission, RetainedChatSubmissionAttempt } from '@/chats/tabs/tabs_model';

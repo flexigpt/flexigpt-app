@@ -1,8 +1,8 @@
+import { Dropdown } from '@/components/dropdown';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
-import type { ModelProviderManagementItem } from '@/managementsdk/spec/models/model_management_interface';
-
-import { Dropdown } from '@/components/dropdown';
+import type { ModelProviderManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 
 import { isModelProviderRunnable } from '@/models/model_utils';
 

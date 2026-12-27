@@ -1,6 +1,6 @@
 import type { SkillArgument, SkillDocumentInput, SkillInsert, StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 
-import type { SkillManagementPresentation } from '@/managementsdk/spec/skills/skill_management_page_interface';
+import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
 
 export interface SkillManagementFilter {
 	query: string;

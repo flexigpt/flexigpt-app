@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
-import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
-
 import { changeChatDebugGauge, countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { getErrorMessage } from '@/lib/error_utils';
+
+import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type {
 	DiffApplyOutcome,

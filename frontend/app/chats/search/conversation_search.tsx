@@ -4,11 +4,11 @@ import { FiSearch } from 'react-icons/fi';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { SessionListItem } from '@/appsdk/sessions/spec/base';
-
 import { chatReportError } from '@/lib/chat_trace';
 
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+
+import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 
 import { ConversationSearchDropdown } from '@/chats/search/conversation_search_dropdown';
 import { useConversationSearch } from '@/chats/search/use_conversation_search';

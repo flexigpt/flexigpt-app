@@ -3,15 +3,15 @@ import { FiArrowRight, FiBookOpen, FiHome } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
-import { agentAppAPI } from '@/appsdk/app/spec/appapi';
-
-import type { ModelManagementSnapshot } from '@/managementsdk/spec/models/model_management_page_interface';
-import { modelManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
-
 import { useTitleBarContent } from '@/hooks/use_title_bar';
 
 import { PageFrame } from '@/components/page_frame';
+
+import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
+import { agentAppAPI } from '@/appsdk/app/spec/appapi';
+
+import type { ModelManagementSnapshot } from '@/managementsdk/models/spec/model_management_page_interface';
+import { modelManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
 import type { ProviderSetupState } from '@/home/provider_setup_status_card';
 import { DocsCard } from '@/home/docs_card';

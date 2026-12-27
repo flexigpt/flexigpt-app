@@ -70,6 +70,27 @@ const appsdkImportPattern = {
 	message: 'Files under @/appsdk can only import a restricted set of imports.',
 };
 
+const managementsdkImportPattern = {
+	group: [
+		'*',
+		'!react',
+		'!react-dom',
+		'!react/**',
+		'!vitest',
+		'!react-router',
+		'!react-icons/fi',
+		'!@ariakit/**',
+
+		'!@/lib/**',
+		'!@/hooks/**',
+		'!@/components/**',
+
+		'!@/managementsdk/**',
+		'!@/appsdk/**',
+	],
+	message: 'Files under @/managementsdk can only import a restricted set of imports.',
+};
+
 const chatsImportPattern = {
 	group: [
 		'*',
@@ -92,13 +113,14 @@ const chatsImportPattern = {
 		'!katex/**',
 		'!mermaid',
 
-		'!@/components/**',
-		'!@/chats/**',
 		'!@/lib/**',
 		'!@/hooks/**',
+		'!@/components/**',
+
+		'!@/chats/**',
 		'!@/appsdk/**',
 
-		'!@/managementsdk/components/managementui/management_artifact_source',
+		'!@/managementsdk/app/components/managementui/management_artifact_source',
 
 		'!@/mcpservers/mcp_utils',
 		'!@/mcpservers/mcp_server_details_modal',
@@ -682,6 +704,12 @@ export default defineConfig({
 			files: ['app/appsdk/**/*'],
 			rules: {
 				...createNoRestrictedImportsRules([relativeImportPattern, appsdkImportPattern]),
+			},
+		},
+		{
+			files: ['app/managementsdk/**/*'],
+			rules: {
+				...createNoRestrictedImportsRules([relativeImportPattern, managementsdkImportPattern]),
 			},
 		},
 		{

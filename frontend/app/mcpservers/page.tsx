@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiSettings } from 'react-icons/fi';
 
+import { mapWithConcurrency } from '@/lib/async_utils';
+import { getErrorMessage } from '@/lib/error_utils';
+
+import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
+import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+import { Loader } from '@/components/loader';
+import { PageFrame } from '@/components/page_frame';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	MCPAuthHealth,
@@ -15,20 +23,12 @@ import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
-import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
+import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
+import { ManagementPluginCreateModal } from '@/managementsdk/app/components/managementui/management_plugin_create_modal';
+import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import { mapWithConcurrency } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
-
-import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
-import { Loader } from '@/components/loader';
-import { PageFrame } from '@/components/page_frame';
-
-import { ManagementPageContent } from '@/managementsdk/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
-import { ManagementPluginCreateModal } from '@/managementsdk/components/managementui/management_plugin_create_modal';
-import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';
 import { MCPSettingsModal } from '@/mcpservers/mcp_settings_modal';

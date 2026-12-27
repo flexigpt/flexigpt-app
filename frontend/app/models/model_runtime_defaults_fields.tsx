@@ -1,24 +1,6 @@
 import { useMemo } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { CacheControlKind } from '@/appsdk/models/spec/inference';
-import type { ModelCapabilities } from '@/appsdk/models/spec/model';
-import type { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
-import { ModalField } from '@/appsdk/app/components/modal/modal_field';
-import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import {
-	OutputFormatKind,
-	OutputVerbosity,
-	ReasoningLevel,
-	ReasoningSummaryStyle,
-	ReasoningType,
-} from '@/appsdk/models/spec/inference';
-import {
-	getOutputFormatDisplayName,
-	getOutputVerbosityDisplayName,
-	getReasoningLevelDisplayName,
-} from '@/appsdk/models/spec/inference_labels';
-
 import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import {
 	buildCacheControlKindDropdownItems,
@@ -36,6 +18,24 @@ import {
 
 import { Dropdown } from '@/components/dropdown';
 import { ReadOnlyValue } from '@/components/read_only_value';
+
+import type { CacheControlKind } from '@/appsdk/models/spec/inference';
+import type { ModelCapabilities } from '@/appsdk/models/spec/model';
+import type { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import {
+	OutputFormatKind,
+	OutputVerbosity,
+	ReasoningLevel,
+	ReasoningSummaryStyle,
+	ReasoningType,
+} from '@/appsdk/models/spec/inference';
+import {
+	getOutputFormatDisplayName,
+	getOutputVerbosityDisplayName,
+	getReasoningLevelDisplayName,
+} from '@/appsdk/models/spec/inference_labels';
 
 import type {
 	ModelRuntimeDefaultsErrors,

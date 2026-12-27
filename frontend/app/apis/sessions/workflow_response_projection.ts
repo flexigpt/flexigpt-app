@@ -1,3 +1,5 @@
+import { omitManyKeys } from '@/lib/obj_utils';
+
 import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
 import type { SessionAttachmentContentReadResult } from '@/appsdk/sessions/spec/session_attachment';
 import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
@@ -7,8 +9,6 @@ import {
 	AttachmentKind,
 } from '@/appsdk/contexts/spec/attachment';
 import { MCPContentType } from '@/appsdk/mcps/spec/mcp';
-
-import { omitManyKeys } from '@/lib/obj_utils';
 
 import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/transport';
 

@@ -3,11 +3,11 @@ import { FiAlertCircle, FiAlertTriangle } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { settingstoreAPI } from '@/apis/setting_store_api';
-
 import type { DebugSettings } from '@/components/settings/setting';
 import { Dropdown } from '@/components/dropdown';
 import { DebugLogLevel, DEFAULT_DEBUG_SETTINGS } from '@/components/settings/setting';
+
+import { settingstoreAPI } from '@/apis/setting_store_api';
 
 const LOG_LEVEL_OPTIONS: Array<{ value: DebugLogLevel; label: string }> = [
 	{ value: DebugLogLevel.Debug, label: 'Debug' },
