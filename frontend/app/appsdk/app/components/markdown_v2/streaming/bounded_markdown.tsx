@@ -1,36 +1,10 @@
-// oxlint-disable react/only-export-components
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type {
-	EnhancedMarkdownProps,
-	MarkdownStreamingSettings,
-} from '@/appsdk/app/components/markdown_v2/core/contracts';
+import type { EnhancedMarkdownProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import { useRendererConfig } from '@/appsdk/app/components/markdown_v2/core/context';
 import { EnhancedMarkdown } from '@/appsdk/app/components/markdown_v2/core/markdown_enhanced';
+import { exceedsStreamingMarkdownBudget } from '@/appsdk/app/components/markdown_v2/streaming/markdown_budget';
 import { PlainMessageText } from '@/appsdk/app/components/markdown_v2/streaming/plain_message_text';
-
-const MARKUP_CHARACTERS = '*_~`|<>[]$\\';
-
-export function exceedsStreamingMarkdownBudget(text: string, settings: Readonly<MarkdownStreamingSettings>): boolean {
-	if (text.length > settings.maxCharacters) {
-		return true;
-	}
-
-	let lines = 1;
-	let markers = 0;
-
-	for (const character of text) {
-		if (character === '\n' && ++lines > settings.maxLines) {
-			return true;
-		}
-
-		if (MARKUP_CHARACTERS.includes(character) && ++markers > settings.maxMarkers) {
-			return true;
-		}
-	}
-
-	return false;
-}
 
 /**
  * Coalesce append-only updates.

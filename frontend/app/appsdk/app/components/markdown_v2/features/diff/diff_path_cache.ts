@@ -1,5 +1,3 @@
-// oxlint-disable max-classes-per-file
-
 import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown_v2/features/diff/markdown_diff_diagnostics';
@@ -70,7 +68,7 @@ export interface DiffPathCacheSnapshot {
 	readonly populated?: boolean;
 }
 
-interface InteractiveDiffTargetSuggestion {
+export interface InteractiveDiffTargetSuggestion {
 	targetPath: string;
 	candidates: string[];
 	groundedTargetPath?: string;
@@ -222,76 +220,73 @@ export function normalizeManualDiffTargetPath(value: string): string {
 	return looksLikePattern(literal) ? '' : normalizeDiffAbsolutePath(literal);
 }
 
-class PathSet {
-	private readonly files = new Map<string, string>();
-	private readonly directories = new Map<string, string>();
-	private characters = 0;
+/**
+ * A short-lived builder for one bounded path snapshot.
+ * No conversation or attachment graph is captured here.
+ */
+function createPathSet() {
+	const files = new Map<string, string>();
+	const directories = new Map<string, string>();
+	const filesByBasename = new Map<string, string[]>();
+	const index: IndexedSnapshot = { files, directories, filesByBasename };
+	let characters = 0;
 
-	private readonly filesByBasename = new Map<string, string[]>();
-
-	public addFile(value: string): void {
+	function addFile(value: string): void {
 		const path = normalizeDiffAbsolutePath(value);
 		if (!path) {
 			return;
 		}
 
 		const key = pathIdentity(path);
-		if (!this.files.has(key)) {
-			if (
-				this.files.size + this.directories.size >= MAX_CANDIDATES ||
-				this.characters + path.length > MAX_RETAINED_PATH_CHARACTERS
-			) {
+		if (!files.has(key)) {
+			if (files.size + directories.size >= MAX_CANDIDATES || characters + path.length > MAX_RETAINED_PATH_CHARACTERS) {
 				return;
 			}
 
-			this.files.set(key, path);
-			this.characters += path.length;
+			files.set(key, path);
+			characters += path.length;
 			const basenameKey = basename(path).toLowerCase();
-			const group = this.filesByBasename.get(basenameKey) ?? [];
+			const group = filesByBasename.get(basenameKey) ?? [];
 			group.push(path);
-			this.filesByBasename.set(basenameKey, group);
+			filesByBasename.set(basenameKey, group);
 		}
 
-		this.addDirectory(dirname(path));
+		addDirectory(dirname(path));
 	}
 
-	public addDirectory(value: string): void {
+	function addDirectory(value: string): void {
 		let path = normalizeAbsolutePath(value);
 
 		while (path && !isFilesystemRoot(path)) {
 			const key = pathIdentity(path);
-			if (this.directories.has(key)) {
+			if (directories.has(key)) {
 				break;
 			}
 
-			if (
-				this.files.size + this.directories.size >= MAX_CANDIDATES ||
-				this.characters + path.length > MAX_RETAINED_PATH_CHARACTERS
-			) {
+			if (files.size + directories.size >= MAX_CANDIDATES || characters + path.length > MAX_RETAINED_PATH_CHARACTERS) {
 				break;
 			}
 
-			this.directories.set(key, path);
-			this.characters += path.length;
+			directories.set(key, path);
+			characters += path.length;
 			path = dirname(path);
 		}
 	}
 
-	public addSources(sources: readonly DiffPathEvidenceSource[]): void {
+	function addSources(sources: readonly DiffPathEvidenceSource[]): void {
 		for (const source of sources) {
 			if (source.isDirectory) {
-				this.addDirectory(source.path);
+				addDirectory(source.path);
 			} else {
-				this.addFile(source.path);
+				addFile(source.path);
 			}
 		}
 	}
 
-	public hasTerminalTargets(files: readonly DiffPathFileLike[]): boolean {
-		const index = this.index();
+	function hasTerminalTargets(targets: readonly DiffPathFileLike[]): boolean {
 		return (
-			files.length > 0 &&
-			files.every(
+			targets.length > 0 &&
+			targets.every(
 				file =>
 					hasTerminalTarget(file, index) &&
 					(file.kind !== 'rename' || hasTerminalTarget({ id: file.id, kind: 'add', newPath: file.newPath }, index))
@@ -299,22 +294,16 @@ class PathSet {
 		);
 	}
 
-	public snapshot(populated = true, scopeKey = ''): DiffPathCacheSnapshot {
+	function snapshot(populated = true, scopeKey = ''): DiffPathCacheSnapshot {
 		return Object.freeze({
-			filePaths: Object.freeze([...this.files.values()]),
-			directoryPaths: Object.freeze([...this.directories.values()]),
+			filePaths: Object.freeze([...files.values()]),
+			directoryPaths: Object.freeze([...directories.values()]),
 			populated,
 			scopeKey,
 		});
 	}
 
-	public index(): IndexedSnapshot {
-		return {
-			files: this.files,
-			filesByBasename: this.filesByBasename,
-			directories: this.directories,
-		};
-	}
+	return { addFile, addDirectory, addSources, hasTerminalTargets, snapshot, index };
 }
 
 function appendEvidence(
@@ -606,14 +595,14 @@ function visitArguments(
 		return;
 	}
 
-	// oxlint-disable-next-line guard-for-in
 	for (const key in value) {
+		if (!Object.hasOwn(value, key)) {
+			continue;
+		}
 		if (budget.items <= 0 || budget.characters <= 0 || target.size >= MAX_CANDIDATES) {
 			break;
 		}
-		if (Object.hasOwn(value, key)) {
-			visitArguments(value[key], target, budget, key, depth + 1);
-		}
+		visitArguments(value[key], target, budget, key, depth + 1);
 	}
 }
 
@@ -1048,7 +1037,7 @@ export class ConversationDiffPathCache {
 		}
 
 		this.prune(messages);
-		const paths = new PathSet();
+		const paths = createPathSet();
 
 		for (let index = end; index >= 0; index -= 1) {
 			const message = messages[index];
@@ -1336,14 +1325,14 @@ function getSnapshotIndex(snapshot: DiffPathCacheSnapshot): IndexedSnapshot {
 		return cached;
 	}
 
-	const paths = new PathSet();
+	const paths = createPathSet();
 	for (const path of snapshot.filePaths.slice(0, MAX_CANDIDATES)) {
 		paths.addFile(path);
 	}
 	for (const path of snapshot.directoryPaths.slice(0, MAX_CANDIDATES)) {
 		paths.addDirectory(path);
 	}
-	const index = paths.index();
+	const index = paths.index;
 	snapshotIndexes.set(snapshot, index);
 	return index;
 }

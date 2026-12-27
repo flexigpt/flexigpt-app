@@ -2,17 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ParsedInteractiveDiff } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
 import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
-import {
-	DiffApplyActions,
-	getDiffBlockPresentation,
-} from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_actions';
+import { getDiffBlockPresentation } from '@/appsdk/app/components/markdown_v2/features/diff/diff_action_presentation';
+import { DiffApplyActions } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_actions';
 import { useDiffApplyController } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_modal';
 import { parseInteractiveDiff } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
 import {
 	useMessageDiffScope,
 	useMessageDiffSnapshot,
-} from '@/appsdk/app/components/markdown_v2/features/diff/diff_scope';
+} from '@/appsdk/app/components/markdown_v2/features/diff/diff_store';
 
 interface DiffApplyControlProps {
 	language: string;
@@ -104,7 +102,7 @@ function StandaloneDiffApplyControl({ language, diffText, pathCache, pathCacheRe
 		return true;
 	}, []);
 
-	if (!session || session.language !== language || session.diffText !== diffText) {
+	if (!pathCacheReady || !session || session.language !== language || session.diffText !== diffText) {
 		const initialize = (review: boolean): void => {
 			const parsed = parseInteractiveDiff(diffText, language);
 			pendingInitialReviewRef.current = review ? parsed : null;
@@ -148,7 +146,11 @@ function StandaloneDiffApplyControl({ language, diffText, pathCache, pathCacheRe
 	);
 }
 
-function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string }) {
+function MessageOwnedDiffApplyControl({
+	messageDiffID,
+	language,
+	diffText,
+}: DiffApplyControlProps & { messageDiffID: string }) {
 	const store = useMessageDiffScope();
 	const snapshot = useMessageDiffSnapshot(store);
 
@@ -157,6 +159,12 @@ function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string
 	}
 
 	const block = snapshot.blocks.find(candidate => candidate.id === messageDiffID);
+
+	// An occurrence ID must still refer to the displayed source.
+	if (!block || block.language !== language || block.diffText !== diffText) {
+		return null;
+	}
+
 	const controller = store.getControllerForUI(messageDiffID);
 	const rawController = snapshot.controllers.get(messageDiffID);
 	const total = block?.parsed?.files.length;
@@ -181,7 +189,7 @@ function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string
 			onApply={() => {
 				void store.applyBlock(messageDiffID);
 			}}
-			reviewDisabled={disabled || !block || total === 0}
+			reviewDisabled={disabled || total === 0}
 			detailsDisabled={!snapshot.targetsReady}
 			applyDisabled={disabled || eligible === 0}
 			reviewing={active && operation?.kind.startsWith('review')}
@@ -207,7 +215,7 @@ export function DiffApplyControl(props: DiffApplyControlProps) {
 	}
 
 	if (store && props.messageDiffID) {
-		return <MessageOwnedDiffApplyControl messageDiffID={props.messageDiffID} />;
+		return <MessageOwnedDiffApplyControl {...props} messageDiffID={props.messageDiffID} />;
 	}
 
 	return <StandaloneDiffApplyControl {...props} />;

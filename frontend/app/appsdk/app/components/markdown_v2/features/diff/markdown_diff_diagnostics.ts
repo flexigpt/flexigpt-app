@@ -61,7 +61,7 @@ const markdownDiffDiagnosticsConfig: DiagnosticsConfig = {
 	errorLabel: '### markdown v2 diff error',
 };
 
-type MarkdownDiffDiagnosticsInitializationOptions = Pick<
+export type MarkdownDiffDiagnosticsInitializationOptions = Pick<
 	DiagnosticsConfig,
 	'debugEnabled' | 'frontendTraceEnabled' | 'frontendErrorEnabled' | 'backendLogEnabled'
 >;
@@ -113,7 +113,10 @@ declare global {
  * Call this during application startup after the application API has
  * initialized its logger.
  */
-export function initializeMarkdownDiffDiagnostics(options: MarkdownDiffDiagnosticsInitializationOptions): void {
-	markdownDiffDiagnosticsInstance.configureRuntimeOptions(options);
+export function initializeMarkdownDiffDiagnostics(options?: MarkdownDiffDiagnosticsInitializationOptions): void {
+	if (options) {
+		markdownDiffDiagnosticsInstance.configureRuntimeOptions(options);
+	}
+
 	markdownDiffDiagnosticsInstance.setBackendLogger(appLogger);
 }

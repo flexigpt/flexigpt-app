@@ -76,6 +76,7 @@ const appsdkImportPattern = {
 		'!react-markdown',
 		'!katex/**',
 		'!mermaid',
+		'!shiki',
 
 		'!@/hooks/**',
 

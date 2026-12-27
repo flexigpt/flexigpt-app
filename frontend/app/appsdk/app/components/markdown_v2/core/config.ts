@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { Components } from 'react-markdown';
 
 import type { Pluggable } from 'unified';
@@ -8,9 +9,13 @@ import type {
 	MarkdownCodeSettings,
 	MarkdownConfig,
 	MarkdownDefaults,
+	MarkdownDiffAdapter,
+	MarkdownErrorFallbackProps,
 	MarkdownFenceRenderer,
+	MarkdownHighlighter,
 	MarkdownPlugin,
 	MarkdownStreamingSettings,
+	MarkdownURLOpener,
 } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import { compileMarkdownPipelines } from '@/appsdk/app/components/markdown_v2/core/pipeline';
 
@@ -144,11 +149,11 @@ export function compileMarkdownConfig(...input: readonly MarkdownPlugin[]): Mark
 	const actions = new Map<string, MarkdownCodeAction>();
 
 	let rawHtml: Pluggable | null = null;
-	let codeBlock: MarkdownConfig['codeBlock'] = null;
-	let highlighter: MarkdownConfig['highlighter'] = null;
-	let diff: MarkdownConfig['diff'] = null;
-	let openExternalURL: MarkdownConfig['openExternalURL'] = null;
-	let errorFallback: MarkdownConfig['errorFallback'] = null;
+	let codeBlock: MarkdownFenceRenderer | null = null;
+	let highlighter: MarkdownHighlighter | null = null;
+	let diff: MarkdownDiffAdapter | null = null;
+	let openExternalURL: MarkdownURLOpener | null = null;
+	let errorFallback: ComponentType<MarkdownErrorFallbackProps> | null = null;
 
 	for (const plugin of plugins) {
 		mergeDefined(defaults, plugin.defaults);
@@ -190,6 +195,16 @@ export function compileMarkdownConfig(...input: readonly MarkdownPlugin[]): Mark
 
 	validateStreaming(streaming);
 
+	/*
+	 * Languages are supplied by Markdown. A null-prototype registry
+	 * prevents inherited object properties from becoming renderers.
+	 */
+	const fenceRegistry: Record<string, MarkdownFenceRenderer> = Object.create(null);
+
+	for (const [language, renderer] of fences) {
+		fenceRegistry[language] = renderer;
+	}
+
 	for (const [language, preview] of previews) {
 		previews.set(language, Object.freeze({ ...preview }));
 	}
@@ -203,7 +218,7 @@ export function compileMarkdownConfig(...input: readonly MarkdownPlugin[]): Mark
 			...components,
 		}),
 
-		fenceFor: (language: string) => fences.get(language),
+		fences: Object.freeze(fenceRegistry),
 
 		previewFor: (language: string) => previews.get(language.toLowerCase()),
 

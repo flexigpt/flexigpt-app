@@ -9,7 +9,8 @@ export type MarkdownPhase = 'streaming' | 'settled' | 'inventory';
 
 export type MarkdownLinkHandler = (href: string, event: MouseEvent<HTMLAnchorElement>) => boolean;
 
-export type MarkdownURLOpener = (href: string) => Promise<unknown>;
+// oxlint-disable-next-line typescript/no-invalid-void-type
+export type MarkdownURLOpener = (href: string) => void | Promise<unknown>;
 
 export interface MarkdownDefaults {
 	align: string;
@@ -205,7 +206,7 @@ export interface MarkdownConfig {
 
 	readonly components: Readonly<Omit<Components, 'pre'>>;
 
-	readonly fenceFor: (language: string) => MarkdownFenceRenderer | undefined;
+	readonly fences: Readonly<Record<string, MarkdownFenceRenderer | undefined>>;
 
 	readonly previewFor: (language: string) => MarkdownCodePreview | undefined;
 

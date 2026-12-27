@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { createElement, memo, useMemo } from 'react';
 
-import { useHighlight } from '@/hooks/use_highlight';
-
 import type { MarkdownHighlightProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
+import { useHighlight } from '@/appsdk/app/components/markdown_v2/features/highlight/use_highlight';
 
 /**
  * Shiki presentation is reconstructed as React nodes. Only the

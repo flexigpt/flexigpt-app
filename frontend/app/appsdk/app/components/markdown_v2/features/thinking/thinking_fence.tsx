@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-interface ThinkingFenceProps {
+import type { CodeProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
+
+export interface ThinkingFenceProps {
 	/** Summary row content (label, spinner, etc) */
 	detailsSummary: ReactNode;
 
@@ -174,5 +176,20 @@ export function ThinkingFence({
 				</div>
 			) : null}
 		</details>
+	);
+}
+
+export function MarkdownThinkingFence({ value, isBusy }: CodeProps) {
+	return <ThinkingFence detailsSummary={<span>Thinking</span>} text={value} defaultOpen={isBusy} streaming={isBusy} />;
+}
+
+export function MarkdownThinkingSummaryFence({ value, isBusy }: CodeProps) {
+	return (
+		<ThinkingFence
+			detailsSummary={<span>Thinking Summary</span>}
+			text={value}
+			defaultOpen={isBusy}
+			streaming={isBusy}
+		/>
 	);
 }

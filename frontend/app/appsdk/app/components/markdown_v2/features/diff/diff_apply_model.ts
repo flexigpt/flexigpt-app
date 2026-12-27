@@ -76,7 +76,7 @@ export interface ParsedInteractiveDiff {
 
 export type DiffApplyPhase = 'dry-run' | 'apply';
 
-export function isDiffApplyOutcomeComplete(status: DiffApplyOutcomeStatus | 'pending'): boolean {
+export function isDiffApplyOutcomeComplete(status: Status): boolean {
 	return status === 'applied' || status === 'already-applied';
 }
 
@@ -228,7 +228,7 @@ function fileSectionLimitResult(
 	const diagnostic = createDiagnostic(
 		ApplyUnifiedDiffDiagnosticLevel.Warning,
 		'too_many_file_sections',
-		`This diff has more than ${MAX_INTERACTIVE_DIFF_FILES} file sections. It is sent unchanged to the backend as one section.`
+		`This diff has more than ${MAX_INTERACTIVE_DIFF_FILES} file sections. Split it into smaller patches before review or apply.`
 	);
 
 	return {
@@ -700,7 +700,7 @@ function parseStandardDiff(text: string): {
 					createDiagnostic(
 						ApplyUnifiedDiffDiagnosticLevel.Info,
 						'unsplit_diff',
-						'The UI could not split this diff. The original text will be sent unchanged to the backend.'
+						'The original source is available for inspection. Separate file sections are required before review or apply.'
 					),
 				])
 			);
@@ -852,7 +852,7 @@ function parseOpenAIPatch(text: string): {
 					createDiagnostic(
 						ApplyUnifiedDiffDiagnosticLevel.Info,
 						'unsplit_openai_patch',
-						'The UI could not split this OpenAI patch. The original text will be sent unchanged to the backend.'
+						'The original OpenAI patch is available for inspection. Separate file sections are required before review or apply.'
 					),
 				])
 			);
@@ -896,7 +896,7 @@ export function parseInteractiveDiff(value: string, language = ''): ParsedIntera
 		const tooLargeDiagnostic = createDiagnostic(
 			ApplyUnifiedDiffDiagnosticLevel.Warning,
 			'diff_too_large',
-			`This diff exceeds the interactive UI budget of ${MAX_INTERACTIVE_DIFF_CHARACTERS.toLocaleString()} characters. It is sent unchanged to the backend as one section.`
+			`This diff exceeds the interactive UI budget of ${MAX_INTERACTIVE_DIFF_CHARACTERS.toLocaleString()} characters. Split it into smaller patches before review or apply.`
 		);
 
 		return {

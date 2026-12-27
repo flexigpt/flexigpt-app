@@ -293,7 +293,7 @@ export function MermaidDiagram({
 			// Mermaid themes sometimes embed a background; transparency avoids mismatches.
 			themeVariables: {
 				background: 'transparent',
-			} as MermaidConfig['themeVariables'],
+			},
 		};
 	}, [effectiveMermaidTheme, securityLevel]);
 
@@ -310,12 +310,13 @@ export function MermaidDiagram({
 			return;
 		}
 
-		const cached = getCachedMermaidRender(renderKey);
-		if (cached) {
+		if (cachedRenderState) {
 			onRenderStatusChange?.('rendered');
 			return;
 		}
 
+		// renderMermaidCached also handles a result that arrived between
+		// the render and this effect.
 		let isCancelled = false;
 
 		renderMermaidCached(renderKey, stableCode, mermaidConfig)
@@ -325,8 +326,6 @@ export function MermaidDiagram({
 				}
 
 				setRenderState(createMermaidRenderState(cr));
-
-				onRenderStatusChange?.('rendered');
 			})
 			.catch((e: unknown) => {
 				if (isCancelled || token !== latestToken.current) {
@@ -346,7 +345,7 @@ export function MermaidDiagram({
 		return () => {
 			isCancelled = true;
 		};
-	}, [mermaidConfig, onRenderStatusChange, renderKey, stableCode]);
+	}, [cachedRenderState, mermaidConfig, onRenderStatusChange, renderKey, stableCode]);
 
 	const currentRenderState = cachedRenderState ?? (renderState?.key === renderKey ? renderState : null);
 	const imageSrc = currentRenderState?.status === 'rendered' ? currentRenderState.imageSrc : null;
@@ -400,23 +399,26 @@ export function MermaidDiagram({
 					return;
 				}
 
-				ctx.scale(scaleFactor, scaleFactor);
-				ctx.fillStyle = getDiagramBackgroundColor();
-				ctx.fillRect(0, 0, width, height);
-				ctx.drawImage(img, 0, 0, width, height);
+				try {
+					ctx.fillStyle = getDiagramBackgroundColor();
+					ctx.fillRect(0, 0, canvas.width, canvas.height);
+					ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-				canvas.toBlob(
-					blob => {
-						if (blob) {
-							resolve(blob);
-							return;
-						}
+					canvas.toBlob(
+						blob => {
+							if (blob) {
+								resolve(blob);
+								return;
+							}
 
-						reject(new Error('Canvas is empty'));
-					},
-					'image/png',
-					1.0
-				);
+							reject(new Error('Canvas is empty'));
+						},
+						'image/png',
+						1.0
+					);
+				} catch (error: unknown) {
+					reject(error);
+				}
 			};
 
 			img.onerror = err => {

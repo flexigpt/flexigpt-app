@@ -1,13 +1,16 @@
-import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
 import type {
 	DiffApplyOutcome,
-	DiffApplyOutcomeStatus,
 	DiffApplyPhase,
 	InteractiveDiffFile,
 	ParsedInteractiveDiff,
+	Status,
 } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
-import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
+import type {
+	DiffPathCacheSnapshot,
+	InteractiveDiffTargetSuggestion,
+} from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
 import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
 import {
 	buildInteractiveDiffRequest,
@@ -33,7 +36,7 @@ const WRITE_CONCURRENCY = 3;
 const CACHE_MAX_ENTRIES = 64;
 const CACHE_MAX_SOURCE_BYTES = 16 * 1024 * 1024;
 
-type DiffApplyOperationKind = 'review' | 'apply' | 'review-hunks' | 'apply-hunks';
+export type DiffApplyOperationKind = 'review' | 'apply' | 'review-hunks' | 'apply-hunks';
 
 interface DiffApplyBusyState {
 	id: number;
@@ -61,7 +64,7 @@ export interface DiffApplyFileView {
 	hunkOutcomes: Record<string, DiffApplyOutcome>;
 	hunkReviewAttempted: boolean;
 	selectedHunkIDs: string[];
-	status: DiffApplyOutcomeStatus | 'pending';
+	status: Status;
 	canApply: boolean;
 	canTryHunks: boolean;
 	completedHunkCount: number;
@@ -204,8 +207,7 @@ async function withWriteSlot<T>(view: DiffApplyFileView, work: () => Promise<T>)
 		? Promise.all([writeBarrier, ...pathWriteTails.values()]).then(() => undefined)
 		: Promise.all([writeBarrier, pathWriteTails.get(key)]).then(() => undefined);
 
-	// oxlint-disable-next-line unicorn/consistent-function-scoping
-	let releaseQueue: () => void = () => {};
+	let releaseQueue!: () => void;
 	const tail = new Promise<void>(resolve => {
 		releaseQueue = resolve;
 	});
@@ -236,7 +238,7 @@ export class DiffApplyRuntime {
 	private readonly manualTargets = new Map<string, string>();
 	private candidatesPopulated = false;
 	private pathCache: DiffPathCacheSnapshot;
-	private suggestions: ReturnType<typeof inferInteractiveDiffTargets>;
+	private suggestions: Map<string, InteractiveDiffTargetSuggestion>;
 	private strict = false;
 	private sequence = 0;
 	private operation: Operation | null = null;
@@ -415,6 +417,7 @@ export class DiffApplyRuntime {
 				selectedHunkIDs: [...state.selectedHunkIDs],
 				status,
 				canApply:
+					file.id !== 'unsplit-section' &&
 					!completed &&
 					!invalidTarget &&
 					Boolean(effectiveTargetPath) &&
@@ -426,7 +429,7 @@ export class DiffApplyRuntime {
 			};
 		});
 
-		const count = (status: DiffApplyFileView['status']) => files.filter(file => file.status === status).length;
+		const count = (status: Status) => files.filter(file => file.status === status).length;
 		const reviewedFileCount = files.filter(
 			file => file.reviewOutcome || Object.keys(file.hunkOutcomes).length > 0
 		).length;
@@ -937,6 +940,26 @@ function pruneRuntimeCache(): void {
 	markdownDiffDiagnostics.setGauge('runtimeCacheSourceBytes', bytes);
 }
 
+interface RuntimeSelection {
+	parsed: ParsedInteractiveDiff;
+	runtimeKey?: string;
+	runtime: DiffApplyRuntime;
+}
+
+function selectRuntime(
+	parsed: ParsedInteractiveDiff,
+	pathCache: DiffPathCacheSnapshot,
+	runtimeKey?: string
+): RuntimeSelection {
+	const existing = runtimeKey ? runtimeCache.get(runtimeKey) : undefined;
+
+	return {
+		parsed,
+		runtimeKey,
+		runtime: existing?.runtime.matchesSource(parsed) ? existing.runtime : new DiffApplyRuntime(parsed, pathCache),
+	};
+}
+
 export function useDiffApplyController(
 	parsed: ParsedInteractiveDiff,
 	pathCache: DiffPathCacheSnapshot = EMPTY_DIFF_PATH_CACHE,
@@ -944,18 +967,15 @@ export function useDiffApplyController(
 	ownerID?: string
 ): DiffApplyController {
 	const runtimeKey = scopeKey || undefined;
-	const runtime = useMemo(() => {
-		if (!runtimeKey) {
-			return new DiffApplyRuntime(parsed, pathCache);
-		}
-		const existing = runtimeCache.get(runtimeKey);
-		if (existing?.runtime.matchesSource(parsed)) {
-			return existing.runtime;
-		}
-		return new DiffApplyRuntime(parsed, pathCache);
-		// Cache changes configure the existing runtime without clearing results.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [parsed, runtimeKey]);
+	const [selection, setSelection] = useState(() => selectRuntime(parsed, pathCache, runtimeKey));
+
+	// Only source identity changes replace a runtime. Evidence is configured
+	// separately in the commit phase and retains existing review state.
+	if (selection.parsed !== parsed || selection.runtimeKey !== runtimeKey) {
+		setSelection(selectRuntime(parsed, pathCache, runtimeKey));
+	}
+
+	const { runtime } = selection;
 
 	useLayoutEffect(() => {
 		runtime.configure(pathCache);

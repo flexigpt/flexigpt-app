@@ -1,8 +1,6 @@
-// oxlint-disable react/no-react-children
-
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { ExtraProps } from 'react-markdown';
-import { Children, isValidElement, useContext } from 'react';
+import { isValidElement, useContext } from 'react';
 
 import type { CodeProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import type { MarkdownFenceSource } from '@/appsdk/app/components/markdown_v2/core/fence_utils';
@@ -35,35 +33,44 @@ export function MarkdownCodeRenderer({
 }
 
 function getReactText(children: ReactNode): string {
-	const parts: string[] = [];
+	if (typeof children === 'string' || typeof children === 'number') {
+		return String(children);
+	}
 
-	Children.forEach(children, child => {
-		if (typeof child === 'string' || typeof child === 'number') {
-			parts.push(String(child));
-		} else if (isValidElement<{ children?: ReactNode }>(child)) {
-			parts.push(getReactText(child.props.children));
-		}
-	});
+	if (isValidElement<{ children?: ReactNode }>(children)) {
+		return getReactText(children.props.children);
+	}
 
-	return parts.join('');
+	if (children && typeof children === 'object' && Symbol.iterator in children) {
+		return Array.from(children, getReactText).join('');
+	}
+
+	return '';
 }
 
 function readReactFence(children: ReactNode): MarkdownFenceSource | undefined {
-	const child = Children.toArray(children).find(value => isValidElement(value));
+	if (children && typeof children === 'object' && Symbol.iterator in children) {
+		for (const child of children) {
+			const fence = readReactFence(child);
+			if (fence) {
+				return fence;
+			}
+		}
+		return undefined;
+	}
 
 	if (
 		!isValidElement<{
 			className?: string;
 			children?: ReactNode;
-		}>(child)
+		}>(children)
 	) {
 		return undefined;
 	}
 
 	return {
-		language: getMarkdownCodeLanguage(child.props.className ?? ''),
-
-		value: removeMarkdownCodeTerminalNewline(getReactText(child.props.children)),
+		language: getMarkdownCodeLanguage(children.props.className ?? ''),
+		value: removeMarkdownCodeTerminalNewline(getReactText(children.props.children)),
 	};
 }
 
@@ -97,8 +104,7 @@ export function MarkdownPreRenderer({ node, children, ...props }: HTMLAttributes
 		messageDiffID: getMarkdownMessageDiffID(node),
 	};
 
-	const Renderer = config.fenceFor(fence.language) ?? config.codeBlock ?? CodeBlock;
+	const Renderer = config.fences[fence.language] ?? config.codeBlock ?? CodeBlock;
 
-	// oxlint-disable-next-line react/static-components
 	return <Renderer {...codeProps} />;
 }

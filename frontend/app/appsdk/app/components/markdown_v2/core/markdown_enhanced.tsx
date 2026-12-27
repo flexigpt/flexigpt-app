@@ -1,7 +1,6 @@
 import { memo, useMemo } from 'react';
 
 import type { PluggableList } from 'unified';
-import Markdown from 'react-markdown';
 
 import type {
 	EnhancedMarkdownProps,
@@ -12,7 +11,7 @@ import type {
 import { useRendererConfig } from '@/appsdk/app/components/markdown_v2/core/context';
 import { createMarkdownInventoryPlugin } from '@/appsdk/app/components/markdown_v2/core/inventory';
 import { MarkdownCodeRendererContext } from '@/appsdk/app/components/markdown_v2/core/markdown_code_renderer_context';
-import { useMarkdownComponents } from '@/appsdk/app/components/markdown_v2/core/markdown_components';
+import { MarkdownView } from '@/appsdk/app/components/markdown_v2/core/markdown_components';
 import { MdErrorBoundary } from '@/appsdk/app/components/markdown_v2/core/markdown_error_boundary';
 import { MarkdownPresentationContext } from '@/appsdk/app/components/markdown_v2/core/markdown_presentation_context';
 import { preprocessMarkdown } from '@/appsdk/app/components/markdown_v2/core/pipeline';
@@ -32,8 +31,6 @@ interface ParsedMarkdownProps {
 const ParsedMarkdown = memo(function ParsedMarkdown({ text, phase, publish }: ParsedMarkdownProps) {
 	const config = useRendererConfig();
 
-	const components = useMarkdownComponents();
-
 	const pipeline = config.pipelines[phase];
 
 	const processed = useMemo(() => preprocessMarkdown(text, pipeline), [pipeline, text]);
@@ -47,14 +44,9 @@ const ParsedMarkdown = memo(function ParsedMarkdown({ text, phase, publish }: Pa
 	}, [config, phase, pipeline, publish]);
 
 	return (
-		<Markdown
-			remarkPlugins={pipeline.remarkPlugins}
-			rehypePlugins={rehypePlugins}
-			components={components}
-			skipHtml={pipeline.skipHtml}
-		>
+		<MarkdownView remarkPlugins={pipeline.remarkPlugins} rehypePlugins={rehypePlugins} skipHtml={pipeline.skipHtml}>
 			{processed}
-		</Markdown>
+		</MarkdownView>
 	);
 });
 
@@ -75,7 +67,9 @@ const MarkdownDocument = memo(function MarkdownDocument({
 
 	const phase: MarkdownPhase = inventoryOnly ? 'inventory' : isBusy ? 'streaming' : 'settled';
 
-	const Bridge = !isBusy && enableMessageDiffs ? config.diff?.InventoryBridge : undefined;
+	// Keep the React parent chain stable across streaming and settlement.
+	// Inventory publication is disabled separately while the source is busy.
+	const Bridge = enableMessageDiffs ? config.diff?.InventoryBridge : undefined;
 
 	if (!Bridge) {
 		return inventoryOnly ? null : <ParsedMarkdown text={text} phase={phase} />;
@@ -84,11 +78,11 @@ const MarkdownDocument = memo(function MarkdownDocument({
 	return (
 		<Bridge>
 			{publish => {
-				if (inventoryOnly && !publish) {
+				if (inventoryOnly && (!publish || isBusy)) {
 					return null;
 				}
 
-				return <ParsedMarkdown text={text} phase={phase} publish={publish} />;
+				return <ParsedMarkdown text={text} phase={phase} publish={isBusy ? undefined : publish} />;
 			}}
 		</Bridge>
 	);

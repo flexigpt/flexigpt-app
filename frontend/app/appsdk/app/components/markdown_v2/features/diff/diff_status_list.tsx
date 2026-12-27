@@ -74,8 +74,7 @@ export function DiffStatusList<T>({
 							setSelected(group.key);
 						}}
 						onKeyDown={event => {
-							// oxlint-disable-next-line no-useless-assignment
-							let next = index;
+							let next: number;
 							if (event.key === 'ArrowRight') {
 								next = (index + 1) % groups.length;
 							} else if (event.key === 'ArrowLeft') {
@@ -89,8 +88,8 @@ export function DiffStatusList<T>({
 							}
 							event.preventDefault();
 							setSelected(groups[next].key);
-							// oxlint-disable-next-line unicorn/prefer-query-selector
-							document.getElementById(`${id}-tab-${groups[next].key}`)?.focus();
+							const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button[role="tab"]');
+							tabs?.[next]?.focus();
 						}}
 					>
 						<span className={group.key === 'pending' ? 'text-warning' : ''}>

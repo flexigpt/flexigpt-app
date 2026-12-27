@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { createContext, memo, useContext } from 'react';
+import { createContext, createElement, memo, useContext } from 'react';
 
 import type {
 	CodeProps,
@@ -13,7 +13,7 @@ import type {
 } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import { CodeBlock as CoreCodeBlock } from '@/appsdk/app/components/markdown_v2/code/markdown_code_block';
 import { compileMarkdownConfig } from '@/appsdk/app/components/markdown_v2/core/config';
-import { MarkdownRuntimeProvider } from '@/appsdk/app/components/markdown_v2/core/context';
+import { MarkdownRuntimeContext } from '@/appsdk/app/components/markdown_v2/core/context';
 import {
 	MarkdownContent as CoreMarkdownContent,
 	MessageContentCard as CoreMessageContentCard,
@@ -47,12 +47,11 @@ export function createMarkdownRenderer(...plugins: readonly MarkdownPlugin[]) {
 		return override ?? inherited;
 	}
 
-	// oxlint-disable-next-line unicorn/consistent-function-scoping
 	function MarkdownProvider({ config, children }: MarkdownProviderProps) {
-		return (
-			<PresetContext.Provider value={config}>
-				<MarkdownRuntimeProvider config={config}>{children}</MarkdownRuntimeProvider>
-			</PresetContext.Provider>
+		return createElement(
+			PresetContext.Provider,
+			{ value: config },
+			createElement(MarkdownRuntimeContext.Provider, { value: config }, children)
 		);
 	}
 

@@ -176,6 +176,7 @@ function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: 
 				className="max-h-96"
 				renderItem={hunk => {
 					const index = hunkIndexes.get(hunk.id) ?? 0;
+					const checkboxID = `${inputPrefix}-${index}`;
 					const outcome = view.hunkOutcomes[hunk.id];
 					const status = statusFor(hunk.id);
 					const justApplied = outcome?.phase === 'apply' && outcome.status === 'applied';
@@ -186,10 +187,10 @@ function HunkPanel({ view, controller }: { view: DiffApplyFileView; controller: 
 								status === 'pending' ? 'border-warning/30 bg-warning/10' : diffStatusTint(status)
 							}`}
 						>
-							{/* oxlint-disable-next-line jsx-a11y/label-has-associated-control */}
-							<label htmlFor={`${inputPrefix}-${index}`} className="flex items-start gap-2 text-xs">
+							<label htmlFor={checkboxID} className="flex items-start gap-2 text-xs">
 								<input
-									id={`${inputPrefix}-${index}`}
+									id={checkboxID}
+									aria-label={`Hunk ${index + 1}`}
 									type="checkbox"
 									className="checkbox checkbox-xs mt-0.5"
 									checked={selectable(hunk.id) && view.selectedHunkIDs.includes(hunk.id)}

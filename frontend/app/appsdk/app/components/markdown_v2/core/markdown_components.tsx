@@ -1,16 +1,17 @@
-// oxlint-disable react/only-export-components
-
 import type { AnchorHTMLAttributes, HTMLAttributes } from 'react';
-import type { Components, ExtraProps } from 'react-markdown';
+import type { Components, ExtraProps, Options } from 'react-markdown';
 import { useContext, useMemo } from 'react';
 import { FiExternalLink } from 'react-icons/fi';
 
+import Markdown from 'react-markdown';
+
 import { useRendererConfig } from '@/appsdk/app/components/markdown_v2/core/context';
-import { INVENTORY_ELEMENT, MarkdownInventoryMarker } from '@/appsdk/app/components/markdown_v2/core/inventory';
+import { INVENTORY_ELEMENT } from '@/appsdk/app/components/markdown_v2/core/inventory';
 import {
 	MarkdownCodeRenderer,
 	MarkdownPreRenderer,
 } from '@/appsdk/app/components/markdown_v2/core/markdown_code_renderer';
+import { MarkdownInventoryMarker } from '@/appsdk/app/components/markdown_v2/core/markdown_inventory_marker';
 import { MarkdownPresentationContext } from '@/appsdk/app/components/markdown_v2/core/markdown_presentation_context';
 
 type ElementProps = HTMLAttributes<HTMLElement> & ExtraProps;
@@ -111,7 +112,7 @@ function Link({ node: _node, href, children, className, ...rest }: LinkProps) {
 	);
 }
 
-export const defaultMarkdownComponents: Components = {
+const defaultMarkdownComponents: Components = {
 	h1: heading('h1', 'my-2 pt-2 text-xl font-bold'),
 
 	h2: heading('h2', 'my-2 pt-2 text-lg font-bold'),
@@ -186,7 +187,7 @@ export const defaultMarkdownComponents: Components = {
 	pre: MarkdownPreRenderer,
 };
 
-export function useMarkdownComponents(): Components {
+function useMarkdownComponents(): Components {
 	const config = useRendererConfig();
 
 	return useMemo(() => {
@@ -204,4 +205,14 @@ export function useMarkdownComponents(): Components {
 
 		return components;
 	}, [config]);
+}
+
+/**
+ * Presentation registration is owned by this component.
+ * The parser supplies the source and the selected plugin lists.
+ */
+export function MarkdownView(props: Omit<Options, 'components'>) {
+	const components = useMarkdownComponents();
+
+	return <Markdown {...props} components={components} />;
 }

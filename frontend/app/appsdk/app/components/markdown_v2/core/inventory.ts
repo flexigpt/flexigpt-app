@@ -1,7 +1,3 @@
-// oxlint-disable react/only-export-components
-import type { ExtraProps } from 'react-markdown';
-import { useLayoutEffect } from 'react';
-
 import type {
 	MarkdownConfig,
 	MarkdownDiffSource,
@@ -20,7 +16,7 @@ export interface MarkdownInventoryRules {
 	isReservedLanguage: (language: string) => boolean;
 }
 
-interface InventoryCommitData {
+export interface InventoryCommitData {
 	publish: MarkdownInventoryPublisher;
 	sources: MarkdownDiffSource[];
 }
@@ -75,56 +71,13 @@ export function collectMarkdownInventory(tree: MarkdownTreeNode, rules: Markdown
 	return sources;
 }
 
-/**
- * Track the committed publisher rather than a parser-owned mutable ref.
- *
- * Replacement presentations can mount during the same commit, such as
- * the transition between a visible document and its hidden inventory.
- */
-const publisherOwners = new WeakMap<MarkdownInventoryPublisher, object>();
-
-function InventoryCommit({ publish, sources }: InventoryCommitData) {
-	useLayoutEffect(() => {
-		const owner = {};
-
-		publisherOwners.set(publish, owner);
-
-		publish(sources);
-
-		return () => {
-			queueMicrotask(() => {
-				if (publisherOwners.get(publish) !== owner) {
-					return;
-				}
-
-				publisherOwners.delete(publish);
-				publish([]);
-			});
-		};
-	}, [publish, sources]);
-
-	return null;
-}
-
-/**
- * This element is generated only after sanitization.
- *
- * The symbol cannot be supplied through Markdown HTML attributes.
- */
-export function MarkdownInventoryMarker({ node }: ExtraProps) {
-	const data = node?.data;
-
+export function getInventoryCommitData(data?: object): InventoryCommitData | undefined {
 	if (!data) {
-		return null;
+		return undefined;
 	}
 
-	const value = Reflect.get(data, INVENTORY_DATA) as InventoryCommitData | undefined;
-
-	if (!value) {
-		return null;
-	}
-
-	return <InventoryCommit publish={value.publish} sources={value.sources} />;
+	// Only the internal inventory plugin can attach this symbol.
+	return Reflect.get(data, INVENTORY_DATA) as InventoryCommitData | undefined;
 }
 
 export function createMarkdownInventoryPlugin(
@@ -144,7 +97,7 @@ export function createMarkdownInventoryPlugin(
 		const sources = collectMarkdownInventory(tree, {
 			matches: diff.matches,
 
-			isReservedLanguage: language => config.fenceFor(language) !== undefined,
+			isReservedLanguage: language => config.fences[language] !== undefined,
 		});
 
 		const data: InventoryCommitData = {

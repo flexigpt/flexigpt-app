@@ -4,6 +4,7 @@ import { memo } from 'react';
 import type { MessageContentCardProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import { MessageDiffScope } from '@/appsdk/app/components/markdown_v2/features/diff/diff_scope';
 import { MessageDiffActions } from '@/appsdk/app/components/markdown_v2/features/diff/message_diff_actions';
+import { defaultMarkdownDiffAdapter } from '@/appsdk/app/components/markdown_v2/features/diff/plugin';
 import { MessageContentCard, useMarkdownConfig } from '@/appsdk/app/components/markdown_v2/presets/full';
 
 export interface MarkdownMessageProps extends MessageContentCardProps {
@@ -32,10 +33,11 @@ export const MarkdownMessage = memo(function MarkdownMessage({
 	const config = useMarkdownConfig(props.config);
 
 	const enabled = enableMessageDiffs && Boolean(config.diff?.InventoryBridge);
+	const ownsDefaultScope = enabled && config.diff === defaultMarkdownDiffAdapter;
 
 	const content = <MessageContentCard {...props} config={config} enableMessageDiffs={enabled} />;
 
-	if (!enabled) {
+	if (!ownsDefaultScope) {
 		return (
 			<>
 				{content}

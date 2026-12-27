@@ -1,13 +1,11 @@
 import type { MarkdownPlugin } from '@/appsdk/app/components/markdown_v2/core/contracts';
-import { MarkdownShikiHighlight } from '@/appsdk/app/components/markdown_v2/code/markdown_highlight';
+import { shikiPlugin } from '@/appsdk/app/components/markdown_v2/features/highlight/plugin';
 
 /**
  * General-purpose source code presentation.
  */
 export const codePlugin: MarkdownPlugin = {
 	name: 'code',
-
-	highlighter: MarkdownShikiHighlight,
 
 	code: {
 		copy: true,
@@ -16,4 +14,4 @@ export const codePlugin: MarkdownPlugin = {
 	},
 };
 
-export const basePlugins: readonly MarkdownPlugin[] = Object.freeze([codePlugin]);
+export const basePlugins: readonly MarkdownPlugin[] = Object.freeze([codePlugin, shikiPlugin]);

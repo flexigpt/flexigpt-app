@@ -1,19 +1,21 @@
 // LaTeX processing function
 const testLatexRegex = /[$\\]/;
 
+interface InlineMathHastData {
+	hName?: string;
+	hProperties?: {
+		className?: string[];
+	};
+	hChildren?: Array<{ type: 'text'; value: string }>;
+}
+
 interface MarkdownAstNode {
 	type?: string;
 	value?: unknown;
 	lang?: unknown;
 	position?: unknown;
 	children?: MarkdownAstNode[];
-	data?: {
-		hName?: string;
-		hProperties?: {
-			className?: string[];
-		};
-		hChildren?: Array<{ type: 'text'; value: string }>;
-	};
+	data?: InlineMathHastData;
 }
 
 type RemarkTransformer = (tree: MarkdownAstNode) => void;
@@ -264,7 +266,7 @@ export function remarkInlineCodeMath(): RemarkTransformer {
 	};
 }
 
-function getInlineMathHastData(value: string): NonNullable<MarkdownAstNode['data']> {
+function getInlineMathHastData(value: string): InlineMathHastData {
 	return {
 		hName: 'code',
 		hProperties: {
@@ -344,8 +346,7 @@ export function sanitizeLaTeXOutsideFences(md: string) {
 		} else {
 			out.push(line);
 			const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/.exec(line)?.[1];
-			// oxlint-disable-next-line typescript/prefer-string-starts-ends-with
-			if (closing && closing[0] === fence[0] && closing.length >= fence.length) {
+			if (closing?.startsWith(fence)) {
 				fence = null;
 			}
 		}

@@ -7,8 +7,6 @@ import { DownloadButton } from '@/appsdk/app/components/download_button';
 import { useNearViewport } from '@/appsdk/app/components/markdown_v2/code/use_near_viewport';
 import { useRendererConfig } from '@/appsdk/app/components/markdown_v2/core/context';
 
-export type { CodeProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
-
 interface PreviewError {
 	key: object;
 	message?: string;
@@ -60,13 +58,15 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 	const diff = config.diff;
 	const DiffControl = diff?.Control;
 
+	// Expansion belongs to the source and renderer, not the configuration object.
 	const sourceKey = useMemo(
 		() => ({
 			language,
 			value,
-			preview,
+			Preview,
 		}),
-		[language, preview, value]
+		// oxlint-disable-next-line react/preserve-manual-memoization
+		[language, Preview, value]
 	);
 
 	const [previewError, setPreviewError] = useState<PreviewError | null>(null);
@@ -85,7 +85,8 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 
 	const isExpanded = expansion?.key === sourceKey ? expansion.expanded : initialExpanded;
 
-	const controlsEnabled = !isBusy && !disableControls;
+	const controlsEnabled = !disableControls;
+	const richControlsEnabled = controlsEnabled && !isBusy;
 
 	const { elementRef, activated } = useNearViewport(
 		!isBusy && Boolean(Highlighter || Preview),
@@ -95,7 +96,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 	const shouldHighlight = !isBusy && activated && isExpanded && Boolean(value.trim());
 
 	const isDiffLike = useMemo(() => {
-		if (!controlsEnabled || !diff) {
+		if (!richControlsEnabled || !diff) {
 			return false;
 		}
 
@@ -103,19 +104,19 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 		 * A custom fence may delegate source presentation to CodeBlock.
 		 * It still owns its language and is not automatically a patch.
 		 */
-		if (config.fenceFor(language)) {
+		if (config.fences[language]) {
 			return false;
 		}
 
-		return Boolean(messageDiffID) || diff.matches(value, language);
-	}, [config, controlsEnabled, diff, language, messageDiffID, value]);
+		return diff.matches(value, language);
+	}, [config, diff, language, richControlsEnabled, value]);
 
 	const toggleExpanded = useCallback(() => {
 		setExpansion({
 			key: sourceKey,
 			expanded: !isExpanded,
 		});
-	}, [isExpanded, sourceKey]);
+	}, [isExpanded, sourceKey, setExpansion]);
 
 	const fetchValue = useCallback(async () => value, [value]);
 
@@ -134,7 +135,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 				setPreviewError(previous => (previous?.key === sourceKey ? null : previous));
 			}
 		},
-		[sourceKey]
+		[sourceKey, setPreviewError]
 	);
 
 	const headerLabel =
@@ -163,7 +164,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 							<DiffControl
 								language={language}
 								diffText={value}
-								isBusy={!controlsEnabled}
+								isBusy={!richControlsEnabled}
 								pathCache={diffPathCache}
 								pathCacheReady={diffPathCacheReady}
 								messageDiffID={messageDiffID}
@@ -173,9 +174,11 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 
 					{controlsEnabled ? (
 						<div className="flex shrink-0 items-center gap-1">
-							{config.codeActions.map(({ id, Component }) => (
-								<Component key={id} {...props} isExpanded={isExpanded} toggleExpanded={toggleExpanded} />
-							))}
+							{richControlsEnabled
+								? config.codeActions.map(({ id, Component }) => (
+										<Component key={id} {...props} isExpanded={isExpanded} toggleExpanded={toggleExpanded} />
+									))
+								: null}
 
 							{config.code.download ? (
 								<DownloadButton language={language} valueFetcher={fetchValue} size={16} className={actionClassName} />
@@ -221,7 +224,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 				) : null}
 			</div>
 
-			{Preview && controlsEnabled && activated ? (
+			{Preview && richControlsEnabled && activated ? (
 				<Preview code={value} language={language} onRenderStatusChange={handlePreviewStatusChange} />
 			) : null}
 		</>
