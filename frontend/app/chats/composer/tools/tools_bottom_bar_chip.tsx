@@ -5,6 +5,7 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type { UIToolCatalogEntry } from '@/appsdk/spec/tools/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
 
@@ -33,6 +34,7 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/chats/components/searchmenu/searchable_menu_utils';
+import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { ToolMenuRow } from '@/chats/composer/tools/tool_menu_row';
 import { dispatchOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
@@ -41,8 +43,10 @@ import {
 	webSearchIdentityKey,
 	webSearchTemplateFromToolListItem,
 } from '@/chats/composer/tools/websearch_utils';
-import { toolArtifactKey, toolDisplayName, toolIdentityKey } from '@/tools/tool_utils';
 
+function toolArtifactKey(ref: ArtifactRef): string {
+	return JSON.stringify([ref.rootID, ref.artifactID]);
+}
 interface ToolsBottomBarChipProps {
 	store: MenuStore;
 	buttonRef: RefObject<HTMLButtonElement | null>;
@@ -313,7 +317,7 @@ export function ToolsBottomBarChip({
 				key={key}
 				store={store}
 				disabled={isInputLocked}
-				display={toolDisplayName(item.toolDefinition)}
+				display={item.toolDefinition.displayName || item.toolDefinition.name}
 				slug={item.toolDefinition.description?.trim() || 'Available tool'}
 				supportsAutoExecute={item.toolDefinition.implementation.kind === ToolImplType.Go}
 				autoExecute={autoExecuteFor(item)}
@@ -452,7 +456,9 @@ export function ToolsBottomBarChip({
 				<div className="flex items-center gap-2 px-2 py-1">
 					<FiGlobe size={14} />
 					<div className="min-w-0 flex-1">
-						<div className="truncate text-xs font-medium">{toolDisplayName(item.toolDefinition)}</div>
+						<div className="truncate text-xs font-medium">
+							{item.toolDefinition.displayName || item.toolDefinition.name}
+						</div>
 						<div className="text-base-content/70 truncate text-xs">
 							{item.toolDefinition.description?.trim() || 'Provider web search'}
 						</div>

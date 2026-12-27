@@ -15,12 +15,8 @@ import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import * as toolStore from '@/apis/tools/tool_store';
 
-import {
-	toolArtifactRef,
-	toolPluginDisplayName,
-	toolPluginRef,
-	uiToolStoreChoiceFromSelection,
-} from '@/tools/tool_utils';
+import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
+import { toolArtifactRef, toolPluginDisplayName, toolPluginRef } from '@/tools/tool_utils';
 
 /**
  * Management and selection façade for Artifact-backed Tools. Session Runtime

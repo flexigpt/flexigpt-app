@@ -14,11 +14,11 @@ import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/spec/
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
+import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
 import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
-import { uiToolStoreChoiceFromSelection } from '@/tools/tool_utils';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	return {

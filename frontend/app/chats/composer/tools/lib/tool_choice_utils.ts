@@ -1,6 +1,68 @@
-import type { UISelectedToolStoreChoice, UIToolSelection, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
+import type { ResolvedToolView, ToolView } from '@/appsdk/spec/tools/tool';
+import type {
+	UISelectedToolStoreChoice,
+	UIToolCatalogEntry,
+	UIToolSelection,
+	UIToolStoreChoice,
+} from '@/appsdk/spec/tools/ui_tool';
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
 
-import { toolIdentityKey } from '@/tools/tool_utils';
+import { getUUIDv7 } from '@/lib/uuid_utils';
+
+import { toolIdentityKey, toolPluginRef } from '@/chats/composer/tools/lib/identity_utils';
+
+function toolChoiceType(tool: ToolView): ToolStoreChoiceType {
+	return tool.implementation.kind === ToolImplType.Go
+		? ToolStoreChoiceType.Function
+		: (tool.implementation.sdkToolType ?? ToolStoreChoiceType.Function);
+}
+
+export function uiToolChoiceFromCatalogEntry(
+	item: UIToolCatalogEntry,
+	autoExecute = item.toolDefinition.autoExecute
+): UIToolStoreChoice {
+	const tool = item.toolDefinition;
+
+	return {
+		choiceID: getUUIDv7(),
+		target: item.target,
+		autoExecute: tool.implementation.kind === ToolImplType.Go && autoExecute,
+		toolType: toolChoiceType(tool),
+		implementationKind: tool.implementation.kind,
+		sdkType: tool.implementation.kind === ToolImplType.SDK ? tool.implementation.sdkType : undefined,
+		displayName: tool.displayName || tool.name,
+		description: tool.description,
+		toolVersion: tool.version,
+		artifactRevision: tool.artifact.revision,
+		definitionDigest: tool.definitionDigest,
+		pluginRef: item.pluginRef,
+		pluginName: item.pluginName,
+	};
+}
+
+export function uiToolStoreChoiceFromSelection(
+	selection: UIToolSelection,
+	resolved: ResolvedToolView
+): UIToolStoreChoice {
+	const tool = resolved.tool;
+
+	return {
+		choiceID: selection.choiceID,
+		target: selection.target,
+		autoExecute: selection.autoExecute,
+		userArgSchemaInstance: selection.userArgSchemaInstance,
+		toolType: toolChoiceType(tool),
+		implementationKind: tool.implementation.kind,
+		sdkType: tool.implementation.kind === ToolImplType.SDK ? tool.implementation.sdkType : undefined,
+		displayName: tool.displayName || tool.name,
+		description: tool.description,
+		toolVersion: tool.version,
+		artifactRevision: tool.artifact.revision,
+		definitionDigest: tool.definitionDigest,
+		pluginRef: toolPluginRef(resolved.plugin),
+		pluginName: resolved.plugin.displayName || resolved.plugin.name,
+	};
+}
 
 /** Editor selection to frontend choice. */
 export function uiToolChoiceToToolStoreChoice(att: UISelectedToolStoreChoice): UIToolStoreChoice {

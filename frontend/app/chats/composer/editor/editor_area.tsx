@@ -72,6 +72,7 @@ import {
 	conversationToolsToChoices,
 	mergeConversationToolsWithNewChoices,
 } from '@/chats/composer/tools/lib/conversation_tool_utils';
+import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
 import { dedupeToolChoices, uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
@@ -93,7 +94,6 @@ import {
 	reportChatFailure,
 } from '@/chats/workflowsession/workflow_commands';
 import { normalizeSkillRefs } from '@/skills/skill_utils';
-import { toolIdentityKey } from '@/tools/tool_utils';
 
 export interface EditorAreaHandle {
 	focus: () => void;

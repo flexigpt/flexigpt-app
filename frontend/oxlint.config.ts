@@ -42,6 +42,67 @@ const bootstrapApiImportPattern = {
 	message: 'Only files under @/apis can import API modules. This bootstrap file can also import @/apis/baseapi.',
 };
 
+const chatsImportPattern = {
+	group: [
+		'*',
+		'!react',
+		'!react/**',
+		'!vitest',
+		'!react-router',
+		'!react-icons/fi',
+		'!@ariakit/**',
+
+		'!platejs',
+		'!@platejs/**',
+		'!class-variance-authority',
+		'!@udecode/cn',
+
+		'!remark-*',
+		'!rehype-*',
+		'!unified',
+		'!react-markdown',
+		'!katex/**',
+		'!mermaid',
+
+		'!@/components/**',
+		'!@/chats/**',
+		'!@/lib/**',
+		'!@/hooks/**',
+		'!@/appsdk/**',
+
+		'!@/apis/backendapi',
+		'!@/managementsdk/spec/app/managementapi',
+		'!@/managementsdk/components/managementui/management_artifact_source',
+
+		'!@/mcpservers/mcp_utils',
+		'!@/mcpservers/mcp_server_details_modal',
+		'!@/mcpservers/mcp_oauth_authorization_modal',
+		'!@/mcpservers/mcp_installation_setup_modal',
+
+		'!@/models/model_request_preferences',
+		'!@/models/model_utils',
+		'!@/models/model_request_patch',
+
+		'!@/skills/skill_utils',
+		'!@/skills/skill_management_utils',
+		'!@/skills/skill_details_subject',
+		'!@/skills/skill_details_modal',
+		'!@/skills/skill_add_edit_modal',
+		'!@/skills/instruction_source_details_modal',
+		'!@/skills/template_resource_selection',
+		'!@/skills/skill_artifact_source',
+
+		'!@/workspaces/workspace_presentation',
+		'!@/workspaces/workspace_contribution_details_modal',
+		'!@/workspaces/workspace_contents_utils',
+		'!@/workspaces/workspace_contents',
+		'!@/workspaces/workspace_contribution_details_modal',
+		'!@/workspaces/workspace_source',
+		'!@/workspaces/workspace_contents_utils',
+	],
+	message: 'Files under @/chats can only import a restricted set of imports.',
+};
+
 const createNoRestrictedImportsRules = (patterns: object[]): DummyRuleMap => ({
 	'no-restricted-imports': [
 		'error',
@@ -51,15 +112,6 @@ const createNoRestrictedImportsRules = (patterns: object[]): DummyRuleMap => ({
 		},
 	],
 });
-
-const defaultNoRestrictedImportsRules = createNoRestrictedImportsRules([relativeImportPattern, apiImportPattern]);
-
-const apiNoRestrictedImportsRules = createNoRestrictedImportsRules([relativeImportPattern]);
-
-const bootstrapNoRestrictedImportsRules = createNoRestrictedImportsRules([
-	relativeImportPattern,
-	bootstrapApiImportPattern,
-]);
 
 const reactHooksRules: DummyRuleMap = {
 	// Done by OxLint
@@ -139,7 +191,7 @@ const eslintRules: DummyRuleMap = {
 	'no-empty-function': 'off',
 	'no-plusplus': 'off',
 
-	...defaultNoRestrictedImportsRules,
+	...createNoRestrictedImportsRules([relativeImportPattern, apiImportPattern]),
 
 	'no-undefined': 'off',
 	'no-use-before-define': 'off',
@@ -594,31 +646,20 @@ export default defineConfig({
 		{
 			files: ['app/apis/**/*'],
 			rules: {
-				...apiNoRestrictedImportsRules,
+				...createNoRestrictedImportsRules([relativeImportPattern]),
 				'import/no-namespace': 'off',
 			},
 		},
 		{
 			files: ['app/entry.client.bootstrap.tsx'],
 			rules: {
-				...bootstrapNoRestrictedImportsRules,
+				...createNoRestrictedImportsRules([relativeImportPattern, bootstrapApiImportPattern]),
 			},
 		},
 		{
-			files: ['chats/**/*.{ts,tsx}'],
+			files: ['app/chats/**/*'],
 			rules: {
-				'no-restricted-imports': [
-					'error',
-					{
-						patterns: [
-							{
-								group: ['@/managementsdk', '@/managementsdk/spec/**'],
-								message:
-									'Chat application code must use @/appsdk application interfaces and must not import the Management SDK.',
-							},
-						],
-					},
-				],
+				...createNoRestrictedImportsRules([relativeImportPattern, chatsImportPattern]),
 			},
 		},
 	],

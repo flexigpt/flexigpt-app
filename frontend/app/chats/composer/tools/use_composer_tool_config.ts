@@ -14,9 +14,10 @@ import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import { toolStoreChoicesToConversationTools } from '@/chats/composer/tools/lib/conversation_tool_utils';
+import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
+import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { normalizeWebSearchChoiceTemplates, webSearchTemplateFromChoice } from '@/chats/composer/tools/websearch_utils';
-import { toolIdentityKey, uiToolStoreChoiceFromSelection } from '@/tools/tool_utils';
 
 interface UseComposerToolConfigArgs {
 	getAttachedToolEntries: (uniqueByIdentity?: boolean) => AttachedToolEntry[];

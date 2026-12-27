@@ -10,8 +10,11 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { ToolSelectionElementNode } from '@/chats/composer/document/nodes';
 import { KEY_TOOL_SELECTION } from '@/chats/composer/document/nodes';
-import { uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
-import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/tools/tool_utils';
+import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
+import {
+	uiToolChoiceFromCatalogEntry,
+	uiToolChoiceToToolStoreChoice,
+} from '@/chats/composer/tools/lib/tool_choice_utils';
 
 export interface AttachedToolEntry extends UISelectedToolStoreChoice {
 	toolSnapshot?: ToolView;

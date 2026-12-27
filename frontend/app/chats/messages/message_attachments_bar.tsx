@@ -30,6 +30,7 @@ import {
 	getAttachmentContentBlockModeTooltip,
 } from '@/chats/composer/attachments/attachment_mode_menu_utils';
 import { attachmentHandleKey } from '@/chats/composer/attachments/attachment_presentation';
+import { getPrettyToolName } from '@/chats/composer/tools/lib/identity_utils';
 import { MCPMessageContextChip } from '@/chats/messages/mcp_message_context_chip';
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
 import {
@@ -37,7 +38,6 @@ import {
 	MessageSkillsResolutionChip,
 	MessageWorkspaceResolutionChip,
 } from '@/chats/messages/message_resolution_chips';
-import { getPrettyToolName } from '@/tools/tool_utils';
 
 interface MessageBarChipProps {
 	icon: ReactNode;

@@ -32,6 +32,7 @@ import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
 import { sessionUserInputFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
@@ -39,7 +40,6 @@ import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
-import { toolIdentityKey } from '@/tools/tool_utils';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;

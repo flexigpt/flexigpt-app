@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
 import type { ToolListItem } from '@/appsdk/spec/tools/tool';
 import { toolAppAPI } from '@/appsdk/spec/app/appapi';
@@ -19,7 +20,11 @@ import { ManagementPageContent } from '@/managementsdk/components/managementui/m
 import { ManagementPageHeader } from '@/managementsdk/components/managementui/management_page_header';
 import { ManagementResourceError } from '@/managementsdk/components/managementui/management_resource_error';
 import { ToolPluginCard } from '@/tools/tool_plugin_card';
-import { toolArtifactKey, toolArtifactRef, toolPluginRef } from '@/tools/tool_utils';
+import { toolArtifactRef, toolPluginRef } from '@/tools/tool_utils';
+
+function toolArtifactKey(ref: ArtifactRef): string {
+	return JSON.stringify([ref.rootID, ref.artifactID]);
+}
 
 // oxlint-disable-next-line no-restricted-exports
 export default function ToolsPage() {
