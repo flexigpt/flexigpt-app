@@ -3,11 +3,11 @@ import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { FiDownload } from 'react-icons/fi';
 
-import { Base64EncodeUTF8, GenerateRandomString } from '@/lib/encode_decode';
-import { MimeTypeMap, ProgrammingLanguages } from '@/lib/extension_utils';
-
 import type { FileExt, FileFilter } from '@/appsdk/spec/contexts/attachment';
 import { attachmentAppAPI } from '@/appsdk/spec/app/appapi';
+
+import { Base64EncodeUTF8, GenerateRandomString } from '@/lib/encode_decode';
+import { MimeTypeMap, ProgrammingLanguages } from '@/lib/extension_utils';
 
 export interface DownloadButtonValue {
 	content: string | Blob;

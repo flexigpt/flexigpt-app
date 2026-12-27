@@ -1,17 +1,18 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
+import type { UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
+import { toolAppAPI } from '@/appsdk/spec/app/appapi';
+import { ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
+
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 
-import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
-import type { UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import { toolAppAPI } from '@/appsdk/spec/app/appapi';
-import { ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
 import { toolStoreChoicesToConversationTools } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { normalizeWebSearchChoiceTemplates, webSearchTemplateFromChoice } from '@/chats/composer/tools/websearch_utils';

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+
 import { backendAPI } from '@/apis/backendapi';
 
 import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
@@ -14,11 +19,6 @@ import {
 import { createDiffPathReviewSource } from '@/components/markdown/diff/diff_path_context';
 import { MessageDiffStore } from '@/components/markdown/diff/diff_scope';
 import { ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
-
-import type { AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 vi.mock('@/apis/backendapi', () => ({
 	backendAPI: {

@@ -1,12 +1,4 @@
 import type {
-	ManagedMCPCreateRequest as WailsManagedMCPCreateRequest,
-	ManagedMCPPolicyUpsertRequest as WailsManagedMCPPolicyUpsertRequest,
-	ManagedMCPReplaceRequest as WailsManagedMCPReplaceRequest,
-} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/mcp/models';
-import { artifactFromWails } from '@/apis/apiutils/list_item_projection';
-import { enumFromWails, fromWails, toWails } from '@/apis/apiutils/transport';
-
-import type {
 	ManagedMCPCreateRequest,
 	ManagedMCPPolicyUpsertRequest,
 	ManagedMCPReplaceRequest,
@@ -23,6 +15,14 @@ import {
 	MCPServerType,
 	MCPTrustLevel,
 } from '@/appsdk/spec/mcps/mcp';
+
+import type {
+	ManagedMCPCreateRequest as WailsManagedMCPCreateRequest,
+	ManagedMCPPolicyUpsertRequest as WailsManagedMCPPolicyUpsertRequest,
+	ManagedMCPReplaceRequest as WailsManagedMCPReplaceRequest,
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/mcp/models';
+import { artifactFromWails } from '@/apis/apiutils/list_item_projection';
+import { enumFromWails, fromWails, toWails } from '@/apis/apiutils/transport';
 
 export function managedMCPCreateRequestToWails(request: ManagedMCPCreateRequest): WailsManagedMCPCreateRequest {
 	return toWails<WailsManagedMCPCreateRequest>(request);

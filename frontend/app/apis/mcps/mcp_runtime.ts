@@ -1,18 +1,3 @@
-import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/transport';
-import {
-	CancelMCPServerAuthorization,
-	CompleteMCPArgument,
-	ConnectMCPServer,
-	DisconnectMCPServer,
-	GetMCPPrompt,
-	ListMCPServerPrompts,
-	ListMCPServerResources,
-	ListMCPServerResourceTemplates,
-	ListMCPServerTools,
-	ReadMCPResource,
-	RefreshMCPServer,
-} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpruntimewrapper';
-
 import type {
 	MCPCompleteArgumentRequestBody,
 	MCPCompletionResult,
@@ -36,6 +21,21 @@ import {
 	MCPTaskSupport,
 	MCPToolRisk,
 } from '@/appsdk/spec/mcps/mcp';
+
+import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/transport';
+import {
+	CancelMCPServerAuthorization,
+	CompleteMCPArgument,
+	ConnectMCPServer,
+	DisconnectMCPServer,
+	GetMCPPrompt,
+	ListMCPServerPrompts,
+	ListMCPServerResources,
+	ListMCPServerResourceTemplates,
+	ListMCPServerTools,
+	ReadMCPResource,
+	RefreshMCPServer,
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpruntimewrapper';
 
 function runtimeSnapshotFromWails(value: unknown, operation: string): MCPServerRuntimeSnapshot {
 	const snapshot = value as MCPServerRuntimeSnapshot;

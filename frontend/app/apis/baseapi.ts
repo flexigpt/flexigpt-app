@@ -1,3 +1,14 @@
+import type {
+	IAttachmentAppAPI,
+	IAttachmentsDropAppAPI,
+	ITextAppAPI,
+} from '@/appsdk/spec/contexts/context_app_interface';
+import type { ILogger } from '@/appsdk/spec/logs/log_app_interface';
+import { AppAPI, setAppAPI } from '@/appsdk/spec/app/appapi';
+
+import { ManagementAPI, setManagementAPI } from '@/managementsdk/spec/app/managementapi';
+import { ManagementPageAPI, setManagementPageAPI } from '@/managementsdk/spec/app/managementpageapi';
+
 import { setChatTraceBackendLogger } from '@/lib/chat_trace';
 import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
@@ -14,16 +25,6 @@ import { WorkflowSessionManagementAPI } from '@/apis/sessions/workflowsession_ma
 import { SkillManagementAPI } from '@/apis/skills/skill_management';
 import { ToolManagementAPI } from '@/apis/tools/tool_management';
 import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
-
-import type {
-	IAttachmentAppAPI,
-	IAttachmentsDropAppAPI,
-	ITextAppAPI,
-} from '@/appsdk/spec/contexts/context_app_interface';
-import type { ILogger } from '@/appsdk/spec/logs/log_app_interface';
-import { AppAPI, setAppAPI } from '@/appsdk/spec/app/appapi';
-import { ManagementAPI, setManagementAPI } from '@/managementsdk/app/managementapi';
-import { ManagementPageAPI, setManagementPageAPI } from '@/managementsdk/app/managementpageapi';
 
 if (!IS_WAILS_PLATFORM) {
 	throw new Error('Unsupported platform');

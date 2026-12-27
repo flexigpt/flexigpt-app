@@ -1,6 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
+import { SessionWaitResolution, SessionWaitStatus } from '@/appsdk/spec/sessions/base_tool';
+import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/spec/sessions/workflow';
+
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -12,8 +15,6 @@ import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/conversation/workflow_review_types';
-import { SessionWaitResolution, SessionWaitStatus } from '@/appsdk/spec/sessions/base_tool';
-import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/appsdk/spec/sessions/workflow';
 import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';

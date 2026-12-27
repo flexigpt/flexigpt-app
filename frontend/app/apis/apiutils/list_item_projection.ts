@@ -1,5 +1,3 @@
-import { enumFromWails, fromWails, jsonFromWails } from '@/apis/apiutils/transport';
-
 import type { AgentView } from '@/appsdk/spec/agents/agent';
 import type { CapabilityPlan, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
 import type {
@@ -24,6 +22,8 @@ import {
 	PluginMemberForm as PluginMemberFormValue,
 	PluginMembershipMode as PluginMembershipModeValue,
 } from '@/appsdk/spec/artifacts/plugin';
+
+import { enumFromWails, fromWails, jsonFromWails } from '@/apis/apiutils/transport';
 
 type Raw = Record<string, unknown>;
 

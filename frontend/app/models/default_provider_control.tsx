@@ -1,7 +1,9 @@
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+
+import type { ModelProviderManagementItem } from '@/managementsdk/spec/models/model_management_interface';
+
 import { Dropdown } from '@/components/dropdown';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { ModelProviderManagementItem } from '@/managementsdk/models/model_management_interface';
 import { isModelProviderRunnable } from '@/models/model_utils';
 
 const DEFAULT_PROVIDER_NONE_KEY = '__no_default_provider__';

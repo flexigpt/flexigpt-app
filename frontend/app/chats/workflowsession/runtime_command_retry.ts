@@ -1,8 +1,9 @@
+import type { WorkflowSessionCommandReceipt } from '@/appsdk/spec/sessions/workflow';
+
 import { countChatDebugEvent, setChatDebugGauge } from '@/lib/chat_debug_trace';
 import { chatTrace } from '@/lib/chat_trace';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { WorkflowSessionCommandReceipt } from '@/appsdk/spec/sessions/workflow';
 import {
 	reportChatFailure,
 	requireAcceptedWorkflowSessionCommand,

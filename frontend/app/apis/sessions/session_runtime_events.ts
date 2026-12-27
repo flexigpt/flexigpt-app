@@ -1,12 +1,12 @@
 import { Events } from '@wailsio/runtime';
 
+import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
+import type { SessionRuntimeEvent } from '@/appsdk/spec/sessions/workflow';
+
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError } from '@/lib/chat_trace';
 
 import { workflowSessionRuntimeEventFromWails } from '@/apis/sessions/workflowsession_projection';
-
-import type { UIWorkflowSessionInvalidation } from '@/appsdk/spec/sessions/ui_workflow';
-import type { SessionRuntimeEvent } from '@/appsdk/spec/sessions/workflow';
 
 const EVENT_NAME = 'workflow-session:event';
 

@@ -1,9 +1,9 @@
 // src/chats/messages/message_citations_bar.tsx
 import { FiExternalLink } from 'react-icons/fi';
 
-import { backendAPI } from '@/apis/backendapi';
-
 import type { URLCitation } from '@/appsdk/spec/models/inference';
+
+import { backendAPI } from '@/apis/backendapi';
 
 interface MessageCitationsBarProps {
 	citations?: URLCitation[];

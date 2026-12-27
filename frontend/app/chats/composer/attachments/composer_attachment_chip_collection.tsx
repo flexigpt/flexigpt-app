@@ -3,6 +3,10 @@ import { FiChevronDown, FiChevronUp, FiFileText, FiImage, FiLink, FiPaperclip, F
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
+import type { AttachmentContentBlockMode, AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
+import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
+import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -17,9 +21,6 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { AttachmentContentBlockMode, AttachmentHandle } from '@/appsdk/spec/contexts/attachment';
-import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
-import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
 import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 import {
 	attachmentDisplayLabel,

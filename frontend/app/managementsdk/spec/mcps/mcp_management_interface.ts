@@ -24,7 +24,8 @@ import type {
 	PortableSource,
 } from '@/appsdk/spec/mcps/mcp';
 import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
-import type { ModelManagementItem } from '@/managementsdk/models/model_management_interface';
+
+import type { ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
 
 /**
  * Manages MCP Plugins, MCP servers, policies, settings, and secret-backed

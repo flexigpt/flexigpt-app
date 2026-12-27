@@ -3,9 +3,10 @@ import type {
 	WorkflowActionDescriptor,
 	WorkflowResponsePresentation,
 } from '@/appsdk/spec/sessions/workflow';
-import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { SessionTurnState } from '@/appsdk/spec/sessions/base';
 import { WorkflowActionKind as Kind, WorkflowActionOwner as Owner } from '@/appsdk/spec/sessions/workflow';
+
+import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 
 interface Route {
 	executionID: string;

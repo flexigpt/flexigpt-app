@@ -1,10 +1,11 @@
-import { isJSONObject } from '@/lib/jsonschema_utils';
-
 import type { MCPContent, MCPResourceContents } from '@/appsdk/spec/mcps/mcp';
-import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
-import type { JSONRPCRequest, JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 import { isMCPContentType, MCPContentType } from '@/appsdk/spec/mcps/mcp';
 import { RoleEnum } from '@/appsdk/spec/models/inference';
+
+import { isJSONObject } from '@/lib/jsonschema_utils';
+
+import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
+import type { JSONRPCRequest, JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 import {
 	JSONRPC_ERR_BLOCKED_BY_POLICY,
 	JSONRPC_ERR_INVALID_PARAMS,

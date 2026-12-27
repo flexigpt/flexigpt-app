@@ -8,7 +8,6 @@ import type {
 	WorkflowResponseTarget,
 } from '@/appsdk/spec/sessions/workflow';
 import type { UIToolCall, UIToolOutput, UIToolOutputUnion } from '@/appsdk/spec/tools/ui_tool';
-import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { ContentItemKind, ToolType } from '@/appsdk/spec/models/inference';
 import { SessionTurnState } from '@/appsdk/spec/sessions/base';
 import {
@@ -26,6 +25,8 @@ import {
 } from '@/appsdk/spec/sessions/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/spec/tools/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/spec/tools/ui_tool';
+
+import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
 import {
 	isProviderCall,

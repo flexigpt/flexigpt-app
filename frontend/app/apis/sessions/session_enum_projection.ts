@@ -1,12 +1,3 @@
-import type { WailsEnumSchema } from '@/apis/apiutils/enum_projection';
-import {
-	arrayField,
-	enumField,
-	objectField,
-	optionalEnumField,
-	projectWailsEnumSchema,
-} from '@/apis/apiutils/enum_projection';
-
 import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/appsdk/spec/contexts/attachment';
 import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/spec/models/inference';
 import { ModelDefaultField } from '@/appsdk/spec/models/model';
@@ -39,6 +30,15 @@ import {
 	SessionWaitResolution,
 	SessionWaitStatus,
 } from '@/appsdk/spec/sessions/base_tool';
+
+import type { WailsEnumSchema } from '@/apis/apiutils/enum_projection';
+import {
+	arrayField,
+	enumField,
+	objectField,
+	optionalEnumField,
+	projectWailsEnumSchema,
+} from '@/apis/apiutils/enum_projection';
 
 const attachmentHandleEnumSchema = objectField({
 	mode: enumField(AttachmentContentBlockMode),

@@ -1,9 +1,10 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
 import type { ModelCatalog } from '@/appsdk/spec/models/model_app_interface';
+
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
-} from '@/managementsdk/models/model_management_interface';
+} from '@/managementsdk/spec/models/model_management_interface';
 
 /**
  * Initial state for the Model management page.

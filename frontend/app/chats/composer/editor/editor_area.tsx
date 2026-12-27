@@ -14,13 +14,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiX 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatTrace } from '@/lib/chat_trace';
-
-import { useEnterSubmit } from '@/hooks/use_enter_submit';
-
-import { HoverTip } from '@/components/hover_tip';
-
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
 import type { UIMCPConversationContext } from '@/appsdk/spec/mcps/ui_mcp';
@@ -36,6 +29,15 @@ import type {
 	UIToolStoreChoice,
 } from '@/appsdk/spec/tools/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/spec/workspaces/workspace';
+import { UIWorkflowAdditionalInputState } from '@/appsdk/spec/sessions/ui_workflow';
+
+import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { chatTrace } from '@/lib/chat_trace';
+
+import { useEnterSubmit } from '@/hooks/use_enter_submit';
+
+import { HoverTip } from '@/components/hover_tip';
+
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
@@ -44,7 +46,6 @@ import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conv
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
-import { UIWorkflowAdditionalInputState } from '@/appsdk/spec/sessions/ui_workflow';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';

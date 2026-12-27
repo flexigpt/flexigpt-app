@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText, FiPlay, FiRefreshCw } from 'react-icons/fi';
 
+import type { SkillArgument, SkillDocumentInput } from '@/appsdk/spec/skills/skill';
+import { skillAppAPI } from '@/appsdk/spec/app/appapi';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
+
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import {
 	ManagementModalBody,
@@ -11,12 +16,8 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { SkillArgument, SkillDocumentInput } from '@/appsdk/spec/skills/skill';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import { skillAppAPI } from '@/appsdk/spec/app/appapi';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { getSkillDisplayName, getSkillSourceLabel } from '@/skills/skill_utils';

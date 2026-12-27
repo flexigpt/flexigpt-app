@@ -1,8 +1,9 @@
-import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
-
 import type { AgentExportResult } from '@/appsdk/spec/agents/agent';
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import { agentManagementAPI } from '@/managementsdk/app/managementapi';
+
+import { agentManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
+import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
 
 function agentSourceExtension(result: AgentExportResult): string {
 	const matched = /\.([A-Za-z0-9]+)$/.exec(result.suggestedFileName);

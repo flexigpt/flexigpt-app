@@ -1,5 +1,3 @@
-import { areComparableValuesEqual } from '@/lib/obj_utils';
-
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
 import type {
@@ -20,7 +18,6 @@ import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceRuntimePlan,
 } from '@/appsdk/spec/workspaces/workspace';
-import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import { ModelDefaultField } from '@/appsdk/spec/models/model';
 import { UIModelSelectionSource } from '@/appsdk/spec/models/ui_model';
@@ -31,6 +28,10 @@ import {
 	SessionCollectionOverrideMode,
 } from '@/appsdk/spec/sessions/base_core';
 import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
+
+import { areComparableValuesEqual } from '@/lib/obj_utils';
+
+import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { sessionUserInputFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,

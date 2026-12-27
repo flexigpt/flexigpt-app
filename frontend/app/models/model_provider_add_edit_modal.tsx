@@ -2,6 +2,18 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import type {
+	ModelAuthentication,
+	ModelConnection,
+	ModelHeaderPatch,
+	ModelProviderDocument,
+} from '@/appsdk/spec/models/model';
+import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/spec/models/model';
+import { getProviderSDKOption } from '@/appsdk/spec/models/provider_sdk';
+
+import type { ModelProviderManagementItem } from '@/managementsdk/spec/models/model_management_interface';
+import { modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
 import { getErrorMessage } from '@/lib/error_utils';
 import {
 	httpHeadersEqual,
@@ -27,16 +39,6 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
-import type {
-	ModelAuthentication,
-	ModelConnection,
-	ModelHeaderPatch,
-	ModelProviderDocument,
-} from '@/appsdk/spec/models/model';
-import type { ModelProviderManagementItem } from '@/managementsdk/models/model_management_interface';
-import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/spec/models/model';
-import { getProviderSDKOption } from '@/appsdk/spec/models/provider_sdk';
-import { modelManagementAPI } from '@/managementsdk/app/managementapi';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
 import { parseProviderAuthentication, parseProviderConnection } from '@/models/model_provider_connection_utils';
 import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_utils';

@@ -2,6 +2,10 @@ import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+
+import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
 import {
 	ManagementModalBody,
 	ManagementModalDialog,
@@ -11,9 +15,6 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
-
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface SkillPluginEditModalProps {
 	isOpen: boolean;

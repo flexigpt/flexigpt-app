@@ -1,3 +1,15 @@
+import type { ArtifactRef, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
+import type {
+	DefaultModelSelection,
+	ManagedProviderCreateRequest,
+	ManagedProviderReplaceRequest,
+	ManagedProviderResult,
+	ModelProviderView,
+	ProviderAPIKeyStatus,
+	SaveProviderSettingsRequest,
+	SetProviderAPIKeyRequest,
+} from '@/appsdk/spec/models/model';
+
 import { artifactFromWails } from '@/apis/apiutils/list_item_projection';
 import { fromWails } from '@/apis/apiutils/transport';
 import {
@@ -23,18 +35,6 @@ import {
 	SetProviderEnabled,
 	UpdateProvider,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/modelaggregatewrapper';
-
-import type { ArtifactRef, StoreArtifact } from '@/appsdk/spec/artifacts/artifact';
-import type {
-	DefaultModelSelection,
-	ManagedProviderCreateRequest,
-	ManagedProviderReplaceRequest,
-	ManagedProviderResult,
-	ModelProviderView,
-	ProviderAPIKeyStatus,
-	SaveProviderSettingsRequest,
-	SetProviderAPIKeyRequest,
-} from '@/appsdk/spec/models/model';
 
 export async function getDefaultProvider(): Promise<ArtifactRef | undefined> {
 	return fromWails<ArtifactRef | null>(await GetDefaultProvider()) ?? undefined;

@@ -1,8 +1,3 @@
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
-
 import type { SessionInvocationDefaultsOverride } from '@/appsdk/spec/sessions/base';
 import type { SessionID } from '@/appsdk/spec/sessions/base_core';
 import type {
@@ -10,8 +5,14 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/spec/sessions/workflow_base';
-import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import { WorkflowBindingTargetFamily } from '@/appsdk/spec/sessions/workflow_base';
+
+import { ModalActions } from '@/components/modal/modal_actions';
+import { ModalBackdrop } from '@/components/modal/modal_backdrop';
+import { ModalDialog } from '@/components/modal/modal_dialog';
+import { ModalHeader } from '@/components/modal/modal_header';
+
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import { WorkflowDestinationPreferencesModal } from '@/chats/composer/workflows/workflow_destination_preferences_modal';
 import { WorkflowLimitsModal } from '@/chats/composer/workflows/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/composer/workflows/workflow_participant_targets_modal';

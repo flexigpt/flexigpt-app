@@ -1,14 +1,3 @@
-import {
-	arrayField,
-	enumField,
-	objectField,
-	optionalEnumField,
-	optionalEnumOrZeroField,
-	projectWailsEnumSchema,
-} from '@/apis/apiutils/enum_projection';
-import { artifactFromWails } from '@/apis/apiutils/list_item_projection';
-import { fromWails } from '@/apis/apiutils/transport';
-
 import type {
 	DefaultModelSelection,
 	ModelListItem,
@@ -39,6 +28,17 @@ import {
 	ModelToolPolicyMode,
 	ModelToolType,
 } from '@/appsdk/spec/models/model';
+
+import {
+	arrayField,
+	enumField,
+	objectField,
+	optionalEnumField,
+	optionalEnumOrZeroField,
+	projectWailsEnumSchema,
+} from '@/apis/apiutils/enum_projection';
+import { artifactFromWails } from '@/apis/apiutils/list_item_projection';
+import { fromWails } from '@/apis/apiutils/transport';
 
 const artifactNameReferenceEnumSchema = objectField({
 	scope: optionalEnumField(ModelLookupScope),

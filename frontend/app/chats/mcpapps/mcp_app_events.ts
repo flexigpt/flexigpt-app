@@ -1,4 +1,5 @@
 import type { RoleEnum } from '@/appsdk/spec/models/inference';
+
 import type { MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 
 export const MCP_APP_UI_MESSAGE_EVENT = 'flexigpt:mcp-app-ui-message';

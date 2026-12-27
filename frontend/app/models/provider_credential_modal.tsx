@@ -2,6 +2,8 @@ import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import type { ModelProviderManagementItem } from '@/managementsdk/spec/models/model_management_interface';
+
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -14,8 +16,6 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
-
-import type { ModelProviderManagementItem } from '@/managementsdk/models/model_management_interface';
 
 type CredentialAction = 'replace' | 'remove';
 

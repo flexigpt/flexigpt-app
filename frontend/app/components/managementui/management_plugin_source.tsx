@@ -1,8 +1,8 @@
+import type { PluginView } from '@/appsdk/spec/artifacts/plugin';
+
 import { pluginShareableSourceDocument, portableSourceFileName } from '@/lib/shareable_source';
 
 import { ManagementYAMLSource } from '@/components/managementui/management_yaml_source';
-
-import type { PluginView } from '@/appsdk/spec/artifacts/plugin';
 
 interface ManagementPluginSourceProps {
 	label: string;

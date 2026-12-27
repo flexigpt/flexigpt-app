@@ -1,8 +1,6 @@
 import type { SetStateAction } from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
-import { resolveStateUpdate } from '@/lib/hook_utils';
-
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
@@ -12,12 +10,15 @@ import type {
 	PathAttachmentsResult,
 } from '@/appsdk/spec/contexts/attachment';
 import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
+import { attachmentAppAPI } from '@/appsdk/spec/app/appapi';
+import { AttachmentKind } from '@/appsdk/spec/contexts/attachment';
+
+import { resolveStateUpdate } from '@/lib/hook_utils';
+
 import type {
 	ComposerAttachmentDraft,
 	DirectoryAttachmentGroup,
 } from '@/chats/composer/attachments/attachment_editor_utils';
-import { attachmentAppAPI } from '@/appsdk/spec/app/appapi';
-import { AttachmentKind } from '@/appsdk/spec/contexts/attachment';
 import {
 	buildUIAttachmentForLocalPath,
 	buildUIAttachmentForURL,

@@ -1,10 +1,11 @@
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+
+import { toolManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/components/managementui/management_info_row';
 import { ManagementPluginSource } from '@/components/managementui/management_plugin_source';
-
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import { toolManagementAPI } from '@/managementsdk/app/managementapi';
 
 interface ToolPluginDetailsModalProps {
 	isOpen: boolean;

@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiKey, FiPlus, FiTrash2 } from 'react-icons/fi';
 
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { getProviderSDKOption } from '@/appsdk/spec/models/provider_sdk';
+
+import type {
+	ModelManagementItem,
+	ModelProviderManagementItem,
+} from '@/managementsdk/spec/models/model_management_interface';
+
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
@@ -14,12 +22,6 @@ import { ManagementPluginCard } from '@/components/managementui/management_plugi
 import { MetadataPill } from '@/components/managementui/metadata_pill';
 import { StatusBadge } from '@/components/managementui/status_badge';
 
-import type {
-	ModelManagementItem,
-	ModelProviderManagementItem,
-} from '@/managementsdk/models/model_management_interface';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { getProviderSDKOption } from '@/appsdk/spec/models/provider_sdk';
 import { ModelCard } from '@/models/model_card';
 import { isProviderDefaultModel, modelRefEqual } from '@/models/model_utils';
 

@@ -1,9 +1,3 @@
-import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import * as skillAggregate from '@/apis/skills/skill_aggregate';
-import * as skillStore from '@/apis/skills/skill_store';
-
 import type {
 	ArtifactRef,
 	ArtifactRootID,
@@ -55,20 +49,28 @@ import type {
 } from '@/appsdk/spec/skills/skill_app_interface';
 import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
-import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
+import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/spec/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
+
+import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
 import type {
 	ISkillManagementAPI,
 	SkillRegistrationOutcome,
 	SkillRemovalOutcome,
-} from '@/managementsdk/skills/skill_management_interface';
+} from '@/managementsdk/spec/skills/skill_management_interface';
 import type {
 	ISkillManagementPageAPI,
 	SkillManagementPageData,
 	SkillManagementPresentation,
 	SkillPluginSkills,
-} from '@/managementsdk/skills/skill_management_page_interface';
-import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/spec/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
+} from '@/managementsdk/spec/skills/skill_management_page_interface';
+
+import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import * as skillAggregate from '@/apis/skills/skill_aggregate';
+import * as skillStore from '@/apis/skills/skill_store';
+
 import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
 
 interface ComposerSkillSummaryLoad {

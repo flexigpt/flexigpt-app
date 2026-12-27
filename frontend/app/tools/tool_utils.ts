@@ -1,11 +1,11 @@
-import { getUUIDv7 } from '@/lib/uuid_utils';
-
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/spec/artifacts/plugin';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/spec/tools/tool';
 import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
 import { CapabilityTargetForm } from '@/appsdk/spec/artifacts/artifact';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/spec/tools/tool';
+
+import { getUUIDv7 } from '@/lib/uuid_utils';
 
 export interface ToolPluginData {
 	plugin: PluginListItem;

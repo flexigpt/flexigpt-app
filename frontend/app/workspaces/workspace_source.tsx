@@ -1,9 +1,11 @@
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { WorkspaceDirectoryRef, WorkspaceSourceExport } from '@/appsdk/spec/workspaces/workspace';
+
+import { workspaceManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
 import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { WorkspaceDirectoryRef, WorkspaceSourceExport } from '@/appsdk/spec/workspaces/workspace';
-import { workspaceManagementAPI } from '@/managementsdk/app/managementapi';
 import { workspaceSourceExtension } from '@/workspaces/workspace_source_utils';
 
 async function loadWorkspaceSource(

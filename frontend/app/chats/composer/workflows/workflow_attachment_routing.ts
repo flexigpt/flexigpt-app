@@ -5,6 +5,7 @@ import type {
 	WorkflowEntryAttachmentDestination,
 } from '@/appsdk/spec/sessions/workflow_base';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/spec/sessions/workflow_base';
+
 import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
 import { sessionAttachmentReferencesFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
 

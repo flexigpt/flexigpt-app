@@ -1,9 +1,3 @@
-import { throwIfAborted } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import * as agentStore from '@/apis/agents/agent_store';
-
 import type {
 	AgentCapabilityPlan,
 	AgentExportResult,
@@ -29,13 +23,20 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/spec/artifacts/plugin';
-import type { IAgentManagementAPI } from '@/managementsdk/agents/agent_management_interface';
+import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+
+import type { IAgentManagementAPI } from '@/managementsdk/spec/agents/agent_management_interface';
 import type {
 	AgentManagementPageData,
 	AgentPluginData,
 	IAgentManagementPageAPI,
-} from '@/managementsdk/agents/agent_management_page_interface';
-import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+} from '@/managementsdk/spec/agents/agent_management_page_interface';
+
+import { throwIfAborted } from '@/lib/async_utils';
+import { getErrorMessage } from '@/lib/error_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import * as agentStore from '@/apis/agents/agent_store';
 
 function pluginRef(plugin: PluginListItem): ArtifactRef {
 	return plugin.ref;

@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type {
+	WorkflowEntryDescription,
+	WorkflowEntryTrigger,
+	WorkflowTriggerRegistrationPresentation,
+} from '@/appsdk/spec/sessions/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
+import { SessionRuntimeEventKind } from '@/appsdk/spec/sessions/base';
+import { WorkflowTriggerRegistrationState } from '@/appsdk/spec/sessions/workflow';
+
 import { countChatDebugEvent } from '@/lib/chat_debug_trace';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
@@ -8,15 +17,7 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type {
-	WorkflowEntryDescription,
-	WorkflowEntryTrigger,
-	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/spec/sessions/workflow';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
-import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
-import { SessionRuntimeEventKind } from '@/appsdk/spec/sessions/base';
-import { WorkflowTriggerRegistrationState } from '@/appsdk/spec/sessions/workflow';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';

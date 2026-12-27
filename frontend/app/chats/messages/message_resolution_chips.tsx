@@ -9,6 +9,7 @@ import {
 	SessionResolutionState,
 	SessionWorkspaceContextOutcome,
 } from '@/appsdk/spec/sessions/base';
+
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
 
 function itemLabel(item: ResolutionItem | undefined, unavailable: string): string {

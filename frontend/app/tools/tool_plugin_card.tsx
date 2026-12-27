@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { ToolListItem } from '@/appsdk/spec/tools/tool';
+
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
@@ -12,8 +15,6 @@ import { ManagementPluginCard } from '@/components/managementui/management_plugi
 import { MetadataPill } from '@/components/managementui/metadata_pill';
 import { StatusBadge } from '@/components/managementui/status_badge';
 
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import type { ToolListItem } from '@/appsdk/spec/tools/tool';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
 import { toolDetailsSubjectFromListItem } from '@/tools/tool_details_subject';
 import { ToolPluginDetailsModal } from '@/tools/tool_plugin_details_modal';

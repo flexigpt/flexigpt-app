@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
 import { FiBookOpen, FiEye, FiFileText, FiServer, FiZap } from 'react-icons/fi';
 
-import { ManagementEmptyState } from '@/components/managementui/management_empty_state';
-import { StatusBadge } from '@/components/managementui/status_badge';
-
 import type {
 	WorkspaceArtifactView,
 	WorkspaceMCPServer,
@@ -11,9 +8,13 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/spec/workspaces/workspace';
-import type { WorkspaceContentSelectionState } from '@/workspaces/workspace_contents_utils';
 import { artifactRefKey, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import { WorkspaceInsertTarget } from '@/appsdk/spec/workspaces/workspace';
+
+import { ManagementEmptyState } from '@/components/managementui/management_empty_state';
+import { StatusBadge } from '@/components/managementui/status_badge';
+
+import type { WorkspaceContentSelectionState } from '@/workspaces/workspace_contents_utils';
 import {
 	contributionSourceLocators,
 	hasVisibleContext,

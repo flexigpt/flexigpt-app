@@ -15,6 +15,15 @@ import {
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
+import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
+import { skillAppAPI } from '@/appsdk/spec/app/appapi';
+import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
+
+import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
 import { getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
 
 import type { DropdownItem } from '@/components/dropdown';
@@ -43,19 +52,12 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type { PluginListItem } from '@/appsdk/spec/artifacts/plugin';
-import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import { skillAppAPI } from '@/appsdk/spec/app/appapi';
-import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
-import { skillManagementAPI } from '@/managementsdk/app/managementapi';
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

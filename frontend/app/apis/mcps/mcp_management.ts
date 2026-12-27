@@ -1,16 +1,3 @@
-import { mapWithConcurrency } from '@/lib/async_utils';
-import { omitManyKeys } from '@/lib/obj_utils';
-import {
-	createPortableYAMLSource,
-	pluginShareableSourceDocument,
-	portableSourceFileName,
-} from '@/lib/shareable_source';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import * as mcpAggregate from '@/apis/mcps/mcp_aggregate';
-import * as mcpRuntime from '@/apis/mcps/mcp_runtime';
-import * as mcpStore from '@/apis/mcps/mcp_store';
-
 import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -54,10 +41,6 @@ import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/spec/mcps/mcp
 import type { UIMCPRuntimeServerView } from '@/appsdk/spec/mcps/ui_mcp';
 import type { ResolvedToolView } from '@/appsdk/spec/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/spec/tools/tool_app_interface';
-import type { IMCPManagementAPI } from '@/managementsdk/mcps/mcp_management_interface';
-import type { IMCPManagementPageAPI } from '@/managementsdk/mcps/mcp_management_page_interface';
-import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/model_management_interface';
-import type { MCPSecretTarget } from '@/mcpservers/mcp_utils';
 import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/spec/artifacts/plugin';
 import {
@@ -68,6 +51,25 @@ import {
 	MCPServerType,
 	MCPTransportType,
 } from '@/appsdk/spec/mcps/mcp';
+
+import type { IMCPManagementAPI } from '@/managementsdk/spec/mcps/mcp_management_interface';
+import type { IMCPManagementPageAPI } from '@/managementsdk/spec/mcps/mcp_management_page_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/spec/models/model_management_interface';
+
+import { mapWithConcurrency } from '@/lib/async_utils';
+import { omitManyKeys } from '@/lib/obj_utils';
+import {
+	createPortableYAMLSource,
+	pluginShareableSourceDocument,
+	portableSourceFileName,
+} from '@/lib/shareable_source';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import * as mcpAggregate from '@/apis/mcps/mcp_aggregate';
+import * as mcpRuntime from '@/apis/mcps/mcp_runtime';
+import * as mcpStore from '@/apis/mcps/mcp_store';
+
+import type { MCPSecretTarget } from '@/mcpservers/mcp_utils';
 import { findSecretTargets, sameSecretSlot, serverDisplayName, setupInputsFor } from '@/mcpservers/mcp_utils';
 
 const MANAGEMENT_PAGE_SIZE = 100;

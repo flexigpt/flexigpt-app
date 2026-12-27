@@ -1,9 +1,9 @@
 // oxlint-disable max-classes-per-file
-import { chatReportError } from '@/lib/chat_trace';
-import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
-
 import type { WorkflowSessionCommandMeta, WorkflowSessionCommandReceipt } from '@/appsdk/spec/sessions/workflow';
 import { WorkflowSessionCommandRejectionCode } from '@/appsdk/spec/sessions/workflow';
+
+import { chatReportError } from '@/lib/chat_trace';
+import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 function commandID(): string {
 	try {

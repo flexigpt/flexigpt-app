@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+
 import type { DiffPathFileLike } from '@/components/markdown/diff/diff_path_cache';
 import {
 	ConversationDiffPathCache,
@@ -8,9 +11,6 @@ import {
 	normalizeDiffTargetPaths,
 	normalizeManualDiffTargetPath,
 } from '@/components/markdown/diff/diff_path_cache';
-
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 function message(
 	id: string,

@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+
 import type {
 	ConversationDiffPathCache,
 	DiffPathCacheSnapshot,
 	DiffPathFileLike,
 } from '@/components/markdown/diff/diff_path_cache';
 import { getDiffPathReviewPrefixFingerprint } from '@/components/markdown/diff/diff_path_cache';
-
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
 
 export interface DiffPathReviewSource {
 	readonly scopeKey: string;

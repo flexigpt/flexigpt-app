@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiArrowDown, FiArrowUp, FiChevronRight, FiCode, FiEdit2 } from 'react-icons/fi';
 
+import type { InferenceUsage, ReasoningContent } from '@/appsdk/spec/models/inference';
+import type { SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
+
 import { CopyButton } from '@/components/copy_button';
 import { HoverTip } from '@/components/hover_tip';
 import { stripCustomMDFences } from '@/components/markdown/custom_md_utils';
 
-import type { InferenceUsage, ReasoningContent } from '@/appsdk/spec/models/inference';
-import type { SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';

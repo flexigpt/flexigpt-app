@@ -1,3 +1,10 @@
+import type {
+	Attachment,
+	DirectoryAttachmentsResult,
+	FileFilter,
+	PathAttachmentsResult,
+} from '@/appsdk/spec/contexts/attachment';
+
 import { fromWails, toWails } from '@/apis/apiutils/transport';
 import {
 	attachmentFromWails,
@@ -11,13 +18,6 @@ import {
 	OpenURLAsAttachment,
 	SaveFile,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/attachmentapi';
-
-import type {
-	Attachment,
-	DirectoryAttachmentsResult,
-	FileFilter,
-	PathAttachmentsResult,
-} from '@/appsdk/spec/contexts/attachment';
 
 export async function openURLAsAttachment(rawURL: string): Promise<Attachment | undefined> {
 	const attachment = await OpenURLAsAttachment(rawURL);

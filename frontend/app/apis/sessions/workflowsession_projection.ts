@@ -1,4 +1,31 @@
 // oxlint-disable typescript/no-dynamic-delete
+import type { ConversationMessage, ConversationProjection } from '@/appsdk/spec/sessions/base';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
+import type { DirectToolResponse } from '@/appsdk/spec/sessions/base_tool';
+import type { WorkflowExecutionListItem } from '@/appsdk/spec/sessions/store';
+import type {
+	RuntimeEventReplayResult,
+	SessionCommandOutcomeReadResult,
+	SessionLifecycleReadResult,
+	SessionRuntimeEvent,
+	UnifiedSessionReadResult,
+	UnifiedSessionSnapshot,
+	WorkflowEntryDescription,
+	WorkflowExecutionReuseDraft,
+	WorkflowMessageEditDraft,
+	WorkflowPreparationSummary,
+	WorkflowResponseOperationFacts,
+	WorkflowSessionCommandReceipt,
+	WorkflowTriggerRegistrationPresentation,
+} from '@/appsdk/spec/sessions/workflow';
+import type {
+	WorkflowBindingOption,
+	WorkflowCatalogOption,
+	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationTargetChoice,
+} from '@/appsdk/spec/sessions/workflow_base';
+import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
+
 import { enumFromWails, fromWails, goBytesFromWails, jsonSchemaFromWails } from '@/apis/apiutils/transport';
 import {
 	projectConversationMessageEnums,
@@ -28,33 +55,6 @@ import {
 	projectWorkflowTriggerRegistrationPresentationEnums,
 } from '@/apis/sessions/workflow_enum_projection';
 import { workflowResponseAppToolResultFromWails } from '@/apis/sessions/workflow_response_projection';
-
-import type { ConversationMessage, ConversationProjection } from '@/appsdk/spec/sessions/base';
-import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/spec/sessions/base_mcp';
-import type { DirectToolResponse } from '@/appsdk/spec/sessions/base_tool';
-import type { WorkflowExecutionListItem } from '@/appsdk/spec/sessions/store';
-import type {
-	RuntimeEventReplayResult,
-	SessionCommandOutcomeReadResult,
-	SessionLifecycleReadResult,
-	SessionRuntimeEvent,
-	UnifiedSessionReadResult,
-	UnifiedSessionSnapshot,
-	WorkflowEntryDescription,
-	WorkflowExecutionReuseDraft,
-	WorkflowMessageEditDraft,
-	WorkflowPreparationSummary,
-	WorkflowResponseOperationFacts,
-	WorkflowSessionCommandReceipt,
-	WorkflowTriggerRegistrationPresentation,
-} from '@/appsdk/spec/sessions/workflow';
-import type {
-	WorkflowBindingOption,
-	WorkflowCatalogOption,
-	WorkflowDestinationPreferenceSet,
-	WorkflowDestinationTargetChoice,
-} from '@/appsdk/spec/sessions/workflow_base';
-import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
 
 function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
 	const update = value as Record<string, unknown>;

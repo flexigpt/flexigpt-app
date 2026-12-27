@@ -1,13 +1,14 @@
 import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
 import type { WorkflowWorkItemType } from '@/appsdk/spec/sessions/workflow';
-import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
-import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 import {
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
 	WorkflowWorkItemType as WorkItemType,
 } from '@/appsdk/spec/sessions/workflow';
+
+import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
+import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 
 enum WorkflowTimelineActivityOrigin {
 	Model = 'model',

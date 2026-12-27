@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { FiAlertCircle, FiExternalLink, FiRefreshCw } from 'react-icons/fi';
 
+import type { MCPAuthHealth, MCPServerView } from '@/appsdk/spec/mcps/mcp';
+import { MCPAuthHealthState } from '@/appsdk/spec/mcps/mcp';
+
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import {
@@ -11,8 +14,6 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { MCPAuthHealth, MCPServerView } from '@/appsdk/spec/mcps/mcp';
-import { MCPAuthHealthState } from '@/appsdk/spec/mcps/mcp';
 import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/mcpservers/mcp_utils';
 
 interface MCPOAuthAuthorizationModalProps {

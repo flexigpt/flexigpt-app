@@ -1,10 +1,10 @@
 // oxlint-disable import/no-mutable-exports
-import type { IAgentManagementPageAPI } from '@/managementsdk/agents/agent_management_page_interface';
-import type { IMCPManagementPageAPI } from '@/managementsdk/mcps/mcp_management_page_interface';
-import type { IModelManagementPageAPI } from '@/managementsdk/models/model_management_page_interface';
-import type { ISkillManagementPageAPI } from '@/managementsdk/skills/skill_management_page_interface';
-import type { IToolManagementPageAPI } from '@/managementsdk/tools/tool_management_page_interface';
-import type { IWorkspaceManagementPageAPI } from '@/managementsdk/workspaces/workspace_management_page_interface';
+import type { IAgentManagementPageAPI } from '@/managementsdk/spec/agents/agent_management_page_interface';
+import type { IMCPManagementPageAPI } from '@/managementsdk/spec/mcps/mcp_management_page_interface';
+import type { IModelManagementPageAPI } from '@/managementsdk/spec/models/model_management_page_interface';
+import type { ISkillManagementPageAPI } from '@/managementsdk/spec/skills/skill_management_page_interface';
+import type { IToolManagementPageAPI } from '@/managementsdk/spec/tools/tool_management_page_interface';
+import type { IWorkspaceManagementPageAPI } from '@/managementsdk/spec/workspaces/workspace_management_page_interface';
 
 export interface ManagementPageAPIDependencies {
 	agents: IAgentManagementPageAPI;

@@ -2,19 +2,20 @@ import type { ComponentProps } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
+import type { SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+
 import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { sameDiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
 import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
 
-import type { SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
 import { MCPAppView } from '@/chats/mcpapps/workflow_mcp_app_view';

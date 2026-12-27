@@ -1,5 +1,3 @@
-import { omitManyKeys } from '@/lib/obj_utils';
-
 import type {
 	MCPAuthHealth,
 	MCPHTTPSecretDraft,
@@ -32,6 +30,8 @@ import {
 	MCPTransportType,
 	MCPTrustLevel,
 } from '@/appsdk/spec/mcps/mcp';
+
+import { omitManyKeys } from '@/lib/obj_utils';
 
 export interface MCPSecretTarget {
 	kind: MCPSecretKind;

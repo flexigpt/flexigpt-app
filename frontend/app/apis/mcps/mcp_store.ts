@@ -1,3 +1,25 @@
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/spec/artifacts/artifact';
+import type {
+	AddPluginArtifactMemberRequest,
+	AddPluginMemberRequest,
+	ArtifactPluginMembershipView,
+	CreatePluginRequest,
+	DeletePluginRequest,
+	PluginListItem,
+	PluginView,
+	RemovePluginMemberRequest,
+	UpdatePluginRequest,
+} from '@/appsdk/spec/artifacts/plugin';
+import type {
+	MCPPluginPage,
+	MCPPolicyListItem,
+	MCPPolicyView,
+	MCPServerListItem,
+	MCPServerPage,
+	MCPServerSecretsView,
+	MCPSettings,
+} from '@/appsdk/spec/mcps/mcp';
+
 import {
 	artifactPluginMembershipFromWails,
 	mcpPolicyListItemFromWails,
@@ -27,28 +49,6 @@ import {
 	SetMCPPluginEnabled,
 	UpdateMCPPlugin,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpstorewrapper';
-
-import type { ArtifactRef, ArtifactRootID } from '@/appsdk/spec/artifacts/artifact';
-import type {
-	AddPluginArtifactMemberRequest,
-	AddPluginMemberRequest,
-	ArtifactPluginMembershipView,
-	CreatePluginRequest,
-	DeletePluginRequest,
-	PluginListItem,
-	PluginView,
-	RemovePluginMemberRequest,
-	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
-import type {
-	MCPPluginPage,
-	MCPPolicyListItem,
-	MCPPolicyView,
-	MCPServerListItem,
-	MCPServerPage,
-	MCPServerSecretsView,
-	MCPSettings,
-} from '@/appsdk/spec/mcps/mcp';
 
 export async function addMCPPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {
 	return pluginViewFromWails(

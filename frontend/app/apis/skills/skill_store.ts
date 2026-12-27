@@ -1,3 +1,37 @@
+import type {
+	ArtifactRef,
+	ArtifactRootID,
+	ArtifactSourceID,
+	CapabilityPlan,
+	StoreArtifact,
+	StoreArtifactSourceSummary,
+} from '@/appsdk/spec/artifacts/artifact';
+import type {
+	AddPluginArtifactMemberRequest,
+	AddPluginMemberRequest,
+	ArtifactPluginMembershipView,
+	CreatePluginRequest,
+	DeletePluginRequest,
+	PluginCapabilityPlan,
+	PluginListItem,
+	PluginView,
+	RemovePluginMemberRequest,
+	UpdatePluginRequest,
+} from '@/appsdk/spec/artifacts/plugin';
+import type {
+	ArtifactSkillDetails,
+	ManagedSkillCreateRequest,
+	ManagedSkillCreateResult,
+	ManagedSkillReplaceRequest,
+	ManagedSkillReplaceResult,
+	SkillDirectoryRegistration,
+	SkillPathRegistration,
+	SkillPathRegistrationResult,
+	StoreManagedSkillDocument,
+	StoreSkillListItem,
+} from '@/appsdk/spec/skills/skill';
+import { SkillInsert } from '@/appsdk/spec/skills/skill';
+
 import {
 	artifactFromWails,
 	artifactPluginMembershipFromWails,
@@ -36,40 +70,6 @@ import {
 	SetSkillPluginEnabled,
 	UpdateSkillPlugin,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/skillstorewrapper';
-
-import type {
-	ArtifactRef,
-	ArtifactRootID,
-	ArtifactSourceID,
-	CapabilityPlan,
-	StoreArtifact,
-	StoreArtifactSourceSummary,
-} from '@/appsdk/spec/artifacts/artifact';
-import type {
-	AddPluginArtifactMemberRequest,
-	AddPluginMemberRequest,
-	ArtifactPluginMembershipView,
-	CreatePluginRequest,
-	DeletePluginRequest,
-	PluginCapabilityPlan,
-	PluginListItem,
-	PluginView,
-	RemovePluginMemberRequest,
-	UpdatePluginRequest,
-} from '@/appsdk/spec/artifacts/plugin';
-import type {
-	ArtifactSkillDetails,
-	ManagedSkillCreateRequest,
-	ManagedSkillCreateResult,
-	ManagedSkillReplaceRequest,
-	ManagedSkillReplaceResult,
-	SkillDirectoryRegistration,
-	SkillPathRegistration,
-	SkillPathRegistrationResult,
-	StoreManagedSkillDocument,
-	StoreSkillListItem,
-} from '@/appsdk/spec/skills/skill';
-import { SkillInsert } from '@/appsdk/spec/skills/skill';
 
 function managedSkillRequestForWails<T extends ManagedSkillCreateRequest | ManagedSkillReplaceRequest>(request: T) {
 	const { files, skillMD, ...rest } = request;

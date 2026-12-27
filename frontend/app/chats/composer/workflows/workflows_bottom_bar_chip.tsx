@@ -3,6 +3,9 @@ import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
+import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/appsdk/spec/sessions/workflow_base';
+import { WorkflowOptionAvailability } from '@/appsdk/spec/sessions/workflow_base';
+
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -23,9 +26,7 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/appsdk/spec/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { WorkflowOptionAvailability } from '@/appsdk/spec/sessions/workflow_base';
 
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;

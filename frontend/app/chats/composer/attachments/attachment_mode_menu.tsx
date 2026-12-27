@@ -4,6 +4,7 @@ import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariaki
 
 import type { UIAttachment } from '@/appsdk/spec/sessions/ui_conversation';
 import { AttachmentContentBlockMode } from '@/appsdk/spec/contexts/attachment';
+
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,

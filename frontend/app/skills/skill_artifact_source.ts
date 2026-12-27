@@ -1,8 +1,10 @@
-import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
-
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type { ArtifactSkillDetails, SkillDocumentInput } from '@/appsdk/spec/skills/skill';
-import { skillManagementAPI } from '@/managementsdk/app/managementapi';
+
+import { skillManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
+import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
+
 import { encodeSkillDocument } from '@/skills/skill_management_utils';
 
 export interface LoadedSkillSource {

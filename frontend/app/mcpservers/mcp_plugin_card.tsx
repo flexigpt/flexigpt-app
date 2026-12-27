@@ -14,6 +14,16 @@ import {
 	FiX,
 } from 'react-icons/fi';
 
+import type {
+	MCPAuthHealth,
+	MCPPluginView,
+	MCPServerDraft,
+	MCPServerRuntimeSnapshot,
+	MCPServerView,
+	MCPSetupSubmissionValue,
+} from '@/appsdk/spec/mcps/mcp';
+import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
+
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
@@ -28,15 +38,6 @@ import { ManagementPluginCard } from '@/components/managementui/management_plugi
 import { MetadataPill } from '@/components/managementui/metadata_pill';
 import { StatusBadge } from '@/components/managementui/status_badge';
 
-import type {
-	MCPAuthHealth,
-	MCPPluginView,
-	MCPServerDraft,
-	MCPServerRuntimeSnapshot,
-	MCPServerView,
-	MCPSetupSubmissionValue,
-} from '@/appsdk/spec/mcps/mcp';
-import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';
 import { AddEditMCPServerModal } from '@/mcpservers/mcp_server_add_edit_modal';

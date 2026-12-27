@@ -4,20 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
-
 import type { SessionListItem } from '@/appsdk/spec/sessions/base';
-import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
-import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
-import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
-import type { ChatTabState } from '@/chats/tabs/tabs_model';
-import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { workflowSessionAppAPI } from '@/appsdk/spec/app/appapi';
 import { RoleEnum } from '@/appsdk/spec/models/inference';
 import { UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/spec/sessions/ui_workflow';
 import { WorkflowExecutionOutcomeKind } from '@/appsdk/spec/sessions/workflow';
+
+import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
+
+import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
+import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
+import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
+import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import {
 	createEmptyTab,
 	isScratchTab,

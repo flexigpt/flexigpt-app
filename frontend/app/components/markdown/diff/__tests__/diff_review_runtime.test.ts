@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+
 import { backendAPI } from '@/apis/backendapi';
 
 import type { DiffPathCacheSnapshot } from '@/components/markdown/diff/diff_path_cache';
@@ -11,9 +14,6 @@ import { EMPTY_DIFF_PATH_CACHE } from '@/components/markdown/diff/diff_path_cach
 import { sameDiffPathReviewPrefix } from '@/components/markdown/diff/diff_path_context';
 import { MessageDiffStore } from '@/components/markdown/diff/diff_scope';
 import { ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
-
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
 
 vi.mock('@/apis/backendapi', () => ({
 	backendAPI: {

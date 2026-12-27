@@ -1,21 +1,3 @@
-import { enumToWails, toWails } from '@/apis/apiutils/transport';
-import {
-	sessionAttachmentContentFromWails,
-	workflowResponseAppResourceFromWails,
-	workflowResponseAppToolResultFromWails,
-} from '@/apis/sessions/workflow_response_projection';
-import { workflowSessionRuntimeCommandReceiptFromWails } from '@/apis/sessions/workflowsession_projection';
-import { appContextUpdateToWails, withWailsAppContext } from '@/apis/sessions/workflowsession_runtime';
-import {
-	ControlResponse,
-	ExecuteWorkflowResponseAppTool,
-	OpenWorkflowResponseAppView,
-	ReadAttachmentContent,
-	ReadWorkflowResponseAppResource,
-	ReadWorkflowResponseAppToolResult,
-	StageWorkflowResponseAppContext,
-} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
-
 import type { MCPReadResourceResponseBody } from '@/appsdk/spec/mcps/mcp';
 import type {
 	SessionAttachmentContentReadRequest,
@@ -35,6 +17,24 @@ import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contex
 import { SessionAutomationHoldScope } from '@/appsdk/spec/sessions/base';
 import { SessionWaitResolution } from '@/appsdk/spec/sessions/base_tool';
 import { WorkflowResponseControlKind } from '@/appsdk/spec/sessions/workflow';
+
+import { enumToWails, toWails } from '@/apis/apiutils/transport';
+import {
+	sessionAttachmentContentFromWails,
+	workflowResponseAppResourceFromWails,
+	workflowResponseAppToolResultFromWails,
+} from '@/apis/sessions/workflow_response_projection';
+import { workflowSessionRuntimeCommandReceiptFromWails } from '@/apis/sessions/workflowsession_projection';
+import { appContextUpdateToWails, withWailsAppContext } from '@/apis/sessions/workflowsession_runtime';
+import {
+	ControlResponse,
+	ExecuteWorkflowResponseAppTool,
+	OpenWorkflowResponseAppView,
+	ReadAttachmentContent,
+	ReadWorkflowResponseAppResource,
+	ReadWorkflowResponseAppToolResult,
+	StageWorkflowResponseAppContext,
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
 
 function responseControlToWails(command: WorkflowResponseControlCommand): Parameters<typeof ControlResponse>[0] {
 	const { kind, resolution, holdScope, continuation, ...rest } = command;

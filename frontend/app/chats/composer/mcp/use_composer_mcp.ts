@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { getErrorMessage } from '@/lib/error_utils';
-import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
-import { collectAllPages } from '@/lib/pagination_util';
-
-import { backendAPI } from '@/apis/backendapi';
-
 import type {
 	MCPPromptRef,
 	MCPResourceRef,
@@ -21,11 +15,6 @@ import type {
 	UIMCPRuntimeToolSelection,
 } from '@/appsdk/spec/mcps/ui_mcp';
 import type { SessionArtifactSelection } from '@/appsdk/spec/sessions/base_core';
-import type {
-	MCPComposerServerOption,
-	MCPComposerServerSelection,
-	UseComposerMCPResult,
-} from '@/chats/composer/mcp/mcp_composer_types';
 import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
 import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
 import {
@@ -36,6 +25,18 @@ import {
 	MCPTransportType,
 } from '@/appsdk/spec/mcps/mcp';
 import { MCPToolExposure } from '@/appsdk/spec/sessions/base_mcp';
+
+import { getErrorMessage } from '@/lib/error_utils';
+import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
+import { collectAllPages } from '@/lib/pagination_util';
+
+import { backendAPI } from '@/apis/backendapi';
+
+import type {
+	MCPComposerServerOption,
+	MCPComposerServerSelection,
+	UseComposerMCPResult,
+} from '@/chats/composer/mcp/mcp_composer_types';
 import {
 	countMissingRequiredMCPArguments,
 	mcpContextToSelectionMap,

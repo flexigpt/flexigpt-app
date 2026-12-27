@@ -2,6 +2,16 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import type { ModelCapabilities, ModelDocument } from '@/appsdk/spec/models/model';
+import { ModelArtifactType, ModelLookupScope } from '@/appsdk/spec/models/model';
+import { getProviderSDKType } from '@/appsdk/spec/models/provider_sdk';
+
+import type {
+	ModelManagementItem,
+	ModelProviderManagementItem,
+} from '@/managementsdk/spec/models/model_management_interface';
+import { modelManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
 import { getErrorMessage } from '@/lib/error_utils';
 import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 
@@ -21,15 +31,7 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
-import type { ModelCapabilities, ModelDocument } from '@/appsdk/spec/models/model';
-import type {
-	ModelManagementItem,
-	ModelProviderManagementItem,
-} from '@/managementsdk/models/model_management_interface';
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
-import { ModelArtifactType, ModelLookupScope } from '@/appsdk/spec/models/model';
-import { getProviderSDKType } from '@/appsdk/spec/models/provider_sdk';
-import { modelManagementAPI } from '@/managementsdk/app/managementapi';
 import { displayModelName, makeUniqueLogicalName } from '@/models/model_form_utils';
 import {
 	buildModelDefaultsFromRuntimeForm,

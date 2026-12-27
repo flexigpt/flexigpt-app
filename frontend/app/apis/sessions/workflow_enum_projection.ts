@@ -1,21 +1,3 @@
-import type { WailsEnumSchema } from '@/apis/apiutils/enum_projection';
-import {
-	arrayField,
-	enumField,
-	objectField,
-	optionalEnumField,
-	projectWailsEnumSchema,
-} from '@/apis/apiutils/enum_projection';
-import {
-	directToolResponseEnumSchema,
-	operationResolutionEnumSchema,
-	recordedModelOperationFactsEnumSchema,
-	runtimeUserInputEnumSchema,
-	sessionConfigurationEnumSchema,
-	sessionInvocationDefaultsOverrideEnumSchema,
-	toolOutputItemsEnumSchema,
-} from '@/apis/sessions/session_enum_projection';
-
 import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/spec/contexts/attachment';
 import { SessionConfigurationOwner, UnifiedSessionReadState } from '@/appsdk/spec/sessions/base';
 import {
@@ -63,6 +45,24 @@ import {
 	WorkflowPreparationContributionState,
 	WorkflowPreparationSeverity,
 } from '@/appsdk/spec/sessions/workflow_base';
+
+import type { WailsEnumSchema } from '@/apis/apiutils/enum_projection';
+import {
+	arrayField,
+	enumField,
+	objectField,
+	optionalEnumField,
+	projectWailsEnumSchema,
+} from '@/apis/apiutils/enum_projection';
+import {
+	directToolResponseEnumSchema,
+	operationResolutionEnumSchema,
+	recordedModelOperationFactsEnumSchema,
+	runtimeUserInputEnumSchema,
+	sessionConfigurationEnumSchema,
+	sessionInvocationDefaultsOverrideEnumSchema,
+	toolOutputItemsEnumSchema,
+} from '@/apis/sessions/session_enum_projection';
 
 const sanitizedErrorFields: Record<string, WailsEnumSchema> = {
 	category: optionalEnumField(WorkflowErrorCategory),

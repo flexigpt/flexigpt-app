@@ -13,6 +13,27 @@ import {
 } from 'react';
 import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
+import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
+import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
+import type {
+	WorkflowEntryDescription,
+	WorkflowExecutionReuseDraft,
+	WorkflowResponseTarget,
+	WorkflowSessionCommandReceipt,
+	WorkflowTriggerRegistrationState,
+} from '@/appsdk/spec/sessions/workflow';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/spec/sessions/workflow_base';
+import { workflowSessionAppAPI as api } from '@/appsdk/spec/app/appapi';
+import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
+import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/spec/sessions/base';
+import { UIWorkflowSessionViewLifecycle as Life } from '@/appsdk/spec/sessions/ui_workflow';
+import {
+	WorkflowResponseControlKind as Control,
+	WorkflowExecutionState,
+	workflowResponseOperationFactsKey,
+} from '@/appsdk/spec/sessions/workflow';
+import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/spec/sessions/workflow_base';
+
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
 
@@ -28,16 +49,6 @@ import {
 } from '@/components/markdown/diff/diff_path_cache';
 import { ConversationDiffPathProvider } from '@/components/markdown/diff/diff_path_context';
 
-import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/spec/sessions/base';
-import type { UIConversationMessage } from '@/appsdk/spec/sessions/ui_conversation';
-import type {
-	WorkflowEntryDescription,
-	WorkflowExecutionReuseDraft,
-	WorkflowResponseTarget,
-	WorkflowSessionCommandReceipt,
-	WorkflowTriggerRegistrationState,
-} from '@/appsdk/spec/sessions/workflow';
-import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/spec/sessions/workflow_base';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
@@ -45,16 +56,6 @@ import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events'
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
-import { workflowSessionAppAPI as api } from '@/appsdk/spec/app/appapi';
-import { RoleEnum, Status } from '@/appsdk/spec/models/inference';
-import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/spec/sessions/base';
-import { UIWorkflowSessionViewLifecycle as Life } from '@/appsdk/spec/sessions/ui_workflow';
-import {
-	WorkflowResponseControlKind as Control,
-	WorkflowExecutionState,
-	workflowResponseOperationFactsKey,
-} from '@/appsdk/spec/sessions/workflow';
-import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/spec/sessions/workflow_base';
 import { ComposerAggregateActions, ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';

@@ -1,10 +1,6 @@
 import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
-import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatReportError, chatTrace } from '@/lib/chat_trace';
-import { areComparableValuesEqual } from '@/lib/obj_utils';
-
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/spec/contexts/attachment';
 import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
@@ -21,18 +17,23 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/spec/sessions/workflow_base';
 import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/spec/tools/ui_tool';
-import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
-import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { ComposerContextSnapshot } from '@/chats/composer/editor/use_editor_context_state';
-import type { SystemPromptSnapshot } from '@/chats/composer/skills/use_system_prompt';
-import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
-import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/spec/sessions/ui_workflow';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
 	workflowSelectionKey,
 } from '@/appsdk/spec/sessions/workflow_base';
+
+import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
+import { areComparableValuesEqual } from '@/lib/obj_utils';
+
+import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
+import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import type { ComposerContextSnapshot } from '@/chats/composer/editor/use_editor_context_state';
+import type { SystemPromptSnapshot } from '@/chats/composer/skills/use_system_prompt';
+import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
+import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';

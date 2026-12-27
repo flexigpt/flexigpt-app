@@ -1,3 +1,23 @@
+import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
+import type {
+	ManagedMCPCreateRequest,
+	ManagedMCPCreateResult,
+	ManagedMCPPolicyUpsertRequest,
+	ManagedMCPPolicyUpsertResult,
+	ManagedMCPReplaceRequest,
+	ManagedMCPReplaceResult,
+	MCPAuthHealth,
+	MCPAuthStatus,
+	MCPOAuthAuthorization,
+	MCPRuntimeServerID,
+	MCPServerData,
+	MCPServerDetails,
+	MCPServerInstallationView,
+	MCPServerRuntimeDetails,
+	MCPServerRuntimeSnapshot,
+} from '@/appsdk/spec/mcps/mcp';
+import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
+
 import { artifactFromWails, pluginResultFromWails } from '@/apis/apiutils/list_item_projection';
 import { enumFromWails, fromWails } from '@/apis/apiutils/transport';
 import {
@@ -20,26 +40,6 @@ import {
 	SetMCPServerSecret,
 	UpdateMCPServer,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpaggregatewrapper';
-
-import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
-import type {
-	ManagedMCPCreateRequest,
-	ManagedMCPCreateResult,
-	ManagedMCPPolicyUpsertRequest,
-	ManagedMCPPolicyUpsertResult,
-	ManagedMCPReplaceRequest,
-	ManagedMCPReplaceResult,
-	MCPAuthHealth,
-	MCPAuthStatus,
-	MCPOAuthAuthorization,
-	MCPRuntimeServerID,
-	MCPServerData,
-	MCPServerDetails,
-	MCPServerInstallationView,
-	MCPServerRuntimeDetails,
-	MCPServerRuntimeSnapshot,
-} from '@/appsdk/spec/mcps/mcp';
-import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/spec/mcps/mcp';
 
 export async function getMCPServer(server: ArtifactRef): Promise<MCPServerDetails> {
 	return serverDetailsFromWails(await GetMCPServer(server as Parameters<typeof GetMCPServer>[0]), 'GetMCPServer');

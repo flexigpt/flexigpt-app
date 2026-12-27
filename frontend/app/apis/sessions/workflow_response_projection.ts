@@ -1,7 +1,3 @@
-import { omitManyKeys } from '@/lib/obj_utils';
-
-import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/transport';
-
 import type { MCPReadResourceResponseBody } from '@/appsdk/spec/mcps/mcp';
 import type { SessionAttachmentContentReadResult } from '@/appsdk/spec/sessions/session_attachment';
 import type { WorkflowResponseAppToolResult } from '@/appsdk/spec/sessions/workflow';
@@ -11,6 +7,10 @@ import {
 	AttachmentKind,
 } from '@/appsdk/spec/contexts/attachment';
 import { MCPContentType } from '@/appsdk/spec/mcps/mcp';
+
+import { omitManyKeys } from '@/lib/obj_utils';
+
+import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/transport';
 
 function requireRecord(value: unknown, operation: string): Record<string, unknown> {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) {

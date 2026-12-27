@@ -1,6 +1,7 @@
 import type { ArtifactRef, ArtifactState } from '@/appsdk/spec/artifacts/artifact';
 import type { SkillInsert, StoreSkillListItem } from '@/appsdk/spec/skills/skill';
 import type { ComposerSkillCatalogItem } from '@/appsdk/spec/skills/skill_app_interface';
+
 import { getSkillSourceLabel } from '@/skills/skill_utils';
 
 export interface SkillDetailsSubject {

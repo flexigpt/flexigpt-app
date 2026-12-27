@@ -612,7 +612,7 @@ export default defineConfig({
 					{
 						patterns: [
 							{
-								group: ['@/managementsdk', '@/managementsdk/**'],
+								group: ['@/managementsdk', '@/managementsdk/spec/**'],
 								message:
 									'Chat application code must use @/appsdk application interfaces and must not import the Management SDK.',
 							},

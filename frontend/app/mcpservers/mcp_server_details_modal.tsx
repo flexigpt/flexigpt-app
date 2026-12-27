@@ -2,20 +2,6 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import { collectAllPages } from '@/lib/pagination_util';
-
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/components/managementui/management_item_card';
-import { ManagementJSONSource } from '@/components/managementui/management_json_source';
-import { MetadataPill } from '@/components/managementui/metadata_pill';
-import { StatusBadge } from '@/components/managementui/status_badge';
-import { ModalSection } from '@/components/modal/modal_section';
-
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -38,7 +24,23 @@ import {
 	MCPServerType,
 	MCPToolRisk,
 } from '@/appsdk/spec/mcps/mcp';
-import { mcpManagementAPI } from '@/managementsdk/app/managementapi';
+
+import { mcpManagementAPI } from '@/managementsdk/spec/app/managementapi';
+
+import { collectAllPages } from '@/lib/pagination_util';
+
+import { useAsyncResource } from '@/hooks/use_async_resource';
+
+import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
+import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
+import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
+import { ManagementInfoRow } from '@/components/managementui/management_info_row';
+import { ManagementItemCard } from '@/components/managementui/management_item_card';
+import { ManagementJSONSource } from '@/components/managementui/management_json_source';
+import { MetadataPill } from '@/components/managementui/metadata_pill';
+import { StatusBadge } from '@/components/managementui/status_badge';
+import { ModalSection } from '@/components/modal/modal_section';
+
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
 import {
 	getAuthMode,

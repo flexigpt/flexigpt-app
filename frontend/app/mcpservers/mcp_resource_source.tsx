@@ -1,7 +1,7 @@
-import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
-
 import type { MCPReadResourceResponseBody, MCPResourceRef, MCPRuntimeServerID } from '@/appsdk/spec/mcps/mcp';
 import { mcpAppAPI } from '@/appsdk/spec/app/appapi';
+
+import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 
 export type MCPResourceSourceFormat = 'json' | 'yaml';
 
