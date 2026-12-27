@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiAlertCircle, FiCheck, FiEdit, FiFolderPlus, FiRefreshCw, FiX } from 'react-icons/fi';
+import { FiAlertCircle, FiArrowRight, FiCheck, FiEye, FiFolderPlus, FiRefreshCw, FiX } from 'react-icons/fi';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
+import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import { ArtifactState } from '@/appsdk/spec/artifacts/artifact';
@@ -24,13 +25,11 @@ import type {
 	ComposerWorkspaceCandidate,
 	ComposerWorkspaceController,
 } from '@/chats/composer/workspaces/use_composer_workspace';
-import type { WorkspaceMCPSetupRequest } from '@/chats/composer/workspaces/workspace_selection_modal';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
 import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
 import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
-import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
 import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/workspaces/workspace_presentation';
@@ -129,7 +128,6 @@ function WorkspaceBottomBarChipContent({
 	const [isSelectionOpen, setIsSelectionOpen] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [viewedContribution, setViewedContribution] = useState<WorkspaceContributionSourceSubject | null>(null);
-	const [mcpSetupTarget, setMCPSetupTarget] = useState<WorkspaceMCPSetupRequest | null>(null);
 
 	const visibleWorkspaces = useMemo(
 		() => state.workspaces.filter(candidate => candidateMatchesSearch(candidate, search)),
@@ -223,6 +221,16 @@ function WorkspaceBottomBarChipContent({
 						<div className="min-w-0 flex-1 truncate text-xs font-semibold">Repository Workspaces</div>
 						<div className="flex shrink-0 items-center gap-2">
 							<span className={actionTriggerMenuMetaClasses}>{workspaceHeaderMeta}</span>
+							<Link
+								to="/workspaces"
+								className="btn btn-ghost btn-xs rounded-lg"
+								onClick={() => {
+									store.hide();
+								}}
+							>
+								Create/Manage Workspaces
+								<FiArrowRight size={12} />
+							</Link>
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs rounded-lg"
@@ -336,14 +344,14 @@ function WorkspaceBottomBarChipContent({
 								<button
 									type="button"
 									className="btn btn-ghost btn-xs rounded-lg"
-									aria-label="View and edit workspace usage"
+									aria-label="Review Workspace usage"
 									onClick={() => {
 										store.hide();
 										setIsSelectionOpen(true);
 									}}
-									title="View and edit workspace usage"
+									title="Review Workspace usage"
 								>
-									<FiEdit size={12} />
+									<FiEye size={12} />
 								</button>
 								<button
 									type="button"
@@ -389,10 +397,6 @@ function WorkspaceBottomBarChipContent({
 					setIsSelectionOpen(false);
 					setViewedContribution(subject);
 				}}
-				onOpenMCPSetup={target => {
-					setIsSelectionOpen(false);
-					setMCPSetupTarget(target);
-				}}
 			/>
 
 			<WorkspaceContributionDetailsModal
@@ -400,22 +404,6 @@ function WorkspaceBottomBarChipContent({
 				subject={viewedContribution}
 				onClose={() => {
 					setViewedContribution(null);
-				}}
-			/>
-
-			<MCPInstallationSetupModal
-				isOpen={mcpSetupTarget !== null}
-				artifact={mcpSetupTarget?.artifact ?? null}
-				displayName={mcpSetupTarget?.displayName ?? 'MCP server'}
-				onClose={() => {
-					setMCPSetupTarget(null);
-				}}
-				onSaved={() => {
-					void state.refreshSelectedWorkspace().catch((error: unknown) => {
-						setActionError(
-							error instanceof Error ? error.message : 'The Workspace could not be refreshed after setup.'
-						);
-					});
 				}}
 			/>
 		</div>

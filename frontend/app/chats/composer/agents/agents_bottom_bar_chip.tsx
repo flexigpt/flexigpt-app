@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiCheck, FiLayers, FiRefreshCw } from 'react-icons/fi';
+import { FiArrowRight, FiCheck, FiLayers, FiRefreshCw } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
+import { Link } from 'react-router';
 
 import type { SessionID } from '@/appsdk/spec/sessions/base_core';
 import type {
@@ -262,17 +263,30 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 				<ActionTriggerMenuHeader>
 					<div className={actionTriggerMenuHeaderRowClasses}>
 						<span className="min-w-0 flex-1 truncate text-xs font-semibold">Agents</span>
-						<button
-							type="button"
-							className="btn btn-ghost btn-xs rounded-lg"
-							disabled={!selection || loading || changingBindingKey !== undefined}
-							onClick={() => {
-								setRefreshRevision(current => current + 1);
-							}}
-							title="Refresh agent choices"
-						>
-							<FiRefreshCw size={13} />
-						</button>
+						<div className="flex shrink-0 items-center gap-1">
+							<Link
+								to="/agents"
+								className="btn btn-ghost btn-xs rounded-lg"
+								onClick={() => {
+									menu.hide();
+								}}
+							>
+								Create/Manage Agents
+								<FiArrowRight size={12} />
+							</Link>
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs rounded-lg"
+								disabled={!selection || loading || changingBindingKey !== undefined}
+								onClick={() => {
+									setRefreshRevision(current => current + 1);
+								}}
+								title="Refresh agent choices"
+							>
+								<FiRefreshCw size={13} />
+								<span>Refresh</span>
+							</button>
+						</div>
 					</div>
 
 					<p className="text-base-content/60 text-xs">Choose the agent used by the next response.</p>

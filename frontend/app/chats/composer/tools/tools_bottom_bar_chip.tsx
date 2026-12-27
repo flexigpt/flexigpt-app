@@ -1,9 +1,10 @@
 import type { Dispatch, MouseEvent, RefObject, SetStateAction, SyntheticEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { FiAlertTriangle, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowRight, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } from 'react-icons/fi';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
+import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type { UIToolCatalogEntry } from '@/appsdk/spec/tools/ui_tool';
@@ -601,6 +602,16 @@ export function ToolsBottomBarChip({
 									<span className={actionTriggerMenuMetaClasses}>
 										{isLoading || isRefreshing ? 'Loading…' : toolsHeaderMeta}
 									</span>
+									<Link
+										to="/tools"
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											store.hide();
+										}}
+									>
+										Manage Tools
+										<FiArrowRight size={12} />
+									</Link>
 									<button
 										type="button"
 										className="btn btn-ghost btn-xs rounded-lg"

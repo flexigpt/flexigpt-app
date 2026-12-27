@@ -1,9 +1,19 @@
 import type { RefObject, SubmitEventHandler } from 'react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertCircle, FiCheck, FiEye, FiFile, FiFilePlus, FiPaperclip } from 'react-icons/fi';
+import {
+	FiAlertCircle,
+	FiArrowRight,
+	FiCheck,
+	FiEye,
+	FiFile,
+	FiFilePlus,
+	FiPaperclip,
+	FiRefreshCw,
+} from 'react-icons/fi';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
+import { Link } from 'react-router';
 
 import type { PathAttachmentsResult } from '@/appsdk/spec/contexts/attachment';
 import type { SkillArgument } from '@/appsdk/spec/skills/skill';
@@ -54,6 +64,7 @@ interface SkillTemplateDropdownProps {
 	loadError?: string | null;
 	actionError?: string | null;
 	onRetry?: () => void;
+	onRefresh?: () => Promise<void> | void;
 	onView: (item: ComposerSkillCatalogItem) => void;
 	onPick: (item: ComposerSkillCatalogItem) => void;
 }
@@ -317,6 +328,7 @@ function SkillTemplateDropdown({
 	loadError,
 	actionError,
 	onRetry,
+	onRefresh,
 	onView,
 	onPick,
 }: SkillTemplateDropdownProps) {
@@ -393,7 +405,33 @@ function SkillTemplateDropdown({
 
 						<div className={actionTriggerMenuHeaderRowClasses}>
 							<div className="min-w-0 flex-1 truncate text-xs font-semibold">Templates</div>
-							<span className={actionTriggerMenuMetaClasses}>{templateHeaderMeta}</span>
+							<div className="flex shrink-0 items-center gap-2">
+								<span className={actionTriggerMenuMetaClasses}>{templateHeaderMeta}</span>
+								<div className="flex items-center gap-1">
+									<Link
+										to="/skills"
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											store.hide();
+										}}
+									>
+										Create/Manage Templates
+										<FiArrowRight size={12} />
+									</Link>
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs rounded-lg"
+										disabled={loading || !onRefresh}
+										onClick={() => {
+											void onRefresh?.();
+										}}
+										title="Refresh template catalog"
+									>
+										<FiRefreshCw size={12} />
+										<span>Refresh</span>
+									</button>
+								</div>
+							</div>
 						</div>
 
 						{loadError ? (
@@ -870,6 +908,7 @@ function SkillTemplatePicker({
 							}
 						: undefined
 				}
+				onRefresh={onRefresh}
 				onView={item => {
 					store.hide();
 					setViewedItem(item);

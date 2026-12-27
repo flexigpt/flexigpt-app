@@ -1,10 +1,12 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { useCallback, useMemo } from 'react';
-import { FiCheck } from 'react-icons/fi';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FiAlertCircle, FiArrowRight, FiCheck, FiRefreshCw } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
+import { Link } from 'react-router';
 
 import type { UIModelOption } from '@/appsdk/spec/models/ui_model';
+import { modelAppAPI } from '@/appsdk/spec/app/appapi';
 import { UIModelSelectionSource } from '@/appsdk/spec/models/ui_model';
 
 import {
@@ -101,7 +103,19 @@ export function ModelDropdown({
 }: ModelDropdownProps) {
 	const currentKey = modelKey(selectedModel);
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
-	const providerGroups = useMemo(() => groupModelOptionsByProvider(allOptions), [allOptions]);
+	const [refreshedOptions, setRefreshedOptions] = useState<UIModelOption[] | null>(null);
+	const [isRefreshing, setIsRefreshing] = useState(false);
+	const [refreshError, setRefreshError] = useState<string | null>(null);
+
+	useEffect(() => {
+		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+		setRefreshedOptions(null);
+		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+		setRefreshError(null);
+	}, [allOptions]);
+
+	const effectiveOptions = refreshedOptions ?? allOptions;
+	const providerGroups = useMemo(() => groupModelOptionsByProvider(effectiveOptions), [effectiveOptions]);
 	const triggerLabel = selectedModel.modelDisplayName;
 
 	const open = useStoreState(menu, 'open');
@@ -114,7 +128,7 @@ export function ModelDropdown({
 			return providerGroups;
 		}
 
-		const rankedModels = rankSearchableItems(allOptions, {
+		const rankedModels = rankSearchableItems(effectiveOptions, {
 			query: searchQuery,
 			getKey: modelKey,
 			getFields: model => [
@@ -136,7 +150,7 @@ export function ModelDropdown({
 					.toSorted((a, b) => (rankByKey.get(modelKey(a)) ?? 0) - (rankByKey.get(modelKey(b)) ?? 0)),
 			}))
 			.filter(group => group.options.length > 0);
-	}, [allOptions, providerGroups, searchQuery]);
+	}, [effectiveOptions, providerGroups, searchQuery]);
 
 	const selectableProviderGroups = useMemo(
 		() =>
@@ -153,7 +167,7 @@ export function ModelDropdown({
 	const firstVisibleModel = selectableProviderGroups[0]?.options[0] ?? null;
 	const modelHeaderMeta = isSearchQueryActive(searchQuery)
 		? `${displayedModelCount} match${displayedModelCount === 1 ? '' : 'es'}`
-		: `${allOptions.length} available`;
+		: `${effectiveOptions.length} available`;
 	const triggerTone = open
 		? 'border-base-300 bg-base-300/60'
 		: selectedModel.model
@@ -163,6 +177,27 @@ export function ModelDropdown({
 	const selectModel = (model: UIModelOption) => {
 		setSelectedModel(model);
 		menu.hide();
+	};
+
+	const refreshModels = () => {
+		if (isRefreshing) {
+			return;
+		}
+
+		setIsRefreshing(true);
+		setRefreshError(null);
+
+		void modelAppAPI
+			.refreshCatalog()
+			.then(catalog => {
+				setRefreshedOptions(catalog.options);
+			})
+			.catch((cause: unknown) => {
+				setRefreshError(cause instanceof Error ? cause.message : 'Model catalog could not be refreshed.');
+			})
+			.finally(() => {
+				setIsRefreshing(false);
+			});
 	};
 
 	return (
@@ -202,8 +237,39 @@ export function ModelDropdown({
 
 						<div className={actionTriggerMenuHeaderRowClasses}>
 							<div className="min-w-0 flex-1 truncate text-xs font-semibold">Models</div>
-							<span className={actionTriggerMenuMetaClasses}>{modelHeaderMeta}</span>
+							<div className="flex shrink-0 items-center gap-2">
+								<span className={actionTriggerMenuMetaClasses}>{isRefreshing ? 'Refreshing…' : modelHeaderMeta}</span>
+								<div className="flex items-center gap-1">
+									<Link
+										to="/models"
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											menu.hide();
+										}}
+									>
+										Create/Manage Models
+										<FiArrowRight size={12} />
+									</Link>
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs rounded-lg"
+										disabled={isRefreshing}
+										onClick={refreshModels}
+										title="Refresh model catalog"
+									>
+										<FiRefreshCw size={12} className={isRefreshing ? 'animate-spin' : undefined} />
+										<span>Refresh</span>
+									</button>
+								</div>
+							</div>
 						</div>
+
+						{refreshError ? (
+							<div className="alert alert-warning rounded-xl text-xs">
+								<FiAlertCircle size={14} />
+								<span>{refreshError}</span>
+							</div>
+						) : null}
 					</ActionTriggerMenuHeader>
 
 					<ActionTriggerMenuBody>

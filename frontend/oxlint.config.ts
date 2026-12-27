@@ -85,7 +85,6 @@ const chatsImportPattern = {
 		'!@/mcpservers/mcp_utils',
 		'!@/mcpservers/mcp_server_details_modal',
 		'!@/mcpservers/mcp_oauth_authorization_modal',
-		'!@/mcpservers/mcp_installation_setup_modal',
 
 		'!@/models/model_request_preferences',
 		'!@/models/model_utils',
@@ -102,7 +101,6 @@ const chatsImportPattern = {
 		'!@/workspaces/workspace_contribution_details_modal',
 		'!@/workspaces/workspace_contents_utils',
 		'!@/workspaces/workspace_contents',
-		'!@/workspaces/workspace_contribution_details_modal',
 		'!@/workspaces/workspace_source',
 	],
 	message: 'Files under @/chats can only import a restricted set of imports.',

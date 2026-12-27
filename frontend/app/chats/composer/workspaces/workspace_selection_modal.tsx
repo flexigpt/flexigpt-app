@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FiAlertCircle, FiCheck, FiRefreshCw, FiSettings, FiX } from 'react-icons/fi';
+import { FiAlertCircle, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi';
 
 import type { ArtifactRef } from '@/appsdk/spec/artifacts/artifact';
 import type {
 	WorkspaceConversationResourceSelectionRef,
-	WorkspaceMCPServer,
 	WorkspacePromptContribution,
-	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/spec/workspaces/workspace';
 import { artifactRefKey } from '@/appsdk/spec/artifacts/artifact';
@@ -32,17 +30,6 @@ interface WorkspaceSelectionModalProps {
 	activeSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 	onOpenContributionDetails?: (subject: WorkspaceContributionSourceSubject) => void;
-	onOpenMCPSetup?: (target: WorkspaceMCPSetupRequest) => void;
-}
-
-export interface WorkspaceMCPSetupRequest {
-	artifact: ArtifactRef;
-	displayName: string;
-}
-
-interface WorkspaceMCPSetupTarget extends WorkspaceMCPSetupRequest {
-	status: string;
-	runtimeLoaded: boolean;
 }
 
 interface MissingSelection {
@@ -50,42 +37,6 @@ interface MissingSelection {
 	type: string;
 	ref: WorkspaceConversationResourceSelectionRef;
 	remove: () => void | Promise<void>;
-}
-
-function mcpSetupTargets(plan: WorkspaceRuntimePlan | undefined): WorkspaceMCPSetupTarget[] {
-	if (!plan) {
-		return [];
-	}
-
-	const loadedByArtifact = new Map<string, WorkspaceMCPServer>(
-		plan.mcpServers.servers.map(server => [artifactRefKey(server.artifact), server])
-	);
-	const targets = new Map<string, WorkspaceMCPSetupTarget>();
-
-	for (const occurrence of plan.capabilities.occurrences) {
-		if (occurrence.type !== 'mcp' || !occurrence.target?.artifact) {
-			continue;
-		}
-
-		const key = artifactRefKey(occurrence.target.artifact);
-		if (targets.has(key)) {
-			continue;
-		}
-
-		const loaded = loadedByArtifact.get(key);
-		targets.set(key, {
-			artifact: occurrence.target.artifact,
-			displayName: loaded?.displayName || loaded?.name || occurrence.name || 'MCP server',
-			status: occurrence.status,
-			runtimeLoaded: loaded !== undefined,
-		});
-	}
-
-	return [...targets.values()].toSorted((left, right) =>
-		left.displayName.localeCompare(right.displayName, undefined, {
-			sensitivity: 'base',
-		})
-	);
 }
 
 function capabilityTypeLabel(type: string): string {
@@ -121,7 +72,6 @@ function WorkspaceDirectorySelectionModalContent({
 	activeSkillRefs,
 	isInputLocked = false,
 	onOpenContributionDetails,
-	onOpenMCPSetup,
 }: Omit<WorkspaceSelectionModalProps, 'isOpen' | 'onClose'>) {
 	const { requestClose } = useModalDialogController();
 	const [actionError, setActionError] = useState('');
@@ -131,12 +81,6 @@ function WorkspaceDirectorySelectionModalContent({
 		(state.workspace ? workspaceDisplayName(state.workspace.directory, state.workspace.workspace) : undefined) ||
 		state.selection?.displayName ||
 		'Unavailable Workspace';
-	const mcpTargets = useMemo(() => mcpSetupTargets(state.plan), [state.plan]);
-	const mcpTargetsByArtifact = useMemo(
-		() => new Map(mcpTargets.map(target => [artifactRefKey(target.artifact), target])),
-		[mcpTargets]
-	);
-	const unloadedMCPTargets = mcpTargets.filter(target => !target.runtimeLoaded);
 
 	const missingSelections: MissingSelection[] = [
 		...state.missingContextRefs.map(ref => ({
@@ -259,74 +203,13 @@ function WorkspaceDirectorySelectionModalContent({
 								title: server.displayName || server.name,
 							});
 						}}
-						renderMCPAction={server => {
-							const target = mcpTargetsByArtifact.get(artifactRefKey(server.artifact));
-							if (!target) {
-								return null;
-							}
-
-							return (
-								<button
-									type="button"
-									className="btn btn-sm btn-ghost rounded-xl"
-									disabled={isInputLocked || target.status !== 'available'}
-									onClick={() => {
-										onOpenMCPSetup?.(target);
-									}}
-								>
-									<FiSettings size={14} />
-									Configure
-								</button>
-							);
-						}}
+						renderMCPAction={() => null}
 					/>
 				) : (
 					<div className="text-base-content/60 rounded-2xl border border-dashed p-4 text-sm">
 						Workspace contents are not currently available.
 					</div>
 				)}
-
-				{unloadedMCPTargets.length > 0 ? (
-					<ModalSection
-						title="MCP servers needing setup"
-						description="These integrations are referenced by the Workspace but are not currently loaded."
-					>
-						<div className="space-y-2">
-							{unloadedMCPTargets.map(target => (
-								<div
-									key={artifactRefKey(target.artifact)}
-									className="border-base-content/10 bg-base-100 flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center"
-								>
-									<div className="min-w-0 grow">
-										<div className="truncate text-sm font-medium">{target.displayName}</div>
-										<div className="text-base-content/60 mt-1 text-xs">
-											Configure this MCP server to make it available to the Workspace.
-										</div>
-									</div>
-
-									<div className="flex items-center gap-2">
-										<span
-											className={`badge badge-xs ${target.status === 'available' ? 'badge-warning' : 'badge-error'}`}
-										>
-											{target.status}
-										</span>
-										<button
-											type="button"
-											className="btn btn-sm btn-ghost rounded-xl"
-											disabled={isInputLocked || target.status !== 'available'}
-											onClick={() => {
-												onOpenMCPSetup?.(target);
-											}}
-										>
-											<FiSettings size={14} />
-											Configure
-										</button>
-									</div>
-								</div>
-							))}
-						</div>
-					</ModalSection>
-				) : null}
 
 				{missingSelections.length > 0 ? (
 					<ModalSection

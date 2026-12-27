@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import {
+	FiArrowRight,
 	FiCheck,
 	FiChevronDown,
 	FiChevronRight,
@@ -1047,17 +1048,6 @@ export function MCPBottomBarChip({
 		[state.selectedByServerKey]
 	);
 	const configurationPendingServerCount = enabledOperationalOptions.length - visibleOptions.length;
-	const hiddenDisabledServerCount = state.options.filter(
-		option => !option.plugin.enabled || !option.server.enabled
-	).length;
-	const hiddenUnavailableServerCount = state.options.filter(
-		option => option.plugin.enabled && option.server.enabled && !isServerOperational(option.server)
-	).length;
-	const hasManagementHint =
-		state.options.length === 0 ||
-		configurationPendingServerCount > 0 ||
-		hiddenDisabledServerCount > 0 ||
-		hiddenUnavailableServerCount > 0;
 
 	const displayedVisibleOptions = useMemo(() => {
 		if (!isSearchQueryActive(searchQuery)) {
@@ -1226,6 +1216,16 @@ export function MCPBottomBarChip({
 							<div className="min-w-0 flex-1 truncate text-xs font-semibold">MCP servers</div>
 							<div className="flex shrink-0 items-center gap-2">
 								<span className={actionTriggerMenuMetaClasses}>{mcpHeaderMeta}</span>
+								<Link
+									to="/mcpservers"
+									className="btn btn-ghost btn-xs rounded-lg"
+									onClick={() => {
+										menu.hide();
+									}}
+								>
+									Create/Manage MCP Servers
+									<FiArrowRight size={12} />
+								</Link>
 								<button
 									type="button"
 									className="btn btn-ghost btn-xs rounded-lg"
@@ -1285,40 +1285,6 @@ export function MCPBottomBarChip({
 								))}
 							</>
 						)}
-
-						{!state.loading && !state.error && hasManagementHint ? (
-							<div className="bg-base-200/60 text-base-content/70 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl p-2 text-xs">
-								{state.options.length === 0 ? <span>No MCP servers are configured.</span> : null}
-								{configurationPendingServerCount > 0 ? (
-									<span>
-										Configuration pending for {configurationPendingServerCount} MCP server
-										{configurationPendingServerCount === 1 ? '' : 's'}.
-									</span>
-								) : null}
-								{hiddenDisabledServerCount > 0 ? (
-									<span>
-										{hiddenDisabledServerCount} disabled MCP server
-										{hiddenDisabledServerCount === 1 ? '' : 's'} hidden.
-									</span>
-								) : null}
-								{hiddenUnavailableServerCount > 0 ? (
-									<span>
-										{hiddenUnavailableServerCount} unavailable MCP server
-										{hiddenUnavailableServerCount === 1 ? '' : 's'} hidden.
-									</span>
-								) : null}
-								<Link
-									to="/mcpservers"
-									className="link link-info"
-									onClick={event => {
-										event.stopPropagation();
-										menu.hide();
-									}}
-								>
-									Manage MCP servers
-								</Link>
-							</div>
-						) : null}
 					</ActionTriggerMenuBody>
 
 					<ComposerDropdownSelectedPanel
