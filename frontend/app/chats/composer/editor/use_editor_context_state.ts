@@ -11,6 +11,13 @@ import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core'
 import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { getSupportedReasoningLevels } from '@/appsdk/models/lib/model_capability_helpers';
+import { modelRequestPatchFromSessionOverrides } from '@/appsdk/models/lib/model_request_patch';
+import {
+	setHybridReasoningPreference,
+	setHybridTokensPreference,
+	setReasoningLevelPreference,
+	setTemperaturePreference,
+} from '@/appsdk/models/lib/model_request_preferences';
 import { ReasoningType } from '@/appsdk/models/spec/inference';
 import { isModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
@@ -20,13 +27,6 @@ import {
 	findRestorableModelOption,
 	isHybridReasoningModel,
 } from '@/chats/composer/models/model_option_helpers';
-import { modelRequestPatchFromSessionOverrides } from '@/models/model_request_patch';
-import {
-	setHybridReasoningPreference,
-	setHybridTokensPreference,
-	setReasoningLevelPreference,
-	setTemperaturePreference,
-} from '@/models/model_request_preferences';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (configuration.history?.all === true) {

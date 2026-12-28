@@ -29,6 +29,13 @@ import {
 	getTopLevelCacheControlCapabilities,
 	supportsOutputVerbosity,
 } from '@/appsdk/models/lib/model_capability_helpers';
+import {
+	clearRequestDefault,
+	editRequestDefaults,
+	inheritRequestDefault,
+	removeRequestClear,
+	setTemperaturePreference,
+} from '@/appsdk/models/lib/model_request_preferences';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/appsdk/models/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/appsdk/models/spec/inference_labels';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
@@ -37,13 +44,6 @@ import type { ComposerContextController } from '@/chats/composer/editor/use_edit
 import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
 import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
 import { focusTextInputAtEnd } from '@/chats/lib/focus_input';
-import {
-	clearRequestDefault,
-	editRequestDefaults,
-	inheritRequestDefault,
-	removeRequestClear,
-	setTemperaturePreference,
-} from '@/models/model_request_preferences';
 
 interface AdvancedParamsModalProps {
 	isOpen: boolean;

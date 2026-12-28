@@ -127,9 +127,6 @@ const chatsImportPattern = {
 
 		'!@/mcpservers/mcp_server_details_modal',
 
-		'!@/models/model_request_preferences',
-		'!@/models/model_request_patch',
-
 		'!@/skills/skill_details_subject',
 		'!@/skills/skill_details_modal',
 		'!@/skills/instruction_source_details_modal',
