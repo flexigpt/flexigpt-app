@@ -1,7 +1,7 @@
 import type { TableHTMLAttributes } from 'react';
 import type { ExtraProps } from 'react-markdown';
 import { useContext, useState } from 'react';
-import { FiZoomIn } from 'react-icons/fi';
+import { LuZoomIn } from 'react-icons/lu';
 
 import { MarkdownCodeRendererContext } from '@/appsdk/app/components/markdown/core/markdown_code_renderer_context';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
@@ -42,7 +42,7 @@ function TableSurface({ children, className, style, onZoom, ...props }: TableSur
 						title="Enlarge table"
 						onClick={onZoom}
 					>
-						<FiZoomIn size={16} aria-hidden="true" />
+						<LuZoomIn size={16} aria-hidden="true" />
 					</button>
 				) : null}
 			</div>

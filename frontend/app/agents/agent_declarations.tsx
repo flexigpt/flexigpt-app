@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiEye, FiFileText } from 'react-icons/fi';
+import { LuEye, LuFileText } from 'react-icons/lu';
 
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
@@ -71,7 +71,7 @@ function ContributionRow({
 									onView(occurrence);
 								}}
 							>
-								<FiEye size={15} />
+								<LuEye size={15} />
 								View
 							</button>
 						) : null}
@@ -84,7 +84,7 @@ function ContributionRow({
 									onSetup(occurrence);
 								}}
 							>
-								<FiFileText size={15} />
+								<LuFileText size={15} />
 								{occurrence.status === CapabilityResolutionStatus.Available && sourceArtifact
 									? 'Configure MCP'
 									: 'View setup status'}

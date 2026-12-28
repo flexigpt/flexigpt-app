@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { FiAlertCircle, FiCheckCircle, FiEye, FiRefreshCw, FiTrash2 } from 'react-icons/fi';
+import { LuCircleAlert, LuCircleCheck, LuEye, LuRefreshCw, LuTrash2 } from 'react-icons/lu';
 
 import type {
 	WorkspaceArtifactView,
@@ -388,7 +388,7 @@ function WorkspaceDirectoryManagementModalContent({
 				<ModalBodyLayout>
 					{actionError ? (
 						<div className="alert alert-error rounded-2xl text-sm" role="alert">
-							<FiAlertCircle size={15} />
+							<LuCircleAlert size={15} />
 							<span>{actionError}</span>
 						</div>
 					) : null}
@@ -419,7 +419,7 @@ function WorkspaceDirectoryManagementModalContent({
 
 						{directory.enabled ? (
 							<div className="text-success flex items-center gap-2 text-xs">
-								<FiCheckCircle size={14} />
+								<LuCircleCheck size={14} />
 								Repository content is available to conversations
 							</div>
 						) : (
@@ -482,7 +482,7 @@ function WorkspaceDirectoryManagementModalContent({
 						</section>
 					) : (
 						<div className="alert alert-warning rounded-2xl text-sm">
-							<FiAlertCircle size={15} />
+							<LuCircleAlert size={15} />
 							<span>
 								No usable Workspace setup is available. Review the repository files that need attention below, then
 								refresh.
@@ -587,7 +587,7 @@ function WorkspaceDirectoryManagementModalContent({
 														setViewedContribution(sourceSubject);
 													}}
 												>
-													<FiEye size={14} />
+													<LuEye size={14} />
 													View
 												</button>
 												<button
@@ -618,7 +618,7 @@ function WorkspaceDirectoryManagementModalContent({
 								onRequestRemove(directory);
 							}}
 						>
-							<FiTrash2 size={14} />
+							<LuTrash2 size={14} />
 							Remove
 						</button>
 					}
@@ -631,7 +631,7 @@ function WorkspaceDirectoryManagementModalContent({
 							void refreshDirectory();
 						}}
 					>
-						<FiRefreshCw size={14} />
+						<LuRefreshCw size={14} />
 						{busy === 'refresh' ? 'Refreshing...' : 'Refresh repository'}
 					</button>
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FiChevronDown, FiChevronUp, FiFileText, FiImage, FiLink, FiPaperclip, FiPlus, FiX } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp, LuFileText, LuImage, LuLink, LuPaperclip, LuPlus, LuX } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -147,11 +147,11 @@ function CapturedAttachmentHandleChip({
 
 	const icon =
 		handle.kind === AttachmentKind.image ? (
-			<FiImage size={14} />
+			<LuImage size={14} />
 		) : handle.kind === AttachmentKind.url ? (
-			<FiLink size={14} />
+			<LuLink size={14} />
 		) : (
-			<FiFileText size={14} />
+			<LuFileText size={14} />
 		);
 
 	return (
@@ -179,7 +179,7 @@ function CapturedAttachmentHandleChip({
 					title="Remove attachment"
 					aria-label={`Remove ${displayLabel}`}
 				>
-					<FiX size={14} />
+					<LuX size={14} />
 				</button>
 			</div>
 		</div>
@@ -307,7 +307,7 @@ export function ComposerAttachmentChipCollection({
 				>
 					<ActionTriggerChipContent
 						className="text-base-content"
-						icon={<FiPaperclip size={14} />}
+						icon={<LuPaperclip size={14} />}
 						label="Attachments"
 						secondaryLabel={attachmentSummary}
 						open={open}
@@ -325,7 +325,7 @@ export function ComposerAttachmentChipCollection({
 					title="Clear all standalone attachment choices"
 					aria-label="Clear all standalone attachment choices"
 				>
-					<FiX size={14} />
+					<LuX size={14} />
 				</button>
 			</div>
 
@@ -359,7 +359,7 @@ export function ComposerAttachmentChipCollection({
 									}}
 									title="Restore matching attachments"
 								>
-									<FiPlus size={12} />
+									<LuPlus size={12} />
 									Add matches ({filteredRemovedItems.length})
 								</button>
 							</div>
@@ -373,7 +373,7 @@ export function ComposerAttachmentChipCollection({
 							}}
 						>
 							<summary className="hover:bg-base-200 flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold">
-								{removedOpen ? <FiChevronDown size={13} /> : <FiChevronUp size={13} />}
+								{removedOpen ? <LuChevronDown size={13} /> : <LuChevronUp size={13} />}
 								<span>Not added</span>
 								<span className="text-base-content/60 ml-auto text-[11px]">
 									{hasQuery
@@ -392,7 +392,7 @@ export function ComposerAttachmentChipCollection({
 											className="bg-base-200/60 flex items-center gap-2 rounded-xl px-2 py-1"
 											title={attachmentItemTitle(item)}
 										>
-											<FiPaperclip className="shrink-0" size={14} />
+											<LuPaperclip className="shrink-0" size={14} />
 											<span className="min-w-0 flex-1 truncate text-xs">{label}</span>
 											{item.source === 'handle' ? <span className="badge badge-ghost badge-xs">Captured</span> : null}
 											<button
@@ -405,7 +405,7 @@ export function ComposerAttachmentChipCollection({
 												title="Attach this item again"
 												aria-label={`Attach ${label} again`}
 											>
-												<FiPlus size={13} />
+												<LuPlus size={13} />
 												Add
 											</button>
 										</div>

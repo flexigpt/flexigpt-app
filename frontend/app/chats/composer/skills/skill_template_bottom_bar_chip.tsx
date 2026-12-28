@@ -1,15 +1,15 @@
 import type { RefObject, SubmitEventHandler } from 'react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-	FiAlertCircle,
-	FiArrowRight,
-	FiCheck,
-	FiEye,
-	FiFile,
-	FiFilePlus,
-	FiPaperclip,
-	FiRefreshCw,
-} from 'react-icons/fi';
+	LuArrowRight,
+	LuCheck,
+	LuCircleAlert,
+	LuEye,
+	LuFile,
+	LuFilePlus,
+	LuPaperclip,
+	LuRefreshCw,
+} from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
@@ -282,7 +282,7 @@ function SkillTemplateMenuItem({ store, item, onPick, onView }: SkillTemplateMen
 					}
 				}}
 			>
-				<FiFilePlus size={14} className="text-warning mt-0.5 shrink-0" />
+				<LuFilePlus size={14} className="text-warning mt-0.5 shrink-0" />
 
 				<div className="min-w-0 flex-1">
 					<div className="truncate text-xs font-medium">{getSkillTemplateLabel(item)}</div>
@@ -311,7 +311,7 @@ function SkillTemplateMenuItem({ store, item, onPick, onView }: SkillTemplateMen
 						onView(item);
 					}}
 				>
-					<FiEye size={14} />
+					<LuEye size={14} />
 				</button>
 			</HoverTip>
 		</div>
@@ -414,7 +414,7 @@ function SkillTemplateDropdown({
 										}}
 									>
 										Create/Manage
-										<FiArrowRight size={12} />
+										<LuArrowRight size={12} />
 									</Link>
 									<button
 										type="button"
@@ -425,7 +425,7 @@ function SkillTemplateDropdown({
 										}}
 										title="Refresh template catalog"
 									>
-										<FiRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+										<LuRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
 										<span className="ml-1">Refresh</span>
 									</button>
 								</div>
@@ -434,7 +434,7 @@ function SkillTemplateDropdown({
 
 						{loadError ? (
 							<div className="alert alert-warning rounded-xl text-xs">
-								<FiAlertCircle size={14} className="shrink-0" />
+								<LuCircleAlert size={14} className="shrink-0" />
 								<div className="min-w-0 flex-1">
 									<div className="font-semibold">Templates could not be refreshed</div>
 									<div>{loadError}</div>
@@ -449,7 +449,7 @@ function SkillTemplateDropdown({
 
 						{actionError ? (
 							<div className="alert alert-error rounded-xl text-xs">
-								<FiAlertCircle size={14} className="shrink-0" />
+								<LuCircleAlert size={14} className="shrink-0" />
 								<span>{actionError}</span>
 							</div>
 						) : null}
@@ -612,14 +612,14 @@ function SkillTemplateRenderModalContent({
 				<ModalBodyLayout>
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{submitError}</span>
 						</div>
 					) : null}
 
 					{resourceAttachmentWarnings.length > 0 ? (
 						<div className="alert alert-warning rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<div className="min-w-0">
 								<div className="font-semibold">
 									Template text was inserted, but some selected resources were not attached.
@@ -717,7 +717,7 @@ function SkillTemplateRenderModalContent({
 							<div className="flex flex-wrap items-start justify-between gap-2">
 								<div className="min-w-0">
 									<div className="flex items-center gap-2 text-sm font-semibold">
-										<FiPaperclip size={14} />
+										<LuPaperclip size={14} />
 										Template resources
 									</div>
 									<p className="text-base-content/70 mt-1 text-xs">
@@ -813,7 +813,7 @@ function SkillTemplateRenderModalContent({
 								requestClose(true);
 							}}
 						>
-							<FiCheck size={14} />
+							<LuCheck size={14} />
 							Done
 						</button>
 					) : (
@@ -1084,7 +1084,7 @@ function SkillTemplateBottomBarChipInner({
 					} ${isInputLocked ? 'opacity-60' : ''}`}
 					aria-label={shortcut ? `Insert template (${shortcut})` : 'Insert template'}
 				>
-					<ActionTriggerChipContent icon={<FiFile size={14} />} label="Templates" open={open} />
+					<ActionTriggerChipContent icon={<LuFile size={14} />} label="Templates" open={open} />
 				</MenuButton>
 			</HoverTip>
 

@@ -1,4 +1,4 @@
-import { FiAlertCircle, FiRefreshCw } from 'react-icons/fi';
+import { LuCircleAlert, LuRefreshCw } from 'react-icons/lu';
 
 interface ManagementResourceErrorProps {
 	title: string;
@@ -25,7 +25,7 @@ export function ManagementResourceError({
 			className={`alert alert-error flex-col items-stretch rounded-2xl text-sm sm:flex-row sm:items-center ${className}`}
 			role="alert"
 		>
-			<FiAlertCircle className="shrink-0" size={16} />
+			<LuCircleAlert className="shrink-0" size={16} />
 
 			<div className="min-w-0 grow">
 				<div className="font-semibold">{title}</div>
@@ -40,7 +40,7 @@ export function ManagementResourceError({
 					void Promise.resolve(onRetry()).catch(() => undefined);
 				}}
 			>
-				<FiRefreshCw size={14} />
+				<LuRefreshCw size={14} />
 				<span>{isRetrying ? 'Retrying...' : 'Retry'}</span>
 			</button>
 		</div>

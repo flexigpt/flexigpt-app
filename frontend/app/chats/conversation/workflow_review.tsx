@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { FiAlertTriangle } from 'react-icons/fi';
+import { LuTriangleAlert } from 'react-icons/lu';
 
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
@@ -261,7 +261,7 @@ function WorkflowSessionReviewModalContent({
 						</p>
 						{errors[selected.key] ? (
 							<div className="alert alert-error rounded-xl text-sm" role="alert">
-								<FiAlertTriangle size={14} />
+								<LuTriangleAlert size={14} />
 								<span>{errors[selected.key]}</span>
 							</div>
 						) : null}

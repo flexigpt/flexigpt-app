@@ -1,7 +1,7 @@
 import type { AnchorHTMLAttributes, HTMLAttributes } from 'react';
 import type { Components, ExtraProps, Options } from 'react-markdown';
 import { useContext, useMemo } from 'react';
-import { FiExternalLink } from 'react-icons/fi';
+import { LuExternalLink } from 'react-icons/lu';
 
 import Markdown from 'react-markdown';
 
@@ -107,7 +107,7 @@ function Link({ node: _node, href, children, className, ...rest }: LinkProps) {
 		>
 			{children}
 
-			{external ? <FiExternalLink aria-hidden="true" size="0.9em" className="ml-1 inline align-[-0.1em]" /> : null}
+			{external ? <LuExternalLink aria-hidden="true" size="0.9em" className="ml-1 inline align-[-0.1em]" /> : null}
 		</a>
 	);
 }

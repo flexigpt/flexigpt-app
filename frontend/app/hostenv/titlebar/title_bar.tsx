@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FiCopy, FiMaximize2, FiMenu, FiMinus, FiX } from 'react-icons/fi';
+import { LuCopy, LuMaximize2, LuMenu, LuMinus, LuX } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
@@ -144,7 +144,7 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 						aria-label={drawerOpen ? 'Hide navigation' : 'Show navigation'}
 						title={drawerOpen ? 'Hide navigation' : 'Show navigation'}
 					>
-						<FiMenu
+						<LuMenu
 							size={20}
 							aria-hidden="true"
 							className="opacity-80 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -197,7 +197,7 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 						aria-label="Minimise"
 						title="Minimise"
 					>
-						<FiMinus size={14} />
+						<LuMinus size={14} />
 					</button>
 
 					<button
@@ -210,7 +210,7 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 						aria-label={isMax ? 'Restore' : 'Maximise'}
 						title={isMax ? 'Restore' : 'Maximise'}
 					>
-						{isMax ? <FiCopy size={14} /> : <FiMaximize2 size={14} />}
+						{isMax ? <LuCopy size={14} /> : <LuMaximize2 size={14} />}
 					</button>
 
 					<button
@@ -222,7 +222,7 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 						aria-label="Close"
 						title="Close"
 					>
-						<FiX size={14} />
+						<LuX size={14} />
 					</button>
 				</div>
 			</div>

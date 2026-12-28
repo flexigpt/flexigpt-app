@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { useEffect, useState } from 'react';
-import { FiFolder, FiLink, FiPaperclip, FiUpload } from 'react-icons/fi';
+import { LuFolder, LuLink, LuPaperclip, LuUpload } from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
@@ -256,7 +256,7 @@ function AttachmentBottomBarChipInner({
 					}`}
 					aria-label={tooltip}
 				>
-					<ActionTriggerChipContent icon={<FiPaperclip size={16} />} label="Attachments" open={open} />
+					<ActionTriggerChipContent icon={<LuPaperclip size={16} />} label="Attachments" open={open} />
 				</MenuButton>
 			</HoverTip>
 
@@ -275,7 +275,7 @@ function AttachmentBottomBarChipInner({
 						}}
 						className={actionTriggerMenuItemClasses}
 					>
-						<FiUpload size={14} />
+						<LuUpload size={14} />
 						<span>Multiple Files...</span>
 					</MenuItem>
 					<MenuItem
@@ -284,11 +284,11 @@ function AttachmentBottomBarChipInner({
 						}}
 						className={actionTriggerMenuItemClasses}
 					>
-						<FiFolder size={14} />
+						<LuFolder size={14} />
 						<span>Folder...</span>
 					</MenuItem>
 					<MenuItem onClick={handlePickURL} className={actionTriggerMenuItemClasses}>
-						<FiLink size={14} />
+						<LuLink size={14} />
 						<span>Link or URL...</span>
 					</MenuItem>
 				</ActionTriggerMenuBody>

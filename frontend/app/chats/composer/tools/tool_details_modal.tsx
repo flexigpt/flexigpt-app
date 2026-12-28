@@ -1,4 +1,4 @@
-import { FiTool } from 'react-icons/fi';
+import { LuWrench } from 'react-icons/lu';
 
 import type {
 	UIToolCall,
@@ -278,7 +278,7 @@ function ToolDetailsModalContent({ state }: ToolDetailsModalProps) {
 			<ModalHeader
 				title={
 					<span className="flex items-center gap-2">
-						<FiTool size={16} />
+						<LuWrench size={16} />
 						<span>{title}</span>
 					</span>
 				}

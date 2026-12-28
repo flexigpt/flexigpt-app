@@ -1,4 +1,4 @@
-import { FiChevronRight, FiFileText, FiFolderPlus, FiServer, FiZap } from 'react-icons/fi';
+import { LuChevronRight, LuFileText, LuFolderPlus, LuServer, LuZap } from 'react-icons/lu';
 
 import { Menu, MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -88,10 +88,10 @@ export function MessageSkillsResolutionChip({ resolution }: { resolution?: Opera
 				data-message-chip="skills-context"
 				aria-label="Show Skills used for this message"
 			>
-				<FiZap size={14} />
+				<LuZap size={14} />
 				<span className="max-w-24 truncate">Skills</span>
 				<span className="text-base-content/60 whitespace-nowrap">{skills.length}</span>
-				<FiChevronRight className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} size={14} />
+				<LuChevronRight className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} size={14} />
 			</MenuButton>
 
 			{open ? (
@@ -114,7 +114,7 @@ export function MessageSkillsResolutionChip({ resolution }: { resolution?: Opera
 							return (
 								<div key={`${itemLabel(item, 'Unavailable Skill')}:${index}`} className="bg-base-100 rounded-xl p-2">
 									<div className="flex min-w-0 items-start gap-2">
-										<FiZap className="mt-0.5 shrink-0" size={13} />
+										<LuZap className="mt-0.5 shrink-0" size={13} />
 										<div className="min-w-0 flex-1">
 											<div className="truncate text-xs font-medium">{itemLabel(item, 'Unavailable Skill')}</div>
 											{item.used?.description ? (
@@ -172,9 +172,9 @@ export function MessageWorkspaceResolutionChip({ resolution }: { resolution?: Op
 				data-message-chip="workspace-context"
 				aria-label="Show Workspace state for this message"
 			>
-				<FiFolderPlus size={14} />
+				<LuFolderPlus size={14} />
 				<span className="max-w-32 truncate">{workspaceName}</span>
-				<FiChevronRight className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} size={14} />
+				<LuChevronRight className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} size={14} />
 			</MenuButton>
 
 			{open ? (
@@ -198,7 +198,7 @@ export function MessageWorkspaceResolutionChip({ resolution }: { resolution?: Op
 										key={`${itemLabel(item, 'Unavailable Context')}:${index}`}
 										className="bg-base-100 flex gap-2 rounded-xl p-2"
 									>
-										<FiFileText className="mt-0.5 shrink-0" size={13} />
+										<LuFileText className="mt-0.5 shrink-0" size={13} />
 										<div className="min-w-0 flex-1">
 											<div className="truncate text-xs">{itemLabel(item, 'Unavailable Context')}</div>
 											<ContextLocations item={item} />
@@ -226,7 +226,7 @@ export function MessageWorkspaceResolutionChip({ resolution }: { resolution?: Op
 										key={`${itemLabel(item, 'Unavailable Workspace Skill')}:${index}`}
 										className="bg-base-100 flex gap-2 rounded-xl p-2"
 									>
-										<FiZap className="mt-0.5 shrink-0" size={13} />
+										<LuZap className="mt-0.5 shrink-0" size={13} />
 										<div className="min-w-0 flex-1">
 											<div className="truncate text-xs">{itemLabel(item, 'Unavailable Workspace Skill')}</div>
 											<ContextLocations item={item} />
@@ -259,7 +259,7 @@ export function MessageWorkspaceResolutionChip({ resolution }: { resolution?: Op
 										key={`${itemLabel(item, 'Unavailable MCP server')}:${index}`}
 										className="bg-base-100 flex gap-2 rounded-xl p-2"
 									>
-										<FiServer className="mt-0.5 shrink-0" size={13} />
+										<LuServer className="mt-0.5 shrink-0" size={13} />
 										<div className="min-w-0 flex-1">
 											<div className="truncate text-xs">{itemLabel(item, 'Unavailable MCP server')}</div>
 											<ContextLocations item={item} />
@@ -297,10 +297,10 @@ export function MCPAppContextResolutionChip({ updates }: { updates: MCPAppContex
 				data-message-chip="mcp-app-context"
 				aria-label="Show MCP App context for this message"
 			>
-				<FiServer size={14} />
+				<LuServer size={14} />
 				<span className="max-w-28 truncate">App context</span>
 				<span className="text-base-content/60 whitespace-nowrap">{updates.length}</span>
-				<FiChevronRight className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} size={14} />
+				<LuChevronRight className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} size={14} />
 			</MenuButton>
 
 			{open ? (

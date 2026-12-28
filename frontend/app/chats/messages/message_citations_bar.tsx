@@ -1,5 +1,5 @@
 // src/chats/messages/message_citations_bar.tsx
-import { FiExternalLink } from 'react-icons/fi';
+import { LuExternalLink } from 'react-icons/lu';
 
 import type { URLCitation } from '@/appsdk/models/spec/inference';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
@@ -65,7 +65,7 @@ export function MessageCitationsBar({ citations }: MessageCitationsBarProps) {
 						title={tooltipText}
 					>
 						<span className="truncate">{display}</span>
-						<FiExternalLink size={12} className="shrink-0 opacity-80" />
+						<LuExternalLink size={12} className="shrink-0 opacity-80" />
 					</button>
 				);
 			})}

@@ -1,16 +1,16 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-	FiAlertCircle,
-	FiArrowRight,
-	FiCheck,
-	FiEye,
-	FiFilePlus,
-	FiPlus,
-	FiRefreshCw,
-	FiX,
-	FiZap,
-} from 'react-icons/fi';
+	LuArrowRight,
+	LuCheck,
+	LuCircleAlert,
+	LuEye,
+	LuFilePlus,
+	LuPlus,
+	LuRefreshCw,
+	LuX,
+	LuZap,
+} from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
@@ -429,7 +429,7 @@ export function SkillsBottomBarChip({
 
 			{agentSkillsError ? (
 				<div className="alert alert-warning rounded-xl text-xs">
-					<FiAlertCircle size={14} />
+					<LuCircleAlert size={14} />
 					<span>{agentSkillsError}</span>
 				</div>
 			) : null}
@@ -439,7 +439,7 @@ export function SkillsBottomBarChip({
 					<div className="mb-2 text-xs font-semibold">Included by selected agent</div>
 					{agentSkills.map(agentSkill => (
 						<div key={agentSkill.key} className="bg-base-100 mt-1 flex min-w-0 items-center gap-2 rounded-lg px-2 py-1">
-							<FiZap size={13} className="shrink-0" />
+							<LuZap size={13} className="shrink-0" />
 							<div className="min-w-0 flex-1">
 								<div className="truncate text-xs font-medium">{agentSkill.skillDisplayName}</div>
 								<div className="text-base-content/60 truncate text-[10px]">{agentSkill.agentDisplayName}</div>
@@ -458,7 +458,7 @@ export function SkillsBottomBarChip({
 									openSkillDetails(agentSkill.skill, agentSkill.skillDisplayName, agentSkill.agentDisplayName);
 								}}
 							>
-								<FiEye size={13} />
+								<LuEye size={13} />
 							</button>
 						</div>
 					))}
@@ -486,7 +486,7 @@ export function SkillsBottomBarChip({
 									store.hide();
 								}}
 							>
-								<FiEye size={13} />
+								<LuEye size={13} />
 							</button>
 							<button
 								type="button"
@@ -519,7 +519,7 @@ export function SkillsBottomBarChip({
 									openInstructionSourceDetails(source);
 								}}
 							>
-								<FiEye size={13} />
+								<LuEye size={13} />
 							</button>
 							<button
 								type="button"
@@ -550,7 +550,7 @@ export function SkillsBottomBarChip({
 
 						return (
 							<div key={key} className="bg-base-200 mt-1 flex min-w-0 flex-wrap items-center gap-2 rounded-lg p-2">
-								<FiZap size={13} className="shrink-0" />
+								<LuZap size={13} className="shrink-0" />
 								<div className="min-w-0 flex-1">
 									<div className="truncate text-xs font-medium">{label}</div>
 									{secondaryName ? (
@@ -576,7 +576,7 @@ export function SkillsBottomBarChip({
 										openSkillDetails(ref, label, sourceLabel ?? 'Saved selection');
 									}}
 								>
-									<FiEye size={13} />
+									<LuEye size={13} />
 								</button>
 								{skill ? (
 									<button
@@ -613,7 +613,7 @@ export function SkillsBottomBarChip({
 										setActiveSkillRefs(previous => removeSkillRef(previous, ref));
 									}}
 								>
-									<FiX size={13} />
+									<LuX size={13} />
 								</button>
 							</div>
 						);
@@ -634,9 +634,9 @@ export function SkillsBottomBarChip({
 						disabled={isInputLocked}
 					>
 						<ActionTriggerChipContent
-							icon={<FiFilePlus size={14} />}
+							icon={<LuFilePlus size={14} />}
 							label="Skills"
-							suffix={configuredCount > 0 ? <FiCheck size={14} aria-hidden="true" /> : undefined}
+							suffix={configuredCount > 0 ? <LuCheck size={14} aria-hidden="true" /> : undefined}
 							open={open}
 						/>
 					</MenuButton>
@@ -676,7 +676,7 @@ export function SkillsBottomBarChip({
 										}}
 									>
 										Create/Manage
-										<FiArrowRight size={12} />
+										<LuArrowRight size={12} />
 									</Link>
 									<button
 										type="button"
@@ -687,7 +687,7 @@ export function SkillsBottomBarChip({
 										}}
 										title="Refresh Skill catalog"
 									>
-										<FiRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+										<LuRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
 										<span className="ml-1">Refresh</span>
 									</button>
 								</div>
@@ -696,14 +696,14 @@ export function SkillsBottomBarChip({
 
 						{loadError ? (
 							<div className="alert alert-warning rounded-xl text-xs">
-								<FiAlertCircle size={14} />
+								<LuCircleAlert size={14} />
 								<span>{loadError}</span>
 							</div>
 						) : null}
 
 						{actionError ? (
 							<div className="alert alert-warning rounded-xl text-xs">
-								<FiAlertCircle size={14} />
+								<LuCircleAlert size={14} />
 								<span>{actionError}</span>
 							</div>
 						) : null}
@@ -726,7 +726,7 @@ export function SkillsBottomBarChip({
 									}}
 								>
 									<span className="text-xs">Use model default instructions</span>
-									<FiPlus size={12} />
+									<LuPlus size={12} />
 								</button>
 							) : null}
 
@@ -748,7 +748,7 @@ export function SkillsBottomBarChip({
 											<span className="text-base-content/60 block text-[10px]">{source.sourceTags.join(', ')}</span>
 										) : null}
 									</span>
-									<FiPlus size={12} className="shrink-0" />
+									<LuPlus size={12} className="shrink-0" />
 								</button>
 							))}
 
@@ -822,7 +822,7 @@ export function SkillsBottomBarChip({
 											}}
 										>
 											<div className="flex w-full items-start gap-2">
-												<FiZap size={14} className="mt-0.5 shrink-0" />
+												<LuZap size={14} className="mt-0.5 shrink-0" />
 												<div className="min-w-0 flex-1">
 													<div className="truncate text-xs font-medium">{skillLabel(skill)}</div>
 													{secondaryName ? (
@@ -835,7 +835,7 @@ export function SkillsBottomBarChip({
 												<span className="badge badge-ghost badge-xs max-w-28 shrink-0 truncate" title={sourceLabel}>
 													{sourceLabel}
 												</span>
-												{enabled ? <FiCheck size={14} className="text-secondary shrink-0" /> : null}
+												{enabled ? <LuCheck size={14} className="text-secondary shrink-0" /> : null}
 											</div>
 											<div className="mt-2 ml-6 flex flex-wrap items-center gap-1">
 												{skill.hasArguments ? <span className="badge badge-warning badge-xs">Arguments</span> : null}
@@ -865,7 +865,7 @@ export function SkillsBottomBarChip({
 														setViewedSkillSubject(skillDetailsSubjectFromComposerSkill(skill));
 													}}
 												>
-													<FiEye size={13} />
+													<LuEye size={13} />
 												</button>
 												{enabled ? (
 													<>

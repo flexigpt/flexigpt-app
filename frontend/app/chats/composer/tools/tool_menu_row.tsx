@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { FiCheck, FiCode, FiEdit2, FiPlus, FiTool, FiX } from 'react-icons/fi';
+import { LuCheck, LuCode, LuPencil, LuPlus, LuWrench, LuX } from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuItem } from '@ariakit/react';
@@ -127,9 +127,9 @@ export function ToolMenuRow({
 	const truncatedDisplay = truncate(display || 'Tool', 40);
 	const badge = getArgsBadge(argsStatus);
 
-	const editNode = editIcon ?? <FiEdit2 size={12} />;
-	const detailsNode = detailsIcon ?? <FiCode size={12} />;
-	const toolNode = leftIcon ?? <FiTool className="justify-start" size={14} />;
+	const editNode = editIcon ?? <LuPencil size={12} />;
+	const detailsNode = detailsIcon ?? <LuCode size={12} />;
+	const toolNode = leftIcon ?? <LuWrench className="justify-start" size={14} />;
 
 	return (
 		<MenuItem
@@ -168,7 +168,7 @@ export function ToolMenuRow({
 						title={isSelected ? selectedTitle : ''}
 						aria-label={isSelected ? selectedAriaLabel : ''}
 					>
-						{isSelected ? <FiCheck size={14} className={selectedIconClassName} /> : null}
+						{isSelected ? <LuCheck size={14} className={selectedIconClassName} /> : null}
 					</div>
 				</div>
 
@@ -252,7 +252,7 @@ export function ToolMenuRow({
 								title={primaryAction.title ?? 'Attach tool'}
 								aria-label={primaryAction.ariaLabel ?? 'Attach tool'}
 							>
-								<FiPlus size={12} />
+								<LuPlus size={12} />
 							</button>
 						) : (
 							<button
@@ -268,7 +268,7 @@ export function ToolMenuRow({
 									primaryAction.ariaLabel ?? (primaryAction.kind === 'detach' ? 'Detach tool' : 'Remove tool')
 								}
 							>
-								<FiX size={12} />
+								<LuX size={12} />
 							</button>
 						)
 					) : null}

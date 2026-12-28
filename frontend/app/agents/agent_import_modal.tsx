@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
+import { LuCheck, LuCircleAlert, LuFileText, LuUpload } from 'react-icons/lu';
 
 import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/agents/spec/agent';
 import { AgentImportIssueSeverity } from '@/appsdk/agents/spec/agent';
@@ -222,7 +222,7 @@ function AgentImportModalContent({
 					<div className="space-y-5">
 						{error ? (
 							<div className="alert alert-error rounded-2xl text-sm">
-								<FiAlertCircle size={16} />
+								<LuCircleAlert size={16} />
 								<span>{error}</span>
 							</div>
 						) : null}
@@ -275,7 +275,7 @@ function AgentImportModalContent({
 										}}
 										disabled={isPickingFile || isPreviewing || isCommitting}
 									>
-										<FiUpload size={15} />
+										<LuUpload size={15} />
 										<span>{isPickingFile ? 'Selecting...' : 'Choose File'}</span>
 									</button>
 								</div>
@@ -289,7 +289,7 @@ function AgentImportModalContent({
 									void previewImport();
 								}}
 							>
-								<FiFileText size={15} />
+								<LuFileText size={15} />
 								<span>{isPreviewing ? 'Previewing...' : 'Preview Import'}</span>
 							</button>
 						</ModalSection>
@@ -323,7 +323,7 @@ function AgentImportModalContent({
 													key={`${issue.severity}:${issue.code}:${issue.path ?? ''}`}
 													className={`alert ${getIssueClass(issue.severity)} rounded-2xl text-sm`}
 												>
-													<FiAlertCircle size={16} />
+													<LuCircleAlert size={16} />
 													<div>
 														<div>{issue.message}</div>
 													</div>
@@ -341,7 +341,7 @@ function AgentImportModalContent({
 													key={`${conflict.code}:${conflict.path ?? ''}`}
 													className="alert alert-error rounded-2xl text-sm"
 												>
-													<FiAlertCircle size={16} />
+													<LuCircleAlert size={16} />
 													<div>
 														<div>{conflict.message}</div>
 													</div>
@@ -469,7 +469,7 @@ function AgentImportModalContent({
 							void commitImport();
 						}}
 					>
-						<FiCheck size={15} />
+						<LuCheck size={15} />
 						<span>{isCommitting ? 'Importing...' : 'Import Agent'}</span>
 					</button>
 				</ModalActions>

@@ -1,4 +1,4 @@
-import { FiFileText, FiImage, FiLink, FiX } from 'react-icons/fi';
+import { LuFileText, LuImage, LuLink, LuX } from 'react-icons/lu';
 
 import type { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
@@ -46,11 +46,11 @@ export function AttachmentChip({
 
 	const icon =
 		att.kind === AttachmentKind.image ? (
-			<FiImage size={14} />
+			<LuImage size={14} />
 		) : att.kind === AttachmentKind.url ? (
-			<FiLink size={14} />
+			<LuLink size={14} />
 		) : (
-			<FiFileText size={14} />
+			<LuFileText size={14} />
 		);
 
 	const errorMessage = getAttachmentErrorMessage(att);
@@ -111,7 +111,7 @@ export function AttachmentChip({
 					title="Remove attachment"
 					aria-label="Remove attachment"
 				>
-					<FiX size={14} />
+					<LuX size={14} />
 				</button>
 			</div>
 		</div>

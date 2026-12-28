@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiPlus, FiSettings } from 'react-icons/fi';
+import { LuPlus, LuSettings } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
@@ -703,7 +703,7 @@ export default function MCPServersPage() {
 								setIsSettingsOpen(true);
 							}}
 						>
-							<FiSettings size={18} />
+							<LuSettings size={18} />
 							<span className="hidden sm:inline">OAuth Settings</span>
 						</button>
 					}
@@ -715,7 +715,7 @@ export default function MCPServersPage() {
 								setIsAddPluginOpen(true);
 							}}
 						>
-							<FiPlus size={18} />
+							<LuPlus size={18} />
 							<span>Add Plugin</span>
 						</button>
 					}

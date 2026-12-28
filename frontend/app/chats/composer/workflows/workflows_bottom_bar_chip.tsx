@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/fi';
+import { LuCheck, LuGitBranch, LuRefreshCw, LuTriangleAlert } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -90,10 +90,10 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 					aria-label={`Workflow: ${label}`}
 				>
 					<ActionTriggerChipContent
-						icon={<FiGitBranch size={14} />}
+						icon={<LuGitBranch size={14} />}
 						label={label}
 						open={open}
-						suffix={selected ? <FiCheck size={14} className="shrink-0" /> : undefined}
+						suffix={selected ? <LuCheck size={14} className="shrink-0" /> : undefined}
 						className="w-full justify-center"
 						labelClassName="min-w-0 truncate text-center text-xs font-normal"
 					/>
@@ -136,7 +136,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 								}}
 								title="Refresh Workflow choices"
 							>
-								<FiRefreshCw size={12} className={draft.loading ? 'animate-spin' : undefined} />
+								<LuRefreshCw size={12} className={draft.loading ? 'animate-spin' : undefined} />
 								<span className="ml-1">Refresh</span>
 							</button>
 						</div>
@@ -144,7 +144,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 
 					{draft.error ? (
 						<div className="alert alert-warning rounded-xl text-xs">
-							<FiAlertTriangle size={14} />
+							<LuTriangleAlert size={14} />
 							<span>{draft.error}</span>
 						</div>
 					) : null}
@@ -178,7 +178,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 									});
 								}}
 							>
-								<FiGitBranch size={14} className="mt-0.5 shrink-0" />
+								<LuGitBranch size={14} className="mt-0.5 shrink-0" />
 								<div className="min-w-0 flex-1">
 									<div className="truncate text-xs font-medium">{option.displayName}</div>
 									{option.description ? (
@@ -191,7 +191,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 									) : null}
 								</div>
 								{option.isDefault ? <span className="badge badge-ghost badge-xs">Current default</span> : null}
-								{selectedOption ? <FiCheck size={14} className="text-secondary mt-0.5 shrink-0" /> : null}
+								{selectedOption ? <LuCheck size={14} className="text-secondary mt-0.5 shrink-0" /> : null}
 							</MenuItem>
 						);
 					})}
@@ -204,7 +204,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 					help="This workflow is used for the next run. Earlier results do not change."
 				>
 					<div className="bg-base-200 flex min-w-0 items-center gap-2 rounded-xl px-2 py-1">
-						<FiGitBranch size={13} className="shrink-0" />
+						<LuGitBranch size={13} className="shrink-0" />
 						<span className="min-w-0 flex-1 truncate text-xs font-medium">{label}</span>
 					</div>
 				</ComposerDropdownSelectedPanel>

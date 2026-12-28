@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FiArrowRight } from 'react-icons/fi';
+import { LuArrowRight } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
@@ -22,7 +22,7 @@ export function PrimaryActionCard({ title, description, to, icon }: NavCardProps
 					<div className="flex items-center justify-between gap-4">
 						<h2 className="text-3xl font-bold">{title}</h2>
 
-						<FiArrowRight size={28} className="shrink-0 transition-transform group-hover:translate-x-1" />
+						<LuArrowRight size={28} className="shrink-0 transition-transform group-hover:translate-x-1" />
 					</div>
 
 					<div className="text-base-content/70 mt-3 text-sm/relaxed">{description}</div>

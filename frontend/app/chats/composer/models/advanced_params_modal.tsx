@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
+import { LuCircleAlert, LuCircleHelp } from 'react-icons/lu';
 
 import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_control_helpers';
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
@@ -215,7 +215,7 @@ function TemperaturePreferenceField({
 function HelpHint({ content }: { content: string }) {
 	return (
 		<span className="tooltip tooltip-right ml-1 inline-flex cursor-help" data-tip={content}>
-			<FiHelpCircle size={12} />
+			<LuCircleHelp size={12} />
 		</span>
 	);
 }
@@ -719,7 +719,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 							{errors.maxPromptLength && (
 								<div className="label">
 									<span className="text-error flex items-center gap-1">
-										<FiAlertCircle size={12} /> {errors.maxPromptLength}
+										<LuCircleAlert size={12} /> {errors.maxPromptLength}
 									</span>
 								</div>
 							)}
@@ -746,7 +746,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 							{errors.maxOutputLength && (
 								<div className="label">
 									<span className="text-error flex items-center gap-1">
-										<FiAlertCircle size={12} /> {errors.maxOutputLength}
+										<LuCircleAlert size={12} /> {errors.maxOutputLength}
 									</span>
 								</div>
 							)}
@@ -773,7 +773,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 							{errors.timeout && (
 								<div className="label">
 									<span className="text-error flex items-center gap-1">
-										<FiAlertCircle size={12} /> {errors.timeout}
+										<LuCircleAlert size={12} /> {errors.timeout}
 									</span>
 								</div>
 							)}
@@ -837,7 +837,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 									{errors.jsonSchemaName && (
 										<div className="label">
 											<span className="text-error flex items-center gap-1">
-												<FiAlertCircle size={12} /> {errors.jsonSchemaName}
+												<LuCircleAlert size={12} /> {errors.jsonSchemaName}
 											</span>
 										</div>
 									)}
@@ -898,7 +898,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 									{errors.jsonSchema && (
 										<div className="label">
 											<span className="text-error flex items-center gap-1">
-												<FiAlertCircle size={12} /> {errors.jsonSchema}
+												<LuCircleAlert size={12} /> {errors.jsonSchema}
 											</span>
 										</div>
 									)}
@@ -1041,7 +1041,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 								{errors.stopSequences && (
 									<div className="label">
 										<span className="text-error flex items-center gap-1">
-											<FiAlertCircle size={12} /> {errors.stopSequences}
+											<LuCircleAlert size={12} /> {errors.stopSequences}
 										</span>
 									</div>
 								)}

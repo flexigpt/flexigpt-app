@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp, LuEye, LuRefreshCw } from 'react-icons/lu';
 
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
@@ -87,7 +87,7 @@ export function ToolPluginCard({
 						}}
 					>
 						<span>{toolsLoaded ? `Tools: ${tools.length}` : `Tools: ${plugin.memberCount}`}</span>
-						{expanded ? <FiChevronUp /> : <FiChevronDown />}
+						{expanded ? <LuChevronUp /> : <LuChevronDown />}
 					</button>
 				}
 				actionLeading={
@@ -111,7 +111,7 @@ export function ToolPluginCard({
 								setIsPluginDetailsOpen(true);
 							}}
 						>
-							<FiEye size={15} />
+							<LuEye size={15} />
 							<span>Details</span>
 						</button>
 						<button
@@ -122,7 +122,7 @@ export function ToolPluginCard({
 								void run('plugin:refresh', onRefreshTools);
 							}}
 						>
-							<FiRefreshCw className={isPending('plugin:refresh') ? 'animate-spin' : undefined} size={15} />
+							<LuRefreshCw className={isPending('plugin:refresh') ? 'animate-spin' : undefined} size={15} />
 							<span>Refresh</span>
 						</button>
 					</>
@@ -203,7 +203,7 @@ export function ToolPluginCard({
 												setToolToView(tool);
 											}}
 										>
-											<FiEye size={15} />
+											<LuEye size={15} />
 											<span>View</span>
 										</button>
 									</ActionRow>

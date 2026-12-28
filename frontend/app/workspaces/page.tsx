@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { FiFolderPlus, FiSearch, FiX } from 'react-icons/fi';
+import { LuFolderPlus, LuSearch, LuX } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
@@ -324,7 +324,7 @@ export default function WorkspaceDirectoryManagement() {
 								setIsRegisterOpen(true);
 							}}
 						>
-							<FiFolderPlus size={18} />
+							<LuFolderPlus size={18} />
 							Add Workspace Directory
 						</button>
 					}
@@ -381,7 +381,7 @@ export default function WorkspaceDirectoryManagement() {
 							<label htmlFor="workspace-directory-search" className="sr-only">
 								Search Workspace directories
 							</label>
-							<FiSearch size={14} />
+							<LuSearch size={14} />
 							<input
 								id="workspace-directory-search"
 								type="search"
@@ -401,7 +401,7 @@ export default function WorkspaceDirectoryManagement() {
 									}}
 									aria-label="Clear Workspace directory search"
 								>
-									<FiX size={12} />
+									<LuX size={12} />
 								</button>
 							) : null}
 						</div>

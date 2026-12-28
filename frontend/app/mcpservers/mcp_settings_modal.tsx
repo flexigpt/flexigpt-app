@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -150,14 +150,14 @@ function MCPSettingsModalContent({
 				<ModalBodyLayout className="space-y-8">
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{submitError}</span>
 						</div>
 					) : null}
 
 					{oauthLoopbackReady === false ? (
 						<div className="alert alert-error rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>
 								{oauthLoopbackError ||
 									'The active OAuth callback listener is unavailable. Restart FlexiGPT before authorizing.'}
@@ -167,7 +167,7 @@ function MCPSettingsModalContent({
 
 					{oauthRestartRequired ? (
 						<div className="alert alert-warning rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>
 								The saved listen address is not active yet. Restart FlexiGPT before using the new callback URL.
 							</span>
@@ -204,7 +204,7 @@ function MCPSettingsModalContent({
 						{validationError ? (
 							<div className="label">
 								<span className="text-error flex items-center gap-1">
-									<FiAlertCircle size={12} />
+									<LuCircleAlert size={12} />
 									{validationError}
 								</span>
 							</div>

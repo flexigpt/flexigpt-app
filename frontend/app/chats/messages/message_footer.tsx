@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { FiArrowDown, FiArrowUp, FiChevronRight, FiCode, FiEdit2 } from 'react-icons/fi';
+import { LuArrowDown, LuArrowUp, LuChevronRight, LuCode, LuPencil } from 'react-icons/lu';
 
 import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/inference';
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
@@ -261,9 +261,9 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 								<HoverTip content={usageTooltip} placement="top" wrapperElement="div">
 									<div className="flex items-center bg-transparent p-0 text-xs">
 										<div className="flex items-center">
-											<FiArrowUp size={14} />
+											<LuArrowUp size={14} />
 											<span className="shrink-0">{usage.inputTokensTotal}&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-											<FiArrowDown size={14} /> <span>{usage.outputTokens}</span>
+											<LuArrowDown size={14} /> <span>{usage.outputTokens}</span>
 										</div>
 									</div>
 								</HoverTip>
@@ -280,7 +280,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 							aria-hidden="true"
 							className="from-base-200/95 pointer-events-none absolute inset-y-0 right-0 flex w-5 items-center justify-end bg-linear-to-l to-transparent"
 						>
-							<FiChevronRight className="text-base-content/35" size={13} />
+							<LuChevronRight className="text-base-content/35" size={13} />
 						</span>
 					) : null}
 				</div>
@@ -316,7 +316,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 									onClick={toggleDetailsModal}
 									aria-label="Show message details"
 								>
-									<FiCode size={16} />
+									<LuCode size={16} />
 								</button>
 							</HoverTip>
 						)}
@@ -328,7 +328,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 									onClick={onEdit}
 									aria-label="Edit and resend from this message"
 								>
-									<FiEdit2 size={16} />
+									<LuPencil size={16} />
 								</button>
 							</HoverTip>
 						)}

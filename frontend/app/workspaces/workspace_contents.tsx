@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FiBookOpen, FiEye, FiFileText, FiServer, FiZap } from 'react-icons/fi';
+import { LuBookOpen, LuEye, LuFileText, LuServer, LuZap } from 'react-icons/lu';
 
 import type {
 	WorkspaceArtifactView,
@@ -56,7 +56,7 @@ function WorkspacePathList({ locators }: { locators: string[] }) {
 						className="border-base-content/10 bg-base-200/50 flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2"
 						title={path.path}
 					>
-						<FiFileText size={14} className="text-base-content/60 shrink-0" />
+						<LuFileText size={14} className="text-base-content/60 shrink-0" />
 
 						<div className="min-w-0">
 							<div className="truncate text-xs font-medium">{path.name || locator}</div>
@@ -176,7 +176,7 @@ function WorkspaceContentSection({
 function WorkspaceViewButton({ label, onClick }: { label: string; onClick: () => void }) {
 	return (
 		<button type="button" className="btn btn-sm btn-ghost rounded-xl" title={`View ${label}`} onClick={onClick}>
-			<FiEye size={14} />
+			<LuEye size={14} />
 			View
 		</button>
 	);
@@ -256,7 +256,7 @@ export function WorkspaceContents({
 		return (
 			<WorkspaceContentCard
 				key={key}
-				icon={instruction ? <FiBookOpen size={15} /> : <FiFileText size={15} />}
+				icon={instruction ? <LuBookOpen size={15} /> : <LuFileText size={15} />}
 				title={title}
 				description={description}
 				typeLabel={instruction ? 'Instructions' : 'Reference'}
@@ -331,7 +331,7 @@ export function WorkspaceContents({
 		return (
 			<WorkspaceContentCard
 				key={key}
-				icon={<FiZap size={15} />}
+				icon={<LuZap size={15} />}
 				title={skill.displayName || skill.name}
 				description={
 					instruction
@@ -381,7 +381,7 @@ export function WorkspaceContents({
 		return (
 			<WorkspaceContentCard
 				key={key}
-				icon={<FiServer size={15} />}
+				icon={<LuServer size={15} />}
 				title={server.displayName || server.name}
 				description={
 					entry

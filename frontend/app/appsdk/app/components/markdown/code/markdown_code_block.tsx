@@ -1,5 +1,5 @@
 import { memo, useCallback, useId, useMemo, useState } from 'react';
-import { FiAlertTriangle, FiChevronDown, FiChevronUp } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp, LuTriangleAlert } from 'react-icons/lu';
 
 import type { CodeProps, MarkdownPreviewStatus } from '@/appsdk/app/components/markdown/core/contracts';
 import { CopyButton } from '@/appsdk/app/components/copy_button';
@@ -142,7 +142,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 								currentError ? 'text-error' : 'app-text-code capitalize'
 							}`}
 						>
-							{currentError ? <FiAlertTriangle aria-hidden="true" size={14} className="block shrink-0" /> : null}
+							{currentError ? <LuTriangleAlert aria-hidden="true" size={14} className="block shrink-0" /> : null}
 
 							<span className="truncate font-mono leading-none">{headerLabel}</span>
 						</span>
@@ -173,9 +173,9 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 								title={isExpanded ? 'Collapse code' : 'Expand code'}
 							>
 								{isExpanded ? (
-									<FiChevronUp aria-hidden="true" size={16} />
+									<LuChevronUp aria-hidden="true" size={16} />
 								) : (
-									<FiChevronDown aria-hidden="true" size={16} />
+									<LuChevronDown aria-hidden="true" size={16} />
 								)}
 
 								<span className="sr-only">{isExpanded ? 'Collapse code' : 'Expand code'}</span>

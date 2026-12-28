@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiClipboard, FiFastForward, FiPlay, FiTool, FiX } from 'react-icons/fi';
+import { LuClipboard, LuFastForward, LuPlay, LuWrench, LuX } from 'react-icons/lu';
 
 import type { WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
 import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
@@ -30,12 +30,12 @@ export function ToolOutputChip({
 			data-editor-tool-output
 		>
 			<button type="button" className="btn btn-ghost btn-xs" onClick={inspect} title={label}>
-				<FiTool size={14} />
+				<LuWrench size={14} />
 				<span className="max-w-48 truncate">{label}</span>
 			</button>
 			{remove && (
 				<button type="button" className={composerIconButton} onClick={remove} aria-label="Remove result">
-					<FiX size={14} />
+					<LuX size={14} />
 				</button>
 			)}
 		</div>
@@ -71,7 +71,7 @@ export function ComposerAggregateActions({
 					run(undefined, false);
 				}}
 			>
-				<FiPlay size={18} />
+				<LuPlay size={18} />
 			</button>
 			<button
 				type="button"
@@ -83,7 +83,7 @@ export function ComposerAggregateActions({
 					run(undefined, true);
 				}}
 			>
-				<FiFastForward size={18} />
+				<LuFastForward size={18} />
 			</button>
 		</>
 	);
@@ -167,7 +167,7 @@ export function ComposerRuntimeActions({
 						setReview(scope.reviews.map(w => w.key));
 					}}
 				>
-					<FiClipboard size={14} />
+					<LuClipboard size={14} />
 					Review {scope.reviews.length}
 				</button>
 			)}
@@ -230,7 +230,7 @@ export function ComposerRuntimeActions({
 										discard(address);
 									}}
 								>
-									<FiX size={14} />
+									<LuX size={14} />
 								</button>
 							</>
 						)}

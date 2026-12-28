@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
@@ -199,7 +199,7 @@ function ManagementPluginCreateModalContent({
 				<ModalBodyLayout>
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm" role="alert">
-							<FiAlertCircle className="shrink-0" size={14} />
+							<LuCircleAlert className="shrink-0" size={14} />
 							<span className="wrap-break-word">{submitError}</span>
 						</div>
 					) : null}

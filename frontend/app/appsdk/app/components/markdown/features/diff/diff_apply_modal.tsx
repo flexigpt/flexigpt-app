@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { FiChevronRight } from 'react-icons/fi';
+import { LuChevronRight } from 'react-icons/lu';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type {
@@ -66,7 +66,7 @@ function LazyPanel({
 				}}
 			>
 				{summary}
-				<FiChevronRight size={12} className={open ? 'rotate-90' : ''} />
+				<LuChevronRight size={12} className={open ? 'rotate-90' : ''} />
 			</button>
 			{open ? (
 				<div id={id} className="border-t p-2">

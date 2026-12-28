@@ -66,7 +66,7 @@ const appsdkImportPattern = {
 		'!react/**',
 		'!vitest',
 		'!react-router',
-		'!react-icons/fi',
+		'!react-icons/lu',
 		'!@ariakit/**',
 		'!uuid',
 
@@ -91,7 +91,7 @@ const managementsdkImportPattern = {
 		'!react/**',
 		'!vitest',
 		'!react-router',
-		'!react-icons/fi',
+		'!react-icons/lu',
 		'!@ariakit/**',
 
 		'!@/managementsdk/**',
@@ -112,7 +112,7 @@ const chatsImportPattern = {
 		'!react/**',
 		'!vitest',
 		'!react-router',
-		'!react-icons/fi',
+		'!react-icons/lu',
 		'!@ariakit/**',
 		'!compromise',
 		'!stopword',

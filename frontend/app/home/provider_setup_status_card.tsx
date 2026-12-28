@@ -1,4 +1,4 @@
-import { FiAlertTriangle, FiArrowRight, FiCheckCircle, FiSettings } from 'react-icons/fi';
+import { LuArrowRight, LuCircleCheck, LuSettings, LuTriangleAlert } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
@@ -21,7 +21,7 @@ export function ProviderSetupStatus({
 		return (
 			<div className="text-base-content/60 mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
 				<span className="text-success inline-flex items-center gap-1">
-					<FiCheckCircle size={13} />
+					<LuCircleCheck size={13} />
 					Provider ready:
 				</span>
 				<span>{providerSummary}</span>
@@ -67,20 +67,20 @@ export function ProviderSetupStatus({
 			<div className="flex items-center gap-3 p-4">
 				<div className="flex shrink-0 items-center justify-center">
 					<div className="bg-warning/20 text-warning-content rounded-xl p-2">
-						<FiAlertTriangle size={18} />
+						<LuTriangleAlert size={18} />
 					</div>
 				</div>
 
 				<div className="flex min-w-0 flex-1 flex-col">
 					<div className="flex items-center justify-between gap-3">
 						<span className="text-sm font-semibold">{config.title}</span>
-						<FiArrowRight size={18} className="shrink-0 transition-transform group-hover:translate-x-1" />
+						<LuArrowRight size={18} className="shrink-0 transition-transform group-hover:translate-x-1" />
 					</div>
 
 					<p className="text-base-content/70 mt-1 text-xs/relaxed">{config.description}</p>
 					{state === 'needs-credentials' ? (
 						<span className="text-base-content/60 mt-2 inline-flex items-center gap-1 text-xs">
-							<FiSettings size={12} />
+							<LuSettings size={12} />
 							Models → Provider API Keys
 						</span>
 					) : null}

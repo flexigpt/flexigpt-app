@@ -9,7 +9,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiX } from 'react-icons/fi';
+import { LuCheck, LuGitBranch, LuPencil, LuSend, LuSlidersHorizontal, LuTriangleAlert, LuX } from 'react-icons/lu';
 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
@@ -2029,7 +2029,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 			{hasMissingAttachments ? (
 				<div className="alert alert-warning mx-4 mt-3 mb-1 flex items-start gap-2 text-sm" role="alert">
-					<FiAlertTriangle size={16} className="mt-0.5 shrink-0" />
+					<LuTriangleAlert size={16} className="mt-0.5 shrink-0" />
 					<div className="min-w-0 flex-1">
 						<div>
 							{missingAttachments.length} attachment{missingAttachments.length === 1 ? '' : 's'} can no longer be found
@@ -2085,7 +2085,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			{editingMessageId ? (
 				<div className="flex min-h-0 items-center justify-end gap-2 pt-1 pr-3 pb-0 text-xs">
 					<div className="flex items-center gap-2">
-						<FiEdit2 size={14} />
+						<LuPencil size={14} />
 						<span>Replacing this message starts a new execution and replaces later conversation content.</span>
 					</div>
 					<button
@@ -2095,7 +2095,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						disabled={isSubmitting || externalMessageRestorePending}
 						title="Cancel Edit"
 					>
-						<FiX size={14} />
+						<LuX size={14} />
 					</button>
 				</div>
 			) : null}
@@ -2153,7 +2153,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 													aria-label={`Accepted staged continuation input: ${acceptedContinuationLabel}`}
 													title={`Accepted staged continuation input: ${acceptedContinuationLabel}`}
 												>
-													<FiCheck size={13} aria-hidden="true" />
+													<LuCheck size={13} aria-hidden="true" />
 													<span>Staged input</span>
 													<span className="text-base-content/60">{acceptedContinuationLabel}</span>
 												</output>
@@ -2164,7 +2164,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 													data-editor-workflow-result-source
 													title="This draft retains its relationship to an execution result."
 												>
-													<FiGitBranch size={13} aria-hidden="true" />
+													<LuGitBranch size={13} aria-hidden="true" />
 													<span>Execution result source</span>
 													<button
 														type="button"
@@ -2175,7 +2175,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 														}}
 														aria-label="Remove execution result source"
 													>
-														<FiX size={13} />
+														<LuX size={13} />
 													</button>
 												</div>
 											) : null}
@@ -2191,7 +2191,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 														}}
 														aria-label="Remove captured App context"
 													>
-														<FiX size={13} />
+														<LuX size={13} />
 													</button>
 												</div>
 											) : null}
@@ -2261,13 +2261,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												) : workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
 												  workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
 												  workflowInput.state === UIWorkflowAdditionalInputState.Unavailable ? (
-													<FiAlertTriangle size={17} aria-hidden="true" />
+													<LuTriangleAlert size={17} aria-hidden="true" />
 												) : (
-													<FiSliders size={17} aria-hidden="true" />
+													<LuSlidersHorizontal size={17} aria-hidden="true" />
 												)}
 												<span className="sr-only">{workflowInput.accessibleLabel}</span>
 												{workflowInput.state === UIWorkflowAdditionalInputState.Edited ? (
-													<FiCheck
+													<LuCheck
 														className="bg-base-100 absolute right-0 bottom-0 rounded-full"
 														size={10}
 														aria-hidden="true"
@@ -2291,7 +2291,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 											}}
 											aria-label={sendActionText}
 										>
-											<FiSend size={18} />
+											<LuSend size={18} />
 										</button>
 									</HoverTip>
 								</fieldset>

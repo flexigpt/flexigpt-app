@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertCircle, FiRefreshCcw, FiTool } from 'react-icons/fi';
+import { LuCircleAlert, LuRefreshCcw, LuWrench } from 'react-icons/lu';
 
 import type { JSONObject } from '@/appsdk/jsonschema/spec/json';
 import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
@@ -156,7 +156,7 @@ function ToolUserArgsModalContent({
 			<ModalHeader
 				title={
 					<span className="flex items-center gap-2">
-						<FiTool size={16} />
+						<LuWrench size={16} />
 						<span>Tool options</span>
 						<span className="badge badge-neutral">{toolLabel}</span>
 					</span>
@@ -217,7 +217,7 @@ function ToolUserArgsModalContent({
 									onClick={handleFormat}
 									title="Format JSON"
 								>
-									<FiRefreshCcw size={12} />
+									<LuRefreshCcw size={12} />
 									<span className="ml-1">Format</span>
 								</button>
 
@@ -254,7 +254,7 @@ function ToolUserArgsModalContent({
 							{isLoading ? <span>Loading tool definition...</span> : null}
 							{(loadError || error) && (
 								<span className="text-error flex items-center gap-1">
-									<FiAlertCircle size={12} /> {loadError || error}
+									<LuCircleAlert size={12} /> {loadError || error}
 								</span>
 							)}
 						</div>

@@ -11,7 +11,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp, LuClock, LuMinimize2, LuSquarePen } from 'react-icons/lu';
 
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
@@ -1313,7 +1313,7 @@ export const ConversationArea = memo(
 								onClick={scroll.scrollActiveToPreviousMessage}
 								aria-label="Previous message"
 							>
-								<FiChevronUp size={20} />
+								<LuChevronUp size={20} />
 							</button>
 							<button
 								type="button"
@@ -1322,7 +1322,7 @@ export const ConversationArea = memo(
 								onClick={scroll.scrollActiveToNextMessage}
 								aria-label="Next message"
 							>
-								<FiChevronDown size={20} />
+								<LuChevronDown size={20} />
 							</button>
 							<ButtonScrollToBottom
 								show
@@ -1340,7 +1340,7 @@ export const ConversationArea = memo(
 									setTriggerSession(tab.sessionID);
 								}}
 							>
-								<FiClock size={20} />
+								<LuClock size={20} />
 							</ConversationActionButton>
 						)}
 						{triggers && <WorkflowRuntimeControls {...controls} group="workflow" disabled={locked} />}
@@ -1361,7 +1361,7 @@ export const ConversationArea = memo(
 								}
 							}}
 						>
-							{visible ? <FiMinimize2 size={22} /> : <FiEdit size={22} />}
+							{visible ? <LuMinimize2 size={22} /> : <LuSquarePen size={22} />}
 						</button>
 					</div>
 					{!visible && pendingInitialResponse ? (

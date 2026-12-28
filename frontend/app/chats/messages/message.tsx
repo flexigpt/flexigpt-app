@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { memo, useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
+import { LuCpu, LuTriangleAlert, LuUser, LuWrench } from 'react-icons/lu';
 
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
@@ -341,7 +341,7 @@ export const ChatMessage = memo(function ChatMessage({
 }: ChatMessageProps) {
 	const isToolResult = message.role === RoleEnum.Tool;
 	const isUser = message.role === RoleEnum.User || isToolResult;
-	const InputIcon = isToolResult ? FiTool : FiUser;
+	const InputIcon = isToolResult ? LuWrench : LuUser;
 	const streamSnapshot = useMessageStreamSnapshot(streamSource, isBusy);
 	const diffSource = useMessageDiffSource(message.id, !isUser);
 	const align = 'items-start text-left';
@@ -671,7 +671,7 @@ export const ChatMessage = memo(function ChatMessage({
 											}`}
 											role={message.status === Status.Incomplete ? 'status' : 'alert'}
 										>
-											<FiAlertTriangle className="mt-0.5 shrink-0" size={13} aria-hidden="true" />
+											<LuTriangleAlert className="mt-0.5 shrink-0" size={13} aria-hidden="true" />
 											<span className="italic">{terminalState}</span>
 										</div>
 									) : null}
@@ -711,7 +711,7 @@ export const ChatMessage = memo(function ChatMessage({
 						<div className={`${sideColSpan} flex justify-start`}>
 							{!isUser && (
 								<div className="my-0 mr-0 ml-2 flex size-8 items-center justify-center self-end">
-									<FiCpu size={24} />
+									<LuCpu size={24} />
 								</div>
 							)}
 						</div>
@@ -767,7 +767,7 @@ export const ChatMessage = memo(function ChatMessage({
 							{/* If the card row is hidden, keep the assistant icon aligned with the footer row */}
 							{!showBodyWithMedia && !isUser && (
 								<div className="my-0 mr-0 ml-2 flex size-8 items-center justify-center">
-									<FiCpu size={24} />
+									<LuCpu size={24} />
 								</div>
 							)}
 						</div>

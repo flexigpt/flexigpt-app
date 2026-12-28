@@ -1,4 +1,4 @@
-import { FiAlertCircle, FiArrowRight } from 'react-icons/fi';
+import { LuArrowRight, LuCircleAlert } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
@@ -32,14 +32,14 @@ function StarterCardContent({ workflow, message }: { workflow: WorkflowStarter; 
 			<div className="flex min-w-0 flex-1 flex-col">
 				<div className="flex items-center justify-between gap-3">
 					<h3 className="text-sm font-semibold">{workflow.title}</h3>
-					<FiArrowRight size={18} className="shrink-0 transition-transform group-hover:translate-x-1" />
+					<LuArrowRight size={18} className="shrink-0 transition-transform group-hover:translate-x-1" />
 				</div>
 
 				<div className="text-base-content/70 mt-1 text-xs/relaxed">{workflow.description}</div>
 
 				{message ? (
 					<div className="text-warning mt-2 flex items-start gap-1 text-xs">
-						<FiAlertCircle size={12} className="mt-0.5 shrink-0" />
+						<LuCircleAlert size={12} className="mt-0.5 shrink-0" />
 						<span>{message}</span>
 					</div>
 				) : null}

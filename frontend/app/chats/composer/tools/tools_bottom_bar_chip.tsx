@@ -1,6 +1,6 @@
 import type { Dispatch, MouseEvent, RefObject, SetStateAction, SyntheticEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { FiAlertTriangle, FiArrowRight, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } from 'react-icons/fi';
+import { LuArrowRight, LuCheck, LuGlobe, LuPencil, LuRefreshCw, LuTriangleAlert, LuWrench, LuX } from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
@@ -454,7 +454,7 @@ export function ToolsBottomBarChip({
 				}}
 			>
 				<div className="flex items-center gap-2 px-2 py-1">
-					<FiGlobe size={14} />
+					<LuGlobe size={14} />
 					<div className="min-w-0 flex-1">
 						<div className="truncate text-xs font-medium">
 							{item.toolDefinition.displayName || item.toolDefinition.name}
@@ -463,7 +463,7 @@ export function ToolsBottomBarChip({
 							{item.toolDefinition.description?.trim() || 'Provider web search'}
 						</div>
 					</div>
-					{selected ? <FiCheck size={14} className="text-primary" /> : null}
+					{selected ? <LuCheck size={14} className="text-primary" /> : null}
 					{selected && webSearchStatus?.hasSchema ? (
 						<span className={`badge badge-xs ${webSearchStatus.isSatisfied ? 'badge-success' : 'badge-warning'}`}>
 							{webSearchStatus.isSatisfied ? 'Args: OK' : 'Args: Invalid'}
@@ -480,7 +480,7 @@ export function ToolsBottomBarChip({
 								dispatchOpenToolArgs({ kind: 'webSearch' }, toolArgsEventTarget);
 							}}
 						>
-							<FiEdit2 size={12} />
+							<LuPencil size={12} />
 						</button>
 					) : null}
 					{selected ? (
@@ -494,7 +494,7 @@ export function ToolsBottomBarChip({
 								setWebSearchTemplates([]);
 							}}
 						>
-							<FiX size={12} />
+							<LuX size={12} />
 						</button>
 					) : null}
 				</div>
@@ -552,13 +552,13 @@ export function ToolsBottomBarChip({
 					aria-label={shortcut ? `Attach tools (${shortcut})` : 'Attach tools'}
 				>
 					<ActionTriggerChipContent
-						icon={<FiTool size={14} />}
+						icon={<LuWrench size={14} />}
 						label="Tools"
 						suffix={
 							missingCount ? (
 								<span className="badge badge-warning badge-xs">Check</span>
 							) : hasToolSessionChanges ? (
-								<FiCheck size={14} aria-hidden="true" />
+								<LuCheck size={14} aria-hidden="true" />
 							) : undefined
 						}
 						open={open}
@@ -609,7 +609,7 @@ export function ToolsBottomBarChip({
 										}}
 									>
 										Manage Tools
-										<FiArrowRight size={12} />
+										<LuArrowRight size={12} />
 									</Link>
 									<button
 										type="button"
@@ -617,7 +617,7 @@ export function ToolsBottomBarChip({
 										disabled={isLoading || isRefreshing || isInputLocked}
 										onClick={refresh}
 									>
-										<FiRefreshCw size={12} />
+										<LuRefreshCw size={12} />
 										Refresh
 									</button>
 								</div>
@@ -681,7 +681,7 @@ export function ToolsBottomBarChip({
 
 							{missingCount ? (
 								<div className="alert alert-warning mt-2 rounded-xl p-2 text-xs">
-									<FiAlertTriangle size={14} />
+									<LuTriangleAlert size={14} />
 									<span>Resolve unavailable tools and invalid tool options before sending.</span>
 								</div>
 							) : null}

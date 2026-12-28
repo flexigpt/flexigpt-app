@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
-import { FiAlertCircle, FiFolder } from 'react-icons/fi';
+import { LuCircleAlert, LuFolder } from 'react-icons/lu';
 
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
@@ -70,7 +70,7 @@ function WorkspaceDirectoryRegistrationModalContent({
 				<ModalBodyLayout>
 					{error ? (
 						<div className="alert alert-error rounded-2xl text-sm" role="alert">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{error}</span>
 						</div>
 					) : null}
@@ -103,7 +103,7 @@ function WorkspaceDirectoryRegistrationModalContent({
 									void chooseDirectory();
 								}}
 							>
-								<FiFolder size={12} />
+								<LuFolder size={12} />
 								Choose directory
 							</button>
 						</div>

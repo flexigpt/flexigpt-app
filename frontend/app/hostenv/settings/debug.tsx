@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { FiAlertCircle, FiAlertTriangle } from 'react-icons/fi';
+import { LuCircleAlert, LuTriangleAlert } from 'react-icons/lu';
 
 import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
@@ -65,7 +65,7 @@ export function DebugSettingsSection({ value, onChanged }: DebugSettingsSectionP
 			<div className="space-y-3">
 				{saveError ? (
 					<div className="alert alert-error rounded-lg px-3 py-2 text-xs" role="alert">
-						<FiAlertCircle className="shrink-0" size={14} aria-hidden="true" />
+						<LuCircleAlert className="shrink-0" size={14} aria-hidden="true" />
 						<span className="wrap-break-word">{saveError}</span>
 					</div>
 				) : null}
@@ -76,7 +76,7 @@ export function DebugSettingsSection({ value, onChanged }: DebugSettingsSectionP
 						role="alert"
 					>
 						<div className="flex items-start gap-2">
-							<FiAlertTriangle className="mt-0.5 shrink-0" size={14} aria-hidden="true" />
+							<LuTriangleAlert className="mt-0.5 shrink-0" size={14} aria-hidden="true" />
 							<div>
 								<div className="font-medium">Debug content may include sensitive data.</div>
 								<p className="mt-0.5">

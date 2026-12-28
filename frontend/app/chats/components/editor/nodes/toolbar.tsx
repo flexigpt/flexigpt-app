@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ComponentType, HTMLAttributes, MouseEvent } from 'react';
 import { forwardRef, useState } from 'react';
-import { FiChevronDown } from 'react-icons/fi';
+import { LuChevronDown } from 'react-icons/lu';
 
 import type { VariantProps } from 'class-variance-authority';
 import { cn } from '@udecode/cn';
@@ -123,7 +123,7 @@ const RawToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(funct
 	const inner = (
 		<span className={cn('inline-flex items-center', isDropdown && 'gap-1')}>
 			<span className={cn(isDropdown && 'flex-1 whitespace-nowrap')}>{children}</span>
-			{isDropdown && <FiChevronDown className="text-base-content/70" aria-hidden />}
+			{isDropdown && <LuChevronDown className="text-base-content/70" aria-hidden />}
 		</span>
 	);
 

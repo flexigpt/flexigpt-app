@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -66,7 +66,7 @@ function SkillPluginEditModalContent({
 				<ModalBodyLayout>
 					{error ? (
 						<div className="alert alert-error rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{error}</span>
 						</div>
 					) : null}

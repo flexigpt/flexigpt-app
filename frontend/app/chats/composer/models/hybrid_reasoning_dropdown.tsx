@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiCheck } from 'react-icons/fi';
+import { LuCheck } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -105,7 +105,7 @@ export function HybridReasoningDropdown({
 						<ActionTriggerChipContent
 							label={`Reasoning: ${label}`}
 							open={open}
-							suffix={isReasoningEnabled && preference === true ? <FiCheck size={14} aria-hidden="true" /> : undefined}
+							suffix={isReasoningEnabled && preference === true ? <LuCheck size={14} aria-hidden="true" /> : undefined}
 							className="justify-center"
 							labelClassName="min-w-0 truncate text-center text-xs font-normal"
 						/>

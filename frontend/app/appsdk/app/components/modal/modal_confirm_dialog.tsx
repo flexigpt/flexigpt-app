@@ -1,6 +1,6 @@
 import type { DialogHTMLAttributes, ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -178,7 +178,7 @@ function ModalConfirmDialogContent({
 						<ModalBodyLayout className={bodyClassName}>
 							{displayError ? (
 								<div className="alert alert-error rounded-2xl text-sm" role="alert">
-									<FiAlertCircle className="shrink-0" size={14} />
+									<LuCircleAlert className="shrink-0" size={14} />
 									<span className="wrap-break-word">{displayError}</span>
 								</div>
 							) : null}

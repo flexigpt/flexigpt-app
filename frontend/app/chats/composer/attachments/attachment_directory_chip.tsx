@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-	FiAlertTriangle,
-	FiChevronDown,
-	FiChevronUp,
-	FiFileText,
-	FiFolder,
-	FiPlus,
-	FiSearch,
-	FiX,
-} from 'react-icons/fi';
+	LuChevronDown,
+	LuChevronUp,
+	LuFileText,
+	LuFolder,
+	LuPlus,
+	LuSearch,
+	LuTriangleAlert,
+	LuX,
+} from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -265,7 +265,7 @@ export function DirectoryChip({
 				>
 					<ActionTriggerChipContent
 						className="text-base-content"
-						icon={<FiFolder size={14} />}
+						icon={<LuFolder size={14} />}
 						label={group.label}
 						secondaryLabel={directoryChipSummary}
 						open={menuOpen}
@@ -282,14 +282,14 @@ export function DirectoryChip({
 					title="Remove folder and all attached files"
 					aria-label={`Remove folder ${group.label} and all attached files`}
 				>
-					<FiX size={14} />
+					<LuX size={14} />
 				</button>
 			</div>
 
 			<ActionTriggerMenu store={directoryMenu}>
 				<ActionTriggerMenuHeader>
 					<label className="relative block">
-						<FiSearch
+						<LuSearch
 							size={12}
 							className="text-base-content/50 pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
 						/>
@@ -324,7 +324,7 @@ export function DirectoryChip({
 								aria-label="Clear file filter"
 								title="Clear filter"
 							>
-								<FiX size={13} />
+								<LuX size={13} />
 							</button>
 						)}
 					</label>
@@ -361,7 +361,7 @@ export function DirectoryChip({
 										: 'Attach matching files'
 								}
 							>
-								<FiPlus size={12} />
+								<LuPlus size={12} />
 								Add matches ({restorableMatches.length})
 							</button>
 						</div>
@@ -376,7 +376,7 @@ export function DirectoryChip({
 							}}
 						>
 							<summary className="hover:bg-base-200 flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold">
-								{removedOpen ? <FiChevronDown size={13} /> : <FiChevronUp size={13} />}
+								{removedOpen ? <LuChevronDown size={13} /> : <LuChevronUp size={13} />}
 								<span>Not added</span>
 								<span className="text-base-content/60 ml-auto text-[11px]">
 									{hasQuery ? `${matchingRemoved.length}/${removedFiles.length} shown` : `${removedFiles.length} files`}
@@ -395,7 +395,7 @@ export function DirectoryChip({
 											className="bg-base-200/60 flex items-center gap-2 rounded-xl px-2 py-1"
 											title={attachmentSourcePath(attachment)}
 										>
-											<FiFileText className="shrink-0" size={14} />
+											<LuFileText className="shrink-0" size={14} />
 											<span className="min-w-0 flex-1 truncate text-xs">{relativePath}</span>
 											<button
 												type="button"
@@ -407,7 +407,7 @@ export function DirectoryChip({
 												title={canRestore ? 'Attach this file again' : 'The file limit is full'}
 												aria-label={`Attach ${relativePath} again`}
 											>
-												<FiPlus size={13} />
+												<LuPlus size={13} />
 												Add
 											</button>
 										</div>
@@ -435,7 +435,7 @@ export function DirectoryChip({
 										hideOnClick={false}
 										className="bg-base-200/60 data-active-item:bg-base-200 flex items-start gap-2 rounded-xl px-2 py-1"
 									>
-										<FiAlertTriangle size={14} className="text-warning mt-0.5 shrink-0" />
+										<LuTriangleAlert size={14} className="text-warning mt-0.5 shrink-0" />
 										<div className="min-w-0 flex-1">
 											<div
 												className="truncate text-xs font-medium"
@@ -472,7 +472,7 @@ export function DirectoryChip({
 												title="Hide this skipped subfolder notice"
 												aria-label="Hide skipped subfolder notice"
 											>
-												<FiX size={14} />
+												<LuX size={14} />
 											</button>
 										)}
 									</MenuItem>

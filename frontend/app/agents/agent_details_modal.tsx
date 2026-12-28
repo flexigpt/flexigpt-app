@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -94,7 +94,7 @@ function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentPr
 						>
 							{resolutionError ? (
 								<div className="alert alert-warning rounded-2xl text-sm" role="alert">
-									<FiAlertCircle size={16} />
+									<LuCircleAlert size={16} />
 									<span>{resolutionError}</span>
 								</div>
 							) : null}

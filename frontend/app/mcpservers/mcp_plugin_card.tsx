@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import {
-	FiChevronDown,
-	FiChevronUp,
-	FiEdit2,
-	FiExternalLink,
-	FiEye,
-	FiPlus,
-	FiRefreshCw,
-	FiSettings,
-	FiTrash2,
-	FiWifi,
-	FiWifiOff,
-	FiX,
-} from 'react-icons/fi';
+	LuChevronDown,
+	LuChevronUp,
+	LuExternalLink,
+	LuEye,
+	LuPencil,
+	LuPlus,
+	LuRefreshCw,
+	LuSettings,
+	LuTrash2,
+	LuWifi,
+	LuWifiOff,
+	LuX,
+} from 'react-icons/lu';
 
 import type {
 	MCPAuthHealth,
@@ -190,7 +190,7 @@ export function MCPPluginCard({
 									? `Servers: ${servers.length}`
 									: 'Servers: loading'}
 						</span>
-						{isExpanded ? <FiChevronUp /> : <FiChevronDown />}
+						{isExpanded ? <LuChevronUp /> : <LuChevronDown />}
 					</button>
 				}
 				actionLeading={
@@ -215,7 +215,7 @@ export function MCPPluginCard({
 								setIsPluginDetailsOpen(true);
 							}}
 						>
-							<FiEye size={16} />
+							<LuEye size={16} />
 							<span>Details</span>
 						</button>
 
@@ -229,7 +229,7 @@ export function MCPPluginCard({
 										setServerEditor({});
 									}}
 								>
-									<FiPlus size={16} />
+									<LuPlus size={16} />
 									<span>Add Server</span>
 								</button>
 
@@ -241,7 +241,7 @@ export function MCPPluginCard({
 										onDeletePluginRequested(plugin);
 									}}
 								>
-									<FiTrash2 size={16} />
+									<LuTrash2 size={16} />
 									<span>Delete Plugin</span>
 								</button>
 							</>
@@ -261,7 +261,7 @@ export function MCPPluginCard({
 							disabled={isPending('plugin:refresh')}
 							onClick={refresh}
 						>
-							<FiRefreshCw size={14} />
+							<LuRefreshCw size={14} />
 							<span>{isPending('plugin:refresh') ? 'Reloading' : 'Retry'}</span>
 						</button>
 					</output>
@@ -352,7 +352,7 @@ export function MCPPluginCard({
 													setServerDetails(server);
 												}}
 											>
-												<FiEye size={15} />
+												<LuEye size={15} />
 												<span>View</span>
 											</button>
 
@@ -368,7 +368,7 @@ export function MCPPluginCard({
 														});
 													}}
 												>
-													<FiSettings size={15} />
+													<LuSettings size={15} />
 													<span>Setup</span>
 												</button>
 											) : null}
@@ -384,7 +384,7 @@ export function MCPPluginCard({
 														});
 													}}
 												>
-													<FiEdit2 size={15} />
+													<LuPencil size={15} />
 													<span>Edit</span>
 												</button>
 											) : null}
@@ -397,7 +397,7 @@ export function MCPPluginCard({
 														onRequestOAuthAuthorization(server);
 													}}
 												>
-													<FiExternalLink size={15} />
+													<LuExternalLink size={15} />
 													<span>Resume authorization</span>
 												</button>
 											) : null}
@@ -415,7 +415,7 @@ export function MCPPluginCard({
 														);
 													}}
 												>
-													<FiX size={15} />
+													<LuX size={15} />
 													<span>Cancel authorization</span>
 												</button>
 											) : null}
@@ -443,7 +443,7 @@ export function MCPPluginCard({
 													void connectServer(server).catch(() => undefined);
 												}}
 											>
-												<FiWifi size={15} />
+												<LuWifi size={15} />
 												<span>{setup.complete ? 'Connect' : 'Set up & connect'}</span>
 											</button>
 
@@ -460,7 +460,7 @@ export function MCPPluginCard({
 														);
 													}}
 												>
-													<FiWifiOff size={15} />
+													<LuWifiOff size={15} />
 													<span>{connecting ? 'Cancel connection' : 'Disconnect'}</span>
 												</button>
 											) : null}
@@ -477,7 +477,7 @@ export function MCPPluginCard({
 													);
 												}}
 											>
-												<FiRefreshCw size={15} />
+												<LuRefreshCw size={15} />
 												<span>Refresh</span>
 											</button>
 
@@ -490,7 +490,7 @@ export function MCPPluginCard({
 														setServerToDelete(server);
 													}}
 												>
-													<FiTrash2 size={15} />
+													<LuTrash2 size={15} />
 													<span>Delete</span>
 												</button>
 											) : null}

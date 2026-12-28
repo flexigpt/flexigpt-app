@@ -1,4 +1,4 @@
-import { FiArrowRight } from 'react-icons/fi';
+import { LuArrowRight } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
@@ -11,7 +11,7 @@ export function DocsCard({ title, description, to }: NavCardProps) {
 				<div className="flex flex-col p-4">
 					<div className="flex items-center justify-between p-0">
 						<h3 className="text-sm font-semibold">{title}</h3>
-						<FiArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+						<LuArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
 					</div>
 					<div className="text-base-content/70 mt-1 text-xs/relaxed">{description}</div>
 				</div>

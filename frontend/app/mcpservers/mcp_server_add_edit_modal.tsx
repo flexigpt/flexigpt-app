@@ -1,6 +1,6 @@
 import type { ChangeEvent, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
+import { LuCircleAlert, LuPlus, LuTrash2 } from 'react-icons/lu';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/spec/mcp';
@@ -637,7 +637,7 @@ function AddEditMCPServerModalContent({
 				<ModalBodyLayout>
 					{submitError ? (
 						<div className="alert alert-error rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{submitError}</span>
 						</div>
 					) : null}
@@ -807,14 +807,14 @@ function AddEditMCPServerModalContent({
 										disabled={isSubmitting}
 										onClick={addSecretRow}
 									>
-										<FiPlus size={14} />
+										<LuPlus size={14} />
 										<span className="ml-1">Add Secret</span>
 									</button>
 								}
 							>
 								{errors.stdioSecrets ? (
 									<div className="alert alert-error rounded-2xl text-sm">
-										<FiAlertCircle size={12} />
+										<LuCircleAlert size={12} />
 										<span>{errors.stdioSecrets}</span>
 									</div>
 								) : null}
@@ -841,7 +841,7 @@ function AddEditMCPServerModalContent({
 														removeSecretRow(index);
 													}}
 												>
-													<FiTrash2 size={14} />
+													<LuTrash2 size={14} />
 												</button>
 											</div>
 

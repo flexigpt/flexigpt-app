@@ -1,18 +1,18 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import {
-	FiArrowRight,
-	FiCheck,
-	FiChevronDown,
-	FiChevronRight,
-	FiExternalLink,
-	FiEye,
-	FiRefreshCw,
-	FiServer,
-	FiWifi,
-	FiWifiOff,
-	FiX,
-} from 'react-icons/fi';
+	LuArrowRight,
+	LuCheck,
+	LuChevronDown,
+	LuChevronRight,
+	LuExternalLink,
+	LuEye,
+	LuRefreshCw,
+	LuServer,
+	LuWifi,
+	LuWifiOff,
+	LuX,
+} from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
@@ -266,7 +266,7 @@ function DiscoverySection({
 						setOpen(value => !value);
 					}}
 				>
-					{open ? <FiChevronDown size={13} /> : <FiChevronRight size={13} />}
+					{open ? <LuChevronDown size={13} /> : <LuChevronRight size={13} />}
 					<span className="min-w-0 flex-1 font-semibold">{title}</span>
 					<span className="text-base-content/60 ml-auto text-[11px] whitespace-nowrap">
 						{presentCount} available · {selectedCount} selected
@@ -881,7 +881,7 @@ function ServerRow({
 							onView();
 						}}
 					>
-						<FiEye size={13} />
+						<LuEye size={13} />
 					</button>
 
 					{selected ? (
@@ -896,7 +896,7 @@ function ServerRow({
 								onToggleSelected();
 							}}
 						>
-							<FiX size={13} />
+							<LuX size={13} />
 						</button>
 					) : null}
 
@@ -911,7 +911,7 @@ function ServerRow({
 							}}
 							disabled={isInputLocked}
 						>
-							<FiExternalLink size={12} />
+							<LuExternalLink size={12} />
 						</button>
 					) : null}
 
@@ -926,7 +926,7 @@ function ServerRow({
 							}}
 							disabled={isInputLocked}
 						>
-							<FiX size={12} />
+							<LuX size={12} />
 						</button>
 					) : null}
 
@@ -945,11 +945,11 @@ function ServerRow({
 						disabled={isInputLocked || !selectable || authPending}
 					>
 						{isConnecting ? (
-							<FiRefreshCw className="animate-spin" size={12} />
+							<LuRefreshCw className="animate-spin" size={12} />
 						) : isReady ? (
-							<FiWifiOff size={12} />
+							<LuWifiOff size={12} />
 						) : (
-							<FiWifi size={12} />
+							<LuWifi size={12} />
 						)}
 					</button>
 
@@ -966,7 +966,7 @@ function ServerRow({
 								.catch(() => undefined);
 						}}
 					>
-						<FiRefreshCw size={12} />
+						<LuRefreshCw size={12} />
 					</button>
 				</div>
 			</div>
@@ -1173,13 +1173,13 @@ export function MCPBottomBarChip({
 						disabled={isInputLocked}
 					>
 						<ActionTriggerChipContent
-							icon={<FiServer size={14} />}
+							icon={<LuServer size={14} />}
 							label="MCP"
 							suffix={
 								hasBlockingArgs ? (
 									<span className="badge badge-warning badge-xs">Check</span>
 								) : enabledCount > 0 ? (
-									<FiCheck size={14} aria-hidden="true" />
+									<LuCheck size={14} aria-hidden="true" />
 								) : undefined
 							}
 							open={open}
@@ -1221,7 +1221,7 @@ export function MCPBottomBarChip({
 									}}
 								>
 									Create/Manage
-									<FiArrowRight size={12} />
+									<LuArrowRight size={12} />
 								</Link>
 								<button
 									type="button"
@@ -1232,7 +1232,7 @@ export function MCPBottomBarChip({
 									}}
 									disabled={isInputLocked || state.loading}
 								>
-									<FiRefreshCw size={12} className={state.loading ? 'animate-spin' : undefined} />
+									<LuRefreshCw size={12} className={state.loading ? 'animate-spin' : undefined} />
 									<span className="ml-1">Refresh</span>
 								</button>
 							</div>

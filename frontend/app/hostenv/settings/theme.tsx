@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FiAlertCircle, FiMonitor, FiMoon, FiSun } from 'react-icons/fi';
+import { LuCircleAlert, LuMonitor, LuMoon, LuSun } from 'react-icons/lu';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
@@ -116,7 +116,7 @@ function ThemeSelectorContent({ startupTheme, providerTheme, setTheme }: ThemeSe
 								void applyTheme(ThemeType.System, CustomThemeSystem);
 							}}
 						/>
-						<FiMonitor className="shrink-0" size={14} aria-hidden="true" />
+						<LuMonitor className="shrink-0" size={14} aria-hidden="true" />
 						<span>System</span>
 					</label>
 
@@ -131,7 +131,7 @@ function ThemeSelectorContent({ startupTheme, providerTheme, setTheme }: ThemeSe
 								void applyTheme(ThemeType.Light, CustomThemeLight);
 							}}
 						/>
-						<FiSun className="shrink-0" size={14} aria-hidden="true" />
+						<LuSun className="shrink-0" size={14} aria-hidden="true" />
 						<span>Light</span>
 					</label>
 
@@ -146,7 +146,7 @@ function ThemeSelectorContent({ startupTheme, providerTheme, setTheme }: ThemeSe
 								void applyTheme(ThemeType.Dark, CustomThemeDark);
 							}}
 						/>
-						<FiMoon className="shrink-0" size={14} aria-hidden="true" />
+						<LuMoon className="shrink-0" size={14} aria-hidden="true" />
 						<span>Dark</span>
 					</label>
 				</div>
@@ -186,7 +186,7 @@ function ThemeSelectorContent({ startupTheme, providerTheme, setTheme }: ThemeSe
 
 				{saveError ? (
 					<div className="alert alert-error rounded-lg px-3 py-2 text-xs" role="alert">
-						<FiAlertCircle className="shrink-0" size={14} aria-hidden="true" />
+						<LuCircleAlert className="shrink-0" size={14} aria-hidden="true" />
 						<span className="wrap-break-word">{saveError}</span>
 					</div>
 				) : null}

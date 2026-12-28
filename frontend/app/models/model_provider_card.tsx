@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiKey, FiPlus, FiTrash2 } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp, LuEye, LuKey, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
 
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -113,7 +113,7 @@ export function ModelProviderCard({
 						}}
 					>
 						<span>{models.length} models</span>
-						{expanded ? <FiChevronUp size={16} /> : <FiChevronDown size={16} />}
+						{expanded ? <LuChevronUp size={16} /> : <LuChevronDown size={16} />}
 					</button>
 				}
 				actionLeading={
@@ -145,7 +145,7 @@ export function ModelProviderCard({
 								onCredential(provider);
 							}}
 						>
-							<FiKey size={16} />
+							<LuKey size={16} />
 							<span>{provider.apiKey.configured ? 'Manage API Key' : 'Set API Key'}</span>
 						</button>
 						<button
@@ -160,7 +160,7 @@ export function ModelProviderCard({
 								onViewProvider(provider);
 							}}
 						>
-							{mutable ? <FiEdit2 size={16} /> : <FiEye size={16} />}
+							{mutable ? <LuPencil size={16} /> : <LuEye size={16} />}
 							<span>{mutable ? 'Edit Provider' : 'View Provider'}</span>
 						</button>
 						<button
@@ -174,7 +174,7 @@ export function ModelProviderCard({
 								onAddModel(provider);
 							}}
 						>
-							<FiPlus size={16} />
+							<LuPlus size={16} />
 							<span>Add Model</span>
 						</button>
 						{mutable ? (
@@ -193,7 +193,7 @@ export function ModelProviderCard({
 									onDeleteProvider(provider);
 								}}
 							>
-								<FiTrash2 size={16} />
+								<LuTrash2 size={16} />
 								<span>Delete Provider</span>
 							</button>
 						) : null}

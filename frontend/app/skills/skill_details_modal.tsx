@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FiAlertCircle, FiFileText, FiPlay, FiRefreshCw } from 'react-icons/fi';
+import { LuCircleAlert, LuFileText, LuPlay, LuRefreshCw } from 'react-icons/lu';
 
 import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
 import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
@@ -207,14 +207,14 @@ function SkillPreviewSection({ skill, source }: { skill: SkillDetailsSubject; so
 					disabled={previewLoading}
 					onClick={renderPreview}
 				>
-					{previewLoading ? <FiRefreshCw className="animate-spin" size={14} /> : <FiPlay size={14} />}
+					{previewLoading ? <LuRefreshCw className="animate-spin" size={14} /> : <LuPlay size={14} />}
 					<span>Render preview</span>
 				</button>
 			</div>
 
 			{previewError ? (
 				<div className="alert alert-warning mt-3 rounded-xl text-sm">
-					<FiAlertCircle size={14} />
+					<LuCircleAlert size={14} />
 					<span>The Skill preview could not be rendered. Check the arguments and Skill availability.</span>
 				</div>
 			) : null}
@@ -268,7 +268,7 @@ function SkillDetailsModalContent({
 			<ModalHeader
 				title={
 					<span className="flex items-center gap-2">
-						<FiFileText size={16} />
+						<LuFileText size={16} />
 						<span>{getSkillDisplayName(skill)}</span>
 					</span>
 				}
@@ -351,7 +351,7 @@ function SkillDetailsModalContent({
 
 				{diagnosticCount > 0 ? (
 					<div className="alert alert-warning rounded-xl text-sm">
-						<FiAlertCircle size={14} />
+						<LuCircleAlert size={14} />
 						<span>
 							This Skill has {diagnosticCount} source diagnostic{diagnosticCount === 1 ? '' : 's'} that need attention.
 						</span>

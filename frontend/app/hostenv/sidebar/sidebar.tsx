@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { FiFilePlus, FiFolderPlus, FiLayers, FiMessageSquare, FiServer, FiSliders, FiTool } from 'react-icons/fi';
+import {
+	LuFilePlus,
+	LuFolderPlus,
+	LuLayers,
+	LuMessageSquare,
+	LuServer,
+	LuSlidersHorizontal,
+	LuWrench,
+} from 'react-icons/lu';
 
 import { NavLink } from 'react-router';
 
@@ -11,17 +19,17 @@ const SIDEBAR_STORAGE_KEY = 'flexigpt.sidebar.open';
 const navigationGroups = [
 	{
 		id: 'primary',
-		items: [{ to: '/chats/', label: 'Chats', icon: FiMessageSquare }],
+		items: [{ to: '/chats/', label: 'Chats', icon: LuMessageSquare }],
 	},
 	{
 		id: 'secondary',
 		items: [
-			{ to: '/agents/', label: 'Agents', icon: FiLayers },
-			{ to: '/workspaces/', label: 'Workspaces', icon: FiFolderPlus },
-			{ to: '/skills/', label: 'Skills', icon: FiFilePlus },
-			{ to: '/mcpservers/', label: 'MCPs', icon: FiServer },
-			{ to: '/tools/', label: 'Tools', icon: FiTool },
-			{ to: '/models/', label: 'Models', icon: FiSliders },
+			{ to: '/agents/', label: 'Agents', icon: LuLayers },
+			{ to: '/workspaces/', label: 'Workspaces', icon: LuFolderPlus },
+			{ to: '/skills/', label: 'Skills', icon: LuFilePlus },
+			{ to: '/mcpservers/', label: 'MCPs', icon: LuServer },
+			{ to: '/tools/', label: 'Tools', icon: LuWrench },
+			{ to: '/models/', label: 'Models', icon: LuSlidersHorizontal },
 		],
 	},
 ];

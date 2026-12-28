@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
 import { memo } from 'react';
 import {
-	FiAlertTriangle,
-	FiChevronRight,
-	FiCode,
-	FiFileText,
-	FiGlobe,
-	FiImage,
-	FiLink,
-	FiPaperclip,
-	FiTerminal,
-	FiTool,
-} from 'react-icons/fi';
+	LuChevronRight,
+	LuCode,
+	LuFileText,
+	LuGlobe,
+	LuImage,
+	LuLink,
+	LuPaperclip,
+	LuTerminal,
+	LuTriangleAlert,
+	LuWrench,
+} from 'react-icons/lu';
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -168,7 +168,7 @@ function MessageBarGroupMenu<T>({
 				<span className="shrink-0">{icon}</span>
 				<span className={`${maxLabelWidthClass} truncate`}>{label}</span>
 				<span className={countClassName}>{count}</span>
-				<FiChevronRight
+				<LuChevronRight
 					className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}
 					aria-hidden="true"
 					size={14}
@@ -220,11 +220,11 @@ function MessageAttachmentHandleChip({ attachmentHandle, fullWidth = false }: Me
 	const label = attachmentHandle.label?.trim() || 'Captured attachment';
 	const icon =
 		attachmentHandle.kind === AttachmentKind.image ? (
-			<FiImage size={14} />
+			<LuImage size={14} />
 		) : attachmentHandle.kind === AttachmentKind.url ? (
-			<FiLink size={14} />
+			<LuLink size={14} />
 		) : (
-			<FiFileText size={14} />
+			<LuFileText size={14} />
 		);
 
 	const isLabelTruncated = label.length > 40;
@@ -268,13 +268,13 @@ function MessageToolChoiceChip({ tool, fullWidth = false, onClick }: MessageTool
 
 	return (
 		<MessageBarChip
-			icon={<FiTool size={14} />}
+			icon={<LuWrench size={14} />}
 			label={name}
 			title={tooltipLines.join('\n')}
 			dataMessageChip="tool-choice"
 			fullWidth={fullWidth}
 			onClick={onClick}
-			trailing={<FiCode className="text-base-content/60" title="Details" size={14} />}
+			trailing={<LuCode className="text-base-content/60" title="Details" size={14} />}
 		/>
 	);
 }
@@ -323,7 +323,7 @@ function MessageToolCallChip({ call, fullWidth = false, onClick }: MessageToolCa
 
 	return (
 		<MessageBarChip
-			icon={<FiTerminal size={14} />}
+			icon={<LuTerminal size={14} />}
 			label={label}
 			title={title}
 			dataMessageChip="tool-suggested"
@@ -333,7 +333,7 @@ function MessageToolCallChip({ call, fullWidth = false, onClick }: MessageToolCa
 				<>
 					<span className="badge badge-ghost badge-xs">{origin}</span>
 					{isAutoExecute ? <span className="badge badge-ghost badge-xs">Auto</span> : null}
-					<FiCode className="text-base-content/60" title="Details" size={14} />
+					<LuCode className="text-base-content/60" title="Details" size={14} />
 				</>
 			}
 		/>
@@ -360,7 +360,7 @@ function MessageToolOutputChip({ output, fullWidth = false, onClick }: MessageTo
 
 	return (
 		<MessageBarChip
-			icon={<FiTool size={14} />}
+			icon={<LuWrench size={14} />}
 			label={label}
 			title={title}
 			dataMessageChip="tool-output"
@@ -369,7 +369,7 @@ function MessageToolOutputChip({ output, fullWidth = false, onClick }: MessageTo
 			trailing={
 				<>
 					<span className="badge badge-ghost badge-xs">{origin}</span>
-					<FiCode className="text-base-content/60" title="Details" size={14} />
+					<LuCode className="text-base-content/60" title="Details" size={14} />
 				</>
 			}
 		/>
@@ -390,13 +390,13 @@ function MessageWebSearchOutputChip({ output, fullWidth = false, onClick }: Mess
 
 	return (
 		<MessageBarChip
-			icon={<FiGlobe size={14} />}
+			icon={<LuGlobe size={14} />}
 			label={label}
 			title={title}
 			dataMessageChip="websearch-output"
 			fullWidth={fullWidth}
 			onClick={onClick}
-			trailing={<FiCode className="text-base-content/60" title="Details" size={14} />}
+			trailing={<LuCode className="text-base-content/60" title="Details" size={14} />}
 		/>
 	);
 }
@@ -421,13 +421,13 @@ function MessageWebSearchCallChip({ call, fullWidth = false, onClick }: MessageW
 
 	return (
 		<MessageBarChip
-			icon={<FiGlobe size={14} />}
+			icon={<LuGlobe size={14} />}
 			label={label}
 			title={title}
 			dataMessageChip="websearch-call"
 			fullWidth={fullWidth}
 			onClick={onClick}
-			trailing={<FiCode className="text-base-content/60" title="Details" size={14} />}
+			trailing={<LuCode className="text-base-content/60" title="Details" size={14} />}
 		/>
 	);
 }
@@ -439,13 +439,13 @@ function MessageWebSearchToolChoiceChip({ tool, fullWidth = false, onClick }: Me
 
 	return (
 		<MessageBarChip
-			icon={<FiGlobe size={14} />}
+			icon={<LuGlobe size={14} />}
 			label={name}
 			title={title}
 			dataMessageChip="websearch-tool-choice"
 			fullWidth={fullWidth}
 			onClick={onClick}
-			trailing={<FiCode className="text-base-content/60" title="Details" size={14} />}
+			trailing={<LuCode className="text-base-content/60" title="Details" size={14} />}
 		/>
 	);
 }
@@ -460,7 +460,7 @@ function AttachmentsGroupChip({ attachmentHandles }: AttachmentsGroupChipProps) 
 	return (
 		<MessageBarGroupChip
 			items={attachmentHandles}
-			icon={<FiPaperclip size={14} />}
+			icon={<LuPaperclip size={14} />}
 			label="Attachments"
 			menuLabel="Attachments"
 			title={['Captured attachments', `${count} immutable item${count === 1 ? '' : 's'}`].join('\n')}
@@ -486,7 +486,7 @@ function ToolChoicesGroupChip({ tools, onToolChoiceDetails }: ToolChoicesGroupCh
 	return (
 		<MessageBarGroupChip
 			items={tools}
-			icon={<FiTool size={14} />}
+			icon={<LuWrench size={14} />}
 			label="Tools"
 			menuLabel="Tools"
 			title={['Tools', `${count} tool${count === 1 ? '' : 's'} used for this turn`].join('\n')}
@@ -512,7 +512,7 @@ function ToolOutputsGroupChip({ outputs, onToolOutputDetails }: ToolOutputsGroup
 	return (
 		<MessageBarGroupChip
 			items={outputs}
-			icon={<FiTool size={14} />}
+			icon={<LuWrench size={14} />}
 			label="Tool results"
 			menuLabel="Tool results"
 			title={['Tool outputs', `${count} result${count === 1 ? '' : 's'} used for this turn`].join('\n')}
@@ -538,7 +538,7 @@ function ToolCallsGroupChip({ calls, onToolCallDetails }: ToolCallsGroupChipProp
 	return (
 		<MessageBarGroupChip
 			items={calls}
-			icon={<FiTerminal size={14} />}
+			icon={<LuTerminal size={14} />}
 			label="Tool calls"
 			menuLabel="Suggested tool calls"
 			title={['Suggested tool calls', `${count} suggestion${count === 1 ? '' : 's'} from assistant`].join('\n')}
@@ -564,7 +564,7 @@ function WebSearchOutputsGroupChip({ outputs, onOutputDetails }: WebSearchOutput
 	return (
 		<MessageBarGroupChip
 			items={outputs}
-			icon={<FiGlobe size={14} />}
+			icon={<LuGlobe size={14} />}
 			label="Web results"
 			menuLabel="Web search results"
 			title={['Web search results', `${count} result set${count === 1 ? '' : 's'} for this turn`].join('\n')}
@@ -592,7 +592,7 @@ function WebSearchCallsGroupChip({ calls, onCallDetails }: WebSearchCallsGroupCh
 	return (
 		<MessageBarGroupChip
 			items={calls}
-			icon={<FiGlobe size={14} />}
+			icon={<LuGlobe size={14} />}
 			label="Web search"
 			menuLabel="Web search queries"
 			title={['Web search activity', `${count} web-search quer${count === 1 ? 'y' : 'ies'} this turn`].join('\n')}
@@ -619,7 +619,7 @@ function WebSearchChoicesGroupChip({ choices, onChoiceDetails }: WebSearchChoice
 	return (
 		<MessageBarGroupChip
 			items={choices}
-			icon={<FiGlobe size={14} />}
+			icon={<LuGlobe size={14} />}
 			label="Web search"
 			menuLabel="Web search configuration"
 			title={['Web search configuration', `${count} web-search tool${count === 1 ? '' : 's'} in this turn`].join('\n')}
@@ -736,7 +736,7 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 			{unavailableSelections.map(issue => (
 				<MessageBarChip
 					key={issue.selection.choiceID}
-					icon={<FiAlertTriangle size={14} />}
+					icon={<LuTriangleAlert size={14} />}
 					label={issue.selection.target.name}
 					title="Tool selection unavailable. Open details for more information."
 					dataMessageChip="tool-selection-unavailable"

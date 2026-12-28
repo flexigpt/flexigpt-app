@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
+import { LuCircleAlert, LuCircleHelp } from 'react-icons/lu';
 
 interface ModalFieldProps {
 	label: ReactNode;
@@ -32,7 +32,7 @@ export function ModalField({
 
 				{hint ? (
 					<span className="tooltip tooltip-bottom sm:tooltip-right" data-tip={hint}>
-						<FiHelpCircle size={12} />
+						<LuCircleHelp size={12} />
 					</span>
 				) : null}
 			</label>
@@ -42,7 +42,7 @@ export function ModalField({
 
 				{error ? (
 					<div className="text-error mt-1 flex items-start gap-1 text-xs" role="alert">
-						<FiAlertCircle className="mt-0.5 shrink-0" size={12} />
+						<LuCircleAlert className="mt-0.5 shrink-0" size={12} />
 						<span className="wrap-break-word">{error}</span>
 					</div>
 				) : null}

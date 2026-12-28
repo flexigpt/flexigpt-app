@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { FiGitBranch, FiPause, FiPlay, FiSquare, FiZap, FiZapOff } from 'react-icons/fi';
+import { LuGitBranch, LuPause, LuPlay, LuSquare, LuZap, LuZapOff } from 'react-icons/lu';
 
 import type {
 	WorkflowActionDescriptor,
@@ -122,7 +122,7 @@ export function WorkflowRuntimeControls({
 				onClick={onToggleWorkflowPause}
 				aria-pressed={executionPaused}
 			>
-				{executionPaused ? <FiPlay size={20} /> : <FiGitBranch size={20} />}
+				{executionPaused ? <LuPlay size={20} /> : <LuGitBranch size={20} />}
 			</ConversationActionButton>
 		);
 	}
@@ -138,7 +138,7 @@ export function WorkflowRuntimeControls({
 					label={executionActive ? 'Stop workflow execution' : 'Stop response'}
 					onClick={executionActive ? onCancelExecution : onStopResponse}
 				>
-					<FiSquare size={20} />
+					<LuSquare size={20} />
 				</ConversationActionButton>
 			) : null}
 			{canToggleResponsePause ? (
@@ -147,17 +147,17 @@ export function WorkflowRuntimeControls({
 					onClick={onToggleResponsePause}
 					aria-pressed={responsePaused}
 				>
-					{responsePaused ? <FiPlay size={20} /> : <FiPause size={20} />}
+					{responsePaused ? <LuPlay size={20} /> : <LuPause size={20} />}
 				</ConversationActionButton>
 			) : null}
 			{canHoldAutomaticFollowUp ? (
 				<ConversationActionButton label="Hold automatic follow-up for one batch" onClick={onHoldAutomation}>
-					<FiZapOff size={20} />
+					<LuZapOff size={20} />
 				</ConversationActionButton>
 			) : null}
 			{canResumeAutomaticFollowUp ? (
 				<ConversationActionButton label="Resume automatic follow-up" onClick={onResumeAutomation}>
-					<FiZap size={20} />
+					<LuZap size={20} />
 				</ConversationActionButton>
 			) : null}
 		</div>

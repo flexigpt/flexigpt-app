@@ -1,4 +1,4 @@
-import { FiGitPullRequest, FiInfo, FiLoader } from 'react-icons/fi';
+import { LuGitPullRequest, LuInfo, LuLoader } from 'react-icons/lu';
 
 import type { DiffActionTone } from '@/appsdk/app/components/markdown/features/diff/diff_action_presentation';
 import { getDiffActionButtonClassName } from '@/appsdk/app/components/markdown/features/diff/diff_action_presentation';
@@ -53,7 +53,7 @@ export function DiffApplyActions({
 				onClick={onReview}
 				title={reviewTitle}
 			>
-				{reviewing ? <FiLoader size={12} className="animate-spin" /> : <FiGitPullRequest size={12} />}
+				{reviewing ? <LuLoader size={12} className="animate-spin" /> : <LuGitPullRequest size={12} />}
 				{reviewing ? 'Reviewing' : reviewLabel}
 			</button>
 
@@ -65,7 +65,7 @@ export function DiffApplyActions({
 					onClick={onDetails}
 					title={detailsTitle}
 				>
-					<FiInfo size={12} />
+					<LuInfo size={12} />
 					{detailsLabel}
 				</button>
 			) : null}
@@ -77,7 +77,7 @@ export function DiffApplyActions({
 				onClick={onApply}
 				title={applyTitle}
 			>
-				{applying ? <FiLoader size={12} className="animate-spin" /> : <FiGitPullRequest size={12} />}
+				{applying ? <LuLoader size={12} className="animate-spin" /> : <LuGitPullRequest size={12} />}
 				{applying ? 'Applying' : applyLabel}
 			</button>
 		</div>

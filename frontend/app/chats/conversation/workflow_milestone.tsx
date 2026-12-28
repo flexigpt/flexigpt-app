@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FiAlertTriangle } from 'react-icons/fi';
+import { LuTriangleAlert } from 'react-icons/lu';
 
 import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
 
@@ -28,7 +28,7 @@ export function WorkflowActivityCard({ activity, children, onInspectExecution }:
 			data-workflow-activity-card={activity.origin}
 		>
 			<div className="flex flex-wrap items-center gap-2">
-				{activity.error ? <FiAlertTriangle className="text-warning shrink-0" size={14} aria-hidden="true" /> : null}
+				{activity.error ? <LuTriangleAlert className="text-warning shrink-0" size={14} aria-hidden="true" /> : null}
 				<span className="min-w-0 flex-1 font-medium wrap-break-word">{activity.title}</span>
 				{onInspectExecution ? (
 					<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onInspectExecution}>

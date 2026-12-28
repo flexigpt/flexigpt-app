@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_control_helpers';
 import type { CacheControlKind } from '@/appsdk/models/spec/inference';
@@ -57,7 +57,7 @@ function FieldError({ error }: { error?: string }) {
 	return (
 		<div className="label">
 			<span className="text-error flex items-center gap-1 text-xs">
-				<FiAlertCircle size={12} />
+				<LuCircleAlert size={12} />
 				{error}
 			</span>
 		</div>

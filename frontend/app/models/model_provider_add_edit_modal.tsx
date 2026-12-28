@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import type {
 	ModelAuthentication,
@@ -436,7 +436,7 @@ function ModelProviderAddEditModalContent({
 					{submitError ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
 							<div className="flex items-center gap-2">
-								<FiAlertCircle size={15} />
+								<LuCircleAlert size={15} />
 								<span>{submitError}</span>
 							</div>
 						</div>
@@ -445,7 +445,7 @@ function ModelProviderAddEditModalContent({
 					{Object.keys(errors).length > 0 ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
 							<div className="flex items-start gap-2">
-								<FiAlertCircle size={15} className="mt-0.5 shrink-0" />
+								<LuCircleAlert size={15} className="mt-0.5 shrink-0" />
 								<ul className="list-disc pl-4">
 									{Object.entries(errors).map(([field, message]) => (
 										<li key={field}>{message}</li>

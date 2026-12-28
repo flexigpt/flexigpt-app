@@ -1,4 +1,4 @@
-import { FiAlertTriangle } from 'react-icons/fi';
+import { LuTriangleAlert } from 'react-icons/lu';
 
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 
@@ -17,7 +17,7 @@ export function DeleteConfirmationModal(props: DeleteConfirmationModalProps) {
 			isOpen={props.isOpen}
 			onClose={props.onClose}
 			title={props.title}
-			icon={<FiAlertTriangle size={16} className="text-warning" />}
+			icon={<LuTriangleAlert size={16} className="text-warning" />}
 			message={<p className="py-2">{props.message}</p>}
 			onConfirm={props.onConfirm}
 			confirmLabel={props.confirmButtonText}

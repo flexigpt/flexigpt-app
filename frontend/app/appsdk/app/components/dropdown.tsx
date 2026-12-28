@@ -1,7 +1,7 @@
 import type { CSSProperties, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FiCheck, FiChevronDown, FiChevronUp } from 'react-icons/fi';
+import { LuCheck, LuChevronDown, LuChevronUp } from 'react-icons/lu';
 
 export interface DropdownItem {
 	isEnabled: boolean;
@@ -221,7 +221,7 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 							}}
 						>
 							<span className="min-w-0 truncate">{getItemDisplayName(key)}</span>
-							{isSelected ? <FiCheck className="shrink-0" /> : null}
+							{isSelected ? <LuCheck className="shrink-0" /> : null}
 						</button>
 					</li>
 				);
@@ -277,7 +277,7 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 				<span className="truncate font-normal">
 					{hasSelectedKey ? getItemDisplayName(selectedKey) : placeholderLabel}
 				</span>
-				{isOpen ? <FiChevronUp size={16} /> : <FiChevronDown size={16} />}
+				{isOpen ? <LuChevronUp size={16} /> : <LuChevronDown size={16} />}
 			</summary>
 
 			{inlineMenu && isOpen ? menu : null}

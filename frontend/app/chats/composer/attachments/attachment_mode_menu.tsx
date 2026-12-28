@@ -1,4 +1,4 @@
-import { FiChevronDown, FiChevronUp } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp } from 'react-icons/lu';
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -41,7 +41,7 @@ export function AttachmentContentBlockModeMenu({
 	const currentLabel = getAttachmentContentBlockModeLabel(attachment.mode);
 	const tooltip = getAttachmentContentBlockModeTooltip(attachment.mode);
 
-	const ChevronIcon = open ? FiChevronDown : FiChevronUp;
+	const ChevronIcon = open ? LuChevronDown : LuChevronUp;
 
 	return (
 		<>

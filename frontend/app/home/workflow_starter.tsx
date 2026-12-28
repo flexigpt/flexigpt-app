@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FiAlertTriangle, FiCheckCircle, FiCode } from 'react-icons/fi';
+import { LuCircleCheck, LuCode, LuTriangleAlert } from 'react-icons/lu';
 
 export interface WorkflowStarter {
 	title: string;
@@ -20,20 +20,20 @@ export const workflowStarters: WorkflowStarter[] = [
 		description: 'Plan, implement, and verify a focused change using the repository or files you provide.',
 		workflowID: 'develop-feature',
 		agentName: 'spec-driven-dev',
-		icon: <FiCode size={24} />,
+		icon: <LuCode size={24} />,
 	},
 	{
 		title: 'Review Code',
 		description: 'Review a diff, changed files, or repository area for correctness, risk, and missing tests.',
 		workflowID: 'code-review',
 		agentName: 'reviewing-code',
-		icon: <FiCheckCircle size={24} />,
+		icon: <LuCircleCheck size={24} />,
 	},
 	{
 		title: 'Investigate a Bug',
 		description: 'Work from logs, errors, tests, code, and configuration to find the likely cause and next steps.',
 		workflowID: 'bug-investigation',
 		agentName: 'bug-investigator',
-		icon: <FiAlertTriangle size={24} />,
+		icon: <LuTriangleAlert size={24} />,
 	},
 ];

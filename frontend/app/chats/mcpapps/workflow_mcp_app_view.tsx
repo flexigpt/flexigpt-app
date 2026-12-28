@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertTriangle } from 'react-icons/fi';
+import { LuTriangleAlert } from 'react-icons/lu';
 
 import type { MCPContent } from '@/appsdk/mcps/spec/mcp';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
@@ -592,7 +592,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_H
 	if (displayedError) {
 		return (
 			<div className="alert alert-warning rounded-2xl text-sm" role="alert">
-				<FiAlertTriangle size={14} aria-hidden="true" />
+				<LuTriangleAlert size={14} aria-hidden="true" />
 				<span>MCP App is unavailable: {displayedError}</span>
 			</div>
 		);

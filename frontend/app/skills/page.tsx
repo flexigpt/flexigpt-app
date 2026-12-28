@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FiFolder, FiFolderPlus, FiPlus, FiRefreshCw, FiSearch } from 'react-icons/fi';
+import { LuFolder, LuFolderPlus, LuPlus, LuRefreshCw, LuSearch } from 'react-icons/lu';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
@@ -259,7 +259,7 @@ function SkillDirectoryRegistrationModal({
 									placeholder="/path/to/skills"
 								/>
 								<button type="button" className="btn btn-ghost rounded-xl" disabled={saving} onClick={chooseDirectory}>
-									<FiFolder />
+									<LuFolder />
 									Choose
 								</button>
 							</div>
@@ -609,7 +609,7 @@ export default function SkillsPage() {
 								disabled={isRefreshing}
 								onClick={handleRefreshSources}
 							>
-								<FiRefreshCw size={17} className={isRefreshing ? 'animate-spin' : undefined} />
+								<LuRefreshCw size={17} className={isRefreshing ? 'animate-spin' : undefined} />
 								Refresh
 							</button>
 
@@ -621,7 +621,7 @@ export default function SkillsPage() {
 									setIsDirectoryRegistrationOpen(true);
 								}}
 							>
-								<FiFolderPlus size={17} />
+								<LuFolderPlus size={17} />
 								Import Skills
 							</button>
 
@@ -632,7 +632,7 @@ export default function SkillsPage() {
 									setIsCreatePluginOpen(true);
 								}}
 							>
-								<FiPlus size={17} />
+								<LuPlus size={17} />
 								Add Plugin
 							</button>
 						</>
@@ -677,7 +677,7 @@ export default function SkillsPage() {
 					) : null}
 					<div className="bg-base-100 border-base-300 grid gap-3 rounded-2xl border p-3 sm:grid-cols-3">
 						<label className="input flex items-center gap-2 rounded-xl">
-							<FiSearch size={14} />
+							<LuSearch size={14} />
 							<input
 								type="search"
 								value={filter.query}

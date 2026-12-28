@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { FiCode } from 'react-icons/fi';
+import { LuCode } from 'react-icons/lu';
 
 import type { ReasoningContent } from '@/appsdk/models/spec/inference';
 import type {
@@ -364,7 +364,7 @@ function MessageDetailsModalContent({
 				<ModalHeader
 					title={
 						<span className="flex items-center gap-2">
-							<FiCode size={16} />
+							<LuCode size={16} />
 							<span>{title}</span>
 						</span>
 					}

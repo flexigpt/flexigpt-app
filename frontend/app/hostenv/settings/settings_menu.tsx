@@ -1,4 +1,4 @@
-import { FiAlertCircle, FiArrowRight, FiBookOpen, FiSettings } from 'react-icons/fi';
+import { LuArrowRight, LuBookOpen, LuCircleAlert, LuSettings } from 'react-icons/lu';
 
 import { Popover, PopoverDisclosure, PopoverHeading, usePopoverStore } from '@ariakit/react';
 import { NavLink } from 'react-router';
@@ -44,7 +44,7 @@ export function SettingsMenu() {
 				aria-label="Settings"
 				title="Settings"
 			>
-				<FiSettings size={14} aria-hidden="true" />
+				<LuSettings size={14} aria-hidden="true" />
 			</PopoverDisclosure>
 
 			<Popover
@@ -65,7 +65,7 @@ export function SettingsMenu() {
 					{settingsLoadError ? (
 						<div className="space-y-2">
 							<div className="alert alert-error rounded-lg px-3 py-2 text-xs" role="alert">
-								<FiAlertCircle className="shrink-0" size={14} aria-hidden="true" />
+								<LuCircleAlert className="shrink-0" size={14} aria-hidden="true" />
 								<span className="wrap-break-word">
 									{getErrorMessage(settingsLoadError, 'Could not load settings.')}
 								</span>
@@ -97,9 +97,9 @@ export function SettingsMenu() {
 					)}
 					<div className="border-base-300 border-t pt-4">
 						<NavLink to="/docs/" className="hover:bg-base-200 flex w-full items-center justify-center gap-2 rounded-lg">
-							<FiBookOpen size={18} aria-hidden="true" className="shrink-0" />
+							<LuBookOpen size={18} aria-hidden="true" className="shrink-0" />
 							<span className="text-sm">Documentation</span>
-							<FiArrowRight size={18} aria-hidden="true" className="shrink-0" />
+							<LuArrowRight size={18} aria-hidden="true" className="shrink-0" />
 						</NavLink>
 					</div>
 				</div>

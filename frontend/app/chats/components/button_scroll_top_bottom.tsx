@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { FiChevronsDown, FiChevronsUp } from 'react-icons/fi';
+import { LuChevronsDown, LuChevronsUp } from 'react-icons/lu';
 
 interface ButtonScrollToBottomProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 	onScrollToBottom: () => void;
@@ -33,7 +33,7 @@ export function ButtonScrollToBottom({
 			className={`${className} transition-opacity duration-150 ${show ? 'visible opacity-100' : 'pointer-events-none invisible opacity-0'}`}
 			{...props}
 		>
-			<FiChevronsDown size={iconSize} />
+			<LuChevronsDown size={iconSize} />
 		</button>
 	);
 }
@@ -70,7 +70,7 @@ export function ButtonScrollToTop({
 			className={`${className} transition-opacity duration-150 ${show ? 'visible' : 'pointer-events-none invisible opacity-0'}`}
 			{...props}
 		>
-			<FiChevronsUp size={iconSize} />
+			<LuChevronsUp size={iconSize} />
 		</button>
 	);
 }

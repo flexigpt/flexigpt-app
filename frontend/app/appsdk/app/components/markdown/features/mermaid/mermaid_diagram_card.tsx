@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiMoon, FiSun } from 'react-icons/fi';
+import { LuMoon, LuSun } from 'react-icons/lu';
 
 import type { MermaidConfig } from 'mermaid';
 
@@ -487,7 +487,7 @@ export function MermaidDiagram({
 									aria-pressed={themeMode === 'light'}
 									title="Force light Mermaid theme"
 								>
-									<FiSun />
+									<LuSun />
 								</button>
 
 								<button
@@ -501,7 +501,7 @@ export function MermaidDiagram({
 									aria-pressed={themeMode === 'dark'}
 									title="Force dark Mermaid theme"
 								>
-									<FiMoon />
+									<LuMoon />
 								</button>
 							</div>
 						)}

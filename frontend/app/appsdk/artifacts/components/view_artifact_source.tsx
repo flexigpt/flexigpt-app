@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FiAlertCircle, FiChevronDown } from 'react-icons/fi';
+import { LuChevronDown, LuCircleAlert } from 'react-icons/lu';
 
 import { CopyButton } from '@/appsdk/app/components/copy_button';
 import { DownloadButton } from '@/appsdk/app/components/download_button';
@@ -197,7 +197,7 @@ export function ViewArtifactSource<T>({
 						aria-expanded={expanded}
 						onClick={toggleExpanded}
 					>
-						<FiChevronDown
+						<LuChevronDown
 							size={15}
 							aria-hidden="true"
 							className={`shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
@@ -227,7 +227,7 @@ export function ViewArtifactSource<T>({
 
 			{error ? (
 				<div className="border-base-content/10 flex items-start gap-2 border-t p-3 text-sm" role="alert">
-					<FiAlertCircle size={14} className="text-error mt-0.5 shrink-0" />
+					<LuCircleAlert size={14} className="text-error mt-0.5 shrink-0" />
 					<div className="min-w-0 flex-1">
 						<p className="text-error wrap-break-word">{error}</p>
 						<button

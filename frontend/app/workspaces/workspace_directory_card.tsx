@@ -1,4 +1,4 @@
-import { FiEye, FiTrash2 } from 'react-icons/fi';
+import { LuEye, LuTrash2 } from 'react-icons/lu';
 
 import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
 
@@ -38,7 +38,7 @@ export function WorkspaceDirectoryCard({
 			actions={
 				<>
 					<button type="button" className="btn btn-sm btn-primary rounded-xl" disabled={isLoading} onClick={onManage}>
-						<FiEye size={15} />
+						<LuEye size={15} />
 						<span>{isLoading ? 'Opening...' : 'Manage'}</span>
 					</button>
 					<button
@@ -47,7 +47,7 @@ export function WorkspaceDirectoryCard({
 						disabled={isLoading}
 						onClick={onRequestRemove}
 					>
-						<FiTrash2 size={15} />
+						<LuTrash2 size={15} />
 						<span>Remove</span>
 					</button>
 				</>

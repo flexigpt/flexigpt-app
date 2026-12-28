@@ -1,4 +1,4 @@
-import { FiSettings, FiSliders } from 'react-icons/fi';
+import { LuSettings, LuSlidersHorizontal } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
@@ -52,7 +52,7 @@ function ModelSetupAction({
 			<HoverTip content={description} placement="top" wrapperElement="div">
 				<Link to={destination} className={`${actionTriggerChipButtonClasses} justify-center`}>
 					<ActionTriggerChipContent
-						icon={<FiSettings size={14} />}
+						icon={<LuSettings size={14} />}
 						label={label}
 						showChevron={false}
 						className="w-full justify-center"
@@ -82,7 +82,7 @@ function AdvancedSettingsButton({
 				disabled={disabled}
 				aria-label={label}
 			>
-				<FiSliders size={14} aria-hidden="true" />
+				<LuSlidersHorizontal size={14} aria-hidden="true" />
 			</button>
 		</HoverTip>
 	);

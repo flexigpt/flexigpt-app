@@ -1,5 +1,5 @@
 import { memo, useId } from 'react';
-import { FiAlertTriangle, FiChevronUp, FiLoader, FiSquare } from 'react-icons/fi';
+import { LuChevronUp, LuLoader, LuSquare, LuTriangleAlert } from 'react-icons/lu';
 
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
@@ -145,7 +145,7 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 				{operation ? (
 					<>
 						<output className="inline-flex h-6 items-center gap-1 px-2 text-[11px] tabular-nums" aria-live="polite">
-							<FiLoader size={12} className="animate-spin" aria-hidden="true" />
+							<LuLoader size={12} className="animate-spin" aria-hidden="true" />
 							{operationLabel} {progress.completed}/{progress.total}
 						</output>
 						<button
@@ -155,7 +155,7 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 							onClick={store.cancel}
 							title="Stop remaining work. Already submitted writes can still finish and cannot be undone."
 						>
-							<FiSquare size={11} />
+							<LuSquare size={11} />
 							Stop remaining
 						</button>
 					</>
@@ -204,13 +204,13 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 					title={summaryText}
 				>
 					{attention > 0 ? (
-						<FiAlertTriangle
+						<LuTriangleAlert
 							size={12}
 							className={summary.blocked > 0 ? 'text-error' : 'text-warning'}
 							aria-hidden="true"
 						/>
 					) : null}
-					<FiChevronUp size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+					<LuChevronUp size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
 				</PopoverDisclosure>
 			</fieldset>
 

@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { FiChevronDown, FiChevronUp } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp } from 'react-icons/lu';
 
 import { Menu } from '@ariakit/react';
 
@@ -116,9 +116,9 @@ export function ActionTriggerChipContent({
 			{suffix ? <span className="shrink-0">{suffix}</span> : null}
 			{showChevron ? (
 				open ? (
-					<FiChevronDown size={14} className="shrink-0" />
+					<LuChevronDown size={14} className="shrink-0" />
 				) : (
-					<FiChevronUp size={14} className="shrink-0" />
+					<LuChevronUp size={14} className="shrink-0" />
 				)
 			) : null}
 		</span>

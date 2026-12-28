@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FiX } from 'react-icons/fi';
+import { LuX } from 'react-icons/lu';
 
 interface ModalHeaderProps {
 	title: ReactNode;
@@ -24,7 +24,7 @@ export function ModalHeader({ title, description, onClose, closeDisabled = false
 					disabled={closeDisabled}
 					aria-label="Close"
 				>
-					<FiX size={14} />
+					<LuX size={14} />
 				</button>
 			) : null}
 		</header>

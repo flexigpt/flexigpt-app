@@ -1,4 +1,4 @@
-import { FiTrash2 } from 'react-icons/fi';
+import { LuTrash2 } from 'react-icons/lu';
 
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 
@@ -37,7 +37,7 @@ export function ConversationSearchRowMeta({ result, openSessionIdSet, onAskDelet
 							onAskDelete(session);
 						}}
 					>
-						<FiTrash2 size={14} className="app-text-neutral hover:text-error shrink-0" />
+						<LuTrash2 size={14} className="app-text-neutral hover:text-error shrink-0" />
 					</button>
 				</HoverTip>
 			)}

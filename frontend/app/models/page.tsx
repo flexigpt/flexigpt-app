@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiPlus, FiRefreshCw } from 'react-icons/fi';
+import { LuPlus, LuRefreshCw } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
@@ -340,7 +340,7 @@ export default function ModelsPage() {
 								disabled={loading}
 								onClick={() => void reload().catch(() => undefined)}
 							>
-								<FiRefreshCw size={16} />
+								<LuRefreshCw size={16} />
 								Refresh
 							</button>
 
@@ -354,7 +354,7 @@ export default function ModelsPage() {
 									});
 								}}
 							>
-								<FiPlus size={16} />
+								<LuPlus size={16} />
 								Add Provider
 							</button>
 						</>

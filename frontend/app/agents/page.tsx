@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiPlus, FiRefreshCw, FiTrash2, FiUpload } from 'react-icons/fi';
+import { LuChevronDown, LuChevronUp, LuEye, LuPencil, LuPlus, LuRefreshCw, LuTrash2, LuUpload } from 'react-icons/lu';
 
 import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
@@ -255,7 +255,7 @@ function AgentPluginCard({
 								? `Agents: ${data.agents.length}`
 								: `Agents: ${plugin.memberCount}`}
 					</span>
-					{isExpanded ? <FiChevronUp /> : <FiChevronDown />}
+					{isExpanded ? <LuChevronUp /> : <LuChevronDown />}
 				</button>
 			}
 			actionLeading={
@@ -283,7 +283,7 @@ function AgentPluginCard({
 							onViewPlugin(plugin);
 						}}
 					>
-						<FiEye size={16} />
+						<LuEye size={16} />
 						<span>Details</span>
 					</button>
 
@@ -295,7 +295,7 @@ function AgentPluginCard({
 								onEditPlugin(plugin);
 							}}
 						>
-							<FiEdit2 size={16} />
+							<LuPencil size={16} />
 							<span>Edit Plugin</span>
 						</button>
 					) : null}
@@ -309,7 +309,7 @@ function AgentPluginCard({
 								onImportAgent(data.importDestination as AgentImportDestination);
 							}}
 						>
-							<FiUpload size={16} />
+							<LuUpload size={16} />
 							<span>Import Agent</span>
 						</button>
 					) : null}
@@ -332,7 +332,7 @@ function AgentPluginCard({
 								onDeletePlugin(plugin);
 							}}
 						>
-							<FiTrash2 size={16} />
+							<LuTrash2 size={16} />
 							<span>Delete Plugin</span>
 						</button>
 					) : null}
@@ -428,7 +428,7 @@ function AgentPluginCard({
 													onViewAgent(agent);
 												}}
 											>
-												<FiEye size={15} />
+												<LuEye size={15} />
 												<span>View</span>
 											</button>
 
@@ -446,7 +446,7 @@ function AgentPluginCard({
 														onDeleteAgent(agent);
 													}}
 												>
-													<FiTrash2 size={15} />
+													<LuTrash2 size={15} />
 													<span>Delete</span>
 												</button>
 											) : null}
@@ -1017,7 +1017,7 @@ export default function AgentsPage() {
 									void refreshPage();
 								}}
 							>
-								<FiRefreshCw className={isRefreshing ? 'animate-spin' : undefined} size={18} />
+								<LuRefreshCw className={isRefreshing ? 'animate-spin' : undefined} size={18} />
 								<span>{isRefreshing ? 'Refreshing' : 'Refresh'}</span>
 							</button>
 
@@ -1030,7 +1030,7 @@ export default function AgentsPage() {
 									setIsImportModalOpen(true);
 								}}
 							>
-								<FiUpload size={18} />
+								<LuUpload size={18} />
 								<span>Import Agent</span>
 							</button>
 
@@ -1041,7 +1041,7 @@ export default function AgentsPage() {
 									setIsCreatePluginOpen(true);
 								}}
 							>
-								<FiPlus size={18} />
+								<LuPlus size={18} />
 								<span>Add Plugin</span>
 							</button>
 						</>

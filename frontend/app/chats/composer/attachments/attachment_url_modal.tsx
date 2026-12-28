@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FiAlertCircle, FiLink } from 'react-icons/fi';
+import { LuCircleAlert, LuLink } from 'react-icons/lu';
 
 import type { FieldErrorState } from '@/appsdk/app/lib/url_utils';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -112,7 +112,7 @@ function UrlAttachmentModalContent({ onAttachURL }: UrlAttachmentModalContentPro
 				<ModalHeader
 					title={
 						<span className="flex items-center gap-2">
-							<FiLink size={16} />
+							<LuLink size={16} />
 							<span>Attach Link</span>
 						</span>
 					}
@@ -145,7 +145,7 @@ function UrlAttachmentModalContent({ onAttachURL }: UrlAttachmentModalContentPro
 						<div className="mt-1 h-5 text-xs">
 							{urlError && (
 								<span className="text-error flex items-center gap-1">
-									<FiAlertCircle size={12} /> {urlError}
+									<LuCircleAlert size={12} /> {urlError}
 								</span>
 							)}
 						</div>

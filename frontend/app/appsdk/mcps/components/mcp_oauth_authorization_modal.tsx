@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiAlertCircle, FiExternalLink, FiRefreshCw } from 'react-icons/fi';
+import { LuCircleAlert, LuExternalLink, LuRefreshCw } from 'react-icons/lu';
 
 import type { MCPAuthHealth, MCPServerView } from '@/appsdk/mcps/spec/mcp';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -119,19 +119,19 @@ function MCPOAuthAuthorizationModalContent({
 
 						{authorizationURL ? (
 							<div className="alert alert-info rounded-2xl text-sm">
-								<FiExternalLink size={14} />
+								<LuExternalLink size={14} />
 								<span>The authorization page is ready to open.</span>
 							</div>
 						) : isPreparing ? (
 							<div className="alert alert-info rounded-2xl text-sm">
-								<FiRefreshCw className="animate-spin" size={14} />
+								<LuRefreshCw className="animate-spin" size={14} />
 								<span>
 									Preparing a secure authorization request. The browser will open automatically when it is ready.
 								</span>
 							</div>
 						) : loopbackUnavailable ? (
 							<div className="alert alert-error rounded-2xl text-sm">
-								<FiAlertCircle size={14} />
+								<LuCircleAlert size={14} />
 								<span>
 									{authHealth?.oauthLoopbackError ||
 										'The local OAuth callback listener is unavailable. Check OAuth settings and restart FlexiGPT.'}
@@ -139,21 +139,21 @@ function MCPOAuthAuthorizationModalContent({
 							</div>
 						) : (
 							<div className="alert alert-warning rounded-2xl text-sm">
-								<FiAlertCircle size={14} />
+								<LuCircleAlert size={14} />
 								<span>No OAuth authorization request is active. Close this dialog and retry Connect.</span>
 							</div>
 						)}
 
 						{lastError && !loopbackUnavailable ? (
 							<div className="alert alert-error rounded-2xl text-sm">
-								<FiAlertCircle size={14} />
+								<LuCircleAlert size={14} />
 								<span>{lastError}</span>
 							</div>
 						) : null}
 
 						{cancelError ? (
 							<div className="alert alert-error rounded-2xl text-sm">
-								<FiAlertCircle size={14} />
+								<LuCircleAlert size={14} />
 								<span>{cancelError}</span>
 							</div>
 						) : null}
@@ -185,7 +185,7 @@ function MCPOAuthAuthorizationModalContent({
 						}
 					}}
 				>
-					<FiExternalLink size={14} />
+					<LuExternalLink size={14} />
 					<span>Open authorization page</span>
 				</button>
 

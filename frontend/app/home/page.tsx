@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiArrowRight, FiBookOpen, FiHome } from 'react-icons/fi';
+import { LuArrowRight, LuBookOpen, LuHouse } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
@@ -33,7 +33,7 @@ export default function HomePage() {
 		{
 			center: (
 				<div className="mx-auto flex items-center justify-center opacity-60">
-					<FiHome size={16} />
+					<LuHouse size={16} />
 				</div>
 			),
 		},
@@ -200,10 +200,10 @@ export default function HomePage() {
 								to="/docs/"
 								className="inline-flex items-center gap-2 text-lg font-semibold transition-opacity hover:opacity-80"
 							>
-								<FiBookOpen size={24} />
+								<LuBookOpen size={24} />
 								Documentation
 								<div className="flex justify-end">
-									<FiArrowRight size={24} className="transition-transform group-hover:translate-x-1" />
+									<LuArrowRight size={24} className="transition-transform group-hover:translate-x-1" />
 								</div>
 							</Link>
 							<p className="text-base-content/70 text-xs">

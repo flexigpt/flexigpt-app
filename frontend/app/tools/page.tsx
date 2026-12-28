@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { FiRefreshCw } from 'react-icons/fi';
+import { LuRefreshCw } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
@@ -158,7 +158,7 @@ export default function ToolsPage() {
 								});
 							}}
 						>
-							<FiRefreshCw className={isRefreshing ? 'animate-spin' : undefined} size={18} />
+							<LuRefreshCw className={isRefreshing ? 'animate-spin' : undefined} size={18} />
 							<span>{isRefreshing ? 'Refreshing' : 'Refresh'}</span>
 						</button>
 					}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FiEye } from 'react-icons/fi';
+import { LuEye } from 'react-icons/lu';
 
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
@@ -112,7 +112,7 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 										setSkillToView(skill);
 									}}
 								>
-									<FiEye size={15} />
+									<LuEye size={15} />
 									View
 								</button>
 							}

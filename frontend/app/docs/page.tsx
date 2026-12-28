@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { FiBookOpen, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { LuBookOpen, LuChevronLeft, LuChevronRight } from 'react-icons/lu';
 
 import { useLocation, useNavigate } from 'react-router';
 
@@ -122,7 +122,7 @@ export default function DocsPage() {
 		{
 			center: (
 				<div className="mx-auto flex items-center justify-center gap-2 text-sm font-medium opacity-70">
-					<FiBookOpen size={16} />
+					<LuBookOpen size={16} />
 					<span>Docs</span>
 				</div>
 			),
@@ -341,7 +341,7 @@ export default function DocsPage() {
 						<div className="bg-base-100 rounded-2xl shadow-lg lg:h-full lg:overflow-y-auto lg:overscroll-contain">
 							<div className="p-4">
 								<div className="flex items-center gap-2 text-lg font-semibold">
-									<FiBookOpen size={18} />
+									<LuBookOpen size={18} />
 									<span>In-app Docs</span>
 								</div>
 
@@ -412,7 +412,7 @@ export default function DocsPage() {
 							<section className="bg-base-100 rounded-2xl p-8 shadow-lg">
 								<div className="flex items-start gap-3">
 									<div className="bg-base-200 rounded-2xl p-3">
-										<FiBookOpen size={24} />
+										<LuBookOpen size={24} />
 									</div>
 
 									<div className="min-w-0">
@@ -447,7 +447,7 @@ export default function DocsPage() {
 													navigateToDocPage(prevDocSection.id);
 												}}
 											>
-												<FiChevronLeft size={18} />
+												<LuChevronLeft size={18} />
 												<div className="min-w-0">
 													<div className="text-xs opacity-60">Previous</div>
 													<div className="truncate text-sm font-semibold">{prevDocSection.title}</div>
@@ -473,7 +473,7 @@ export default function DocsPage() {
 													<div className="text-xs opacity-60">Next</div>
 													<div className="truncate text-sm font-semibold">{nextDocSection.title}</div>
 												</div>
-												<FiChevronRight size={18} />
+												<LuChevronRight size={18} />
 											</button>
 										) : (
 											<div className="border-base-300/60 h-full rounded-2xl border p-4 text-sm opacity-50">

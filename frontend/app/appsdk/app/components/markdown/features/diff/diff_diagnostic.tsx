@@ -1,4 +1,4 @@
-import { FiAlertTriangle, FiChevronRight, FiInfo, FiX } from 'react-icons/fi';
+import { LuChevronRight, LuInfo, LuTriangleAlert, LuX } from 'react-icons/lu';
 
 import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
 import { ApplyUnifiedDiffDiagnosticLevel } from '@/appsdk/host/spec/unified_diff';
@@ -25,21 +25,21 @@ function getDiagnosticDisplay(level: ApplyUnifiedDiffDiagnosticLevel) {
 				label: 'Error',
 				badgeClassName: 'badge-error',
 				textClassName: 'text-error',
-				icon: <FiX size={12} />,
+				icon: <LuX size={12} />,
 			};
 		case ApplyUnifiedDiffDiagnosticLevel.Warning:
 			return {
 				label: 'Warning',
 				badgeClassName: 'badge-warning',
 				textClassName: 'text-warning',
-				icon: <FiAlertTriangle size={12} />,
+				icon: <LuTriangleAlert size={12} />,
 			};
 		default:
 			return {
 				label: 'Info',
 				badgeClassName: 'badge-info',
 				textClassName: 'text-info',
-				icon: <FiInfo size={12} />,
+				icon: <LuInfo size={12} />,
 			};
 	}
 }
@@ -192,7 +192,7 @@ export function renderDiagnosticsPanel({ title, description, diagnostics, classN
 		<details className={`group/diagnostics text-base-content/60 text-xs ${className ?? ''}`}>
 			<summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1">
 				<span className="inline-flex items-center gap-2">
-					<FiChevronRight size={11} className="transition-transform group-open/diagnostics:rotate-90" />
+					<LuChevronRight size={11} className="transition-transform group-open/diagnostics:rotate-90" />
 					<span className={headerDisplay.textClassName}>{headerDisplay.icon}</span>
 					<span>{title}</span>
 				</span>

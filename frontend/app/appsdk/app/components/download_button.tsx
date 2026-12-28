@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { FiDownload } from 'react-icons/fi';
+import { LuDownload } from 'react-icons/lu';
 
 import type { FileExt, FileFilter } from '@/appsdk/contexts/spec/attachment';
 import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
@@ -239,7 +239,7 @@ export function DownloadButton({
 			{downloading ? (
 				<span className="loading loading-spinner loading-xs" aria-hidden="true" />
 			) : (
-				<FiDownload size={size} aria-hidden="true" />
+				<LuDownload size={size} aria-hidden="true" />
 			)}
 			{children ?? (label ? <span>{buttonLabel}</span> : null)}
 		</button>

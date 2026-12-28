@@ -1,4 +1,4 @@
-import { FiInfo } from 'react-icons/fi';
+import { LuInfo } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore } from '@ariakit/react';
 
@@ -32,7 +32,7 @@ export function ConversationDetailsMenu({ executions, onInspectExecution }: Conv
 					disabled={!hasActions}
 					aria-label="Conversation details and actions"
 				>
-					<FiInfo size={20} />
+					<LuInfo size={20} />
 				</MenuButton>
 			</HoverTip>
 			<ActionTriggerMenu store={menu}>

@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FiAlertCircle, FiArrowRight, FiCheck, FiRefreshCw } from 'react-icons/fi';
+import { LuArrowRight, LuCheck, LuCircleAlert, LuRefreshCw } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
@@ -207,7 +207,7 @@ export function ModelDropdown({
 						<ActionTriggerChipContent
 							label={`${triggerLabelPrefix}: ${triggerLabel}`}
 							open={open}
-							suffix={selectedModel.model ? <FiCheck size={14} className="shrink-0" /> : undefined}
+							suffix={selectedModel.model ? <LuCheck size={14} className="shrink-0" /> : undefined}
 							labelClassName="min-w-0 truncate text-center text-xs font-normal"
 							className="w-full justify-center"
 						/>
@@ -247,7 +247,7 @@ export function ModelDropdown({
 										}}
 									>
 										Create/Manage
-										<FiArrowRight size={12} />
+										<LuArrowRight size={12} />
 									</Link>
 									<button
 										type="button"
@@ -256,7 +256,7 @@ export function ModelDropdown({
 										onClick={refreshModels}
 										title="Refresh model catalog"
 									>
-										<FiRefreshCw size={12} className={isRefreshing ? 'animate-spin' : undefined} />
+										<LuRefreshCw size={12} className={isRefreshing ? 'animate-spin' : undefined} />
 										<span className="ml-1">Refresh</span>
 									</button>
 								</div>
@@ -265,7 +265,7 @@ export function ModelDropdown({
 
 						{refreshError ? (
 							<div className="alert alert-warning rounded-xl text-xs">
-								<FiAlertCircle size={14} />
+								<LuCircleAlert size={14} />
 								<span>{refreshError}</span>
 							</div>
 						) : null}
@@ -293,7 +293,7 @@ export function ModelDropdown({
 										}}
 									>
 										<span className="min-w-0 truncate">{model.modelDisplayName}</span>
-										{isCurrent(model) ? <FiCheck className="ml-2 shrink-0" /> : null}
+										{isCurrent(model) ? <LuCheck className="ml-2 shrink-0" /> : null}
 									</MenuItem>
 								))}
 							</GroupedMenuSection>

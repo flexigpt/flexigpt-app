@@ -1,6 +1,6 @@
 import type { KeyboardEvent, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
-import { FiSearch, FiX } from 'react-icons/fi';
+import { LuSearch, LuX } from 'react-icons/lu';
 
 interface SearchableMenuInputProps {
 	open: boolean;
@@ -87,7 +87,7 @@ export function SearchableMenuInput({
 	return (
 		<div className={`bg-base-100 ${className}`}>
 			<label className="relative block">
-				<FiSearch
+				<LuSearch
 					size={12}
 					className="text-base-content/50 pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
 				/>
@@ -123,7 +123,7 @@ export function SearchableMenuInput({
 						}}
 						aria-label="Clear search"
 					>
-						<FiX size={11} />
+						<LuX size={11} />
 					</button>
 				) : null}
 			</label>

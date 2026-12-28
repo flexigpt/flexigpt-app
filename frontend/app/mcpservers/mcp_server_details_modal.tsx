@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import type {
 	MCPAuthHealth,
@@ -224,7 +224,7 @@ function MCPServerDetailsModalContent({
 		>
 			{server.loadError ? (
 				<div className="alert alert-error rounded-2xl text-sm">
-					<FiAlertCircle size={14} />
+					<LuCircleAlert size={14} />
 					<span>{server.loadError}</span>
 				</div>
 			) : null}
@@ -301,7 +301,7 @@ function MCPServerDetailsModalContent({
 
 				{discoveryErrorMessage ? (
 					<div className="alert alert-warning mb-4 rounded-2xl text-sm">
-						<FiAlertCircle size={14} />
+						<LuCircleAlert size={14} />
 						<span>{discoveryErrorMessage}</span>
 					</div>
 				) : null}

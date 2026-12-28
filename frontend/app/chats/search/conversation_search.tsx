@@ -1,6 +1,6 @@
 import type { ChangeEvent, KeyboardEvent } from 'react';
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { FiSearch } from 'react-icons/fi';
+import { LuSearch } from 'react-icons/lu';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
@@ -154,7 +154,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 					ref={setAnchorElement}
 					className="bg-base-100 border-base-300 focus-within:border-base-300 m-0 flex h-8 items-center rounded-xl border px-2 py-0 shadow-none transition-colors"
 				>
-					<FiSearch size={14} className="app-text-neutral mx-2 shrink-0" />
+					<LuSearch size={14} className="app-text-neutral mx-2 shrink-0" />
 
 					<input
 						ref={inputRef}

@@ -1,18 +1,18 @@
 import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import {
-	FiChevronDown,
-	FiChevronUp,
-	FiEdit2,
-	FiEye,
-	FiFolder,
-	FiGitBranch,
-	FiLink,
-	FiPlus,
-	FiRefreshCw,
-	FiTrash2,
-	FiX,
-} from 'react-icons/fi';
+	LuChevronDown,
+	LuChevronUp,
+	LuEye,
+	LuFolder,
+	LuGitBranch,
+	LuLink,
+	LuPencil,
+	LuPlus,
+	LuRefreshCw,
+	LuTrash2,
+	LuX,
+} from 'react-icons/lu';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
@@ -159,7 +159,7 @@ function SkillPathAttachModal({
 										});
 								}}
 							>
-								<FiFolder size={15} />
+								<LuFolder size={15} />
 								Choose
 							</button>
 						</div>
@@ -257,7 +257,7 @@ function ExistingSkillAttachModal({
 									});
 							}}
 						>
-							<FiLink size={14} />
+							<LuLink size={14} />
 							<span>{submitting ? 'Attaching...' : 'Attach'}</span>
 						</button>
 					</ModalActions>
@@ -410,7 +410,7 @@ export function SkillPluginCard({
 									? `Skills: ${skills.length}`
 									: `Members: ${plugin.memberCount}`}
 						</span>
-						{expanded ? <FiChevronUp /> : <FiChevronDown />}
+						{expanded ? <LuChevronUp /> : <LuChevronDown />}
 					</button>
 				}
 				actionLeading={
@@ -434,7 +434,7 @@ export function SkillPluginCard({
 								setIsDetailsOpen(true);
 							}}
 						>
-							<FiEye size={15} />
+							<LuEye size={15} />
 							Details
 						</button>
 
@@ -446,7 +446,7 @@ export function SkillPluginCard({
 									setIsEditPluginOpen(true);
 								}}
 							>
-								<FiEdit2 size={15} />
+								<LuPencil size={15} />
 								Edit Plugin
 							</button>
 						) : null}
@@ -459,7 +459,7 @@ export function SkillPluginCard({
 								run('plugin:refresh', refreshPluginSkills);
 							}}
 						>
-							<FiRefreshCw size={15} />
+							<LuRefreshCw size={15} />
 							Refresh
 						</button>
 
@@ -473,7 +473,7 @@ export function SkillPluginCard({
 										setEditorState({ mode: 'create' });
 									}}
 								>
-									<FiPlus size={15} />
+									<LuPlus size={15} />
 									Create Skill
 								</button>
 
@@ -485,7 +485,7 @@ export function SkillPluginCard({
 										setIsPathOpen(true);
 									}}
 								>
-									<FiFolder size={15} />
+									<LuFolder size={15} />
 									Attach Path
 								</button>
 
@@ -497,7 +497,7 @@ export function SkillPluginCard({
 										setIsAttachExistingOpen(true);
 									}}
 								>
-									<FiLink size={15} />
+									<LuLink size={15} />
 									Attach Existing
 								</button>
 							</>
@@ -527,7 +527,7 @@ export function SkillPluginCard({
 									setIsDeletePluginOpen(true);
 								}}
 							>
-								<FiTrash2 size={15} />
+								<LuTrash2 size={15} />
 								Delete Plugin
 							</button>
 						) : null}
@@ -628,7 +628,7 @@ export function SkillPluginCard({
 												setSkillToView(skill);
 											}}
 										>
-											<FiEye size={15} />
+											<LuEye size={15} />
 											View
 										</button>
 
@@ -650,7 +650,7 @@ export function SkillPluginCard({
 													setEditorState({ mode: 'edit', skill });
 												}}
 											>
-												<FiEdit2 size={15} />
+												<LuPencil size={15} />
 												Edit
 											</button>
 										) : null}
@@ -671,7 +671,7 @@ export function SkillPluginCard({
 													});
 												}}
 											>
-												<FiGitBranch size={15} />
+												<LuGitBranch size={15} />
 												Fork
 											</button>
 										) : null}
@@ -684,7 +684,7 @@ export function SkillPluginCard({
 												setSkillToDetach(skill);
 											}}
 										>
-											<FiX size={15} />
+											<LuX size={15} />
 											Detach
 										</button>
 
@@ -696,7 +696,7 @@ export function SkillPluginCard({
 													setSkillToPurge(skill);
 												}}
 											>
-												<FiTrash2 size={15} />
+												<LuTrash2 size={15} />
 												Delete from Plugin
 											</button>
 										) : null}

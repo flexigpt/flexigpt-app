@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
+import { LuCheck, LuRotateCcw, LuSlidersHorizontal } from 'react-icons/lu';
 
 import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
@@ -423,7 +423,7 @@ export function WorkflowDestinationPreferencesModal({
 					disabled={isSaving || draft.destinationOverrides.length === 0}
 					onClick={saveAsConversationDefaults}
 				>
-					<FiCheck size={14} />
+					<LuCheck size={14} />
 					{isSaving ? 'Saving…' : 'Remember for this conversation'}
 				</button>
 			) : null}
@@ -495,7 +495,7 @@ export function WorkflowDestinationPreferencesModal({
 												);
 											}}
 										>
-											<FiRotateCcw size={13} />
+											<LuRotateCcw size={13} />
 											Reset choice
 										</button>
 									</div>
@@ -610,7 +610,7 @@ export function WorkflowDestinationPreferencesModal({
 												});
 											}}
 										>
-											<FiSliders size={13} />
+											<LuSlidersHorizontal size={13} />
 											Customize settings
 										</button>
 										<button
@@ -621,7 +621,7 @@ export function WorkflowDestinationPreferencesModal({
 												void applySharedConfiguration(destination);
 											}}
 										>
-											<FiSliders size={13} />
+											<LuSlidersHorizontal size={13} />
 											{capturingDestinationKey === key
 												? 'Saving settings…'
 												: override?.configuration
@@ -636,7 +636,7 @@ export function WorkflowDestinationPreferencesModal({
 													clearDestinationConfiguration(destination);
 												}}
 											>
-												<FiRotateCcw size={13} />
+												<LuRotateCcw size={13} />
 												Remove custom settings
 											</button>
 										) : null}
@@ -704,7 +704,7 @@ export function WorkflowDestinationPreferencesModal({
 											removeOverride(destination);
 										}}
 									>
-										<FiRotateCcw size={13} />
+										<LuRotateCcw size={13} />
 										Reset this choice
 									</button>
 								</div>
@@ -723,7 +723,7 @@ export function WorkflowDestinationPreferencesModal({
 				<ModalActions>
 					{settingsActions}
 					<button type="button" className="btn btn-primary rounded-xl" onClick={onClose}>
-						<FiSliders size={14} />
+						<LuSlidersHorizontal size={14} />
 						Done
 					</button>
 				</ModalActions>

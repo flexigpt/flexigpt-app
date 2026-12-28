@@ -13,7 +13,7 @@ import pkg from './package.json' with { type: 'json' };
 const baseDeps = Object.keys(pkg.dependencies ?? {});
 
 const extraDepsToOptimize = [
-	'react-icons/fi',
+	'react-icons/lu',
 	'platejs/react',
 	'@platejs/basic-styles/react',
 	'@platejs/basic-nodes/react',

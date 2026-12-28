@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
+import { LuCheck, LuCode, LuRotateCcw } from 'react-icons/lu';
 
 import type { WorkflowEntryInput } from '@/appsdk/sessions/spec/workflow_base';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
@@ -317,7 +317,7 @@ export function WorkflowAdditionalInputModal({
 									<div className="mt-3 space-y-2">
 										<div className="flex flex-wrap items-center justify-between gap-2">
 											<label htmlFor={jsonID} className="flex items-center gap-2 text-sm font-semibold">
-												<FiCode size={14} />
+												<LuCode size={14} />
 												JSON input
 											</label>
 											<div className="flex gap-2">
@@ -343,7 +343,7 @@ export function WorkflowAdditionalInputModal({
 														onReset();
 													}}
 												>
-													<FiRotateCcw size={13} />
+													<LuRotateCcw size={13} />
 													Reset
 												</button>
 											</div>
@@ -370,7 +370,7 @@ export function WorkflowAdditionalInputModal({
 										onReset();
 									}}
 								>
-									<FiRotateCcw size={13} />
+									<LuRotateCcw size={13} />
 									Reset to defaults
 								</button>
 							)}
@@ -390,7 +390,7 @@ export function WorkflowAdditionalInputModal({
 							onClose();
 						}}
 					>
-						<FiCheck size={14} />
+						<LuCheck size={14} />
 						Done
 					</button>
 				</ModalActions>

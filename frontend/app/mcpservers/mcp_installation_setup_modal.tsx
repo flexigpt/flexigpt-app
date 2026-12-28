@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useCallback, useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/spec/mcp';
@@ -125,7 +125,7 @@ function MCPInstallationForm({
 					{setup.note ? <p className="bg-base-100 rounded-xl p-3 text-sm">{setup.note}</p> : null}
 					{error ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{error}</span>
 						</div>
 					) : null}

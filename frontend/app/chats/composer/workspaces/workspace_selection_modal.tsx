@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FiAlertCircle, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi';
+import { LuCheck, LuCircleAlert, LuRefreshCw, LuX } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
@@ -124,21 +124,21 @@ function WorkspaceDirectorySelectionModalContent({
 			<div className="app-scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
 				{actionError ? (
 					<div className="alert alert-error rounded-2xl text-sm">
-						<FiAlertCircle size={14} />
+						<LuCircleAlert size={14} />
 						<span>{actionError}</span>
 					</div>
 				) : null}
 
 				{state.selectionError ? (
 					<div className="alert alert-warning rounded-2xl text-sm">
-						<FiAlertCircle size={14} />
+						<LuCircleAlert size={14} />
 						<span>{state.selectionError}</span>
 					</div>
 				) : null}
 
 				{state.changedCount > 0 ? (
 					<div className="alert alert-info rounded-2xl text-sm">
-						<FiAlertCircle size={14} />
+						<LuCircleAlert size={14} />
 						<span>
 							{state.changedCount} saved item{state.changedCount === 1 ? ' has' : 's have'} changed since this
 							conversation selected them. Use Current Contents to accept the latest versions.
@@ -251,7 +251,7 @@ function WorkspaceDirectorySelectionModalContent({
 												})();
 											}}
 										>
-											<FiX size={14} />
+											<LuX size={14} />
 											Remove
 										</button>
 									</div>
@@ -295,7 +295,7 @@ function WorkspaceDirectorySelectionModalContent({
 						runAsyncAction(() => state.refreshSelectedWorkspace(), 'The Workspace could not be refreshed.');
 					}}
 				>
-					<FiRefreshCw size={14} />
+					<LuRefreshCw size={14} />
 					Refresh Workspace
 				</button>
 				<button
@@ -309,7 +309,7 @@ function WorkspaceDirectorySelectionModalContent({
 						);
 					}}
 				>
-					<FiCheck size={14} />
+					<LuCheck size={14} />
 					Use Current Contents
 				</button>
 				<button

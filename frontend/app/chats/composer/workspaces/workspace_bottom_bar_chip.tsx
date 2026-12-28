@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiAlertCircle, FiArrowRight, FiCheck, FiEye, FiFolderPlus, FiRefreshCw, FiX } from 'react-icons/fi';
+import { LuArrowRight, LuCheck, LuCircleAlert, LuEye, LuFolderPlus, LuRefreshCw, LuX } from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
@@ -187,14 +187,14 @@ function WorkspaceBottomBarChipContent({
 					aria-label="Select Workspace"
 				>
 					<ActionTriggerChipContent
-						icon={<FiFolderPlus size={14} />}
+						icon={<LuFolderPlus size={14} />}
 						label={selected ? selectedName : 'Workspace'}
 						suffix={
 							selected ? (
 								state.attentionCount > 0 ? (
-									<FiAlertCircle size={14} className="text-warning" />
+									<LuCircleAlert size={14} className="text-warning" />
 								) : (
-									<FiCheck size={14} className="shrink-0" />
+									<LuCheck size={14} className="shrink-0" />
 								)
 							) : null
 						}
@@ -228,7 +228,7 @@ function WorkspaceBottomBarChipContent({
 								}}
 							>
 								Create/Manage
-								<FiArrowRight size={12} />
+								<LuArrowRight size={12} />
 							</Link>
 							<button
 								type="button"
@@ -240,7 +240,7 @@ function WorkspaceBottomBarChipContent({
 								aria-label="Refresh Workspace directory list"
 								title="Refresh Workspace directory list"
 							>
-								<FiRefreshCw size={12} className={state.workspacesLoading ? 'animate-spin' : undefined} />
+								<LuRefreshCw size={12} className={state.workspacesLoading ? 'animate-spin' : undefined} />
 								<span className="ml-1">Refresh</span>
 							</button>
 						</div>
@@ -248,14 +248,14 @@ function WorkspaceBottomBarChipContent({
 
 					{state.workspacesLoadError ? (
 						<div className="alert alert-warning rounded-xl text-xs">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{state.workspacesLoadError}</span>
 						</div>
 					) : null}
 
 					{actionError ? (
 						<div className="alert alert-error rounded-xl text-xs">
-							<FiAlertCircle size={14} />
+							<LuCircleAlert size={14} />
 							<span>{actionError}</span>
 						</div>
 					) : null}
@@ -299,7 +299,7 @@ function WorkspaceBottomBarChipContent({
 												});
 										}}
 									>
-										<FiFolderPlus size={14} className="mt-0.5 shrink-0" />
+										<LuFolderPlus size={14} className="mt-0.5 shrink-0" />
 										<div className="min-w-0 flex-1">
 											<div className="truncate text-xs font-medium">{workspaceDisplayName(candidate)}</div>
 											<div className="text-base-content/60 truncate font-mono text-[10px]">
@@ -351,7 +351,7 @@ function WorkspaceBottomBarChipContent({
 									}}
 									title="Review Workspace usage"
 								>
-									<FiEye size={12} />
+									<LuEye size={12} />
 								</button>
 								<button
 									type="button"
@@ -362,7 +362,7 @@ function WorkspaceBottomBarChipContent({
 									}}
 									title="Refresh Workspace status"
 								>
-									<FiRefreshCw size={12} />
+									<LuRefreshCw size={12} />
 								</button>
 								<button
 									type="button"
@@ -375,7 +375,7 @@ function WorkspaceBottomBarChipContent({
 									}}
 									title="Detach Workspace"
 								>
-									<FiX size={12} />
+									<LuX size={12} />
 								</button>
 							</>
 						) : undefined

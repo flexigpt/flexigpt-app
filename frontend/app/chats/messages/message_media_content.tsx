@@ -1,4 +1,4 @@
-import { FiExternalLink, FiFile, FiImage } from 'react-icons/fi';
+import { LuExternalLink, LuFile, LuImage } from 'react-icons/lu';
 
 import { DownloadButton } from '@/appsdk/app/components/download_button';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
@@ -70,7 +70,7 @@ function OpenExternalMediaButton({ url }: { url: string }) {
 			title="Open generated media"
 			aria-label="Open generated media"
 		>
-			<FiExternalLink size={13} />
+			<LuExternalLink size={13} />
 			Open
 		</button>
 	);
@@ -113,7 +113,7 @@ export function MessageMediaContent({ items }: { items: MessageMediaItem[] }) {
 						<div key={item.key} className="border-base-300 bg-base-200 overflow-hidden rounded-xl border">
 							<img src={source} alt={item.label} className="max-h-96 w-full object-contain" loading="lazy" />
 							<div className="flex min-w-0 items-center gap-2 px-2 py-1">
-								<FiImage size={13} className="shrink-0" />
+								<LuImage size={13} className="shrink-0" />
 								<span className="min-w-0 flex-1 truncate text-xs">{item.label}</span>
 								{item.url ? <OpenExternalMediaButton url={item.url} /> : null}
 								<DownloadGeneratedMediaButton item={item} />
@@ -127,7 +127,7 @@ export function MessageMediaContent({ items }: { items: MessageMediaItem[] }) {
 						key={item.key}
 						className="border-base-300 bg-base-200 flex min-w-0 items-center gap-2 rounded-xl border p-2"
 					>
-						<FiFile size={16} className="shrink-0" />
+						<LuFile size={16} className="shrink-0" />
 						<div className="min-w-0 flex-1">
 							<div className="truncate text-xs font-medium">{item.label}</div>
 							<div className="text-base-content/60 truncate text-[10px]">{item.mimeType}</div>

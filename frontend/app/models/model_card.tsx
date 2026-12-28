@@ -1,4 +1,4 @@
-import { FiCheck, FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
+import { LuCheck, LuEye, LuPencil, LuTrash2 } from 'react-icons/lu';
 
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
@@ -108,7 +108,7 @@ export function ModelCard({
 						onView(model);
 					}}
 				>
-					<FiEye size={16} />
+					<LuEye size={16} />
 					<span>View</span>
 				</button>
 
@@ -121,7 +121,7 @@ export function ModelCard({
 							onEdit(model);
 						}}
 					>
-						<FiEdit2 size={16} />
+						<LuPencil size={16} />
 						<span>Edit</span>
 					</button>
 				) : null}
@@ -136,7 +136,7 @@ export function ModelCard({
 							runModelAction(defaultKey, () => onSetDefault(model), 'Failed selecting the default model.');
 						}}
 					>
-						<FiCheck size={16} />
+						<LuCheck size={16} />
 						<span>Set default</span>
 					</button>
 				) : null}
@@ -151,7 +151,7 @@ export function ModelCard({
 							onDelete(model);
 						}}
 					>
-						<FiTrash2 size={16} />
+						<LuTrash2 size={16} />
 						<span>Delete</span>
 					</button>
 				) : null}

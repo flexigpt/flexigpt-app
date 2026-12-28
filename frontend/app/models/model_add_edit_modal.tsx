@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
-import { FiAlertCircle } from 'react-icons/fi';
+import { LuCircleAlert } from 'react-icons/lu';
 
 import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/spec/model';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
@@ -315,7 +315,7 @@ function ModelAddEditModalContent({ mode, model, provider, allModels, onSubmit }
 					{submitError ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
 							<div className="flex items-center gap-2">
-								<FiAlertCircle size={15} />
+								<LuCircleAlert size={15} />
 								<span>{submitError}</span>
 							</div>
 						</div>
@@ -324,7 +324,7 @@ function ModelAddEditModalContent({ mode, model, provider, allModels, onSubmit }
 					{flattenErrors(errors).length > 0 ? (
 						<div className="alert alert-error rounded-xl text-sm" role="alert">
 							<div className="flex items-start gap-2">
-								<FiAlertCircle size={15} className="mt-0.5 shrink-0" />
+								<LuCircleAlert size={15} className="mt-0.5 shrink-0" />
 								<ul className="list-disc pl-4">
 									{flattenErrors(errors).map((message, index) => (
 										<li key={`${message}-${index}`}>{message}</li>

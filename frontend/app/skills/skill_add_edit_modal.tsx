@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { FiAlertCircle, FiFileText } from 'react-icons/fi';
+import { LuCircleAlert, LuFileText } from 'react-icons/lu';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type { Artifact, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
@@ -333,7 +333,7 @@ function ManagedSkillEditorModalContent({
 				<ModalBodyLayout>
 					{error ? (
 						<div className="alert alert-error rounded-2xl text-sm">
-							<FiAlertCircle size={15} />
+							<LuCircleAlert size={15} />
 							<span>{error}</span>
 						</div>
 					) : null}
@@ -540,7 +540,7 @@ function ManagedSkillEditorModalContent({
 						className="btn btn-primary rounded-xl"
 						disabled={saving || loadingDocument || documentLoadFailed}
 					>
-						<FiFileText size={14} />
+						<LuFileText size={14} />
 						<span>{saving ? 'Saving...' : 'Save Skill'}</span>
 					</button>
 				</ModalActions>

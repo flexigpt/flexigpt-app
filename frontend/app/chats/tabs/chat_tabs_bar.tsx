@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { FiEdit2, FiPlus, FiX } from 'react-icons/fi';
+import { LuPencil, LuPlus, LuX } from 'react-icons/lu';
 
 import type { TabStore } from '@ariakit/react/tab';
 import { Tab, TabList } from '@ariakit/react/tab';
@@ -183,7 +183,7 @@ const ChatTabItem = memo(function ChatTabItem({
 										onBeginRename(tab.tabId, tab.title);
 									}}
 								>
-									<FiEdit2 size={14} />
+									<LuPencil size={14} />
 								</button>
 							</HoverTip>
 						) : null}
@@ -202,7 +202,7 @@ const ChatTabItem = memo(function ChatTabItem({
 							onCloseTab(tab.tabId);
 						}}
 					>
-						<FiX size={14} />
+						<LuX size={14} />
 					</button>
 				</HoverTip>
 			</div>
@@ -318,7 +318,7 @@ function ChatTabsBarContent({
 						onClick={onNewTab}
 						aria-label={workflowSessionLabels.new}
 					>
-						<FiPlus size={18} />
+						<LuPlus size={18} />
 					</button>
 				</HoverTip>
 			</div>

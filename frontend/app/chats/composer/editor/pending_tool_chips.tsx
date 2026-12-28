@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import {
-	FiCheck,
-	FiChevronDown,
-	FiClipboard,
-	FiPlay,
-	FiRefreshCw,
-	FiSkipForward,
-	FiTerminal,
-	FiTool,
-	FiX,
-} from 'react-icons/fi';
+	LuCheck,
+	LuChevronDown,
+	LuClipboard,
+	LuPlay,
+	LuRefreshCw,
+	LuSkipForward,
+	LuTerminal,
+	LuWrench,
+	LuX,
+} from 'react-icons/lu';
 
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
@@ -48,10 +48,10 @@ export function ComposerChipGroup({
 				className={`${actionTriggerChipButtonClasses} shrink-0`}
 				aria-label={`${label}: ${count}`}
 			>
-				<FiTool size={14} aria-hidden="true" />
+				<LuWrench size={14} aria-hidden="true" />
 				<span>{label}</span>
 				<span className="text-base-content/60">{count}</span>
-				<FiChevronDown size={13} aria-hidden="true" />
+				<LuChevronDown size={13} aria-hidden="true" />
 			</PopoverDisclosure>
 			{open && (
 				<Popover
@@ -111,13 +111,13 @@ export function PendingToolChip({
 					{row.busy ? (
 						<span className="loading loading-spinner loading-xs" aria-label="In progress" />
 					) : (
-						<FiTerminal size={14} aria-hidden="true" />
+						<LuTerminal size={14} aria-hidden="true" />
 					)}
 					<span className="max-w-48 truncate">{row.label}</span>
 				</button>
 			) : (
 				<span className="inline-flex min-w-0 items-center gap-1.5">
-					<FiTool size={14} />
+					<LuWrench size={14} />
 					<span className="max-w-48 truncate">{row.label}</span>
 				</span>
 			)}
@@ -132,7 +132,7 @@ export function PendingToolChip({
 						review(row.reviews.map(w => w.key));
 					}}
 				>
-					<FiClipboard size={13} />
+					<LuClipboard size={13} />
 					Review
 				</button>
 			)}
@@ -144,7 +144,7 @@ export function PendingToolChip({
 					aria-label={`${approval ? 'Approve once and run' : 'Run'} ${row.label}`}
 					onClick={run}
 				>
-					{approval ? <FiCheck size={13} /> : <FiPlay size={13} />}
+					{approval ? <LuCheck size={13} /> : <LuPlay size={13} />}
 					{approval ? 'Approve once & run' : 'Run'}
 				</button>
 			)}
@@ -157,7 +157,7 @@ export function PendingToolChip({
 						recover('retry');
 					}}
 				>
-					<FiRefreshCw size={13} />
+					<LuRefreshCw size={13} />
 					Retry
 				</button>
 			)}
@@ -170,7 +170,7 @@ export function PendingToolChip({
 						recover('skip');
 					}}
 				>
-					<FiSkipForward size={13} />
+					<LuSkipForward size={13} />
 					Skip
 				</button>
 			)}
@@ -183,7 +183,7 @@ export function PendingToolChip({
 						recover('useError');
 					}}
 				>
-					<FiX size={13} />
+					<LuX size={13} />
 					Use error
 				</button>
 			)}

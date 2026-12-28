@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiArrowRight, FiCheck, FiLayers, FiRefreshCw } from 'react-icons/fi';
+import { LuArrowRight, LuCheck, LuLayers, LuRefreshCw } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
@@ -247,7 +247,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 					aria-label={triggerLabel}
 				>
 					<ActionTriggerChipContent
-						icon={<FiLayers size={14} />}
+						icon={<LuLayers size={14} />}
 						label={triggerLabel}
 						open={open}
 						suffix={changingBindingKey ? <span className="loading loading-spinner loading-xs" /> : undefined}
@@ -270,7 +270,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 								}}
 							>
 								Create/Manage
-								<FiArrowRight size={12} />
+								<LuArrowRight size={12} />
 							</Link>
 							<button
 								type="button"
@@ -281,7 +281,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 								}}
 								title="Refresh agent choices"
 							>
-								<FiRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+								<LuRefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
 								<span className="ml-1">Refresh</span>
 							</button>
 						</div>
@@ -335,7 +335,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 														{optionDescription(binding.default) || ''}
 													</p>
 												</div>
-												{!explicit ? <FiCheck size={14} className="shrink-0" /> : null}
+												{!explicit ? <LuCheck size={14} className="shrink-0" /> : null}
 											</MenuItem>
 
 											{options.map(option => {
@@ -361,7 +361,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 																{optionDescription(option) || ''}
 															</div>
 														</div>
-														{selected ? <FiCheck size={14} className="shrink-0" /> : null}
+														{selected ? <LuCheck size={14} className="shrink-0" /> : null}
 													</MenuItem>
 												);
 											})}
@@ -404,7 +404,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 				>
 					{selectedAgentSummaries.map(agent => (
 						<div key={agent.key} className="bg-base-200 flex min-w-0 items-start gap-2 rounded-xl px-2 py-1">
-							<FiLayers size={13} className="mt-0.5 shrink-0" />
+							<LuLayers size={13} className="mt-0.5 shrink-0" />
 							<div className="min-w-0 flex-1">
 								<div className="truncate text-xs font-medium">{agent.label}</div>
 								{agent.description ? (

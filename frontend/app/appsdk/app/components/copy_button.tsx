@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { FiAlertCircle, FiCheck, FiCopy } from 'react-icons/fi';
+import { LuCheck, LuCircleAlert, LuCopy } from 'react-icons/lu';
 
 import { appLogger } from '@/appsdk/app/spec/appapi';
 
@@ -238,11 +238,11 @@ export function CopyButton({
 			{copying ? (
 				<span className="loading loading-spinner loading-xs" aria-hidden="true" />
 			) : copyState === 'copied' ? (
-				<FiCheck size={size} aria-hidden="true" />
+				<LuCheck size={size} aria-hidden="true" />
 			) : copyState === 'failed' ? (
-				<FiAlertCircle size={size} className="text-error" aria-hidden="true" />
+				<LuCircleAlert size={size} className="text-error" aria-hidden="true" />
 			) : (
-				<FiCopy size={size} aria-hidden="true" />
+				<LuCopy size={size} aria-hidden="true" />
 			)}
 			{children ?? (label ? <span>{buttonLabel}</span> : null)}
 			<output className="sr-only" aria-live="polite">

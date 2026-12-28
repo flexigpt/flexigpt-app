@@ -1,4 +1,4 @@
-import { FiChevronRight, FiServer } from 'react-icons/fi';
+import { LuChevronRight, LuServer } from 'react-icons/lu';
 
 import { Menu, MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 
@@ -56,10 +56,10 @@ export function MCPMessageContextChip({ resolution }: { resolution?: OperationRe
 				title={`MCP\n${count} server${count === 1 ? '' : 's'}`}
 				data-message-chip="mcp-context"
 			>
-				<FiServer size={14} />
+				<LuServer size={14} />
 				<span className="max-w-24 truncate">MCP</span>
 				<span className="text-base-content/60 whitespace-nowrap">{count}</span>
-				<FiChevronRight
+				<LuChevronRight
 					className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}
 					aria-hidden="true"
 					size={14}
