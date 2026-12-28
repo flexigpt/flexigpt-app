@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 
-import { hostThemeSource, publishAppliedTheme } from '@/hostenv/settings/host_theme';
+import { publishHostDarkMode } from '@/hostenv/settings/host_theme';
 import { ALL_DARK_THEMES, CustomThemeDark, CustomThemeLight, CustomThemeSystem } from '@/hostenv/settings/setting';
 import { getStartupThemeSync, initStartupTheme } from '@/hostenv/settings/use_startup_theme';
 
@@ -99,10 +99,7 @@ function applyEffectiveTheme(preference: string, prefersDark: boolean): void {
 		root.dataset.theme = effective;
 	}
 
-	// Read computed properties only after applying data-theme.
-	const style = window.getComputedStyle(root);
-
-	publishAppliedTheme(effective, ALL_DARK_THEMES.includes(effective), style);
+	publishHostDarkMode(ALL_DARK_THEMES.includes(effective));
 }
 
 /**
@@ -118,12 +115,6 @@ export async function initHostTheme(): Promise<void> {
 	}
 
 	await initStartupTheme();
-
-	// A client loader can run again during navigation or revalidation.
-	// It must not overwrite an active theme preference.
-	if (hostThemeSource.getSnapshot() !== null) {
-		return;
-	}
 
 	const preference = readInitialPreference();
 	const systemQuery = getSystemPreferenceQuery(preference);
