@@ -166,7 +166,7 @@ jobs:
 
   macos:
     needs: source
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
