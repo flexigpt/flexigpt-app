@@ -11,7 +11,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { FiChevronDown, FiChevronUp, FiClock, FiCpu, FiEdit, FiMinimize2 } from 'react-icons/fi';
+import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
@@ -1363,22 +1363,17 @@ export const ConversationArea = memo(
 					</div>
 					{!visible && pendingInitialResponse ? (
 						<output
-							className="bg-base-100/95 border-base-300 pointer-events-none absolute right-16 bottom-3 z-30 flex max-w-80 items-center gap-1.5 rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
+							className="bg-base-100/95 border-base-300 pointer-events-none absolute right-16 bottom-3 z-30 flex max-w-120 items-center gap-1.5 rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
 							aria-live="polite"
 							aria-label={collapsedRequestDetails.join(', ')}
 							title={collapsedRequestDetails.join('\n')}
 						>
-							<FiCpu size={13} className="shrink-0" aria-hidden="true" />
-							<span className="text-base-content/70 shrink-0">
-								{initialResponseStatusLabel(pendingInitialResponse)}
-							</span>
 							{pendingInitialResponse.modelName ? (
 								<span className="min-w-0 truncate font-medium">{pendingInitialResponse.modelName}</span>
 							) : null}
 							{pendingInitialResponse.reasoningLabel ? (
 								<span className="text-base-content/60 shrink-0">{pendingInitialResponse.reasoningLabel}</span>
 							) : null}
-							<span className="loading loading-dots loading-xs shrink-0" aria-hidden="true" />
 						</output>
 					) : null}
 					<div className="pointer-events-none absolute inset-y-3 right-8 left-0 z-20 flex items-end justify-center">
