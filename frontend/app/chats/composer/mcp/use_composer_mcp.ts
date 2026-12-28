@@ -19,7 +19,7 @@ import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import {
 	MCPAuthHealthState,
 	MCPHTTPAuthMode,

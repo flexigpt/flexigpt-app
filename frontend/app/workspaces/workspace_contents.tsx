@@ -8,7 +8,8 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/spec/workspace';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';

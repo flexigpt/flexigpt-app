@@ -16,7 +16,8 @@ import type {
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 

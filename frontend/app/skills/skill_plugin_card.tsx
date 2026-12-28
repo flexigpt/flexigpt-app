@@ -25,6 +25,7 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
@@ -45,7 +46,7 @@ import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subjec
 import { skillMatchesManagementFilter } from '@/skills/skill_management_utils';
 import { SkillPluginDetailsModal } from '@/skills/skill_plugin_details_modal';
 import { SkillPluginEditModal } from '@/skills/skill_plugin_edit_modal';
-import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
+import { canManageSkillPlugin, canWriteSkillPlugin } from '@/skills/skill_utils';
 
 interface SkillPluginCardProps {
 	plugin: PluginListItem;
@@ -306,8 +307,8 @@ export function SkillPluginCard({
 	);
 
 	for (const candidate of allSkills) {
-		const memberships = presentations[skillArtifactKey(candidate.ref)]?.memberships;
-		if (memberships?.some(membership => sameSkillArtifact(membership.plugin, plugin.ref))) {
+		const memberships = presentations[artifactRefKey(candidate.ref)]?.memberships;
+		if (memberships?.some(membership => sameArtifactRef(membership.plugin, plugin.ref))) {
 			attachedKeys.add(refKey(candidate));
 		}
 	}
@@ -325,7 +326,7 @@ export function SkillPluginCard({
 	};
 
 	const visibleSkills = skills.filter(skill =>
-		skillMatchesManagementFilter(skill, presentations[skillArtifactKey(skill.ref)], filter)
+		skillMatchesManagementFilter(skill, presentations[artifactRefKey(skill.ref)], filter)
 	);
 
 	const load = () => {
@@ -551,7 +552,7 @@ export function SkillPluginCard({
 						) : null}
 
 						{visibleSkills.map(skill => {
-							const presentation = presentations[skillArtifactKey(skill.ref)];
+							const presentation = presentations[artifactRefKey(skill.ref)];
 							const summary = presentation?.summary;
 							const skillAvailable = skill.state === ArtifactState.Available;
 							const editDisabled = !canWrite || !summary || summary.HasResources;
@@ -575,14 +576,14 @@ export function SkillPluginCard({
 									}
 									metadata={
 										<>
-											{presentations[skillArtifactKey(skill.ref)]?.summary ? (
+											{presentations[artifactRefKey(skill.ref)]?.summary ? (
 												<>
 													<MetadataPill label="Insert">
-														{presentations[skillArtifactKey(skill.ref)].summary?.Insert}
+														{presentations[artifactRefKey(skill.ref)].summary?.Insert}
 													</MetadataPill>
 													<MetadataPill label="Arguments">
 														{presentation?.document?.arguments?.length ??
-															(presentations[skillArtifactKey(skill.ref)].summary?.HasArguments ? 'Declared' : 'None')}
+															(presentations[artifactRefKey(skill.ref)].summary?.HasArguments ? 'Declared' : 'None')}
 													</MetadataPill>
 													<MetadataPill label="Resources">
 														{presentation?.resources?.totalCount ??
@@ -722,10 +723,8 @@ export function SkillPluginCard({
 				seed={editorState?.seed}
 				existingNames={allSkills.filter(skill => skill.ref.rootID === plugin.ref.rootID).map(skill => skill.name)}
 				prefillDocuments={allSkills.flatMap(skill => {
-					const document = presentations[skillArtifactKey(skill.ref)]?.document;
-					return document
-						? [{ key: skillArtifactKey(skill.ref), label: skill.displayName || skill.name, document }]
-						: [];
+					const document = presentations[artifactRefKey(skill.ref)]?.document;
+					return document ? [{ key: artifactRefKey(skill.ref), label: skill.displayName || skill.name, document }] : [];
 				})}
 				onClose={() => {
 					setEditorState(null);

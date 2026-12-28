@@ -16,7 +16,8 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';

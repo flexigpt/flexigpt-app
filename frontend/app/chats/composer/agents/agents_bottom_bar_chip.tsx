@@ -12,7 +12,7 @@ import type {
 } from '@/appsdk/sessions/spec/workflow_base';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,

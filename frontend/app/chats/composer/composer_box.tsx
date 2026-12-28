@@ -17,6 +17,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
 import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	workflowDestinationKey,
@@ -49,7 +50,6 @@ import {
 	workflowDestinationConfigurationFromSessionConfiguration,
 } from '@/chats/workflowsession/session_configuration';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
-import { normalizeSkillRefs } from '@/skills/skill_utils';
 
 function hasUnsubmittedComposerDraft(
 	editorDraft: EditorExternalMessage | undefined,
@@ -218,7 +218,7 @@ export const ComposerBox = memo(
 
 		const enrichWorkflowSubmissionPayload = useCallback(
 			(payload: EditorSubmitPayload, forPreparation = false): EditorSubmitPayload => {
-				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
+				const nonSessionSkillRefs = dedupeArtifactRefs([...(payload.nonSessionSkillRefs ?? [])]);
 				const workflowData = continuationMode ? undefined : workflowDraft.dataForSubmission(payload.text);
 				const selectedWorkflow = forPreparation
 					? workflowDraft.selection

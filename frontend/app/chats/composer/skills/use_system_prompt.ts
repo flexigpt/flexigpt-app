@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ModelParam } from '@/appsdk/models/spec/inference';
 import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import {
 	ModelDefaultField,
 	PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
@@ -15,7 +16,6 @@ import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils
 import { retainInstructionOverrides } from '@/chats/composer/skills/retained_instruction_overrides';
 import { dedupeStringArray } from '@/chats/lib/compare_utils';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
-import { skillRefKey } from '@/skills/skill_utils';
 
 interface RenderedInstructionSkillSource {
 	identityKey?: string;
@@ -91,7 +91,7 @@ function normalizeSkillSourceTags(sourceTags?: string[] | null): string[] {
 
 function instructionSkillSource(source: RenderedInstructionSkillSource): SystemInstructionSource {
 	return {
-		identityKey: source.identityKey ?? `skill-instructions:${skillRefKey(source.skillRef)}`,
+		identityKey: source.identityKey ?? `skill-instructions:${artifactRefKey(source.skillRef)}`,
 		sourceKind: 'skill',
 		pluginID: source.skillRef.rootID,
 		pluginDisplayName: 'Skill instructions',
@@ -208,7 +208,7 @@ export function useSystemPrompt(args: {
 				continue;
 			}
 
-			const key = skillRefKey(source.skillRef);
+			const key = artifactRefKey(source.skillRef);
 			if (!seen.has(key)) {
 				seen.add(key);
 				refs.push({ rootID: source.skillRef.rootID, artifactID: source.skillRef.artifactID });

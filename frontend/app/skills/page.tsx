@@ -19,6 +19,7 @@ import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
@@ -35,7 +36,7 @@ import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 import { SkillManagementInsertFilter, skillMatchesManagementFilter } from '@/skills/skill_management_utils';
 import { SkillPluginCard } from '@/skills/skill_plugin_card';
-import { canWriteSkillPlugin, skillArtifactKey } from '@/skills/skill_utils';
+import { canWriteSkillPlugin } from '@/skills/skill_utils';
 
 interface PluginRow {
 	plugin: PluginListItem;
@@ -380,7 +381,7 @@ export default function SkillsPage() {
 	};
 
 	const handleUnattachedSkillToggle = (skill: StoreSkillListItem) => {
-		runAction(`orphan:${skillArtifactKey(skill.ref)}:toggle`, () => toggleSkill(skill, !skill.enabled)).catch(
+		runAction(`orphan:${artifactRefKey(skill.ref)}:toggle`, () => toggleSkill(skill, !skill.enabled)).catch(
 			(cause: unknown) => {
 				setAlert(getErrorMessage(cause, 'Skill enablement could not be changed.'));
 			}
@@ -574,20 +575,20 @@ export default function SkillsPage() {
 	);
 
 	const matchingSkills = data.allSkills.filter(skill =>
-		skillMatchesManagementFilter(skill, data.presentations[skillArtifactKey(skill.ref)], filter)
+		skillMatchesManagementFilter(skill, data.presentations[artifactRefKey(skill.ref)], filter)
 	);
 	const unattachedSkills = matchingSkills.filter(skill => {
-		const memberships = data.presentations[skillArtifactKey(skill.ref)]?.memberships;
+		const memberships = data.presentations[artifactRefKey(skill.ref)]?.memberships;
 		return memberships !== undefined && memberships.length === 0;
 	});
 	const knownTags = [
-		...new Set(data.allSkills.flatMap(skill => data.presentations[skillArtifactKey(skill.ref)]?.document?.tags ?? [])),
+		...new Set(data.allSkills.flatMap(skill => data.presentations[artifactRefKey(skill.ref)]?.document?.tags ?? [])),
 	].toSorted((left, right) => left.localeCompare(right));
 	const instructionCount = data.allSkills.filter(
-		skill => data.presentations[skillArtifactKey(skill.ref)]?.summary?.Insert === SkillInsert.Instructions
+		skill => data.presentations[artifactRefKey(skill.ref)]?.summary?.Insert === SkillInsert.Instructions
 	).length;
 	const templateCount = data.allSkills.filter(
-		skill => data.presentations[skillArtifactKey(skill.ref)]?.summary?.Insert === SkillInsert.UserMessage
+		skill => data.presentations[artifactRefKey(skill.ref)]?.summary?.Insert === SkillInsert.UserMessage
 	).length;
 
 	if (isLoading && !hasResolved) {
@@ -775,7 +776,7 @@ export default function SkillsPage() {
 						) : null}
 						{unattachedSkills.map(skill => (
 							<div
-								key={skillArtifactKey(skill.ref)}
+								key={artifactRefKey(skill.ref)}
 								className="bg-base-100 border-base-content/10 rounded-2xl border p-3"
 							>
 								<div className="font-medium">{skill.displayName || skill.name}</div>
@@ -796,7 +797,7 @@ export default function SkillsPage() {
 									<button
 										type="button"
 										className="btn btn-sm rounded-xl"
-										disabled={isPending(`orphan:${skillArtifactKey(skill.ref)}:toggle`)}
+										disabled={isPending(`orphan:${artifactRefKey(skill.ref)}:toggle`)}
 										onClick={() => {
 											handleUnattachedSkillToggle(skill);
 										}}

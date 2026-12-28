@@ -43,7 +43,7 @@ import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import {
 	MCP_SCHEMA_VERSION,

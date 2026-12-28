@@ -18,7 +18,7 @@ import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';

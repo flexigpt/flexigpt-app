@@ -17,7 +17,8 @@ import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 
 import type {

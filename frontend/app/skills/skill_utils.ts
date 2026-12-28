@@ -1,6 +1,5 @@
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 function normalizedLabel(value: string): string {
 	return value.replaceAll(/\s+/g, ' ').trim().toLocaleLowerCase();
@@ -21,14 +20,6 @@ function getDistinctUserFacingLabel(primary: string, candidate: string | null | 
 	return value && normalizedLabel(primary) !== normalizedLabel(value) ? value : undefined;
 }
 
-export function skillRefKey(ref: ArtifactRef): string {
-	return artifactRefKey(ref);
-}
-
-export function skillArtifactKey(ref: ArtifactRef): string {
-	return JSON.stringify([ref.rootID, ref.artifactID]);
-}
-
 export function canManageSkillPlugin(plugin: PluginListItem): boolean {
 	return !plugin.builtIn && (plugin.baseline || plugin.editable);
 }
@@ -36,43 +27,6 @@ export function canManageSkillPlugin(plugin: PluginListItem): boolean {
 export function canWriteSkillPlugin(plugin: PluginListItem): boolean {
 	return canManageSkillPlugin(plugin) && plugin.enabled && plugin.state === ArtifactState.Available;
 }
-
-export function sameSkillArtifact(left: ArtifactRef, right: ArtifactRef): boolean {
-	return left.rootID === right.rootID && left.artifactID === right.artifactID;
-}
-
-function isSkillArtifactRef(ref: unknown): ref is ArtifactRef {
-	if (ref === null || typeof ref !== 'object') {
-		return false;
-	}
-	const value = ref as Partial<ArtifactRef>;
-	return (
-		typeof value.rootID === 'string' &&
-		value.rootID.trim().length > 0 &&
-		typeof value.artifactID === 'string' &&
-		value.artifactID.trim().length > 0
-	);
-}
-
-function dedupeSkillRefs(refs: ArtifactRef[] | null | undefined): ArtifactRef[] {
-	const seen = new Set<string>();
-	const out: ArtifactRef[] = [];
-	for (const r of refs ?? []) {
-		if (!isSkillArtifactRef(r)) {
-			continue;
-		}
-		const key = skillRefKey(r);
-		if (!seen.has(key)) {
-			seen.add(key);
-			out.push({ rootID: r.rootID, artifactID: r.artifactID });
-		}
-	}
-	return out;
-}
-
-export const normalizeSkillRefs = (refs: ArtifactRef[] | null | undefined): ArtifactRef[] => {
-	return dedupeSkillRefs(refs ?? []);
-};
 
 interface SkillPresentationSource {
 	name?: string;

@@ -50,6 +50,7 @@ import type {
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 import { mapWithConcurrency, throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/spec/artifact';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
@@ -70,7 +71,7 @@ import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';
 import * as skillAggregate from '@/apis/skills/skill_aggregate';
 import * as skillStore from '@/apis/skills/skill_store';
 
-import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
+import { canManageSkillPlugin, canWriteSkillPlugin } from '@/skills/skill_utils';
 
 interface ComposerSkillSummaryLoad {
 	summary?: ArtifactSkillSummary;
@@ -147,10 +148,10 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 				}
 
 				const skillRef = target.artifact;
-				const key = skillArtifactKey(skillRef);
+				const key = artifactRefKey(skillRef);
 				const existingSources = sourcePluginsBySkillKey.get(key) ?? [];
 
-				if (!existingSources.some(source => sameSkillArtifact(source.ref, plugin.ref))) {
+				if (!existingSources.some(source => sameArtifactRef(source.ref, plugin.ref))) {
 					sourcePluginsBySkillKey.set(key, [
 						...existingSources,
 						{
@@ -172,7 +173,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 		}
 
 		const summaryEntries = await mapWithConcurrency(skills, 8, async skill => {
-			const key = skillArtifactKey(skill.ref);
+			const key = artifactRefKey(skill.ref);
 			let value: ComposerSkillSummaryLoad;
 
 			try {
@@ -191,7 +192,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 
 		return skills
 			.map(skill => {
-				const key = skillArtifactKey(skill.ref);
+				const key = artifactRefKey(skill.ref);
 				const load = summariesBySkillKey.get(key);
 				const summary = load?.summary;
 				const eligible = eligibleSkillKeys.has(key);
@@ -260,7 +261,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 
 	async loadSkillPresentations(skills: StoreSkillListItem[]): Promise<Record<string, SkillManagementPresentation>> {
 		const values = await mapWithConcurrency(skills, 8, async skill => ({
-			key: skillArtifactKey(skill.ref),
+			key: artifactRefKey(skill.ref),
 			value: await this.getSkillPresentation(skill),
 		}));
 		return Object.fromEntries(values.map(value => [value.key, value.value]));
@@ -333,7 +334,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 		const diagnostics: string[] = [];
 		for (const occurrence of plan.occurrences) {
 			if (occurrence.type === 'skill' && occurrence.target?.artifact) {
-				selected.add(skillArtifactKey(occurrence.target.artifact));
+				selected.add(artifactRefKey(occurrence.target.artifact));
 			}
 			if (occurrence.status !== CapabilityResolutionStatus.Available) {
 				diagnostics.push(occurrence.message || `${occurrence.name || occurrence.path}: ${occurrence.status}`);
@@ -349,15 +350,15 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 			values: await skillStore.listSkillPluginMemberships(skill.ref),
 		}));
 		for (const membership of memberships) {
-			if (membership.values.some(value => sameSkillArtifact(value.plugin, pluginRef))) {
-				selected.add(skillArtifactKey(membership.skill.ref));
+			if (membership.values.some(value => sameArtifactRef(value.plugin, pluginRef))) {
+				selected.add(artifactRefKey(membership.skill.ref));
 			}
 		}
 
 		return {
 			plugin: view,
 			skills: allSkills
-				.filter(skill => selected.has(skillArtifactKey(skill.ref)))
+				.filter(skill => selected.has(artifactRefKey(skill.ref)))
 				.toSorted((left, right) =>
 					(left.displayName || left.name).localeCompare(right.displayName || right.name, undefined, {
 						numeric: true,
@@ -374,7 +375,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 		requireEnabled: boolean
 	): Promise<PluginListItem> {
 		const plugins = await skillStore.listSkillPluginsForManagement();
-		const current = plugins.find(value => sameSkillArtifact(value.ref, plugin));
+		const current = plugins.find(value => sameArtifactRef(value.ref, plugin));
 		if (!current) {
 			throw new Error('Skill Plugin is unavailable.');
 		}
@@ -394,7 +395,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 	async refreshSkillPluginSources(plugin: ArtifactRef): Promise<void> {
 		const data = await this.getSkillPluginSkills(plugin);
 		const listedPlugins = await skillStore.listSkillPluginsForManagement();
-		const item = listedPlugins.find(value => sameSkillArtifact(value.ref, plugin));
+		const item = listedPlugins.find(value => sameArtifactRef(value.ref, plugin));
 		const sources = new Map<string, { rootID: string; sourceID: string }>();
 		if (item && !item.builtIn) {
 			sources.set(JSON.stringify([item.ref.rootID, item.sourceID]), {
@@ -475,7 +476,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 				for (const artifact of artifacts.filter(value => value.binding.sourceID === source.id)) {
 					const ref = { rootID: artifact.rootID, artifactID: artifact.id };
 					const memberships = await skillStore.listSkillPluginMemberships(ref);
-					if (memberships.some(value => sameSkillArtifact(value.plugin, destination.ref))) {
+					if (memberships.some(value => sameArtifactRef(value.plugin, destination.ref))) {
 						continue;
 					}
 					const updated = await skillStore.attachSkillArtifactToPlugin({
@@ -531,7 +532,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 	async detachSkillFromPlugin(plugin: PluginListItem, skill: StoreSkillListItem): Promise<void> {
 		await this.getMutablePlugin(plugin.ref, plugin.revision, false);
 		const memberships = await skillStore.listSkillPluginMemberships(skill.ref);
-		const membership = memberships.find(value => sameSkillArtifact(value.plugin, plugin.ref));
+		const membership = memberships.find(value => sameArtifactRef(value.plugin, plugin.ref));
 		if (!membership) {
 			throw new Error('This Skill is not a direct member. Inspect the Plugin declaration instead.');
 		}
@@ -551,7 +552,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 
 	async deleteSkillFromPlugin(plugin: PluginListItem, skill: StoreSkillListItem): Promise<SkillRemovalOutcome> {
 		const current = (await skillStore.listSkills(skill.ref.rootID)).find(value =>
-			sameSkillArtifact(value.ref, skill.ref)
+			sameArtifactRef(value.ref, skill.ref)
 		);
 		if (!current || current.revision !== skill.revision) {
 			throw new Error('Skill changed or disappeared. Refresh before deleting.');
@@ -602,7 +603,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 	): Promise<PreparedInstructionSkillSource[]> {
 		const seen = new Set<string>();
 		const uniqueRefs = skillRefs.filter(skill => {
-			const key = skillArtifactKey(skill);
+			const key = artifactRefKey(skill);
 			if (seen.has(key)) {
 				return false;
 			}
@@ -802,7 +803,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 
 	purgeSkill(skill: ArtifactRef, expectedRevision: number): Promise<void> {
 		return this.mutate(async () => {
-			const current = (await skillStore.listSkills(skill.rootID)).find(value => sameSkillArtifact(value.ref, skill));
+			const current = (await skillStore.listSkills(skill.rootID)).find(value => sameArtifactRef(value.ref, skill));
 			if (!current || current.revision !== expectedRevision) {
 				throw new Error('Skill changed or disappeared. Refresh before purging.');
 			}

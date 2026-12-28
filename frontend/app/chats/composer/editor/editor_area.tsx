@@ -29,6 +29,7 @@ import type {
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
+import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
@@ -90,7 +91,6 @@ import {
 	isChatActionTransition,
 	reportChatFailure,
 } from '@/chats/workflowsession/workflow_commands';
-import { normalizeSkillRefs } from '@/skills/skill_utils';
 
 export interface EditorAreaHandle {
 	focus: () => void;
@@ -1094,7 +1094,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const handleTemplateRendered = useCallback((skillRef: ArtifactRef) => {
 		setRenderOnlySkillRefs(previous =>
-			normalizeSkillRefs([...previous, { rootID: skillRef.rootID, artifactID: skillRef.artifactID }])
+			dedupeArtifactRefs([...previous, { rootID: skillRef.rootID, artifactID: skillRef.artifactID }])
 		);
 	}, []);
 
@@ -1168,7 +1168,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const conversationChoices = conversationToolsToChoices(conversationToolsState);
 			const webSearchChoices = buildWebSearchChoicesForSubmit(webSearchTemplates);
 			const finalToolChoices = dedupeToolChoices([...explicitChoices, ...conversationChoices, ...webSearchChoices]);
-			const nonSessionSkillRefs = normalizeSkillRefs([
+			const nonSessionSkillRefs = dedupeArtifactRefs([
 				...systemPrompt.selectedInstructionSkillRefs,
 				...renderOnlySkillRefs,
 			]);

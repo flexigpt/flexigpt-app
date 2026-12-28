@@ -25,7 +25,8 @@ import type {
 } from '@/appsdk/artifacts/spec/plugin';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { IAgentManagementAPI } from '@/managementsdk/agents/spec/agent_management_interface';
 import type {

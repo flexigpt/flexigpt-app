@@ -7,13 +7,13 @@ import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_in
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey, dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { SkillSelectionPinSnapshot } from '@/chats/composer/skills/skill_selection_pins';
 import { SkillSelectionPins } from '@/chats/composer/skills/skill_selection_pins';
 import { resolveStateUpdate } from '@/chats/lib/hook_utils';
-import { normalizeSkillRefs, skillRefKey } from '@/skills/skill_utils';
 
 interface WorkspaceSkillSelectionState {
 	workspaceSkillRefs?: ArtifactRef[];
@@ -69,15 +69,15 @@ interface UseComposerSkillsResult {
 }
 
 const areSkillRefListsEqual = (a: ArtifactRef[] | null | undefined, b: ArtifactRef[] | null | undefined): boolean => {
-	const left = normalizeSkillRefs(a);
-	const right = normalizeSkillRefs(b);
+	const left = dedupeArtifactRefs(a);
+	const right = dedupeArtifactRefs(b);
 
 	if (left.length !== right.length) {
 		return false;
 	}
 
 	for (let i = 0; i < left.length; i += 1) {
-		if (skillRefKey(left[i]) !== skillRefKey(right[i])) {
+		if (artifactRefKey(left[i]) !== artifactRefKey(right[i])) {
 			return false;
 		}
 	}
@@ -148,8 +148,8 @@ export function useComposerSkills(): UseComposerSkillsResult {
 
 	const syncPinnedSkillKeys = useCallback(() => {
 		const pins = selectionPinsRef.current.capture();
-		const nextEnabledSkillKeys = new Set(pins.enabled.map(pin => skillRefKey(pin)));
-		const nextActiveSkillKeys = new Set(pins.active.map(pin => skillRefKey(pin)));
+		const nextEnabledSkillKeys = new Set(pins.enabled.map(pin => artifactRefKey(pin)));
+		const nextActiveSkillKeys = new Set(pins.active.map(pin => artifactRefKey(pin)));
 		setPinnedEnabledSkillKeys(previous =>
 			stringSetsEqual(previous, nextEnabledSkillKeys) ? previous : nextEnabledSkillKeys
 		);
@@ -173,7 +173,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	);
 
 	const catalogByRefKey = useMemo(
-		() => new Map(runtimeResolvedSkills.map(skill => [skillRefKey(catalogItemRef(skill)), skill])),
+		() => new Map(runtimeResolvedSkills.map(skill => [artifactRefKey(catalogItemRef(skill)), skill])),
 		[runtimeResolvedSkills]
 	);
 
@@ -183,7 +183,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	}, []);
 
 	const updateActiveSkillRefsState = useCallback((next: ArtifactRef[]) => {
-		const normalizedNext = normalizeSkillRefs(next);
+		const normalizedNext = dedupeArtifactRefs(next);
 		activeSkillRefsRef.current = normalizedNext;
 		setActiveSkillRefsRaw(prev => (areSkillRefListsEqual(prev, normalizedNext) ? prev : normalizedNext));
 	}, []);
@@ -207,21 +207,21 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	const getCurrentInstalledEnabledSkillRefs = useCallback(() => {
 		const workspaceKeys = workspaceSkillRefKeysRef.current;
 		return enabledSkillRefsRef.current.filter(
-			ref => !workspaceKeys.has(skillRefKey(ref)) || selectionPinsRef.current.hasEnabled(ref)
+			ref => !workspaceKeys.has(artifactRefKey(ref)) || selectionPinsRef.current.hasEnabled(ref)
 		);
 	}, []);
 
 	const getCurrentInstalledActiveSkillRefs = useCallback(() => {
 		const workspaceKeys = workspaceSkillRefKeysRef.current;
 		return activeSkillRefsRef.current.filter(
-			ref => !workspaceKeys.has(skillRefKey(ref)) || selectionPinsRef.current.hasActive(ref)
+			ref => !workspaceKeys.has(artifactRefKey(ref)) || selectionPinsRef.current.hasActive(ref)
 		);
 	}, []);
 
 	const installedEnabledSkillRefs = useMemo(
 		() =>
 			enabledSkillRefs.filter(
-				ref => !workspaceSkillRefKeys.has(skillRefKey(ref)) || pinnedEnabledSkillKeys.has(skillRefKey(ref))
+				ref => !workspaceSkillRefKeys.has(artifactRefKey(ref)) || pinnedEnabledSkillKeys.has(artifactRefKey(ref))
 			),
 		[enabledSkillRefs, pinnedEnabledSkillKeys, workspaceSkillRefKeys]
 	);
@@ -229,7 +229,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	const installedActiveSkillRefs = useMemo(
 		() =>
 			activeSkillRefs.filter(
-				ref => !workspaceSkillRefKeys.has(skillRefKey(ref)) || pinnedActiveSkillKeys.has(skillRefKey(ref))
+				ref => !workspaceSkillRefKeys.has(artifactRefKey(ref)) || pinnedActiveSkillKeys.has(artifactRefKey(ref))
 			),
 		[activeSkillRefs, pinnedActiveSkillKeys, workspaceSkillRefKeys]
 	);
@@ -244,11 +244,11 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			const nextWorkspaceSkillRefs =
 				workspaceState?.workspaceSkillRefs === undefined
 					? undefined
-					: normalizeSkillRefs(workspaceState.workspaceSkillRefs);
+					: dedupeArtifactRefs(workspaceState.workspaceSkillRefs);
 			const nextWorkspaceSkillRefKeys = nextWorkspaceSkillRefs
 				? new Set(
 						nextWorkspaceSkillRefs.map(k => {
-							return skillRefKey(k);
+							return artifactRefKey(k);
 						})
 					)
 				: previousWorkspaceSkillRefKeys;
@@ -256,8 +256,8 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			if (nextWorkspaceSkillRefs !== undefined) {
 				updateWorkspaceSkillRefKeysState(nextWorkspaceSkillRefKeys);
 			}
-			const nextEnabled = normalizeSkillRefs(nextEnabledInput);
-			const nextActive = normalizeSkillRefs(nextActiveInput);
+			const nextEnabled = dedupeArtifactRefs(nextEnabledInput);
+			const nextActive = dedupeArtifactRefs(nextActiveInput);
 			updateEnabledSkillRefsState(nextEnabled);
 			updateActiveSkillRefsState(nextActive);
 			selectionPinsRef.current.retain(nextEnabled, nextActive);
@@ -273,19 +273,19 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		) => {
 			const previousWorkspaceKeys = workspaceSkillRefKeysRef.current;
 			const retainedInstalledEnabled = enabledSkillRefsRef.current.filter(
-				ref => !previousWorkspaceKeys.has(skillRefKey(ref)) || selectionPinsRef.current.hasEnabled(ref)
+				ref => !previousWorkspaceKeys.has(artifactRefKey(ref)) || selectionPinsRef.current.hasEnabled(ref)
 			);
 			const retainedInstalledActive = activeSkillRefsRef.current.filter(
-				ref => !previousWorkspaceKeys.has(skillRefKey(ref)) || selectionPinsRef.current.hasActive(ref)
+				ref => !previousWorkspaceKeys.has(artifactRefKey(ref)) || selectionPinsRef.current.hasActive(ref)
 			);
-			const nextWorkspaceEnabled = normalizeSkillRefs(nextWorkspaceEnabledInput);
+			const nextWorkspaceEnabled = dedupeArtifactRefs(nextWorkspaceEnabledInput);
 			const nextWorkspaceEnabledKeys = new Set(
 				nextWorkspaceEnabled.map(k => {
-					return skillRefKey(k);
+					return artifactRefKey(k);
 				})
 			);
-			const nextWorkspaceActive = normalizeSkillRefs(nextWorkspaceActiveInput).filter(ref =>
-				nextWorkspaceEnabledKeys.has(skillRefKey(ref))
+			const nextWorkspaceActive = dedupeArtifactRefs(nextWorkspaceActiveInput).filter(ref =>
+				nextWorkspaceEnabledKeys.has(artifactRefKey(ref))
 			);
 
 			await applySkillSelectionState(
@@ -303,13 +303,15 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			nextInstalledActiveInput: ArtifactRef[] | null | undefined
 		) => {
 			const workspaceKeys = workspaceSkillRefKeysRef.current;
-			const retainedWorkspaceEnabled = getCurrentEnabledSkillRefs().filter(ref => workspaceKeys.has(skillRefKey(ref)));
-			const retainedWorkspaceActive = getCurrentActiveSkillRefs().filter(ref => workspaceKeys.has(skillRefKey(ref)));
-			const nextInstalledEnabled = normalizeSkillRefs(nextInstalledEnabledInput).filter(
-				ref => !workspaceKeys.has(skillRefKey(ref))
+			const retainedWorkspaceEnabled = getCurrentEnabledSkillRefs().filter(ref =>
+				workspaceKeys.has(artifactRefKey(ref))
 			);
-			const nextInstalledActive = normalizeSkillRefs(nextInstalledActiveInput).filter(
-				ref => !workspaceKeys.has(skillRefKey(ref))
+			const retainedWorkspaceActive = getCurrentActiveSkillRefs().filter(ref => workspaceKeys.has(artifactRefKey(ref)));
+			const nextInstalledEnabled = dedupeArtifactRefs(nextInstalledEnabledInput).filter(
+				ref => !workspaceKeys.has(artifactRefKey(ref))
+			);
+			const nextInstalledActive = dedupeArtifactRefs(nextInstalledActiveInput).filter(
+				ref => !workspaceKeys.has(artifactRefKey(ref))
 			);
 
 			await applySkillSelectionState(
@@ -326,19 +328,19 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			const nextEnabled = resolveStateUpdate(update, prevEnabled);
 			const nextKeys = new Set(
 				nextEnabled.map(s => {
-					return skillRefKey(s);
+					return artifactRefKey(s);
 				})
 			);
 			const removedKeys = new Set(
 				prevEnabled
-					.filter(ref => !nextKeys.has(skillRefKey(ref)))
+					.filter(ref => !nextKeys.has(artifactRefKey(ref)))
 					.map(s => {
-						return skillRefKey(s);
+						return artifactRefKey(s);
 					})
 			);
 			void applySkillSelectionState(
 				nextEnabled,
-				activeSkillRefsRef.current.filter(ref => !removedKeys.has(skillRefKey(ref)))
+				activeSkillRefsRef.current.filter(ref => !removedKeys.has(artifactRefKey(ref)))
 			);
 		},
 		[applySkillSelectionState]
@@ -374,16 +376,16 @@ export function useComposerSkills(): UseComposerSkillsResult {
 			});
 
 		void applySkillSelectionState(
-			[...enabledSkillRefsRef.current.filter(ref => workspaceKeys.has(skillRefKey(ref))), ...selectable],
+			[...enabledSkillRefsRef.current.filter(ref => workspaceKeys.has(artifactRefKey(ref))), ...selectable],
 			activeSkillRefsRef.current
 		);
 	}, [allSkills, applySkillSelectionState]);
 
 	const disableAllSkills = useCallback(() => {
 		const workspaceKeys = workspaceSkillRefKeysRef.current;
-		const nextEnabled = enabledSkillRefsRef.current.filter(ref => workspaceKeys.has(skillRefKey(ref)));
+		const nextEnabled = enabledSkillRefsRef.current.filter(ref => workspaceKeys.has(artifactRefKey(ref)));
 		const nextActive = activeSkillRefsRef.current.filter(
-			ref => workspaceKeys.has(skillRefKey(ref)) && !selectionPinsRef.current.hasActive(ref)
+			ref => workspaceKeys.has(artifactRefKey(ref)) && !selectionPinsRef.current.hasActive(ref)
 		);
 		selectionPinsRef.current.restore({ enabled: [], active: [] });
 		void applySkillSelectionState(nextEnabled, nextActive);
@@ -391,7 +393,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 
 	const selectionForRef = useCallback(
 		(ref: ArtifactRef): SessionArtifactSelection => {
-			const item = catalogByRefKey.get(skillRefKey(ref));
+			const item = catalogByRefKey.get(artifactRefKey(ref));
 			return item ? catalogItemSelection(item) : { rootID: ref.rootID, artifactID: ref.artifactID };
 		},
 		[catalogByRefKey]
@@ -422,9 +424,9 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	const restoreSessionSkillSelections = useCallback(
 		async (enabled: SessionArtifactSelection[], active: SessionArtifactSelection[]) => {
 			const workspaceKeys = workspaceSkillRefKeysRef.current;
-			const workspaceEnabled = enabledSkillRefsRef.current.filter(ref => workspaceKeys.has(skillRefKey(ref)));
+			const workspaceEnabled = enabledSkillRefsRef.current.filter(ref => workspaceKeys.has(artifactRefKey(ref)));
 			selectionPinsRef.current.restore({ enabled, active });
-			await applySkillSelectionState(normalizeSkillRefs([...workspaceEnabled, ...enabled]), normalizeSkillRefs(active));
+			await applySkillSelectionState(dedupeArtifactRefs([...workspaceEnabled, ...enabled]), dedupeArtifactRefs(active));
 		},
 		[applySkillSelectionState]
 	);

@@ -19,6 +19,7 @@ import { Link } from 'react-router';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
@@ -49,7 +50,7 @@ import {
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill, skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
-import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel, skillRefKey } from '@/skills/skill_utils';
+import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/skills/skill_utils';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {
@@ -74,13 +75,13 @@ function selectable(item: ComposerSkillCatalogItem): boolean {
 }
 
 function addSkillRef(refs: ArtifactRef[], ref: ArtifactRef): ArtifactRef[] {
-	const key = skillRefKey(ref);
-	return [...refs.filter(value => skillRefKey(value) !== key), ref];
+	const key = artifactRefKey(ref);
+	return [...refs.filter(value => artifactRefKey(value) !== key), ref];
 }
 
 function removeSkillRef(refs: ArtifactRef[], ref: ArtifactRef): ArtifactRef[] {
-	const key = skillRefKey(ref);
-	return refs.filter(value => skillRefKey(value) !== key);
+	const key = artifactRefKey(ref);
+	return refs.filter(value => artifactRefKey(value) !== key);
 }
 
 interface SkillsBottomBarChipProps {
@@ -111,7 +112,7 @@ function skillRef(item: ComposerSkillCatalogItem): ArtifactRef {
 }
 
 function skillKey(item: ComposerSkillCatalogItem): string {
-	return skillRefKey(skillRef(item));
+	return artifactRefKey(skillRef(item));
 }
 
 function skillLabel(item: ComposerSkillCatalogItem): string {
@@ -209,7 +210,7 @@ export function SkillsBottomBarChip({
 		() =>
 			new Set(
 				enabledSkillRefs.map(r => {
-					return skillRefKey(r);
+					return artifactRefKey(r);
 				})
 			),
 		[enabledSkillRefs]
@@ -218,7 +219,7 @@ export function SkillsBottomBarChip({
 		() =>
 			new Set(
 				activeSkillRefs.map(r => {
-					return skillRefKey(r);
+					return artifactRefKey(r);
 				})
 			),
 		[activeSkillRefs]
@@ -240,7 +241,7 @@ export function SkillsBottomBarChip({
 	const hasAvailableInstructionSources = hasAvailableModelDefault || availableInstructionSources.length > 0;
 	const selectedInstructionSkillKeys = useMemo(
 		() =>
-			new Set(selectedInstructionSources.flatMap(source => (source.skillRef ? [skillRefKey(source.skillRef)] : []))),
+			new Set(selectedInstructionSources.flatMap(source => (source.skillRef ? [artifactRefKey(source.skillRef)] : []))),
 		[selectedInstructionSources]
 	);
 
@@ -257,15 +258,17 @@ export function SkillsBottomBarChip({
 	);
 	const selectedSessionSkills = useMemo(
 		() =>
-			[...new Map([...enabledSkillRefs, ...activeSkillRefs].map(ref => [skillRefKey(ref), ref])).values()].map(ref => ({
-				ref,
-				skill: instructionSkillByKey.get(skillRefKey(ref)),
-			})),
+			[...new Map([...enabledSkillRefs, ...activeSkillRefs].map(ref => [artifactRefKey(ref), ref])).values()].map(
+				ref => ({
+					ref,
+					skill: instructionSkillByKey.get(artifactRefKey(ref)),
+				})
+			),
 		[activeSkillRefs, enabledSkillRefs, instructionSkillByKey]
 	);
 
 	const openSkillDetails = (ref: ArtifactRef, fallbackLabel: string, sourceLabel: string) => {
-		const knownSkill = instructionSkillByKey.get(skillRefKey(ref));
+		const knownSkill = instructionSkillByKey.get(artifactRefKey(ref));
 
 		setViewedSkillSubject(null);
 		setViewedSkillSubject(
@@ -358,7 +361,7 @@ export function SkillsBottomBarChip({
 		}
 		const version = instructionVersionRef.current;
 		const ref = skillRef(item);
-		const identity = `skill-instructions:${skillRefKey(ref)}`;
+		const identity = `skill-instructions:${artifactRefKey(ref)}`;
 		const existingSource = systemPrompt.instructionSources.find(source => source.identityKey === identity);
 
 		if (existingSource) {
@@ -538,7 +541,7 @@ export function SkillsBottomBarChip({
 					<div className="mb-2 text-xs font-semibold">Selected Skills</div>
 
 					{selectedSessionSkills.map(({ ref, skill }) => {
-						const key = skillRefKey(ref);
+						const key = artifactRefKey(ref);
 						const active = activeKeys.has(key);
 						const label = skill ? skillLabel(skill) : 'Unavailable saved Skill';
 						const secondaryName = skill ? getSkillSecondaryLabel(skill) : undefined;
@@ -928,7 +931,7 @@ export function SkillsBottomBarChip({
 													}}
 												>
 													{systemPrompt.selectedInstructionSourceKeys.includes(
-														`skill-instructions:${skillRefKey(skill.ref)}`
+														`skill-instructions:${artifactRefKey(skill.ref)}`
 													)
 														? 'Remove from instructions'
 														: 'Add as instructions'}
