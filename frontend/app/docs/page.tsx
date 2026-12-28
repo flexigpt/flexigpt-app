@@ -3,7 +3,8 @@ import { FiBookOpen, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 import { useLocation, useNavigate } from 'react-router';
 
-import { EnhancedMarkdown } from '@/appsdk/app/components/markdown/markdown_enhanced';
+import { createMermaidPlugin } from '@/appsdk/app/components/markdown_v2/features/mermaid/plugin';
+import { createMarkdownConfig, EnhancedMarkdown } from '@/appsdk/app/components/markdown_v2/presets/full';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
 import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 
@@ -12,6 +13,12 @@ import { docsCategories } from '@/docs/manifest';
 const DOC_QUERY_PARAM = 'doc';
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 const SCROLL_TOP_OFFSET_PX = 16;
+
+const docsMarkdownConfig = createMarkdownConfig(createMermaidPlugin({ expandOnError: false }), {
+	defaults: {
+		hideH1Title: true,
+	},
+});
 
 const docSections = docsCategories.flatMap(category =>
 	category.sections.map(section => ({
@@ -421,9 +428,9 @@ export default function DocsPage() {
 							<article id={activeDocSection.id} className="bg-base-100 rounded-2xl p-8 shadow-lg">
 								<div className="min-w-0 text-sm/6">
 									<EnhancedMarkdown
+										key={activeDocSection.id}
+										config={docsMarkdownConfig}
 										text={activeDocSection.body}
-										hideMermaidCode={true}
-										hideH1Title={true}
 										onLinkClick={handleMarkdownLinkClick}
 									/>
 								</div>

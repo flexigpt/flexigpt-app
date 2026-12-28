@@ -10,7 +10,7 @@ import {
 	sanitizeLaTeXOutsideFences,
 } from '@/appsdk/app/components/markdown_v2/features/math/latex_utils';
 
-export interface MarkdownMathOptions {
+interface MarkdownMathOptions {
 	inlineCodeMath?: boolean;
 	normalizeDelimiters?: boolean;
 }
@@ -21,7 +21,7 @@ export interface MarkdownMathOptions {
  * Delimiter normalization does not run on incomplete streaming content.
  * KaTeX and inline-code math detection run only on settled rich content.
  */
-export function createMathPlugin({
+function createMathPlugin({
 	inlineCodeMath = true,
 	normalizeDelimiters = true,
 }: MarkdownMathOptions = {}): MarkdownPlugin {

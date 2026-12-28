@@ -232,7 +232,7 @@ async function withWriteSlot<T>(view: DiffApplyFileView, work: () => Promise<T>)
 	}
 }
 
-export class DiffApplyRuntime {
+class DiffApplyRuntime {
 	private readonly states = new Map<string, FileState>();
 	private readonly listeners = new Set<() => void>();
 	private readonly manualTargets = new Map<string, string>();
@@ -394,11 +394,19 @@ export class DiffApplyRuntime {
 			});
 			const backendTarget = known(reportedTarget) ? reportedTarget : hunkTargets.length === 1 ? hunkTargets[0] : '';
 			const effectiveTargetPath = targetPath || backendTarget;
-			const status = state.applyOutcome?.status ?? state.reviewOutcome?.status ?? 'pending';
+			const outcome = state.applyOutcome ?? state.reviewOutcome;
+			const partial =
+				state.applyOutcome !== undefined &&
+				isDiffApplyOutcomeComplete(state.applyOutcome.status) &&
+				state.completedHunkIDs.size > 0 &&
+				state.completedHunkIDs.size < file.hunks.length;
+
+			// Partial is aggregate file progress, not a rewritten backend outcome.
+			const status: Status = partial ? 'partial' : (outcome?.status ?? 'pending');
 			const completed = isDiffApplyOutcomeComplete(status);
 			const reviewed =
 				state.reviewOutcome?.status === 'ready' ||
-				Object.values(state.hunkOutcomes).some(outcome => outcome.status === 'ready');
+				Object.values(state.hunkOutcomes).some(out => out.status === 'ready');
 			const completedHunkCount = completed
 				? file.hunks.length
 				: Math.min(file.hunks.length, state.completedHunkIDs.size);
@@ -417,7 +425,6 @@ export class DiffApplyRuntime {
 				selectedHunkIDs: [...state.selectedHunkIDs],
 				status,
 				canApply:
-					file.id !== 'unsplit-section' &&
 					!completed &&
 					!invalidTarget &&
 					Boolean(effectiveTargetPath) &&
@@ -548,8 +555,8 @@ export class DiffApplyRuntime {
 					phase,
 					'needs-info',
 					this.pathCache.populated
-						? 'No saved absolute attachment path or earlier literal path matches this change. Select a candidate or enter an absolute target, then review again. Labels and names are not filesystem targets.'
-						: 'Review this change to load durable path evidence from earlier user messages, or enter an absolute target.'
+						? 'No known absolute path matches this change. Select a candidate or enter an absolute target, then review again.'
+						: 'No absolute target is available. Enter an absolute target, then review again.'
 				);
 			}
 
@@ -627,22 +634,7 @@ export class DiffApplyRuntime {
 			state.hunkOutcomes = hunkOutcomes;
 		}
 
-		const total = view.file.hunks.length;
-		const completed = Math.min(total, state.completedHunkIDs.size);
-		state.applyOutcome =
-			completed > 0 && completed < total
-				? {
-						...outcome,
-						status: 'partial',
-						message: `${completed} of ${total} hunks are complete. ${outcome.message}`,
-					}
-				: completed === total && total > 0 && isDiffApplyOutcomeComplete(outcome.status)
-					? {
-							...outcome,
-							status: state.appliedHunks > 0 ? 'applied' : 'already-applied',
-							message: `${completed} of ${total} hunks are complete.`,
-						}
-					: outcome;
+		state.applyOutcome = outcome;
 		this.publish();
 	}
 

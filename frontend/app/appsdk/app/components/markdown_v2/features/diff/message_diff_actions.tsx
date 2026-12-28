@@ -1,9 +1,13 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { FiAlertTriangle, FiChevronUp, FiLoader, FiSquare } from 'react-icons/fi';
 
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { MessageDiffRow } from '@/appsdk/app/components/markdown_v2/features/diff/diff_store';
+import type {
+	MessageDiffRow,
+	MessageDiffSnapshot,
+	MessageDiffStore,
+} from '@/appsdk/app/components/markdown_v2/features/diff/diff_store';
 import {
 	getDiffActionButtonClassName,
 	getDiffFilePresentation,
@@ -40,19 +44,23 @@ function getFileName(path: string): string {
 	return path.replaceAll('\\', '/').split('/').at(-1) || path;
 }
 
-export function MessageDiffActions() {
+export const MessageDiffActions = memo(function MessageDiffActions() {
 	const store = useMessageDiffScope();
 	const snapshot = useMessageDiffSnapshot(store);
-	const popover = usePopoverStore({ placement: 'top-end' });
-	const open = useStoreState(popover, 'open');
-	const headingID = useId();
 
 	if (!store || snapshot.blocks.length === 0 || snapshot.isBusy) {
 		return null;
 	}
 
-	const summary = getMessageDiffSummary(snapshot);
+	return <DiffActionsSurface store={store} snapshot={snapshot} />;
+});
+
+function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snapshot: MessageDiffSnapshot }) {
+	const popover = usePopoverStore({ placement: 'top-end' });
+	const open = useStoreState(popover, 'open');
+	const headingID = useId();
 	const rows = getMessageDiffRows(snapshot);
+	const summary = getMessageDiffSummary(rows);
 	const operation = snapshot.operation;
 	const progress = store.getProgress();
 	const attention = summary.needsInfo + summary.blocked + summary.partial;
@@ -66,7 +74,7 @@ export function MessageDiffActions() {
 			? `${snapshot.blocks.length} patch block${snapshot.blocks.length === 1 ? '' : 's'}. Review or open this list to load file sections.`
 			: summary.unresolved > 0
 				? `${summary.total} change entries; ${summary.unresolved} contain unresolved file sections`
-				: `${summary.total} file change${summary.total === 1 ? '' : 's'} in this reply`,
+				: `${summary.total} file change${summary.total === 1 ? '' : 's'} in this document`,
 		`${summary.eligible} can be submitted`,
 		`${summary.completed} completed`,
 		`${summary.ready} ready`,
@@ -93,25 +101,25 @@ export function MessageDiffActions() {
 		: '';
 
 	const pathOccurrences = new Map<string, number>();
-	for (const row of rows) {
-		const path = getRowPath(row);
-		pathOccurrences.set(path, (pathOccurrences.get(path) ?? 0) + 1);
-	}
 	const sourceOccurrence = new Map<MessageDiffRow, number>();
-	const seenPaths = new Map<string, number>();
-	for (const row of rows) {
-		const path = getRowPath(row);
-		const occurrence = (seenPaths.get(path) ?? 0) + 1;
-		seenPaths.set(path, occurrence);
-		sourceOccurrence.set(row, occurrence);
+
+	if (open) {
+		for (const row of rows) {
+			const path = getRowPath(row);
+			const occurrence = (pathOccurrences.get(path) ?? 0) + 1;
+
+			pathOccurrences.set(path, occurrence);
+			sourceOccurrence.set(row, occurrence);
+		}
 	}
+
 	const hasRecordedResults = rows.some(row => row.view?.status !== undefined && row.view.status !== 'pending');
 
 	return (
 		<div className="flex shrink-0 items-center" data-message-diff-actions>
 			<fieldset
 				className="border-base-content flex min-w-0 items-center overflow-hidden rounded-full border bg-transparent"
-				aria-label="Diff actions for this assistant message"
+				aria-label="Diff actions for this document"
 			>
 				<span
 					aria-hidden="true"
@@ -147,7 +155,7 @@ export function MessageDiffActions() {
 							}}
 							title={
 								snapshot.targetsReady
-									? 'Review every file change in this reply. No files are changed.'
+									? 'Review every file change in this document. No files are changed.'
 									: 'Preparing trusted target path suggestions.'
 							}
 						>
@@ -199,12 +207,12 @@ export function MessageDiffActions() {
 					overflowPadding={8}
 					autoFocusOnShow
 					aria-labelledby={headingID}
-					data-disable-chat-shortcuts="true"
+					data-local-shortcuts="true"
 					className="bg-base-100 text-base-content border-base-300 z-50 flex max-h-[min(70dvh,32rem)] w-152 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border shadow-xl focus-visible:outline-none"
 				>
 					<div className="border-base-300 shrink-0 border-b px-3 py-2">
 						<h3 id={headingID} className="text-xs font-semibold">
-							File changes in this reply
+							File changes
 						</h3>
 						<p className="text-base-content/60 mt-1 text-[11px]">
 							Review is a backend dry run. Details opens the existing patch modal.

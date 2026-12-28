@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText, FiPlay, FiRefreshCw } from 'react-icons/fi';
 
 import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
-import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
+import { MarkdownContent } from '@/appsdk/app/components/markdown_v2/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
@@ -221,12 +221,10 @@ function SkillPreviewSection({ skill, source }: { skill: SkillDetailsSubject; so
 
 			{preview !== null ? (
 				<div className="mt-3">
-					<MessageContentCard
-						messageID={`skill-preview:${skill.ref.rootID}:${skill.ref.artifactID}:${source.revision}`}
-						content={preview}
-						isBusy={false}
+					<MarkdownContent
+						documentID={`skill-preview:${skill.ref.rootID}:${skill.ref.artifactID}:${source.revision}`}
+						text={preview}
 						align="items-start text-left"
-						renderAsMarkdown={true}
 					/>
 				</div>
 			) : null}

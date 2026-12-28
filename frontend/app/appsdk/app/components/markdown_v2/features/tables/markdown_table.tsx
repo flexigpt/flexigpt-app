@@ -114,7 +114,7 @@ export function MarkdownTable({ node: _node, ...tableProps }: TableProps & Extra
 						setIsZoomOpen(false);
 					}}
 					aria-label="Enlarged table"
-					data-disable-chat-shortcuts="true"
+					data-local-shortcuts="true"
 				>
 					<TableZoomContent tableProps={tableProps} />
 				</ModalDialog>

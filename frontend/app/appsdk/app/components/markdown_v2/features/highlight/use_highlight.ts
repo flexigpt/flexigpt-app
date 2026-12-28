@@ -179,7 +179,7 @@ function requestHighlight(code: string, language: string): Promise<string> {
  * Promise-based API for consumers which need highlighted source
  * independently of the React component.
  */
-export function highlightCode(code: string, language: string): Promise<string> {
+function highlightCode(code: string, language: string): Promise<string> {
 	if (!code.trim()) {
 		return Promise.resolve('');
 	}
@@ -226,7 +226,7 @@ export function highlightCode(code: string, language: string): Promise<string> {
  * Release completed highlighting results without interrupting active
  * requests.
  */
-export function clearHighlightCache(): void {
+function clearHighlightCache(): void {
 	cache.clear();
 	cacheCharacters = 0;
 }
@@ -236,6 +236,7 @@ export function clearHighlightCache(): void {
  *
  * Normal document unmounts must not terminate the shared worker.
  */
+/** @public */
 export function disposeHighlightWorker(): void {
 	const current = worker;
 
@@ -256,9 +257,15 @@ export function useHighlight(code: string, language: string, enabled = true): st
 	const key = enabled ? getKey(code, normalizedLanguage) : '';
 
 	const [result, setResult] = useState<HighlightResult | null>(null);
+	const cached = enabled ? cache.get(key) : undefined;
+	const current = result?.key === key ? result.html : undefined;
 
 	useEffect(() => {
 		if (!enabled || !code.trim()) {
+			return;
+		}
+
+		if (current !== undefined || cached !== undefined) {
 			return;
 		}
 
@@ -289,7 +296,7 @@ export function useHighlight(code: string, language: string, enabled = true): st
 		return () => {
 			active = false;
 		};
-	}, [code, enabled, key, normalizedLanguage]);
+	}, [cached, code, current, enabled, key, normalizedLanguage]);
 
 	if (!code.trim()) {
 		return '';
@@ -299,9 +306,5 @@ export function useHighlight(code: string, language: string, enabled = true): st
 		return null;
 	}
 
-	if (result?.key === key) {
-		return result.html;
-	}
-
-	return cache.get(key) ?? null;
+	return current ?? cached ?? null;
 }

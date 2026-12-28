@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { MarkdownDiffControlProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import type { ParsedInteractiveDiff } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
-import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
 import { getDiffBlockPresentation } from '@/appsdk/app/components/markdown_v2/features/diff/diff_action_presentation';
 import { DiffApplyActions } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_actions';
 import { useDiffApplyController } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_controller';
@@ -12,27 +12,19 @@ import {
 	useMessageDiffSnapshot,
 } from '@/appsdk/app/components/markdown_v2/features/diff/diff_store';
 
-interface DiffApplyControlProps {
-	language: string;
-	diffText: string;
-	isBusy: boolean;
-	pathCache?: DiffPathCacheSnapshot;
-	pathCacheReady?: boolean;
-	messageDiffID?: string;
-}
-
 interface DiffApplySessionProps {
 	parsed: ParsedInteractiveDiff;
-	pathCache?: DiffPathCacheSnapshot;
 	openInitially: boolean;
 	consumeInitialReview: (parsed: ParsedInteractiveDiff) => boolean;
 }
 
-function DiffApplySession({ parsed, pathCache, openInitially, consumeInitialReview }: DiffApplySessionProps) {
-	const controller = useDiffApplyController(parsed, pathCache);
+function DiffApplySession({ parsed, openInitially, consumeInitialReview }: DiffApplySessionProps) {
+	const controller = useDiffApplyController(parsed);
 	const [isDetailsOpen, setIsDetailsOpen] = useState(openInitially);
 	const { reviewAll } = controller;
 
+	// The user has already requested Review. Start it after the lazy
+	// controller is mounted and subscribed, including Strict Mode replay.
 	useEffect(() => {
 		let cancelled = false;
 
@@ -85,27 +77,33 @@ function DiffApplySession({ parsed, pathCache, openInitially, consumeInitialRevi
 	);
 }
 
-function StandaloneDiffApplyControl({ language, diffText, pathCache, pathCacheReady = true }: DiffApplyControlProps) {
-	const [session, setSession] = useState<{
-		language: string;
-		diffText: string;
-		parsed: ParsedInteractiveDiff;
-		openInitially: boolean;
-	} | null>(null);
+interface StandaloneSession {
+	language: string;
+	diffText: string;
+	parsed: ParsedInteractiveDiff;
+	openInitially: boolean;
+}
 
+function StandaloneDiffApplyControl({ language, diffText }: MarkdownDiffControlProps) {
+	const [session, setSession] = useState<StandaloneSession | null>(null);
 	const pendingInitialReviewRef = useRef<ParsedInteractiveDiff | null>(null);
+
 	const consumeInitialReview = useCallback((parsed: ParsedInteractiveDiff): boolean => {
 		if (pendingInitialReviewRef.current !== parsed) {
 			return false;
 		}
+
 		pendingInitialReviewRef.current = null;
+
 		return true;
 	}, []);
 
-	if (!pathCacheReady || !session || session.language !== language || session.diffText !== diffText) {
+	if (!session || session.language !== language || session.diffText !== diffText) {
 		const initialize = (review: boolean): void => {
 			const parsed = parseInteractiveDiff(diffText, language);
+
 			pendingInitialReviewRef.current = review ? parsed : null;
+
 			setSession({
 				language,
 				diffText,
@@ -124,14 +122,8 @@ function StandaloneDiffApplyControl({ language, diffText, pathCache, pathCacheRe
 					initialize(false);
 				}}
 				onApply={() => {}}
-				reviewDisabled={!pathCacheReady}
-				detailsDisabled={!pathCacheReady}
 				applyDisabled
-				reviewTitle={
-					pathCacheReady
-						? 'Parse this patch and run a backend dry-run review. No files are changed.'
-						: 'Preparing trusted diff path evidence for this patch.'
-				}
+				reviewTitle="Parse this patch and run a backend dry-run review. No files are changed."
 			/>
 		);
 	}
@@ -139,7 +131,6 @@ function StandaloneDiffApplyControl({ language, diffText, pathCache, pathCacheRe
 	return (
 		<DiffApplySession
 			parsed={session.parsed}
-			pathCache={pathCache}
 			openInitially={session.openInitially}
 			consumeInitialReview={consumeInitialReview}
 		/>
@@ -150,7 +141,7 @@ function MessageOwnedDiffApplyControl({
 	messageDiffID,
 	language,
 	diffText,
-}: DiffApplyControlProps & { messageDiffID: string }) {
+}: MarkdownDiffControlProps & { messageDiffID: string }) {
 	const store = useMessageDiffScope();
 	const snapshot = useMessageDiffSnapshot(store);
 
@@ -160,15 +151,16 @@ function MessageOwnedDiffApplyControl({
 
 	const block = snapshot.blocks.find(candidate => candidate.id === messageDiffID);
 
-	// An occurrence ID must still refer to the displayed source.
+	// An inventory occurrence must correspond to the displayed source.
+	// This is UI identity, not patch validation.
 	if (!block || block.language !== language || block.diffText !== diffText) {
 		return null;
 	}
 
 	const controller = store.getControllerForUI(messageDiffID);
-	const rawController = snapshot.controllers.get(messageDiffID);
-	const total = block?.parsed?.files.length;
+	const total = block.parsed?.files.length;
 	const eligible = controller?.submittableFileCount ?? 0;
+
 	const presentation = controller
 		? getDiffBlockPresentation(controller)
 		: { label: 'Details / targets', tone: 'neutral' as const };
@@ -199,7 +191,7 @@ function MessageOwnedDiffApplyControl({
 			reviewLabel={controller?.hasReviewResult ? 'Re-review' : 'Review'}
 			applyLabel={total === undefined || total === 1 ? 'Apply' : `Apply ${eligible}/${total}`}
 			applyTitle={
-				rawController?.files.some(file => file.targetPath)
+				controller?.files.some(file => file.targetPath)
 					? 'Submit eligible unfinished changes. Explicit targets can permit submission without review.'
 					: 'Submit eligible unfinished changes with successful backend reviews.'
 			}
@@ -207,12 +199,8 @@ function MessageOwnedDiffApplyControl({
 	);
 }
 
-export function DiffApplyControl(props: DiffApplyControlProps) {
+export function DiffApplyControl(props: MarkdownDiffControlProps) {
 	const store = useMessageDiffScope();
-
-	if (props.isBusy) {
-		return null;
-	}
 
 	if (store && props.messageDiffID) {
 		return <MessageOwnedDiffApplyControl {...props} messageDiffID={props.messageDiffID} />;

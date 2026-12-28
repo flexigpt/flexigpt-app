@@ -3,11 +3,13 @@ import { memo, useLayoutEffect, useState } from 'react';
 
 import type { MarkdownInventoryBridgeProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import type { ParsedInteractiveDiff } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
-import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
+import type {
+	DiffPathCacheSnapshot,
+	DiffPathReviewSource,
+} from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
 import { useDiffApplyController } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_modal';
 import { EMPTY_DIFF_PATH_CACHE } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
-import { useConversationDiffPathReviewSource } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_review';
 import {
 	MessageDiffContext,
 	MessageDiffStore,
@@ -19,6 +21,7 @@ export interface MessageDiffScopeProps {
 	messageID: string;
 	source: string;
 	isBusy: boolean;
+	pathSource?: DiffPathReviewSource;
 	pathCache?: DiffPathCacheSnapshot;
 	pathCacheReady?: boolean;
 	children: ReactNode;
@@ -137,13 +140,12 @@ export function MessageDiffScope({
 	messageID,
 	source,
 	isBusy,
+	pathSource,
 	pathCache,
 	pathCacheReady = true,
 	children,
 }: MessageDiffScopeProps) {
 	const settledSource = isBusy ? null : source;
-
-	const pathSource = useConversationDiffPathReviewSource(messageID);
 
 	const evidenceScope = pathSource?.scopeKey ?? pathCache?.scopeKey ?? '';
 

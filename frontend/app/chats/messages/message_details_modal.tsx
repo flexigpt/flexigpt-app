@@ -8,7 +8,7 @@ import type {
 	ResolutionItem,
 	SessionModelOperationFacts,
 } from '@/appsdk/sessions/spec/base';
-import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
+import { MarkdownContent, PlainMessageText } from '@/appsdk/app/components/markdown_v2/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
@@ -439,37 +439,24 @@ function MessageDetailsModalContent({
 
 								{hasSummary && (
 									<div className={hasThinking ? 'mb-4' : ''}>
-										<MessageContentCard
-											messageID={`${messageID}:details:reasoning-summary`}
-											content={summaryText}
-											isBusy={false}
-											align="items-start text-left"
-											renderAsMarkdown={false}
-										/>
+										<PlainMessageText text={summaryText} align="items-start text-left" />
 									</div>
 								)}
 
 								{hasThinking && (
 									<div>
-										<MessageContentCard
-											messageID={`${messageID}:details:reasoning-thinking`}
-											content={thinkingText}
-											isBusy={false}
-											align="items-start text-left"
-											renderAsMarkdown={false}
-										/>
+										<PlainMessageText text={thinkingText} align="items-start text-left" />
 									</div>
 								)}
 							</div>
 						)}
 
 						{hasDebugContent ? (
-							<MessageContentCard
-								messageID={messageID}
-								content={content}
+							<MarkdownContent
+								documentID={`${messageID}:details:debug`}
+								text={content}
 								isBusy={isBusy}
 								align="items-start text-left"
-								renderAsMarkdown={true}
 								defaultCodeBlockExpanded={false}
 							/>
 						) : !hasReasoningSection && !workflowActivity && !hasOperationDetails && !detailsContent && !isBusy ? (

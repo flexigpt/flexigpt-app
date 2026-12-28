@@ -7,29 +7,20 @@ import { exceedsStreamingMarkdownBudget } from '@/appsdk/app/components/markdown
 import { PlainMessageText } from '@/appsdk/app/components/markdown_v2/streaming/plain_message_text';
 
 /**
- * Coalesce append-only updates.
+ * Coalesce append-only updates without delaying replacements.
  *
- * Replacements, new streaming sessions, and final source values must
- * never display a stale source snapshot.
+ * Only timer callbacks publish state. The latest source ref is
+ * updated after React commits the corresponding render.
  */
-function useCoalescedText(text: string, enabled: boolean, intervalMs: number): string {
-	const active = enabled && intervalMs > 0;
-
-	const [snapshot, setSnapshot] = useState<string | null>(() => (active ? text : null));
-
+function useCoalescedText(text: string, intervalMs: number): string {
+	const [snapshot, setSnapshot] = useState(text);
 	const latest = useRef(text);
-
-	if (!active && snapshot !== null) {
-		setSnapshot(null);
-	} else if (active && (snapshot === null || !text.startsWith(snapshot) || (snapshot === '' && text !== ''))) {
-		setSnapshot(text);
-	}
 
 	useLayoutEffect(() => {
 		latest.current = text;
 	}, [text]);
 
-	const pending = active && snapshot !== null && snapshot !== '' && snapshot !== text && text.startsWith(snapshot);
+	const pending = intervalMs > 0 && text !== snapshot;
 
 	useEffect(() => {
 		if (!pending) {
@@ -45,19 +36,20 @@ function useCoalescedText(text: string, enabled: boolean, intervalMs: number): s
 		};
 	}, [intervalMs, pending, snapshot]);
 
-	return pending && snapshot !== null ? snapshot : text;
+	if (!pending || !snapshot || !text.startsWith(snapshot)) {
+		return text;
+	}
+
+	return snapshot;
 }
 
-export const BoundedMarkdown = memo(function BoundedMarkdown(props: EnhancedMarkdownProps) {
+const StreamingMarkdown = memo(function StreamingMarkdown(props: EnhancedMarkdownProps) {
 	const config = useRendererConfig();
-
-	const { text, isBusy = false, align } = props;
-
-	const renderedText = useCoalescedText(text, isBusy, config.streaming.intervalMs);
+	const renderedText = useCoalescedText(props.text, config.streaming.intervalMs);
 
 	const sourcePreview = useMemo(
-		() => isBusy && exceedsStreamingMarkdownBudget(renderedText, config.streaming),
-		[config.streaming, isBusy, renderedText]
+		() => exceedsStreamingMarkdownBudget(renderedText, config.streaming),
+		[config.streaming, renderedText]
 	);
 
 	if (!sourcePreview) {
@@ -72,7 +64,15 @@ export const BoundedMarkdown = memo(function BoundedMarkdown(props: EnhancedMark
 				</span>
 			</div>
 
-			<PlainMessageText text={renderedText} align={align ?? config.defaults.align} />
+			<PlainMessageText text={renderedText} align={props.align ?? config.defaults.align} />
 		</div>
 	);
+});
+
+export const BoundedMarkdown = memo(function BoundedMarkdown(props: EnhancedMarkdownProps) {
+	if (props.isBusy) {
+		return <StreamingMarkdown {...props} />;
+	}
+
+	return <EnhancedMarkdown {...props} />;
 });

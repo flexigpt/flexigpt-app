@@ -46,7 +46,12 @@ export function MermaidZoomModal(props: MermaidZoomModalProps) {
 	}
 
 	return (
-		<ModalDialog isOpen={props.isOpen} onClose={props.onClose} aria-label="Enlarged Mermaid diagram">
+		<ModalDialog
+			isOpen={props.isOpen}
+			onClose={props.onClose}
+			aria-label="Enlarged Mermaid diagram"
+			data-local-shortcuts="true"
+		>
 			<MermaidZoomModalContent imageSrc={props.imageSrc} surfaceStyle={props.surfaceStyle} />
 		</ModalDialog>
 	);

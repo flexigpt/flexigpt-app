@@ -249,9 +249,9 @@ function TargetPathPanel({ view, controller }: { view: DiffApplyFileView; contro
 		<div className="space-y-2">
 			<p className="text-base-content/60 text-xs">
 				{!controller.candidatesPopulated
-					? 'Review once to load candidate paths from conversation history up to this message. A manual target can also be entered.'
+					? 'Review to load available candidate paths. You can also enter an absolute target.'
 					: candidates.length === 0
-						? 'No saved absolute attachment path or earlier literal path matches this change. Labels and names are not filesystem targets. Enter an absolute target, then review again.'
+						? 'No known absolute path matches this change. Enter an absolute target, then review again.'
 						: 'Only known absolute targets are listed.'}
 			</p>
 			<Dropdown<string>
@@ -290,7 +290,7 @@ function TargetPathPanel({ view, controller }: { view: DiffApplyFileView; contro
 			/>
 			<p className={valid ? 'text-base-content/60 text-xs' : 'text-warning text-xs'}>
 				{valid
-					? 'Blur or Enter saves the target. In a conversation, a manual target is added at this message. Target changes start a new review scope.'
+					? 'Blur or Enter saves the target. Changing the target starts a new review scope.'
 					: 'An absolute literal path is required. Relative paths, roots, and patterns are not submitted.'}
 			</p>
 		</div>
@@ -421,7 +421,7 @@ export function DiffApplyModal({ isOpen, onClose, controller, focusFileID }: Dif
 	const completed = controller.appliedFileCount + controller.alreadyAppliedFileCount;
 
 	return (
-		<ModalDialog isOpen onClose={onClose} data-disable-chat-shortcuts="true">
+		<ModalDialog isOpen onClose={onClose} data-local-shortcuts="true">
 			<div className="modal-box bg-base-100 flex h-[min(90dvh,60rem)] w-11/12 max-w-5xl flex-col overflow-hidden rounded-2xl p-0">
 				<ModalHeader
 					title="Patch details"

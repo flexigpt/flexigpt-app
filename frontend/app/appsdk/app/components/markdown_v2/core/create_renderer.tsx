@@ -9,15 +9,11 @@ import type {
 	MarkdownDiffInventoryProps,
 	MarkdownPlugin,
 	MarkdownProviderProps,
-	MessageContentCardProps,
 } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import { CodeBlock as CoreCodeBlock } from '@/appsdk/app/components/markdown_v2/code/markdown_code_block';
 import { compileMarkdownConfig } from '@/appsdk/app/components/markdown_v2/core/config';
 import { MarkdownRuntimeContext } from '@/appsdk/app/components/markdown_v2/core/context';
-import {
-	MarkdownContent as CoreMarkdownContent,
-	MessageContentCard as CoreMessageContentCard,
-} from '@/appsdk/app/components/markdown_v2/core/markdown_content_card';
+import { MarkdownContent as CoreMarkdownContent } from '@/appsdk/app/components/markdown_v2/core/markdown_content';
 import {
 	EnhancedMarkdown as CoreEnhancedMarkdown,
 	MarkdownDiffInventory as CoreMarkdownDiffInventory,
@@ -83,8 +79,6 @@ export function createMarkdownRenderer(...plugins: readonly MarkdownPlugin[]) {
 
 		MarkdownContent: bind<MarkdownContentProps>('MarkdownContent', CoreMarkdownContent),
 
-		MessageContentCard: bind<MessageContentCardProps>('MessageContentCard', CoreMessageContentCard),
-
 		MarkdownDiffInventory: bind<MarkdownDiffInventoryProps>('MarkdownDiffInventory', CoreMarkdownDiffInventory),
 
 		CodeBlock: bind<CodeProps>('CodeBlock', CoreCodeBlock),
@@ -92,5 +86,3 @@ export function createMarkdownRenderer(...plugins: readonly MarkdownPlugin[]) {
 		PlainMessageText,
 	});
 }
-
-export type MarkdownRenderer = ReturnType<typeof createMarkdownRenderer>;

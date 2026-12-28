@@ -5,6 +5,7 @@ export interface MarkdownMermaidOptions {
 	defaultThemeMode?: 'auto' | 'light' | 'dark';
 	showThemeToggle?: boolean;
 	securityLevel?: 'strict' | 'loose';
+	expandOnError?: boolean;
 }
 
 /**
@@ -15,6 +16,7 @@ export function createMermaidPlugin({
 	defaultThemeMode = 'auto',
 	showThemeToggle = true,
 	securityLevel = 'loose',
+	expandOnError = true,
 }: MarkdownMermaidOptions = {}): MarkdownPlugin {
 	function MermaidPreview({ code, onRenderStatusChange }: MarkdownPreviewProps) {
 		return (
@@ -39,7 +41,7 @@ export function createMermaidPlugin({
 
 				defaultExpanded: false,
 
-				expandOnError: props => !props.hideMermaidCode,
+				expandOnError: () => expandOnError,
 			},
 		},
 	};

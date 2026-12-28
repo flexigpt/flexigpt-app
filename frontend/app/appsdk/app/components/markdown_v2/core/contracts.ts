@@ -1,20 +1,17 @@
-import type { ComponentType, MouseEvent, ReactElement, ReactNode } from 'react';
+import type { ComponentType, MouseEvent, ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 
 import type { Pluggable, PluggableList } from 'unified';
 
-import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
-
 export type MarkdownPhase = 'streaming' | 'settled' | 'inventory';
 
-export type MarkdownLinkHandler = (href: string, event: MouseEvent<HTMLAnchorElement>) => boolean;
+type MarkdownLinkHandler = (href: string, event: MouseEvent<HTMLAnchorElement>) => boolean;
 
 // oxlint-disable-next-line typescript/no-invalid-void-type
 export type MarkdownURLOpener = (href: string) => void | Promise<unknown>;
 
 export interface MarkdownDefaults {
 	align: string;
-	hideMermaidCode: boolean;
 	hideH1Title: boolean;
 	defaultCodeBlockExpanded: boolean;
 }
@@ -36,18 +33,14 @@ export interface MarkdownCodeSettings {
 export interface CodeProps {
 	language: string;
 	value: string;
-	isBusy: boolean;
-	hideMermaidCode: boolean;
-	diffPathCache?: DiffPathCacheSnapshot;
-	diffPathCacheReady?: boolean;
+	isBusy?: boolean;
 	defaultExpanded?: boolean;
-	disableControls?: boolean;
 	messageDiffID?: string;
 }
 
 export type MarkdownFenceRenderer = ComponentType<CodeProps>;
 
-export interface MarkdownCodeActionProps extends CodeProps {
+interface MarkdownCodeActionProps extends CodeProps {
 	isExpanded: boolean;
 	toggleExpanded: () => void;
 }
@@ -67,23 +60,18 @@ export type MarkdownPreviewStatus = 'idle' | 'rendering' | 'rendered' | 'error';
 export interface MarkdownPreviewProps {
 	code: string;
 	language: string;
-
 	onRenderStatusChange: (status: MarkdownPreviewStatus, message?: string) => void;
 }
 
 /**
- * A preview augments a code block.
- *
- * Unlike a fence renderer, it does not replace the ordinary code
- * header, download, copy, highlighting, or expansion behavior.
+ * A preview augments the ordinary source block.
+ * A fence renderer replaces the source block.
  */
 export interface MarkdownCodePreview {
 	Component: ComponentType<MarkdownPreviewProps>;
 	label?: string;
 	errorLabel: string;
-
 	defaultExpanded?: boolean;
-
 	expandOnError?: (props: CodeProps) => boolean;
 }
 
@@ -96,32 +84,19 @@ export interface MarkdownDiffSource {
 export type MarkdownInventoryPublisher = (sources: MarkdownDiffSource[]) => void;
 
 export interface MarkdownInventoryBridgeProps {
-	children: (publish: MarkdownInventoryPublisher | undefined) => ReactElement | null;
+	children: (publish: MarkdownInventoryPublisher | undefined) => ReactNode;
 }
 
 export interface MarkdownDiffControlProps {
 	language: string;
 	diffText: string;
-	isBusy: boolean;
-	pathCache?: DiffPathCacheSnapshot;
-	pathCacheReady?: boolean;
 	messageDiffID?: string;
 }
 
-/**
- * The rendering engine depends on this contract, not on a particular
- * diff controller or conversation implementation.
- */
 export interface MarkdownDiffAdapter {
-	/**
-	 * Optional instrumentation for an actual inventory traversal.
-	 */
 	onInventoryPass?: () => void;
-
 	matches: (value: string, language: string) => boolean;
-
 	Control: ComponentType<MarkdownDiffControlProps>;
-
 	InventoryBridge?: ComponentType<MarkdownInventoryBridgeProps>;
 }
 
@@ -131,14 +106,10 @@ export interface MarkdownErrorFallbackProps {
 }
 
 /**
- * A plugin may contribute separate transforms for each rendering phase.
- *
- * Normal rehype transforms run before the sanitizer.
- *
- * trustedRehypePlugins is reserved for application-installed renderers
- * which generate trusted presentation markup, such as KaTeX.
+ * Ordinary rehype transforms run before sanitization.
+ * Trusted transforms run after sanitization.
  */
-export interface MarkdownTransforms {
+interface MarkdownTransforms {
 	preprocess?: (source: string) => string;
 	remarkPlugins?: PluggableList;
 	rehypePlugins?: PluggableList;
@@ -147,8 +118,8 @@ export interface MarkdownTransforms {
 
 export interface MarkdownPlugin {
 	/**
-	 * A later plugin with the same name replaces an earlier plugin.
-	 * Unnamed extensions are appended independently.
+	 * A later plugin with the same name replaces the earlier plugin
+	 * without changing its registration position.
 	 */
 	name?: string;
 
@@ -158,26 +129,15 @@ export interface MarkdownPlugin {
 
 	pipeline?: (phase: MarkdownPhase) => MarkdownTransforms;
 
-	/**
-	 * Raw HTML parser. Absence disables raw HTML presentation.
-	 */
 	rawHtml?: Pluggable | null;
 
 	/**
-	 * The pre renderer is reserved for the fence dispatcher.
+	 * The engine owns the pre renderer and fence dispatcher.
 	 */
 	components?: Omit<Components, 'pre'>;
 
-	/**
-	 * Exact language registrations. null removes a registration.
-	 */
 	fences?: Readonly<Record<string, MarkdownFenceRenderer | null>>;
-
-	/**
-	 * Case-insensitive preview registrations.
-	 */
 	previews?: Readonly<Record<string, MarkdownCodePreview | null>>;
-
 	codeActions?: Readonly<Record<string, MarkdownCodeAction | null>>;
 
 	codeBlock?: MarkdownFenceRenderer | null;
@@ -185,13 +145,11 @@ export interface MarkdownPlugin {
 	diff?: MarkdownDiffAdapter | null;
 
 	openExternalURL?: MarkdownURLOpener | null;
-
 	errorFallback?: ComponentType<MarkdownErrorFallbackProps> | null;
 }
 
 export interface MarkdownPipeline {
 	readonly preprocess: readonly ((source: string) => string)[];
-
 	readonly remarkPlugins: PluggableList;
 	readonly rehypePlugins: PluggableList;
 	readonly skipHtml: boolean;
@@ -199,9 +157,7 @@ export interface MarkdownPipeline {
 
 export interface MarkdownConfig {
 	readonly defaults: Readonly<MarkdownDefaults>;
-
 	readonly streaming: Readonly<MarkdownStreamingSettings>;
-
 	readonly code: Readonly<MarkdownCodeSettings>;
 
 	readonly components: Readonly<Omit<Components, 'pre'>>;
@@ -219,7 +175,6 @@ export interface MarkdownConfig {
 	readonly highlighter: MarkdownHighlighter | null;
 	readonly diff: MarkdownDiffAdapter | null;
 	readonly openExternalURL: MarkdownURLOpener | null;
-
 	readonly errorFallback: ComponentType<MarkdownErrorFallbackProps> | null;
 
 	readonly pipelines: Readonly<Record<MarkdownPhase, MarkdownPipeline>>;
@@ -229,26 +184,28 @@ export interface EnhancedMarkdownProps {
 	text: string;
 	align?: string;
 	isBusy?: boolean;
-	hideMermaidCode?: boolean;
 	hideH1Title?: boolean;
 	defaultCodeBlockExpanded?: boolean;
-	diffPathCache?: DiffPathCacheSnapshot;
-	diffPathCacheReady?: boolean;
-	enableMessageDiffs?: boolean;
+
+	/**
+	 * Publish diff occurrences to the surrounding inventory scope.
+	 * Standalone diff controls remain available without collection.
+	 */
+	collectDiffs?: boolean;
+
 	onLinkClick?: MarkdownLinkHandler;
 	config?: MarkdownConfig;
 }
 
 export interface MarkdownContentProps extends EnhancedMarkdownProps {
 	documentID?: string;
-	renderAsMarkdown?: boolean;
-	deferRichRendering?: boolean;
-	streamingText?: string;
-}
 
-export interface MessageContentCardProps extends Omit<MarkdownContentProps, 'documentID' | 'text'> {
-	messageID: string;
-	content: string;
+	/**
+	 * markdown: normal configured presentation.
+	 * plain: source presentation with optional settled inventory.
+	 * deferred: source presentation without parsing or inventory.
+	 */
+	mode?: 'markdown' | 'plain' | 'deferred';
 }
 
 export interface MarkdownDiffInventoryProps {

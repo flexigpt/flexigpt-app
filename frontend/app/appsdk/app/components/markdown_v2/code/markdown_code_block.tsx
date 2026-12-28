@@ -35,16 +35,7 @@ const PlainCode = memo(function PlainCode({ value }: { value: string }) {
  * replaces it before this component is reached.
  */
 export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
-	const {
-		language,
-		value,
-		isBusy,
-		diffPathCache,
-		diffPathCacheReady = true,
-		defaultExpanded,
-		disableControls = false,
-		messageDiffID,
-	} = props;
+	const { language, value, isBusy = false, defaultExpanded, messageDiffID } = props;
 
 	const config = useRendererConfig();
 
@@ -66,7 +57,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 			Preview,
 		}),
 		// oxlint-disable-next-line react/preserve-manual-memoization
-		[language, Preview, value]
+		[language, value, Preview]
 	);
 
 	const [previewError, setPreviewError] = useState<PreviewError | null>(null);
@@ -85,8 +76,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 
 	const isExpanded = expansion?.key === sourceKey ? expansion.expanded : initialExpanded;
 
-	const controlsEnabled = !disableControls;
-	const richControlsEnabled = controlsEnabled && !isBusy;
+	const controlsEnabled = !isBusy;
 
 	const { elementRef, activated } = useNearViewport(
 		!isBusy && Boolean(Highlighter || Preview),
@@ -96,20 +86,12 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 	const shouldHighlight = !isBusy && activated && isExpanded && Boolean(value.trim());
 
 	const isDiffLike = useMemo(() => {
-		if (!richControlsEnabled || !diff) {
+		if (!controlsEnabled || !diff || config.fences[language]) {
 			return false;
 		}
 
-		/*
-		 * A custom fence may delegate source presentation to CodeBlock.
-		 * It still owns its language and is not automatically a patch.
-		 */
-		if (config.fences[language]) {
-			return false;
-		}
-
-		return diff.matches(value, language);
-	}, [config, diff, language, richControlsEnabled, value]);
+		return messageDiffID !== undefined || diff.matches(value, language);
+	}, [config, controlsEnabled, diff, language, messageDiffID, value]);
 
 	const toggleExpanded = useCallback(() => {
 		setExpansion({
@@ -161,24 +143,15 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 						</span>
 
 						{isDiffLike && DiffControl ? (
-							<DiffControl
-								language={language}
-								diffText={value}
-								isBusy={!richControlsEnabled}
-								pathCache={diffPathCache}
-								pathCacheReady={diffPathCacheReady}
-								messageDiffID={messageDiffID}
-							/>
+							<DiffControl language={language} diffText={value} messageDiffID={messageDiffID} />
 						) : null}
 					</div>
 
 					{controlsEnabled ? (
 						<div className="flex shrink-0 items-center gap-1">
-							{richControlsEnabled
-								? config.codeActions.map(({ id, Component }) => (
-										<Component key={id} {...props} isExpanded={isExpanded} toggleExpanded={toggleExpanded} />
-									))
-								: null}
+							{config.codeActions.map(({ id, Component }) => (
+								<Component key={id} {...props} isExpanded={isExpanded} toggleExpanded={toggleExpanded} />
+							))}
 
 							{config.code.download ? (
 								<DownloadButton language={language} valueFetcher={fetchValue} size={16} className={actionClassName} />
@@ -224,7 +197,7 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 				) : null}
 			</div>
 
-			{Preview && richControlsEnabled && activated ? (
+			{Preview && controlsEnabled && activated ? (
 				<Preview code={value} language={language} onRenderStatusChange={handlePreviewStatusChange} />
 			) : null}
 		</>

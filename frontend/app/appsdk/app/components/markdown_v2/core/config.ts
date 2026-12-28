@@ -121,7 +121,6 @@ export function compileMarkdownConfig(...input: readonly MarkdownPlugin[]): Mark
 
 	const defaults: MarkdownDefaults = {
 		align: 'left',
-		hideMermaidCode: false,
 		hideH1Title: false,
 		defaultCodeBlockExpanded: true,
 	};

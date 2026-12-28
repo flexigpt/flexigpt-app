@@ -5,13 +5,13 @@ import { FiArrowDown, FiArrowUp, FiChevronRight, FiCode, FiEdit2 } from 'react-i
 import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/inference';
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import { CopyButton } from '@/appsdk/app/components/copy_button';
-import { stripCustomMDFences } from '@/appsdk/app/components/markdown/custom_md_utils';
+import { MessageDiffActions } from '@/appsdk/app/components/markdown_v2/features/diff/message_diff_actions';
+import { stripCustomMDFences } from '@/appsdk/app/components/markdown_v2/features/thinking/custom_md_utils';
 
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { HoverTip } from '@/chats/components/hover_tip';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
-import { MessageDiffActions } from '@/chats/messages/message_diff_actions';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
 import { getDebugDetailsMarkdown } from '@/chats/workflowsession/completion_output_projection';
 

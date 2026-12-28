@@ -4,7 +4,7 @@ import { FiAlertCircle, FiRefreshCcw, FiTool } from 'react-icons/fi';
 
 import type { JSONObject } from '@/appsdk/jsonschema/spec/json';
 import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
-import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
+import { CodeBlock } from '@/appsdk/app/components/markdown_v2/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
@@ -41,10 +41,6 @@ function toPrettyJSON(value: unknown): string {
 	} catch {
 		return String(value);
 	}
-}
-
-function asJsonMarkdownBlock(json: string): string {
-	return `\`\`\`json\n${json}\n\`\`\``;
 }
 
 function getInitialRawJson(existingInstance?: string): string {
@@ -91,9 +87,6 @@ function ToolUserArgsModalContent({
 		[schema, schemaObj]
 	);
 	const examplePretty = useMemo(() => toPrettyJSON(exampleInstanceObj), [exampleInstanceObj]);
-
-	const schemaMarkdown = useMemo(() => (schemaPretty ? asJsonMarkdownBlock(schemaPretty) : null), [schemaPretty]);
-	const exampleMarkdown = useMemo(() => asJsonMarkdownBlock(examplePretty), [examplePretty]);
 
 	useEffect(() => {
 		let raf1 = 0;
@@ -270,13 +263,7 @@ function ToolUserArgsModalContent({
 					{/* Example block (full) */}
 					<div className="bg-base-300 rounded-xl p-3">
 						<div className="mb-2 text-sm font-semibold">Example options (all keys)</div>
-						<MessageContentCard
-							messageID={`tool-args:example:${toolLabel}`}
-							content={exampleMarkdown}
-							isBusy={false}
-							align="items-start text-left"
-							renderAsMarkdown={true}
-						/>
+						<CodeBlock key={`example:${toolLabel}`} language="json" value={examplePretty} />
 						<div className="mt-2 text-xs opacity-80">
 							Full example includes all schema properties. Defaults/enums are respected when present.
 						</div>
@@ -285,14 +272,8 @@ function ToolUserArgsModalContent({
 					{/* JSON Schema block */}
 					<div className="bg-base-300 rounded-xl p-3">
 						<div className="mb-2 text-sm font-semibold">JSON Schema</div>
-						{schemaMarkdown ? (
-							<MessageContentCard
-								messageID={`tool-args:schema:${toolLabel}`}
-								content={schemaMarkdown}
-								isBusy={false}
-								align="items-start text-left"
-								renderAsMarkdown={true}
-							/>
+						{schemaPretty ? (
+							<CodeBlock key={`schema:${toolLabel}`} language="json" value={schemaPretty} />
 						) : (
 							<div className="text-xs opacity-80">No schema provided for this tool.</div>
 						)}

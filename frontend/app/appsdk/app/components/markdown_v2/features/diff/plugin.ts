@@ -4,7 +4,7 @@ import { looksLikeInteractiveDiff } from '@/appsdk/app/components/markdown_v2/fe
 import { MarkdownMessageDiffBridge } from '@/appsdk/app/components/markdown_v2/features/diff/diff_scope';
 import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown_v2/features/diff/markdown_diff_diagnostics';
 
-export const defaultMarkdownDiffAdapter: MarkdownDiffAdapter = {
+const defaultMarkdownDiffAdapter: MarkdownDiffAdapter = {
 	onInventoryPass: recordMarkdownInventoryPass,
 
 	matches: looksLikeInteractiveDiff,
@@ -24,6 +24,6 @@ export const interactiveDiffPlugin: MarkdownPlugin = {
  * The diagnostics hook is separate from candidate collection.
  * This function records only the Markdown inventory pass.
  */
-export function recordMarkdownInventoryPass(): void {
+function recordMarkdownInventoryPass(): void {
 	markdownDiffDiagnostics.count('markdownInventoryPasses');
 }

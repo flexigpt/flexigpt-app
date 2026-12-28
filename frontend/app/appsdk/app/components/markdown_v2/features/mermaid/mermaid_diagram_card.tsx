@@ -11,7 +11,7 @@ import { MermaidZoomModal } from '@/appsdk/app/components/markdown_v2/features/m
 import { renderMermaidQueued } from '@/appsdk/app/components/markdown_v2/features/mermaid/use_mermaid';
 import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 
-export type MermaidRenderStatus = 'idle' | 'rendering' | 'rendered' | 'error';
+type MermaidRenderStatus = 'idle' | 'rendering' | 'rendered' | 'error';
 
 export interface MermaidDiagramProps {
 	/**

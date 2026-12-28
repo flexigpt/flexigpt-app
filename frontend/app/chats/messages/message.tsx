@@ -2,13 +2,11 @@ import type { ComponentProps } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
-import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
-import { sameDiffPathCacheSnapshot } from '@/appsdk/app/components/markdown/diff/diff_path_cache';
-import { MessageDiffScope } from '@/appsdk/app/components/markdown/diff/diff_scope';
-import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
+import { MessageDiffScope } from '@/appsdk/app/components/markdown_v2/features/diff/diff_scope';
+import { MarkdownContent } from '@/appsdk/app/components/markdown_v2/presets/full';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
@@ -17,6 +15,7 @@ import type { MessageStreamSource } from '@/chats/messages/message_stream_snapsh
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
+import { useMessageDiffSource } from '@/chats/conversation/conversation_diff_sources';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
 import { MCPAppView } from '@/chats/mcpapps/workflow_mcp_app_view';
 import {
@@ -36,8 +35,6 @@ interface ChatMessageProps {
 	isBusy: boolean;
 	isEditing: boolean;
 	deferRichRendering: boolean;
-	diffPathCache?: DiffPathCacheSnapshot;
-	diffPathCacheReady?: boolean;
 	onEdit?: () => void;
 	streamSource?: MessageStreamSource;
 	responseTiming?: AssistantResponseTiming;
@@ -169,15 +166,6 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (prev.message.appContextUpdates !== next.message.appContextUpdates) {
-		return false;
-	}
-
-	// Equivalent freshly-created arrays must not rebuild the markdown and
-	// Mermaid subtree.
-	if (prev.diffPathCacheReady !== next.diffPathCacheReady) {
-		return false;
-	}
-	if (!sameDiffPathCacheSnapshot(prev.diffPathCache, next.diffPathCache)) {
 		return false;
 	}
 
@@ -327,8 +315,6 @@ export const ChatMessage = memo(function ChatMessage({
 	isBusy,
 	isEditing,
 	deferRichRendering,
-	diffPathCache,
-	diffPathCacheReady,
 	onEdit,
 	streamSource,
 	responseTiming,
@@ -342,6 +328,7 @@ export const ChatMessage = memo(function ChatMessage({
 	const isUser = message.role === RoleEnum.User || isToolResult;
 	const InputIcon = isToolResult ? FiTool : FiUser;
 	const streamSnapshot = useMessageStreamSnapshot(streamSource, isBusy);
+	const diffSource = useMessageDiffSource(message.id, !isUser);
 	const align = 'items-start text-left';
 	const sideColSpan = 'col-span-1';
 
@@ -369,6 +356,8 @@ export const ChatMessage = memo(function ChatMessage({
 		.join(' ');
 
 	const baseContent = message.uiContent ?? '';
+	const displayedContent = isBusy && streamSnapshot.text ? streamSnapshot.text : baseContent;
+	const markdownMode = deferRichRendering ? 'deferred' : renderMarkdown ? 'markdown' : 'plain';
 	const hasAnyContent = /\S/.test(baseContent);
 	const responseAttribution = message.operationResolution?.agent?.used?.displayName?.trim();
 	const hasTerminalFailure =
@@ -578,13 +567,7 @@ export const ChatMessage = memo(function ChatMessage({
 	const showThinking = !isUser && (hasAnyReasoning || (isBusy && hasStreamedThinking));
 
 	return (
-		<MessageDiffScope
-			messageID={message.id}
-			source={baseContent}
-			isBusy={isBusy}
-			pathCache={diffPathCache}
-			pathCacheReady={diffPathCacheReady}
-		>
+		<MessageDiffScope messageID={message.id} source={baseContent} isBusy={isBusy} pathSource={diffSource}>
 			<div className="grid grid-cols-12 overflow-x-hidden p-1" style={{ fontSize: 14 }}>
 				{/* Row 1 ── icon + message bubble (only when showCardRow) */}
 				{showBodyWithMedia && (
@@ -613,17 +596,13 @@ export const ChatMessage = memo(function ChatMessage({
 							)}
 							{hasContentPanel ? (
 								<div className="px-4 py-2">
-									<MessageContentCard
-										messageID={message.id}
-										content={baseContent}
+									<MarkdownContent
+										documentID={message.id}
+										text={displayedContent}
 										isBusy={isBusy}
 										align={align}
-										renderAsMarkdown={renderMarkdown}
-										deferRichRendering={deferRichRendering}
-										diffPathCache={diffPathCache}
-										streamingText={isBusy ? streamSnapshot.text : undefined}
-										diffPathCacheReady={diffPathCacheReady}
-										enableMessageDiffs={!isUser}
+										mode={markdownMode}
+										collectDiffs={!isUser}
 									/>
 									{showToolOutputPanel ? (
 										<section className="border-base-content/10 mt-2 rounded-xl border p-2">

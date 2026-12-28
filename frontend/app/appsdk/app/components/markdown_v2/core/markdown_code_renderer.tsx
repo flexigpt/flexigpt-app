@@ -96,11 +96,7 @@ export function MarkdownPreRenderer({ node, children, ...props }: HTMLAttributes
 		language: fence.language,
 		value: fence.value,
 		isBusy: settings.isBusy,
-		hideMermaidCode: settings.hideMermaidCode,
-		diffPathCache: settings.diffPathCache,
-		diffPathCacheReady: settings.diffPathCacheReady,
 		defaultExpanded: settings.defaultCodeBlockExpanded,
-		disableControls: settings.isBusy,
 		messageDiffID: getMarkdownMessageDiffID(node),
 	};
 

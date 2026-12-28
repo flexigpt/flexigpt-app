@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
+import type { MarkdownDiffSource } from '@/appsdk/app/components/markdown_v2/core/contracts';
 import type {
 	DiffApplyController,
 	DiffApplyFileView,
@@ -9,9 +10,10 @@ import type {
 	InteractiveDiffFile,
 	ParsedInteractiveDiff,
 } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
-import type { MessageDiffBlockSource } from '@/appsdk/app/components/markdown_v2/features/diff/diff_inventory';
-import type { DiffPathCacheSnapshot } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
-import type { DiffPathReviewSource } from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_review';
+import type {
+	DiffPathCacheSnapshot,
+	DiffPathReviewSource,
+} from '@/appsdk/app/components/markdown_v2/features/diff/diff_path_cache';
 import {
 	isDiffApplyOutcomeComplete,
 	parseInteractiveDiff,
@@ -24,7 +26,7 @@ import {
 import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown_v2/features/diff/markdown_diff_diagnostics';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
-interface MessageDiffBlock extends MessageDiffBlockSource {
+interface MessageDiffBlock extends MarkdownDiffSource {
 	parsed?: ParsedInteractiveDiff;
 }
 
@@ -168,7 +170,7 @@ export class MessageDiffStore {
 		}
 	};
 
-	public setSources = (sources: MessageDiffBlockSource[]): void => {
+	public setSources = (sources: MarkdownDiffSource[]): void => {
 		const previous = this.snapshot.blocks;
 		const unchanged =
 			previous.length === sources.length &&
@@ -293,7 +295,7 @@ export class MessageDiffStore {
 		}
 		this.setPreparedPathCache(EMPTY_DIFF_PATH_CACHE);
 		this.update({
-			notice: 'Conversation path evidence changed or is no longer available. Review again before applying.',
+			notice: 'Target path evidence changed or is no longer available. Review again before applying.',
 		});
 		return false;
 	}
@@ -658,17 +660,21 @@ export function useMessageDiffSnapshot(store: MessageDiffStore | null): MessageD
 export function getMessageDiffRows(snapshot: MessageDiffSnapshot): MessageDiffRow[] {
 	return snapshot.blocks.flatMap(block => {
 		const controller = snapshot.controllers.get(block.id);
-		return (block.parsed?.files ?? []).map(file => ({
-			blockID: block.id,
-			file,
-			view: controller?.files.find(
-				candidate => candidate.file.id === file.id && candidate.file.requestText === file.requestText
-			),
-		}));
+		const views = new Map(controller?.files.map(view => [view.file.id, view]));
+
+		return (block.parsed?.files ?? []).map(file => {
+			const view = views.get(file.id);
+
+			return {
+				blockID: block.id,
+				file,
+				view: view?.file.requestText === file.requestText ? view : undefined,
+			};
+		});
 	});
 }
 
-export function getMessageDiffSummary(snapshot: MessageDiffSnapshot): MessageDiffSummary {
+export function getMessageDiffSummary(rows: readonly MessageDiffRow[]): MessageDiffSummary {
 	const summary: MessageDiffSummary = {
 		total: 0,
 		eligible: 0,
@@ -681,7 +687,7 @@ export function getMessageDiffSummary(snapshot: MessageDiffSnapshot): MessageDif
 		unresolved: 0,
 	};
 
-	for (const row of getMessageDiffRows(snapshot)) {
+	for (const row of rows) {
 		summary.total += 1;
 		if (row.file.id === 'unsplit-section') {
 			summary.unresolved += 1;

@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 
 import type { ReasoningContent } from '@/appsdk/models/spec/inference';
-import { ThinkingFence } from '@/appsdk/app/components/markdown/thinking_fence';
+import { ThinkingFence } from '@/appsdk/app/components/markdown_v2/features/thinking/thinking_fence';
 
 function joinReasoningParts(reasoning: ReasoningContent[] | undefined, key: 'summary' | 'thinking'): string {
 	const items = reasoning ?? [];
@@ -63,8 +63,6 @@ export const MessageThinkingSection = memo(function MessageThinkingSection(props
 					}}
 					streaming={isBusy}
 					maxRows={10}
-					autoScroll={isBusy}
-					defaultOpen={openWhenComplete}
 				/>
 			) : null}
 
@@ -78,8 +76,6 @@ export const MessageThinkingSection = memo(function MessageThinkingSection(props
 					}}
 					streaming={isBusy}
 					maxRows={10}
-					autoScroll={isBusy}
-					defaultOpen={openWhenComplete}
 				/>
 			) : null}
 		</div>

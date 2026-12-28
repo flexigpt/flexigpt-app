@@ -10,12 +10,12 @@ export interface HighlightRequest {
 	lang: string;
 }
 
-export interface HighlightSuccess {
+interface HighlightSuccess {
 	id: number;
 	html: string;
 }
 
-export interface HighlightFailure {
+interface HighlightFailure {
 	id: number;
 	error: string;
 }

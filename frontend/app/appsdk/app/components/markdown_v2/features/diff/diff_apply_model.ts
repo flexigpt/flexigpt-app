@@ -998,98 +998,37 @@ function responseTargetPath(output: ApplyUnifiedDiffOut): string {
 }
 
 /**
- * Maps backend results to UI states. Backend status is authoritative.
- *
- * Diagnostics are displayed, but do not independently override a successful
- * fuzzy dry run or apply result.
+ * Translate backend statuses into presentation states.
+ * Neither diagnostics nor request metadata override an explicit status.
  */
-function interpretScopedApplyResultValue(output: ApplyUnifiedDiffOut, phase: DiffApplyPhase): DiffApplyOutcome {
-	const files = output.files ?? [];
-	const file = files.length === 1 ? files[0] : undefined;
-	const status = file?.status ?? output.status;
-	const diagnostics = limitInteractiveDiagnostics([
-		...(output.diagnostics ?? []),
-		...(file?.diagnostics ?? []),
-		...(files.length > 1
-			? [
-					createDiagnostic(
-						ApplyUnifiedDiffDiagnosticLevel.Warning,
-						'unexpected_multiple_file_response',
-						'The backend returned multiple file results for a scoped request. The aggregate backend status is shown.'
-					),
-				]
-			: []),
-	]);
-	const targetPath = responseTargetPath(output);
-	const message = backendMessage(output, file?.message, 'The backend returned no message.');
-
-	if (typeof output.dryRun === 'boolean' && output.dryRun !== (phase === 'dry-run')) {
-		return createDiffApplyOutcome(
-			phase,
-			'blocked',
-			'The backend response phase did not match the requested review/apply operation.',
-			diagnostics,
-			targetPath
-		);
+function presentationStatus(status: ApplyUnifiedDiffOut['status']): DiffApplyOutcomeStatus {
+	switch (status) {
+		case ApplyUnifiedDiffStatus.Applicable:
+			return 'ready';
+		case ApplyUnifiedDiffStatus.Applied:
+			return 'applied';
+		case ApplyUnifiedDiffStatus.AlreadyApplied:
+			return 'already-applied';
+		case ApplyUnifiedDiffStatus.NeedsInfo:
+			return 'needs-info';
+		default:
+			return 'blocked';
 	}
-
-	if (status === ApplyUnifiedDiffStatus.NeedsInfo) {
-		return createDiffApplyOutcome(phase, 'needs-info', message, diagnostics, targetPath);
-	}
-
-	if (status === ApplyUnifiedDiffStatus.Error || status === ApplyUnifiedDiffStatus.Conflict) {
-		return createDiffApplyOutcome(phase, 'blocked', message, diagnostics, targetPath);
-	}
-
-	/*
-	 * Terminal backend statuses remain terminal even when an older backend
-	 * implementation uses ok:false for AlreadyApplied. The status is the
-	 * backend's semantic authority.
-	 */
-	if (status === ApplyUnifiedDiffStatus.Applied) {
-		return createDiffApplyOutcome(phase, 'applied', message, diagnostics, targetPath);
-	}
-
-	if (status === ApplyUnifiedDiffStatus.AlreadyApplied) {
-		return createDiffApplyOutcome(phase, 'already-applied', message, diagnostics, targetPath);
-	}
-
-	// Backend dry-run status is authoritative. A normal successful response
-	// is { ok: true, status: Applicable }; do not invert this condition.
-	// A normal backend review response is:
-	// { ok: true, status: Applicable }.
-	//
-	// The backend owns fuzzy applicability. Do not invert this check or make
-	// a successful backend review look blocked in the UI.
-	if (status === ApplyUnifiedDiffStatus.Applicable && output.ok && file?.ok !== false) {
-		if (phase === 'dry-run') {
-			return createDiffApplyOutcome(phase, 'ready', message, diagnostics, targetPath);
-		}
-		return createDiffApplyOutcome(
-			phase,
-			'blocked',
-			'The backend reported applicability instead of an applied write result.',
-			diagnostics,
-			targetPath
-		);
-	}
-
-	if (!output.ok || file?.ok === false) {
-		return createDiffApplyOutcome(phase, 'blocked', message, diagnostics, targetPath);
-	}
-
-	return createDiffApplyOutcome(
-		phase,
-		'blocked',
-		message || 'The backend did not report an applicable or applied result.',
-		diagnostics,
-		targetPath
-	);
 }
 
 export function interpretScopedApplyResult(output: ApplyUnifiedDiffOut, phase: DiffApplyPhase): DiffApplyOutcome {
-	const outcome = interpretScopedApplyResultValue(output, phase);
-	const file = output.files?.length === 1 ? output.files[0] : undefined;
+	const files = output.files ?? [];
+	const file = files.length === 1 ? files[0] : undefined;
+
+	// A single scoped file supplies its own status. For a multi-file
+	// response, retain the aggregate status and all backend diagnostics.
+	const outcome = createDiffApplyOutcome(
+		phase,
+		presentationStatus(file?.status ?? output.status),
+		backendMessage(output, file?.message, 'The backend returned no message.'),
+		[...(output.diagnostics ?? []), ...files.flatMap(result => result.diagnostics ?? [])],
+		responseTargetPath(output)
+	);
 
 	return {
 		...outcome,

@@ -7,7 +7,7 @@ import type {
 	UIToolSelection,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
-import { MessageContentCard } from '@/appsdk/app/components/markdown/markdown_content_card';
+import { MarkdownContent } from '@/appsdk/app/components/markdown_v2/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
@@ -290,12 +290,10 @@ function ToolDetailsModalContent({ state }: ToolDetailsModalProps) {
 				{/* Primary, human-friendly view (semantics first) */}
 				{primaryContent.trim().length > 0 && (
 					<div className="mb-4">
-						<MessageContentCard
-							messageID={`${baseMessageId}:primary`}
-							content={primaryContent}
-							isBusy={false}
+						<MarkdownContent
+							documentID={`${baseMessageId}:primary`}
+							text={primaryContent}
 							align="items-start text-left"
-							renderAsMarkdown={true}
 							defaultCodeBlockExpanded={false}
 						/>
 					</div>
@@ -310,12 +308,10 @@ function ToolDetailsModalContent({ state }: ToolDetailsModalProps) {
 
 				{/* Raw payload for full inspection */}
 				<div>
-					<MessageContentCard
-						messageID={`${baseMessageId}:raw`}
-						content={rawPayloadMarkdown}
-						isBusy={false}
+					<MarkdownContent
+						documentID={`${baseMessageId}:raw`}
+						text={rawPayloadMarkdown}
 						align="items-start text-left"
-						renderAsMarkdown={true}
 						defaultCodeBlockExpanded={false}
 					/>
 				</div>

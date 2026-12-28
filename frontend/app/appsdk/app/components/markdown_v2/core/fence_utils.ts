@@ -37,7 +37,7 @@ function getNodeClassName(node: MarkdownTreeNode): string {
 /**
  * Collect text in document order without recursive stack growth.
  */
-export function getMarkdownNodeText(node: MarkdownTreeNode): string {
+function getMarkdownNodeText(node: MarkdownTreeNode): string {
 	const parts: string[] = [];
 	const pending = [node];
 

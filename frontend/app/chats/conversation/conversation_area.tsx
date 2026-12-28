@@ -25,13 +25,7 @@ import type {
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { DownloadButton } from '@/appsdk/app/components/download_button';
-import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/diff/diff_apply_controller';
-import {
-	disposeConversationDiffPathCaches,
-	EMPTY_DIFF_PATH_CACHE,
-	getConversationDiffPathCache,
-} from '@/appsdk/app/components/markdown/diff/diff_path_cache';
-import { ConversationDiffPathProvider } from '@/appsdk/app/components/markdown/diff/diff_path_context';
+import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_controller';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
@@ -60,6 +54,8 @@ import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow
 import { workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { useComposerAttention } from '@/chats/conversation/composer_attention';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
+import { disposeConversationDiffPathCaches } from '@/chats/conversation/conversation_diff_cache';
+import { ConversationDiffSources, useConversationDiffSources } from '@/chats/conversation/conversation_diff_sources';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
 import { projectRuntimeConversationTimeline } from '@/chats/conversation/conversation_timeline';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
@@ -169,7 +165,7 @@ const MessageList = memo(function MessageList({
 	items: WorkflowTimelineItem[];
 	render: (item: WorkflowTimelineItem, deferred: boolean) => ReactNode;
 }) {
-	const cache = useMemo(() => getConversationDiffPathCache(id, conversationID), [conversationID, id]);
+	const diffSources = useConversationDiffSources(id, conversationID, messages);
 	const [ready, setReady] = useState(() =>
 		messages.length >= 4 || messages.some(m => m.uiContent.length >= 4000) ? 0 : items.length
 	);
@@ -194,7 +190,7 @@ const MessageList = memo(function MessageList({
 		};
 	}, [items.length, ready]);
 	return (
-		<ConversationDiffPathProvider cache={cache} messages={messages}>
+		<ConversationDiffSources.Provider value={diffSources}>
 			{items.map((item, index) => (
 				<div
 					key={item.id}
@@ -208,7 +204,7 @@ const MessageList = memo(function MessageList({
 					{render(item, index >= ready)}
 				</div>
 			))}
-		</ConversationDiffPathProvider>
+		</ConversationDiffSources.Provider>
 	);
 });
 
@@ -553,7 +549,9 @@ export const ConversationArea = memo(
 					document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') ||
 					(e.target instanceof HTMLElement &&
 						(e.target.isContentEditable ||
-							e.target.closest('input, textarea, select, [data-disable-chat-shortcuts="true"]')))
+							e.target.closest(
+								'input, textarea, select, [data-disable-chat-shortcuts="true"], [data-local-shortcuts="true"]'
+							)))
 				) {
 					return;
 				}
@@ -742,8 +740,6 @@ export const ConversationArea = memo(
 							: undefined
 					}
 					facts={store?.getResponseOperationFactsRequestForMessage(m.id) ? loadFacts : undefined}
-					diffPathCache={EMPTY_DIFF_PATH_CACHE}
-					diffPathCacheReady
 					turnContextMessage={
 						m.role !== RoleEnum.User || !m.modelOperationID || next?.modelOperationID === m.modelOperationID
 							? next

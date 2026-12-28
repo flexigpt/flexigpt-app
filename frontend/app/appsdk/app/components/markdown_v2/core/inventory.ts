@@ -10,7 +10,7 @@ const INVENTORY_DATA = Symbol('markdown-inventory');
 
 export const INVENTORY_ELEMENT = 'markdown-v2-inventory';
 
-export interface MarkdownInventoryRules {
+interface MarkdownInventoryRules {
 	matches: (value: string, language: string) => boolean;
 
 	isReservedLanguage: (language: string) => boolean;
@@ -25,7 +25,7 @@ export interface InventoryCommitData {
  * Inventory discovery is intentionally independent of path extraction,
  * patch parsing, and backend review.
  */
-export function collectMarkdownInventory(tree: MarkdownTreeNode, rules: MarkdownInventoryRules): MarkdownDiffSource[] {
+function collectMarkdownInventory(tree: MarkdownTreeNode, rules: MarkdownInventoryRules): MarkdownDiffSource[] {
 	const sources: MarkdownDiffSource[] = [];
 	const pending: MarkdownTreeNode[] = [tree];
 

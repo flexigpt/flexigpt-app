@@ -12,7 +12,6 @@ import {
 	useNavigate,
 } from 'react-router';
 
-import { ensureWorker } from '@/hooks/use_highlight';
 import { GenericThemeProvider } from '@/hooks/use_theme_provider';
 
 import type { AppTheme } from '@/components/settings/setting';
@@ -24,6 +23,8 @@ import { Sidebar } from '@/components/sidebar';
 
 // oxlint-disable-next-line import/no-unassigned-import
 import '@/globals.css';
+
+import { ensureWorker } from '@/appsdk/app/components/markdown_v2/features/highlight/use_highlight';
 
 import { attachmentsDropHostAPI } from '@/apis/attachment_drop_api';
 

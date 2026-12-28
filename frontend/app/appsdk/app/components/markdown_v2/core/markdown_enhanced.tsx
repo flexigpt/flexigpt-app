@@ -23,14 +23,10 @@ interface ParsedMarkdownProps {
 }
 
 /**
- * Parsing is isolated from presentation settings.
- *
- * Changing alignment, code block preferences, or navigation callbacks
- * does not require reconstruction of the document pipeline.
+ * Presentation changes must not rebuild the parsed document.
  */
 const ParsedMarkdown = memo(function ParsedMarkdown({ text, phase, publish }: ParsedMarkdownProps) {
 	const config = useRendererConfig();
-
 	const pipeline = config.pipelines[phase];
 
 	const processed = useMemo(() => preprocessMarkdown(text, pipeline), [pipeline, text]);
@@ -50,39 +46,28 @@ const ParsedMarkdown = memo(function ParsedMarkdown({ text, phase, publish }: Pa
 	);
 });
 
-interface DocumentProps {
+interface MarkdownDocumentProps {
 	text: string;
-	isBusy: boolean;
-	enableMessageDiffs?: boolean;
-	inventoryOnly?: boolean;
+	phase: MarkdownPhase;
+	collectDiffs: boolean;
 }
 
-const MarkdownDocument = memo(function MarkdownDocument({
-	text,
-	isBusy,
-	enableMessageDiffs = false,
-	inventoryOnly = false,
-}: DocumentProps) {
+const MarkdownDocument = memo(function MarkdownDocument({ text, phase, collectDiffs }: MarkdownDocumentProps) {
 	const config = useRendererConfig();
-
-	const phase: MarkdownPhase = inventoryOnly ? 'inventory' : isBusy ? 'streaming' : 'settled';
-
-	// Keep the React parent chain stable across streaming and settlement.
-	// Inventory publication is disabled separately while the source is busy.
-	const Bridge = enableMessageDiffs ? config.diff?.InventoryBridge : undefined;
+	const Bridge = collectDiffs ? config.diff?.InventoryBridge : undefined;
 
 	if (!Bridge) {
-		return inventoryOnly ? null : <ParsedMarkdown text={text} phase={phase} />;
+		return phase === 'inventory' ? null : <ParsedMarkdown text={text} phase={phase} />;
 	}
 
 	return (
 		<Bridge>
 			{publish => {
-				if (inventoryOnly && (!publish || isBusy)) {
+				if (phase === 'inventory' && !publish) {
 					return null;
 				}
 
-				return <ParsedMarkdown text={text} phase={phase} publish={isBusy ? undefined : publish} />;
+				return <ParsedMarkdown text={text} phase={phase} publish={phase === 'streaming' ? undefined : publish} />;
 			}}
 		</Bridge>
 	);
@@ -98,26 +83,19 @@ export const MarkdownDiffInventory = memo(function MarkdownDiffInventory({ text 
 	return (
 		<div hidden aria-hidden="true">
 			<MdErrorBoundary source={text} resetKey={config}>
-				<MarkdownDocument text={text} isBusy={false} enableMessageDiffs inventoryOnly />
+				<MarkdownDocument text={text} phase="inventory" collectDiffs />
 			</MdErrorBoundary>
 		</div>
 	);
 });
 
-/**
- * The error boundary encloses preprocessing, AST processing, and all
- * React presentation components.
- */
 export const EnhancedMarkdown = memo(function EnhancedMarkdown({
 	text,
 	align,
 	isBusy = false,
-	hideMermaidCode,
 	hideH1Title,
-	diffPathCache,
-	diffPathCacheReady = true,
 	defaultCodeBlockExpanded,
-	enableMessageDiffs = false,
+	collectDiffs = false,
 	onLinkClick,
 }: EnhancedMarkdownProps) {
 	const config = useRendererConfig();
@@ -125,9 +103,7 @@ export const EnhancedMarkdown = memo(function EnhancedMarkdown({
 	const presentation = useMemo(
 		() => ({
 			align: align ?? config.defaults.align,
-
 			hideH1Title: hideH1Title ?? config.defaults.hideH1Title,
-
 			onLinkClick,
 		}),
 		[align, config, hideH1Title, onLinkClick]
@@ -136,31 +112,25 @@ export const EnhancedMarkdown = memo(function EnhancedMarkdown({
 	const codeSettings = useMemo(
 		() => ({
 			isBusy,
-
-			hideMermaidCode: hideMermaidCode ?? config.defaults.hideMermaidCode,
-
-			diffPathCache,
-			diffPathCacheReady,
-
 			defaultCodeBlockExpanded: defaultCodeBlockExpanded ?? config.defaults.defaultCodeBlockExpanded,
 		}),
-		[config, defaultCodeBlockExpanded, diffPathCache, diffPathCacheReady, hideMermaidCode, isBusy]
+		[config, defaultCodeBlockExpanded, isBusy]
 	);
 
 	const resetKey = useMemo(
 		() => ({
 			config,
-			enableMessageDiffs,
+			collectDiffs,
 			isBusy,
 		}),
-		[config, enableMessageDiffs, isBusy]
+		[config, collectDiffs, isBusy]
 	);
 
 	return (
 		<MdErrorBoundary source={text} resetKey={resetKey} fallback={config.errorFallback}>
 			<MarkdownPresentationContext.Provider value={presentation}>
 				<MarkdownCodeRendererContext.Provider value={codeSettings}>
-					<MarkdownDocument text={text} isBusy={isBusy} enableMessageDiffs={enableMessageDiffs} />
+					<MarkdownDocument text={text} phase={isBusy ? 'streaming' : 'settled'} collectDiffs={collectDiffs} />
 				</MarkdownCodeRendererContext.Provider>
 			</MarkdownPresentationContext.Provider>
 		</MdErrorBoundary>

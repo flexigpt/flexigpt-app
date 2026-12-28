@@ -43,6 +43,7 @@ function cacheHighlightResult(key: string, html: string): void {
 	}
 }
 
+/** @public */
 export function ensureWorker(): Worker {
 	if (worker) {
 		return worker;
@@ -124,6 +125,7 @@ function highlightWithCache(code: string, lang: string): Promise<string> {
 	return request;
 }
 
+/** @public */
 export function useHighlight(code: string, lang: string, enabled = true) {
 	const key = getHighlightKey(code, lang);
 	const [result, setResult] = useState<{ key: string; html: string | null }>({
