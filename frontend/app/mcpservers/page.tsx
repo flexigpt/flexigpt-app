@@ -19,6 +19,8 @@ import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
+import { getAuthMode, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
@@ -27,10 +29,9 @@ import { ManagementPluginCreateModal } from '@/managementsdk/app/components/mana
 import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';
 import { MCPSettingsModal } from '@/mcpservers/mcp_settings_modal';
-import { getAuthMode, isServerOperational, requireMCPRuntimeServerID } from '@/mcpservers/mcp_utils';
+import { requireMCPRuntimeServerID } from '@/mcpservers/mcp_utils';
 
 interface PluginData {
 	plugin: MCPPluginView;

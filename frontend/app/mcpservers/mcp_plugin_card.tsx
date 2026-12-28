@@ -26,7 +26,16 @@ import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_mo
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { getMCPStatusBadgeClass, getMCPStatusLabel, MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
+import {
+	getMCPServerAuthHealthBadgeClass,
+	getMCPServerAuthHealthLabel,
+	getMCPStatusBadgeClass,
+	getMCPStatusLabel,
+	serverDisplayName,
+} from '@/appsdk/mcps/lib/mcp_label';
+import { getMCPServerSetupStatus } from '@/appsdk/mcps/lib/mcp_server_setup';
+import { getEffectiveMCPServerStatus, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
+import { MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
 import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
 import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
@@ -40,14 +49,6 @@ import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_m
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';
 import { AddEditMCPServerModal } from '@/mcpservers/mcp_server_add_edit_modal';
 import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
-import {
-	getEffectiveMCPServerStatus,
-	getMCPServerAuthHealthBadgeClass,
-	getMCPServerAuthHealthLabel,
-	getMCPServerSetupStatus,
-	isServerOperational,
-	serverDisplayName,
-} from '@/mcpservers/mcp_utils';
 
 interface MCPServerReadErrors {
 	runtime?: string;

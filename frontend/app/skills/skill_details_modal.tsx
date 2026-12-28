@@ -10,7 +10,7 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { getSkillDisplayName, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_labels';
+import { getSkillDisplayName, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';

@@ -21,7 +21,7 @@ import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_in
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_labels';
+import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';

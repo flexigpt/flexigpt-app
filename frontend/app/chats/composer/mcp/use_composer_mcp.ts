@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
+	MCPAuthHealth,
 	MCPPromptRef,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
@@ -20,8 +21,10 @@ import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { getAuthMode, isMCPToolVisibleToModel, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import {
 	MCPAuthHealthState,
+	MCPAuthState,
 	MCPHTTPAuthMode,
 	MCPServerStatus,
 	MCPServerType,
@@ -46,12 +49,6 @@ import {
 } from '@/chats/composer/mcp/mcp_composer_types';
 import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 import { reportChatFailure } from '@/chats/workflowsession/workflow_commands';
-import {
-	getAuthMode,
-	getMCPRuntimeAuthHealth,
-	isMCPToolVisibleToModel,
-	isServerOperational,
-} from '@/mcpservers/mcp_utils';
 
 type MCPDiscoveryLoadResult = Pick<MCPComposerServerOption, 'tools' | 'resources' | 'resourceTemplates' | 'prompts'>;
 
@@ -63,6 +60,52 @@ const MCP_DISCOVERY_MAX_PAGES = 10_000;
 interface NormalizedMCPDiscoveryList<T> {
 	items: T[];
 	error?: string;
+}
+
+// Configuration health is established by a verified detail read. Runtime
+// observations replace only its live authorization fields.
+function getMCPRuntimeAuthHealth(
+	base: MCPAuthHealth | undefined,
+	view: UIMCPRuntimeServerView
+): MCPAuthHealth | undefined {
+	if (!base) {
+		return undefined;
+	}
+	const status = view.authorization;
+	const states: Record<MCPAuthState, MCPAuthHealthState> = {
+		[MCPAuthState.NotRequired]: MCPAuthHealthState.NotRequired,
+		[MCPAuthState.Required]: MCPAuthHealthState.AuthorizationNeeded,
+		[MCPAuthState.Authorized]: MCPAuthHealthState.Authorized,
+		[MCPAuthState.Expired]: MCPAuthHealthState.Expired,
+		[MCPAuthState.InsufficientScope]: MCPAuthHealthState.InsufficientScope,
+		[MCPAuthState.Error]: MCPAuthHealthState.Error,
+	};
+	let state = status
+		? states[status.state]
+		: base.state === MCPAuthHealthState.AuthorizationPending
+			? MCPAuthHealthState.AuthorizationNeeded
+			: base.state;
+	const expiresAt = status ? status.expiresAt : base.expiresAt;
+	if (state === MCPAuthHealthState.Authorized && expiresAt && Date.parse(expiresAt) <= Date.now()) {
+		state = MCPAuthHealthState.Expired;
+	}
+	const pending = view.pendingAuthorization;
+	return {
+		...base,
+		...(status
+			? {
+					authMode: status.authMode,
+					resource: status.resource,
+					scopes: status.scopes,
+					lastError: status.lastError,
+				}
+			: {}),
+		expiresAt,
+		state: pending ? MCPAuthHealthState.AuthorizationPending : state,
+		authorizationPending: Boolean(pending),
+		authorizationURL: pending?.authorizationURL,
+		authorizationExpiresAt: pending?.expiresAt,
+	};
 }
 
 function normalizeMCPDiscoveryList<T>(result: PromiseSettledResult<T[]>, label: string): NormalizedMCPDiscoveryList<T> {

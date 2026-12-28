@@ -8,6 +8,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/spec/plugin';
+import type { MCPSecretTarget } from '@/appsdk/mcps/lib/mcp_server_setup';
 import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthSettings,
@@ -45,6 +46,8 @@ import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
+import { serverDisplayName } from '@/appsdk/mcps/lib/mcp_label';
+import { findSecretTargets, sameSecretSlot, setupInputsFor } from '@/appsdk/mcps/lib/mcp_server_setup';
 import {
 	MCP_SCHEMA_VERSION,
 	MCPHTTPAuthMode,
@@ -67,9 +70,6 @@ import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';
 import * as mcpAggregate from '@/apis/mcps/mcp_aggregate';
 import * as mcpRuntime from '@/apis/mcps/mcp_runtime';
 import * as mcpStore from '@/apis/mcps/mcp_store';
-
-import type { MCPSecretTarget } from '@/mcpservers/mcp_utils';
-import { findSecretTargets, sameSecretSlot, serverDisplayName, setupInputsFor } from '@/mcpservers/mcp_utils';
 
 const MANAGEMENT_PAGE_SIZE = 100;
 const MAX_MANAGEMENT_PAGE_HOPS = 10_000;

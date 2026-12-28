@@ -21,13 +21,15 @@ import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
 	getMCPHTTPAuthModeLabel,
+	getMCPServerAuthHealthBadgeClass,
+	getMCPServerAuthHealthLabel,
 	getMCPStatusBadgeClass,
 	getMCPStatusLabel,
 	getMCPToolRiskLabel,
 	getMCPTrustLevelLabel,
-	MCPServerType,
-	MCPToolRisk,
-} from '@/appsdk/mcps/spec/mcp';
+} from '@/appsdk/mcps/lib/mcp_label';
+import { getAuthMode, getEffectiveMCPServerStatus } from '@/appsdk/mcps/lib/mcp_server_utils';
+import { MCPServerType, MCPToolRisk } from '@/appsdk/mcps/spec/mcp';
 
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
@@ -39,13 +41,7 @@ import { StatusBadge } from '@/managementsdk/app/components/managementui/status_
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
-import {
-	getAuthMode,
-	getEffectiveMCPServerStatus,
-	getMCPServerAuthHealthBadgeClass,
-	getMCPServerAuthHealthLabel,
-	requireMCPRuntimeServerID,
-} from '@/mcpservers/mcp_utils';
+import { requireMCPRuntimeServerID } from '@/mcpservers/mcp_utils';
 
 interface MCPServerDetailsModalProps {
 	isOpen: boolean;

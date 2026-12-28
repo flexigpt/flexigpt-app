@@ -18,6 +18,8 @@ import {
 	getMCPHTTPAuthModeLabel,
 	getMCPTransportLabel,
 	getMCPTrustLevelLabel,
+} from '@/appsdk/mcps/lib/mcp_label';
+import {
 	MCPApprovalRule,
 	MCPExecutionMode,
 	MCPHTTPAuthMode,

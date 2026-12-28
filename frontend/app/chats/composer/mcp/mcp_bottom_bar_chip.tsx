@@ -30,14 +30,23 @@ import type {
 	MCPToolCapability,
 } from '@/appsdk/mcps/spec/mcp';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
+import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
 import {
+	getMCPServerAuthHealthBadgeClass,
+	getMCPServerAuthHealthLabel,
 	getMCPStatusBadgeClass,
 	getMCPStatusLabel,
 	getMCPTransportLabel,
-	MCPAuthHealthState,
-	MCPHTTPAuthMode,
-	MCPServerStatus,
-} from '@/appsdk/mcps/spec/mcp';
+} from '@/appsdk/mcps/lib/mcp_label';
+import { getMCPServerSetupStatus } from '@/appsdk/mcps/lib/mcp_server_setup';
+import {
+	getAuthMode,
+	getEffectiveMCPServerStatus,
+	getServerAuthHealthState,
+	isMCPToolVisibleToModel,
+	isServerOperational,
+} from '@/appsdk/mcps/lib/mcp_server_utils';
+import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 import { UIMCPCompletionRefType } from '@/appsdk/mcps/spec/ui_mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
@@ -73,18 +82,7 @@ import {
 	normalizeMCPArgumentDefinitions,
 } from '@/chats/composer/mcp/mcp_composer_types';
 import { optionKey } from '@/chats/composer/mcp/use_composer_mcp';
-import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
-import {
-	getAuthMode,
-	getEffectiveMCPServerStatus,
-	getMCPServerAuthHealthBadgeClass,
-	getMCPServerAuthHealthLabel,
-	getMCPServerSetupStatus,
-	getServerAuthHealthState,
-	isMCPToolVisibleToModel,
-	isServerOperational,
-} from '@/mcpservers/mcp_utils';
 
 function stop(e: MouseEvent) {
 	e.preventDefault();

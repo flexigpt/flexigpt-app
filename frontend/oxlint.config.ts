@@ -127,9 +127,7 @@ const chatsImportPattern = {
 		'!@/chats/**',
 		'!@/appsdk/**',
 
-		'!@/mcpservers/mcp_utils',
 		'!@/mcpservers/mcp_server_details_modal',
-		'!@/mcpservers/mcp_oauth_authorization_modal',
 
 		'!@/models/model_request_preferences',
 		'!@/models/model_request_patch',

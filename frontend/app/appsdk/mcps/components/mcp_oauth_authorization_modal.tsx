@@ -6,9 +6,8 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/appsdk/mcps/lib/mcp_label';
 import { MCPAuthHealthState } from '@/appsdk/mcps/spec/mcp';
-
-import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/mcpservers/mcp_utils';
 
 interface MCPOAuthAuthorizationModalProps {
 	isOpen: boolean;

@@ -49,19 +49,6 @@ export interface MCPResourceContents {
 	_meta?: Record<string, unknown>;
 }
 
-export function isMCPContentType(value: unknown): value is MCPContentType {
-	switch (value) {
-		case MCPContentType.Text:
-		case MCPContentType.Image:
-		case MCPContentType.Audio:
-		case MCPContentType.ResourceLink:
-		case MCPContentType.Resource:
-			return true;
-		default:
-			return false;
-	}
-}
-
 export interface MCPContent {
 	type: MCPContentType;
 	text?: string;
@@ -135,17 +122,6 @@ export enum MCPTransportType {
 	Stdio = 'stdio',
 }
 
-export function getMCPTransportLabel(value: MCPTransportType): string {
-	switch (value) {
-		case MCPTransportType.Stdio:
-			return 'Stdio';
-		case MCPTransportType.StreamableHTTP:
-			return 'Streamable HTTP';
-		default:
-			return String(value);
-	}
-}
-
 export enum MCPInputKind {
 	Text = 'text',
 	Secret = 'secret',
@@ -167,30 +143,11 @@ export enum MCPTrustLevel {
 	Trusted = 'trusted',
 }
 
-export function getMCPTrustLevelLabel(value: MCPTrustLevel): string {
-	return value === MCPTrustLevel.Trusted ? 'Trusted' : 'Untrusted';
-}
-
 export enum MCPHTTPAuthMode {
 	None = 'none',
 	APIKey = 'apiKey',
 	OAuth = 'oauth',
 	ClientCredentials = 'clientCredentials',
-}
-
-export function getMCPHTTPAuthModeLabel(value: MCPHTTPAuthMode): string {
-	switch (value) {
-		case MCPHTTPAuthMode.None:
-			return 'None';
-		case MCPHTTPAuthMode.APIKey:
-			return 'API Key';
-		case MCPHTTPAuthMode.OAuth:
-			return 'OAuth';
-		case MCPHTTPAuthMode.ClientCredentials:
-			return 'Client Credentials';
-		default:
-			return String(value);
-	}
 }
 
 export enum MCPAuthState {
@@ -230,51 +187,15 @@ export enum MCPAuthHealthState {
 	Error = 'error',
 }
 
-export function getMCPServerAuthHealthStateLabel(state: MCPAuthHealthState | undefined): string {
-	switch (state) {
-		case MCPAuthHealthState.NotConfigured:
-			return 'Auth: config needed';
-		case MCPAuthHealthState.AuthorizationNeeded:
-			return 'OAuth: required';
-		case MCPAuthHealthState.AuthorizationPending:
-			return 'OAuth: pending';
-		case MCPAuthHealthState.Authorized:
-			return 'OAuth: authorized';
-		case MCPAuthHealthState.Expired:
-			return 'OAuth: expired';
-		case MCPAuthHealthState.InsufficientScope:
-			return 'Auth: insufficient scope';
-		case MCPAuthHealthState.Error:
-			return 'Auth: error';
-		default:
-			return 'Auth: unknown';
-	}
-}
-
 export enum MCPApprovalRule {
 	Ask = 'ask',
 	Allow = 'allow',
 	Deny = 'deny',
 }
 
-export function getMCPApprovalRuleLabel(value: MCPApprovalRule): string {
-	switch (value) {
-		case MCPApprovalRule.Allow:
-			return 'Allow';
-		case MCPApprovalRule.Deny:
-			return 'Deny';
-		default:
-			return 'Ask';
-	}
-}
-
 export enum MCPExecutionMode {
 	Manual = 'manual',
 	Auto = 'auto',
-}
-
-export function getMCPExecutionModeLabel(value: MCPExecutionMode): string {
-	return value === MCPExecutionMode.Auto ? 'Auto' : 'Manual';
 }
 
 export enum MCPServerStatus {
@@ -285,44 +206,12 @@ export enum MCPServerStatus {
 	Error = 'error',
 }
 
-export function getMCPStatusLabel(value: MCPServerStatus): string {
-	switch (value) {
-		case MCPServerStatus.Disabled:
-			return 'Disabled';
-		case MCPServerStatus.Disconnected:
-			return 'Disconnected';
-		case MCPServerStatus.Connecting:
-			return 'Connecting';
-		case MCPServerStatus.Ready:
-			return 'Ready';
-		case MCPServerStatus.Error:
-			return 'Error';
-		default:
-			return 'Unknown';
-	}
-}
-
 export enum MCPToolRisk {
 	Unknown = 'unknown',
 	Read = 'read',
 	Write = 'write',
 	Destructive = 'destructive',
 	OpenWorld = 'openWorld',
-}
-
-export function getMCPToolRiskLabel(value: MCPToolRisk): string {
-	switch (value) {
-		case MCPToolRisk.Read:
-			return 'Read';
-		case MCPToolRisk.Write:
-			return 'Write';
-		case MCPToolRisk.Destructive:
-			return 'Destructive';
-		case MCPToolRisk.OpenWorld:
-			return 'Open World';
-		default:
-			return 'Unknown';
-	}
 }
 
 export enum MCPTaskSupport {
@@ -863,40 +752,3 @@ export type MCPResourcePage = MCPDiscoveryPage<MCPResourceRef>;
 export type MCPResourceTemplatePage = MCPDiscoveryPage<MCPResourceTemplateRef>;
 
 export type MCPToolCapabilityPage = MCPDiscoveryPage<MCPToolCapability>;
-
-const STATUS_BADGE_LAYOUT = 'h-auto max-w-full whitespace-normal break-words px-2 py-1 text-center leading-tight';
-
-export function getMCPStatusBadgeClass(value: MCPServerStatus): string {
-	switch (value) {
-		case MCPServerStatus.Ready:
-			return `${STATUS_BADGE_LAYOUT} badge-success`;
-		case MCPServerStatus.Connecting:
-			return `${STATUS_BADGE_LAYOUT} badge-info`;
-		case MCPServerStatus.Error:
-			return `${STATUS_BADGE_LAYOUT} badge-error`;
-		case MCPServerStatus.Disabled:
-			return `${STATUS_BADGE_LAYOUT} badge-neutral`;
-		default:
-			return `${STATUS_BADGE_LAYOUT} badge-warning`;
-	}
-}
-
-export function getMCPServerAuthHealthStateBadgeClass(state: MCPAuthHealthState | undefined): string {
-	switch (state) {
-		case MCPAuthHealthState.NotRequired:
-			return `${STATUS_BADGE_LAYOUT} badge-ghost`;
-		case MCPAuthHealthState.Authorized:
-			return `${STATUS_BADGE_LAYOUT} badge-success`;
-		case MCPAuthHealthState.AuthorizationPending:
-			return `${STATUS_BADGE_LAYOUT} badge-info`;
-		case MCPAuthHealthState.AuthorizationNeeded:
-		case MCPAuthHealthState.NotConfigured:
-		case MCPAuthHealthState.Expired:
-			return `${STATUS_BADGE_LAYOUT} badge-warning`;
-		case MCPAuthHealthState.Error:
-		case MCPAuthHealthState.InsufficientScope:
-			return `${STATUS_BADGE_LAYOUT} badge-error`;
-		default:
-			return `${STATUS_BADGE_LAYOUT} badge-neutral`;
-	}
-}
