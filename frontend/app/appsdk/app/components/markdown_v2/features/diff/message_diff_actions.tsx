@@ -85,9 +85,7 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 		`${summary.pending} not reviewed`,
 	].join('\n');
 
-	const pendingBlocksLabel = `${snapshot.blocks.length} patch block${
-		snapshot.blocks.length === 1 ? '' : 's'
-	} pending review`;
+	const pendingBlocksLabel = `${snapshot.blocks.length} pending review`;
 
 	const applyLabel =
 		summary.eligible > 0
