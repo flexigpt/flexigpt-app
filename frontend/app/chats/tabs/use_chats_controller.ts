@@ -5,9 +5,10 @@ import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
-import { UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
+import { SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
 
@@ -15,7 +16,7 @@ import type { ConversationAreaHandle } from '@/chats/conversation/conversation_a
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
-import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_model';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { defaultShortcutConfig, useChatShortcuts } from '@/chats/lib/keyboard_shortcuts';
 import {
@@ -77,6 +78,54 @@ async function afterPaint(): Promise<void> {
 		requestAnimationFrame(() => {
 			setTimeout(resolve, 0);
 		});
+	});
+}
+
+function messageHasVisibleResponseOutput(message: UIConversationMessage | undefined): boolean {
+	if (!message) {
+		return false;
+	}
+
+	return Boolean(
+		message.uiContent.trim() ||
+		message.error ||
+		(message.uiToolCalls?.length ?? 0) > 0 ||
+		(message.uiToolOutputs?.length ?? 0) > 0 ||
+		(message.uiReasoningContents ?? []).some(
+			content =>
+				(content.summary ?? []).some(value => /\S/.test(value)) ||
+				(content.thinking ?? []).some(value => /\S/.test(value))
+		)
+	);
+}
+
+function initialResponseHasStarted(
+	store: SessionRuntimeStore,
+	view: SessionRuntimeView,
+	pending: PendingInitialResponse
+): boolean {
+	if (!pending.expectedExecutionID) {
+		return false;
+	}
+
+	const execution = view.executions.find(candidate => candidate.executionID === pending.expectedExecutionID);
+	if (execution?.outcome) {
+		return true;
+	}
+
+	return view.responses.some(response => {
+		if (response.executionID !== pending.expectedExecutionID) {
+			return false;
+		}
+
+		if (
+			[SessionTurnState.Completed, SessionTurnState.Failed, SessionTurnState.Cancelled].includes(response.state) ||
+			Boolean(response.text?.trim() || response.thinking?.trim() || response.error || response.toolCalls?.length)
+		) {
+			return true;
+		}
+
+		return messageHasVisibleResponseOutput(store.getMessageForResponse(response.executionID, response.workItemID));
 	});
 }
 
@@ -256,6 +305,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						const failedAdmission =
 							terminalExecution?.outcome?.kind === WorkflowExecutionOutcomeKind.Failed &&
 							pendingSubmission !== undefined;
+						const initialResponseObserved =
+							tab.pendingInitialResponse !== undefined &&
+							initialResponseHasStarted(store, view, tab.pendingInitialResponse);
+						const initialResponseFinished =
+							initialResponseObserved ||
+							view.readState === UnifiedSessionReadState.Deleted ||
+							view.readState === UnifiedSessionReadState.Unavailable;
+						const pendingInitialResponse =
+							failedAdmission || initialResponseFinished ? undefined : tab.pendingInitialResponse;
 						return {
 							...tab,
 							runtimeStore: store,
@@ -263,6 +321,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							pendingTitle,
 							pendingSubmission: failedAdmission ? undefined : pendingSubmission,
 							pendingExecutionID: executionObserved ? undefined : tab.pendingExecutionID,
+							pendingInitialResponse,
 							activeExecutionID: view.foregroundExecutionID,
 							isLoaded: view.hydrated ? true : tab.isLoaded,
 							composerConfigurationRestored: configurationChanged ? false : tab.composerConfigurationRestored,
@@ -272,7 +331,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 									: tab.composerConfigurationVersion,
 							runtimeError: failedAdmission ? 'The message could not be completed.' : tab.runtimeError,
 							sessionLifecycle: lifecycle(view),
-							isBusy: view.hasLiveWork || (!failedAdmission && pendingSubmission !== undefined),
+							isBusy:
+								view.hasLiveWork ||
+								(!failedAdmission && pendingSubmission !== undefined) ||
+								Boolean(pendingInitialResponse),
 						};
 					});
 				},
@@ -579,6 +641,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				activeExecutionID: undefined,
 				pendingExecutionID: undefined,
 				pendingSubmission: undefined,
+				pendingInitialResponse: undefined,
 				retainedSubmission: undefined,
 				submissionRecovery: undefined,
 				pendingTitle: undefined,

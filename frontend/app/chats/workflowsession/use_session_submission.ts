@@ -10,7 +10,9 @@ import type {
 } from '@/appsdk/sessions/spec/workflow';
 import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
-import { RoleEnum } from '@/appsdk/models/spec/inference';
+import { ReasoningType, RoleEnum } from '@/appsdk/models/spec/inference';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import {
 	UIWorkflowInputOrigin,
 	UIWorkflowSessionPreferenceScope,
@@ -19,7 +21,12 @@ import {
 import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
 
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { ChatTabState, PendingChatSubmission, RetainedChatSubmissionAttempt } from '@/chats/tabs/tabs_model';
+import type {
+	ChatTabState,
+	PendingChatSubmission,
+	PendingInitialResponse,
+	RetainedChatSubmissionAttempt,
+} from '@/chats/tabs/tabs_model';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import {
 	continuationInputForTurn,
@@ -80,6 +87,78 @@ function unavailable(tab: ChatTabState): boolean {
 	);
 }
 
+function initialResponsePresentation(
+	localMessageID: string,
+	startedAt: string,
+	options: UIModelOption
+): PendingInitialResponse {
+	const reasoningDefaults = options.requestPatch?.defaults?.reasoning;
+	const reasoningType = reasoningDefaults?.type ?? options.reasoning?.type;
+	const reasoningLevel = reasoningDefaults?.level ?? options.reasoning?.level;
+	const reasoningTokens = reasoningDefaults?.tokens ?? options.reasoning?.tokens;
+	const reasoningLabel = options.requestPatch?.clear?.includes(ModelDefaultField.Reasoning)
+		? 'Reasoning off'
+		: reasoningType === ReasoningType.HybridWithTokens
+			? reasoningTokens === undefined
+				? 'Reasoning on'
+				: `Reasoning ${reasoningTokens.toLocaleString()} tokens`
+			: reasoningLevel
+				? `Reasoning: ${reasoningLevel}`
+				: reasoningType
+					? 'Reasoning on'
+					: undefined;
+	const modelName = options.modelDisplayName.trim() || options.logicalName.trim();
+
+	return {
+		localMessageID,
+		startedAt,
+		phase: 'preparing',
+		...(modelName ? { modelName } : {}),
+		...(reasoningLabel ? { reasoningLabel } : {}),
+	};
+}
+
+function initialResponseHasStarted(store: SessionRuntimeStore, executionID: string | undefined): boolean {
+	if (!executionID) {
+		return false;
+	}
+
+	const view = store.getSnapshot();
+	const execution = view.executions.find(candidate => candidate.executionID === executionID);
+
+	if (execution?.outcome) {
+		return true;
+	}
+
+	return view.responses.some(response => {
+		if (response.executionID !== executionID) {
+			return false;
+		}
+
+		if (
+			[SessionTurnState.Completed, SessionTurnState.Failed, SessionTurnState.Cancelled].includes(response.state) ||
+			Boolean(response.text?.trim() || response.thinking?.trim() || response.error || response.toolCalls?.length)
+		) {
+			return true;
+		}
+
+		const message = store.getMessageForResponse(response.executionID, response.workItemID);
+
+		return Boolean(
+			message &&
+			(message.uiContent.trim() ||
+				message.error ||
+				(message.uiToolCalls?.length ?? 0) > 0 ||
+				(message.uiToolOutputs?.length ?? 0) > 0 ||
+				(message.uiReasoningContents ?? []).some(
+					content =>
+						(content.summary ?? []).some(value => /\S/.test(value)) ||
+						(content.thinking ?? []).some(value => /\S/.test(value))
+				))
+		);
+	});
+}
+
 export function useSendMessage({
 	tabsRef,
 	updateTab,
@@ -125,6 +204,24 @@ export function useSendMessage({
 						}
 					: undefined;
 				const view = store.getSnapshot();
+				const pendingInitialResponse = current.pendingInitialResponse;
+				const expectedInitialResponseExecutionID = receipt.executionID ?? pendingInitialResponse?.expectedExecutionID;
+				const initialResponseAlreadyStarted = initialResponseHasStarted(store, expectedInitialResponseExecutionID);
+				const updatedPendingInitialResponse =
+					pendingInitialResponse &&
+					(pendingInitialResponse.commandID === undefined || pendingInitialResponse.commandID === attempt.commandID)
+						? initialResponseAlreadyStarted
+							? undefined
+							: {
+									...pendingInitialResponse,
+									phase: 'waiting' as const,
+									commandID: attempt.commandID,
+									...(receipt.messageIDs === undefined ? {} : { messageIDs: [...receipt.messageIDs] }),
+									...(expectedInitialResponseExecutionID === undefined
+										? {}
+										: { expectedExecutionID: expectedInitialResponseExecutionID }),
+								}
+						: pendingInitialResponse;
 				const expectedExecutionID = pending?.expectedExecutionID ?? receipt.executionID;
 				const observed =
 					expectedExecutionID !== undefined &&
@@ -159,6 +256,7 @@ export function useSendMessage({
 					activeExecutionID: receipt.executionID ?? current.activeExecutionID,
 					pendingExecutionID,
 					pendingSubmission: acknowledged ? undefined : pending,
+					pendingInitialResponse: updatedPendingInitialResponse,
 					retainedSubmission: undefined,
 					submissionRecovery: undefined,
 					runtimeError: undefined,
@@ -212,6 +310,7 @@ export function useSendMessage({
 							: current.pendingSubmission
 								? { ...current.pendingSubmission, stage: 'ambiguous' }
 								: undefined,
+						pendingInitialResponse: undefined,
 						retainedSubmission: definitive ? undefined : attempt,
 						submissionRecovery: definitive
 							? undefined
@@ -272,6 +371,9 @@ export function useSendMessage({
 			let preparedSessionID: string | undefined;
 			let createdSession = false;
 			let commandSubmitted = false;
+			const submissionCreatedAt = payload.submittedAt ?? new Date().toISOString();
+			const pendingSubmissionID = `pending-submission:${getUUIDv7()}`;
+			const pendingInitialResponse = initialResponsePresentation(pendingSubmissionID, submissionCreatedAt, options);
 			if (tab.editingMessageId) {
 				clearScrollForReplacement(tabID);
 			}
@@ -289,14 +391,15 @@ export function useSendMessage({
 				return {
 					...current,
 					pendingSubmission: {
-						id: `pending-submission:${getUUIDv7()}`,
+						id: pendingSubmissionID,
 						text: payload.text,
-						createdAt: payload.submittedAt ?? new Date().toISOString(),
+						createdAt: submissionCreatedAt,
 						stage: 'sending',
 						replacesMessageID: current.editingMessageId ?? undefined,
 						authoritativeMessageCount: replacementIndex >= 0 ? replacementIndex : current.conversation.messages.length,
 						expectsDurableMessage,
 					},
+					pendingInitialResponse,
 					isBusy: true,
 					runtimeError: undefined,
 					runtimeNotice: undefined,
@@ -354,7 +457,7 @@ export function useSendMessage({
 					sessionID,
 					commandID: command.meta.id,
 					draftIdentity: payload.draftIdentity,
-					createdAt: payload.submittedAt ?? new Date().toISOString(),
+					createdAt: submissionCreatedAt,
 					command: structuredClone(command),
 					acceptedConfiguration: structuredClone(intent.configuration),
 					createdSession: tab.sessionID === undefined,
@@ -405,6 +508,7 @@ export function useSendMessage({
 						return {
 							...current,
 							pendingSubmission: undefined,
+							pendingInitialResponse: undefined,
 							isBusy: current.runtimeStore?.getSnapshot().hasLiveWork ?? false,
 							runtimeError: undefined,
 						};
@@ -425,6 +529,7 @@ export function useSendMessage({
 									activeExecutionID: undefined,
 									pendingExecutionID: undefined,
 									pendingSubmission: undefined,
+									pendingInitialResponse: undefined,
 									retainedSubmission: undefined,
 									submissionRecovery: undefined,
 									sessionLifecycle: UIWorkflowSessionViewLifecycle.Draft,
@@ -514,6 +619,7 @@ export function useSendMessage({
 										retainedSubmission: undefined,
 										submissionRecovery: undefined,
 										pendingSubmission: undefined,
+										pendingInitialResponse: undefined,
 										isBusy: current.runtimeStore?.getSnapshot().hasLiveWork ?? false,
 										preparationFailure: receipt.preparationFailure,
 									}

@@ -1322,10 +1322,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			acknowledgeDraft =
 				!reply || hasNonEmptyText || hasAttachmentsToSend || hasCapturedAppContext || hasToolOutputsToSend;
 			onDismissExternalError?.();
+
+			// onSubmit synchronously enters the tab submission path before its
+			// first await. Let that path commit its sending/command-lock state
+			// before composer visibility clears its previous attention episode.
+			const submission = onSubmit(payload);
 			submissionStarted = true;
 			onSubmissionStarted?.();
 
-			await onSubmit(payload);
+			await submission;
 
 			chatDiagnostics.trace('editor.submit.accepted', {
 				submissionMode,

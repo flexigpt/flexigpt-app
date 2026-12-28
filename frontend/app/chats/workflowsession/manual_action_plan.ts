@@ -67,6 +67,32 @@ export interface PendingRow {
 	busy: boolean;
 }
 
+function rowRequiresUserAttention(row: PendingRow): boolean {
+	if (row.busy || row.preparing) {
+		return false;
+	}
+
+	// Recovery always requires an explicit user decision, even when the
+	// original call was automatic.
+	if (row.retry || row.skip || row.useError) {
+		return true;
+	}
+
+	// Workflow work-item rows have no runtime auto-execution projection in
+	// this presentation. When the runtime exposes one, it is actionable.
+	if (!row.call) {
+		return row.runnable || row.reviews.length > 0;
+	}
+
+	// Input-required approvals remain manual even for an otherwise automatic
+	// Tool. A no-input approval for an automatic Tool is runtime-owned.
+	if (row.reviews.some(review => needsActionInput(review.inputSchema))) {
+		return true;
+	}
+
+	return row.call.automatic !== true && (row.runnable || row.reviews.length > 0);
+}
+
 // A manual dispatch boundary is not a second Tool to execute. Conversely,
 // a wait offering approval choices must not be stripped as a dispatch boundary.
 export function simpleDispatchBoundary(item: WorkflowSessionReviewItem): boolean {
@@ -415,6 +441,13 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 	const waitingForReplyOnly =
 		replyGaps > 0 && missing.length === replyGaps && rows.length === 0 && otherRequests.length === 0;
 	const missingKey = missing.length > 0 ? JSON.stringify(missing.toSorted()) : '';
+	const requiresUserAttention =
+		stable &&
+		(rows.some(r => {
+			return rowRequiresUserAttention(r);
+		}) ||
+			otherRequests.some(request => reviews.includes(request)) ||
+			replies.length > 0);
 	const attention = stable && (rows.some(row => !row.preparing) || reviews.length > 0 || replies.length > 0);
 	const episode = JSON.stringify([view.sessionID, executionID, focus?.workItemID]);
 	return {
@@ -432,6 +465,7 @@ export function pendingComposer(view: SessionRuntimeView, focus?: ComposerScopeT
 		unpublishedCount: unpublished.size,
 		missingKey,
 		attention,
+		requiresUserAttention,
 		episode,
 		generating,
 		visibleResponses,

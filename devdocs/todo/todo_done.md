@@ -1195,3 +1195,9 @@
 - [x] there seems to be some chat icon somewhere someplace. why??
 - [x] chips are not stable. liek when i click run in web search chip, then the chip goes away first then the mdoal opens, then when approved that chip is gone, then the result appears. seems liek slowish and more importantly lossy process.
 - [x] scroll eats a lot of processor and gpu still.
+
+- [x] ui jank
+  - [x] after send of user message, composer closes temporarily
+  - [x] then it opens with some message as pending actions or waiting for actions etc
+  - [x] then a assistant bubble flashes
+  - [x] then composer stays open only

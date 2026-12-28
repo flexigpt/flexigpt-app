@@ -76,6 +76,24 @@ export interface PendingChatSubmission {
 	expectedExecutionID?: WorkflowExecutionID;
 }
 
+/**
+ * Frontend-only presentation for the interval between Submit and the first
+ * visible response material. This is intentionally omitted from tab
+ * persistence and never enters a backend command.
+ */
+export interface PendingInitialResponse {
+	/** Local optimistic user-row identity before backend admission. */
+	localMessageID: string;
+	/** Local presentation time, used only for the waiting indicator. */
+	startedAt: string;
+	phase: 'preparing' | 'waiting';
+	commandID?: string;
+	expectedExecutionID?: WorkflowExecutionID;
+	messageIDs?: string[];
+	modelName?: string;
+	reasoningLabel?: string;
+}
+
 function normalizedPendingSubmissionText(value: string | undefined): string {
 	return value?.trim() ?? '';
 }
@@ -145,6 +163,11 @@ export interface ChatTabState {
 	runtimeError?: string;
 	runtimeNotice?: string;
 	pendingSubmission?: PendingChatSubmission;
+	/**
+	 * Presentation-only request progress. It survives durable user-message
+	 * acknowledgement until the first response output is visible.
+	 */
+	pendingInitialResponse?: PendingInitialResponse;
 	/**
 	 * Exact in-memory command retained after an ambiguous transport result.
 	 * This is deliberately not persisted because it can contain text and

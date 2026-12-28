@@ -5,17 +5,21 @@ import type { PendingComposer } from '@/chats/workflowsession/manual_action_plan
 export function useComposerAttention(
 	tabID: string,
 	scope: PendingComposer,
-	ready: boolean,
+	canReveal: boolean,
 	reveal: (id: string, visible: boolean) => void
 ) {
 	const seen = useRef(new Map<string, string>());
 
 	useEffect(() => {
-		if (!ready) {
+		if (!canReveal) {
 			return;
 		}
 
-		const needsComposer = scope.attention || Boolean(scope.missingKey);
+		// missingKey is a runtime-publication gap. It can exist while the
+		// backend is preparing the next response action, but it is never a
+		// request for user input. Revealing the composer for it caused the
+		// transient "Waiting for the runtime..." panel.
+		const needsComposer = scope.requiresUserAttention;
 		if (!needsComposer) {
 			seen.current.delete(tabID);
 			return;
@@ -25,7 +29,7 @@ export function useComposerAttention(
 			seen.current.set(tabID, scope.episode);
 			reveal(tabID, true);
 		}
-	}, [ready, reveal, scope.attention, scope.episode, scope.missingKey, tabID]);
+	}, [canReveal, reveal, scope.episode, scope.requiresUserAttention, tabID]);
 
 	const forget = useCallback((id: string) => {
 		seen.current.delete(id);

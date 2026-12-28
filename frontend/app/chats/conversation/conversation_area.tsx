@@ -11,7 +11,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
+import { FiChevronDown, FiChevronUp, FiClock, FiCpu, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
@@ -43,7 +43,7 @@ import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_tim
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
-import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_model';
 import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/chats/components/button_scroll_top_bottom';
@@ -110,6 +110,54 @@ function closed(tab?: ChatTabState) {
 		(tab.runtimeStore?.getSnapshot().closing ||
 			[Life.Closing, Life.Deleted, Life.Unavailable].includes(tab.sessionLifecycle))
 	);
+}
+
+function hasVisibleAssistantResponseContent(message: UIConversationMessage): boolean {
+	return Boolean(
+		message.uiContent.trim() ||
+		message.error ||
+		(message.uiToolCalls?.length ?? 0) > 0 ||
+		(message.uiToolOutputs?.length ?? 0) > 0 ||
+		(message.uiReasoningContents ?? []).some(
+			content =>
+				(content.summary ?? []).some(value => /\S/.test(value)) ||
+				(content.thinking ?? []).some(value => /\S/.test(value))
+		)
+	);
+}
+
+function pendingInitialResponseOwnsUserMessage(
+	pending: PendingInitialResponse | undefined,
+	message: UIConversationMessage,
+	store: SessionRuntimeStore | undefined
+): boolean {
+	if (!pending || message.role !== RoleEnum.User) {
+		return false;
+	}
+
+	return (
+		message.id === pending.localMessageID ||
+		pending.messageIDs?.includes(message.id) === true ||
+		(pending.expectedExecutionID !== undefined &&
+			store?.getExecutionIDForMessage(message.id) === pending.expectedExecutionID)
+	);
+}
+
+function pendingInitialResponseOwnsAssistantMessage(
+	pending: PendingInitialResponse | undefined,
+	message: UIConversationMessage,
+	store: SessionRuntimeStore | undefined
+): boolean {
+	return Boolean(
+		pending &&
+		pending.expectedExecutionID !== undefined &&
+		message.role === RoleEnum.Assistant &&
+		store?.getExecutionIDForMessage(message.id) === pending.expectedExecutionID
+	);
+}
+
+function initialResponseStatusLabel(pending: PendingInitialResponse): string {
+	return pending.phase === 'preparing' ? 'Preparing request' : 'Waiting for response';
 }
 
 export interface ConversationAreaHandle {
@@ -321,7 +369,7 @@ export const ConversationArea = memo(
 			tab?.pendingSubmission?.stage !== 'sending'
 		);
 		const locked = !ready || busy;
-		const { forget } = useComposerAttention(selectedTabId, scope, ready, setVisible);
+		const { forget } = useComposerAttention(selectedTabId, scope, !locked, setVisible);
 		const [issue, setIssue] = useState<{ id: string; store?: SessionRuntimeStore; message: string }>();
 		const [review, setReview] = useState<{ store: SessionRuntimeStore; episode: string; keys: string[] }>();
 		const [details, setDetails] = useState<{ store: SessionRuntimeStore; id: string }>();
@@ -471,6 +519,14 @@ export const ConversationArea = memo(
 			Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0))) ||
 			Boolean(tab?.runtimeError || tab?.preparationFailure || closed(tab) || unknown);
 		const [element, setElement] = useState<HTMLDivElement | null>(null);
+		const pendingInitialResponse = tab?.pendingInitialResponse;
+		const collapsedRequestDetails = pendingInitialResponse
+			? [
+					initialResponseStatusLabel(pendingInitialResponse),
+					pendingInitialResponse.modelName,
+					pendingInitialResponse.reasoningLabel,
+				].filter((value): value is string => Boolean(value))
+			: [];
 		const [height, setHeight] = useState(0);
 		const toggle = useRef<HTMLButtonElement>(null);
 		useLayoutEffect(() => {
@@ -724,7 +780,17 @@ export const ConversationArea = memo(
 			const id = store?.getExecutionIDForMessage(m.id);
 			const execution = view.executions.find(e => e.executionID === id);
 			const pending = m.id === tab?.pendingSubmission?.id;
-			const streaming = pending || (store?.isResponseBusyForMessage(m.id) ?? false);
+			const waitingForInitialResponse = pendingInitialResponseOwnsUserMessage(pendingInitialResponse, m, store);
+			const streaming = pending || waitingForInitialResponse || (store?.isResponseBusyForMessage(m.id) ?? false);
+			const suppressInitialAssistantPlaceholder =
+				pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, m, store) &&
+				streaming &&
+				!hasVisibleAssistantResponseContent(m);
+
+			if (suppressInitialAssistantPlaceholder) {
+				return null;
+			}
+
 			return (
 				<MessageRow
 					message={m}
@@ -748,19 +814,31 @@ export const ConversationArea = memo(
 					streamSource={store?.getStreamSourceForMessage(m.id)}
 					responseTiming={
 						view.responseTimingByMessageID.get(m.id) ??
-						(pending ? { startedAt: tab?.pendingSubmission?.createdAt } : undefined)
+						(pending
+							? { startedAt: tab?.pendingSubmission?.createdAt }
+							: waitingForInitialResponse && pendingInitialResponse
+								? { startedAt: pendingInitialResponse.startedAt }
+								: undefined)
 					}
 					streamingContext={
-						pending
+						waitingForInitialResponse && pendingInitialResponse
 							? {
-									statusLabel: tab?.pendingSubmission?.stage === 'sending' ? 'Sending message' : 'Waiting for response',
+									statusLabel: initialResponseStatusLabel(pendingInitialResponse),
+									workflowName: execution?.workflow?.workflowName,
+									modelName: pendingInitialResponse.modelName,
+									settings: pendingInitialResponse.reasoningLabel ? [pendingInitialResponse.reasoningLabel] : undefined,
 								}
-							: streaming
+							: pending
 								? {
-										workflowName: execution?.workflow?.workflowName,
-										modelName: m.operationResolution?.model?.used?.displayName,
+										statusLabel:
+											tab?.pendingSubmission?.stage === 'sending' ? 'Sending message' : 'Waiting for response',
 									}
-								: undefined
+								: streaming
+									? {
+											workflowName: execution?.workflow?.workflowName,
+											modelName: m.operationResolution?.model?.used?.displayName,
+										}
+									: undefined
 					}
 					workflowActivity={execution ? messageWorkflowActivityFromExecution(execution) : undefined}
 				/>
@@ -1283,6 +1361,26 @@ export const ConversationArea = memo(
 							{visible ? <FiMinimize2 size={22} /> : <FiEdit size={22} />}
 						</button>
 					</div>
+					{!visible && pendingInitialResponse ? (
+						<output
+							className="bg-base-100/95 border-base-300 pointer-events-none absolute right-16 bottom-3 z-30 flex max-w-80 items-center gap-1.5 rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
+							aria-live="polite"
+							aria-label={collapsedRequestDetails.join(', ')}
+							title={collapsedRequestDetails.join('\n')}
+						>
+							<FiCpu size={13} className="shrink-0" aria-hidden="true" />
+							<span className="text-base-content/70 shrink-0">
+								{initialResponseStatusLabel(pendingInitialResponse)}
+							</span>
+							{pendingInitialResponse.modelName ? (
+								<span className="min-w-0 truncate font-medium">{pendingInitialResponse.modelName}</span>
+							) : null}
+							{pendingInitialResponse.reasoningLabel ? (
+								<span className="text-base-content/60 shrink-0">{pendingInitialResponse.reasoningLabel}</span>
+							) : null}
+							<span className="loading loading-dots loading-xs shrink-0" aria-hidden="true" />
+						</output>
+					) : null}
 					<div className="pointer-events-none absolute inset-y-3 right-8 left-0 z-20 flex items-end justify-center">
 						<div
 							ref={setElement}
