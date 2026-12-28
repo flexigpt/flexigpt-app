@@ -1,16 +1,16 @@
 import type {
+	Artifact,
 	ArtifactDiagnostic,
 	ArtifactDigest,
 	ArtifactKind,
 	ArtifactLocator,
 	ArtifactRef,
+	ArtifactRoot,
 	ArtifactRootID,
 	ArtifactSourceID,
+	ArtifactSourceSummary,
 	ArtifactState,
 	CapabilityPlan,
-	StoreArtifact,
-	StoreArtifactRoot,
-	StoreArtifactSourceSummary,
 } from '@/appsdk/artifacts/spec/artifact';
 
 export enum WorkspaceDirectoryOrigin {
@@ -66,7 +66,7 @@ export interface WorkspaceDirectoryRef {
 }
 
 interface WorkspaceView {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	description?: string;
 }
 
@@ -78,8 +78,8 @@ export interface WorkspaceDirectoryWorkspace {
 
 export interface WorkspaceDirectoryView {
 	ref: WorkspaceDirectoryRef;
-	root: StoreArtifactRoot;
-	directorySource: StoreArtifactSourceSummary;
+	root: ArtifactRoot;
+	directorySource: ArtifactSourceSummary;
 	enabled: boolean;
 	policyID: string;
 	policyVersion: string;

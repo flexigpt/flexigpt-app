@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
+import type { Artifact, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/spec/inference';
 import type {
 	DefaultModelSelection,
@@ -376,11 +376,7 @@ export class ModelManagementAPI implements IModelAppAPI, IModelManagementAPI, IM
 		this.invalidateCatalog();
 	}
 
-	async setProviderEnabled(
-		ref: ArtifactRef,
-		expectedProviderRevision: number,
-		enabled: boolean
-	): Promise<StoreArtifact> {
+	async setProviderEnabled(ref: ArtifactRef, expectedProviderRevision: number, enabled: boolean): Promise<Artifact> {
 		const artifact = await modelAggregate.setProviderEnabled(ref, expectedProviderRevision, enabled);
 		this.invalidateCatalog();
 		return artifact;
@@ -442,7 +438,7 @@ export class ModelManagementAPI implements IModelAppAPI, IModelManagementAPI, IM
 		this.invalidateCatalog();
 	}
 
-	async setModelEnabled(ref: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
+	async setModelEnabled(ref: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<Artifact> {
 		const artifact = await modelStore.setModelEnabled(ref, expectedRevision, enabled);
 		this.invalidateCatalog();
 		return artifact;

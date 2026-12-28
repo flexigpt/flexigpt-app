@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText } from 'react-icons/fi';
 
 import type { DropdownItem } from '@/appsdk/app/components/dropdown';
-import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
+import type { Artifact, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type {
 	ManagedSkillReplaceResult,
@@ -92,7 +92,7 @@ function emptyDocument(): SkillDocumentInput {
 	};
 }
 
-function artifactRefFromStoreArtifact(value: StoreArtifact): ArtifactRef {
+function artifactRefFromStoreArtifact(value: Artifact): ArtifactRef {
 	return {
 		rootID: value.rootID,
 		artifactID: value.id,

@@ -1,10 +1,10 @@
 import type {
+	Artifact,
 	ArtifactRef,
 	ArtifactRootID,
 	ArtifactSourceID,
+	ArtifactSourceSummary,
 	CapabilityPlan,
-	StoreArtifact,
-	StoreArtifactSourceSummary,
 } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -36,7 +36,7 @@ import type {
  * Result of directory registration and optional Plugin attachment.
  */
 export interface SkillRegistrationOutcome {
-	source: StoreArtifactSourceSummary;
+	source: ArtifactSourceSummary;
 	attachedCount: number;
 	warnings: string[];
 }
@@ -73,7 +73,7 @@ export interface ISkillManagementAPI {
 
 	getManagedSkillDocument(skill: ArtifactRef): Promise<StoreManagedSkillDocument>;
 
-	getSkill(skill: ArtifactRef): Promise<StoreArtifact>;
+	getSkill(skill: ArtifactRef): Promise<Artifact>;
 
 	getSkillPlugin(plugin: ArtifactRef): Promise<PluginView>;
 
@@ -91,7 +91,7 @@ export interface ISkillManagementAPI {
 
 	refreshSkillSource(rootID: ArtifactRootID, sourceID: ArtifactSourceID): Promise<void>;
 
-	registerSkillDirectory(request: SkillDirectoryRegistration): Promise<StoreArtifactSourceSummary>;
+	registerSkillDirectory(request: SkillDirectoryRegistration): Promise<ArtifactSourceSummary>;
 
 	removeSkillPluginMember(request: RemovePluginMemberRequest): Promise<PluginView>;
 
@@ -99,7 +99,7 @@ export interface ISkillManagementAPI {
 
 	resolveSkillPlugin(plugin: ArtifactRef): Promise<PluginCapabilityPlan>;
 
-	setSkillEnabled(skill: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact>;
+	setSkillEnabled(skill: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<Artifact>;
 
 	setSkillPluginEnabled(plugin: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<PluginView>;
 
@@ -131,7 +131,7 @@ export interface ISkillManagementAPI {
 		plugin: PluginListItem,
 		path: string
 	): Promise<{
-		artifact: StoreArtifact;
+		artifact: Artifact;
 		attached: boolean;
 		warning?: string;
 	}>;

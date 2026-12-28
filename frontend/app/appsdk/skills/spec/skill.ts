@@ -1,12 +1,12 @@
 import type {
+	Artifact,
+	ArtifactAddress,
 	ArtifactDigest,
 	ArtifactRef,
 	ArtifactRootID,
+	ArtifactSourceSummary,
 	ArtifactState,
-	StoreArtifact,
-	StoreArtifactAddress,
-	StoreArtifactSourceSummary,
-	StoreManagedPackageFile,
+	ManagedPackageFile,
 } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginView } from '@/appsdk/artifacts/spec/plugin';
 
@@ -25,7 +25,7 @@ export interface SkillArgument {
  * Exact frontend projection of generated `consumerapi.SkillListItem`.
  *
  * Management listing paths must use this lightweight object. A full
- * `StoreArtifact` is fetched only by direct edit, delete, and source flows.
+ * `Artifact` is fetched only by direct edit, delete, and source flows.
  */
 export interface StoreSkillListItem {
 	ref: ArtifactRef;
@@ -79,13 +79,13 @@ export interface ManagedSkillCreateRequest {
 	expectedPluginRevision: number;
 	skillName: string;
 	skillMD?: number[];
-	files?: StoreManagedPackageFile[];
+	files?: ManagedPackageFile[];
 	enabled: boolean;
 }
 
 export interface ManagedSkillCreateResult {
-	artifact: StoreArtifact;
-	address: StoreArtifactAddress;
+	artifact: Artifact;
+	address: ArtifactAddress;
 	plugin: PluginView;
 	membershipCreated: boolean;
 }
@@ -97,23 +97,23 @@ export interface ManagedSkillReplaceRequest {
 	expectedArtifactRevision: number;
 	skillName: string;
 	skillMD?: number[];
-	files?: StoreManagedPackageFile[];
+	files?: ManagedPackageFile[];
 	enabled: boolean;
 }
 
 export interface ManagedSkillReplaceResult {
-	artifact: StoreArtifact;
-	address: StoreArtifactAddress;
+	artifact: Artifact;
+	address: ArtifactAddress;
 	plugin: PluginView;
 }
 
 export interface StoreManagedSkillDocument {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	document: SkillDocumentInput;
 }
 
 export interface ArtifactSkillDetails {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	document: SkillDocumentInput;
 	location: string;
 	resources: SkillResourceInfo;
@@ -134,8 +134,8 @@ export interface SkillPathRegistration {
 }
 
 export interface SkillPathRegistrationResult {
-	source: StoreArtifactSourceSummary;
-	artifact: StoreArtifact;
+	source: ArtifactSourceSummary;
+	artifact: Artifact;
 }
 
 /**

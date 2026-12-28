@@ -1,4 +1,4 @@
-import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
+import type { Artifact, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	DefaultModelSelection,
 	ManagedProviderCreateRequest,
@@ -114,8 +114,8 @@ export async function setProviderEnabled(
 	ref: ArtifactRef,
 	expectedProviderRevision: number,
 	enabled: boolean
-): Promise<StoreArtifact> {
-	const artifact = fromWails<StoreArtifact>(
+): Promise<Artifact> {
+	const artifact = fromWails<Artifact>(
 		await SetProviderEnabled(ref as Parameters<typeof SetProviderEnabled>[0], expectedProviderRevision, enabled)
 	);
 	artifactFromWails(artifact, 'SetProviderEnabled');

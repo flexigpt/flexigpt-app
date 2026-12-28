@@ -4,6 +4,7 @@ import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiKey, FiPlus, FiTrash2 } f
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 
@@ -20,7 +21,7 @@ import { MetadataPill } from '@/managementsdk/app/components/managementui/metada
 import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
 
 import { ModelCard } from '@/models/model_card';
-import { isProviderDefaultModel, modelRefEqual } from '@/models/model_utils';
+import { isProviderDefaultModel } from '@/models/model_utils';
 
 interface ModelProviderCardProps {
 	provider: ModelProviderManagementItem;
@@ -223,7 +224,7 @@ export function ModelProviderCard({
 										key={`${model.list.ref.rootID}:${model.list.ref.artifactID}`}
 										model={model}
 										provider={provider}
-										isProviderDefault={modelRefEqual(defaultModel?.list.ref, model.list.ref)}
+										isProviderDefault={sameArtifactRef(defaultModel?.list.ref, model.list.ref)}
 										onView={onViewModel}
 										onEdit={onEditModel}
 										onToggle={onToggleModel}

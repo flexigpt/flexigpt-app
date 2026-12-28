@@ -9,6 +9,7 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { getSkillDisplayName, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_labels';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
@@ -16,7 +17,6 @@ import { ManagementArtifactSource } from '@/managementsdk/app/components/managem
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
-import { getSkillDisplayName, getSkillSourceLabel } from '@/skills/skill_utils';
 
 interface SkillDetailsModalProps {
 	isOpen: boolean;

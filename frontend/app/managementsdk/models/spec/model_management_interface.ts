@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
+import type { Artifact, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	DefaultModelSelection,
 	ManagedModelCreateRequest,
@@ -55,7 +55,7 @@ export interface IModelManagementAPI {
 
 	deleteProvider(provider: ArtifactRef, expectedProviderRevision: number): Promise<void>;
 
-	setProviderEnabled(provider: ArtifactRef, expectedProviderRevision: number, enabled: boolean): Promise<StoreArtifact>;
+	setProviderEnabled(provider: ArtifactRef, expectedProviderRevision: number, enabled: boolean): Promise<Artifact>;
 
 	saveProviderSettings(request: SaveProviderSettingsRequest): Promise<ModelProviderView>;
 
@@ -79,7 +79,7 @@ export interface IModelManagementAPI {
 
 	deleteModel(model: ArtifactRef, expectedRevision: number): Promise<void>;
 
-	setModelEnabled(model: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact>;
+	setModelEnabled(model: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<Artifact>;
 
 	saveModelSettings(request: SaveModelSettingsRequest): Promise<ModelView>;
 

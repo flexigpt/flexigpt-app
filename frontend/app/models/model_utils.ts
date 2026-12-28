@@ -1,4 +1,3 @@
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ModelProviderView } from '@/appsdk/models/spec/model';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/spec/model';
@@ -24,10 +23,6 @@ export enum ProviderCredentialAction {
 	Unchanged = 'unchanged',
 	Set = 'set',
 	Clear = 'clear',
-}
-
-export function modelRefEqual(left: ArtifactRef | undefined, right: ArtifactRef | undefined): boolean {
-	return left?.rootID === right?.rootID && left?.artifactID === right?.artifactID;
 }
 
 function providerDefaultModelReference(provider: ModelProviderManagementItem): ModelProviderView['defaultModel'] {

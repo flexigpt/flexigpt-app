@@ -21,6 +21,7 @@ import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_in
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_labels';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
@@ -50,7 +51,6 @@ import {
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill, skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
-import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/skills/skill_utils';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {

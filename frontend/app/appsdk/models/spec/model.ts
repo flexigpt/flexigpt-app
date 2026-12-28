@@ -1,9 +1,9 @@
 import type {
+	Artifact,
+	ArtifactAddress,
 	ArtifactDigest,
 	ArtifactRef,
 	ArtifactState,
-	StoreArtifact,
-	StoreArtifactAddress,
 } from '@/appsdk/artifacts/spec/artifact';
 import type { JSONSchema } from '@/appsdk/jsonschema/spec/json';
 import type {
@@ -321,7 +321,7 @@ export interface ModelListItem {
 }
 
 export interface ModelProviderView {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	definitionDigest: ArtifactDigest;
 	document: ModelProviderDocument;
 	settings: ModelProviderSettings;
@@ -330,7 +330,7 @@ export interface ModelProviderView {
 }
 
 export interface ModelView {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	definitionDigest: ArtifactDigest;
 	document: ModelDocument;
 	settings: ModelSettings;
@@ -391,13 +391,13 @@ export interface ManagedModelReplaceRequest {
 }
 
 export interface ManagedProviderResult {
-	artifact: StoreArtifact;
-	address: StoreArtifactAddress;
+	artifact: Artifact;
+	address: ArtifactAddress;
 }
 
 export interface ManagedModelResult {
-	artifact: StoreArtifact;
-	address: StoreArtifactAddress;
+	artifact: Artifact;
+	address: ArtifactAddress;
 }
 
 export enum ModelDefaultField {

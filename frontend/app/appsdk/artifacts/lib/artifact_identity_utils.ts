@@ -33,6 +33,6 @@ export function dedupeArtifactRefs(refs: ArtifactRef[] | null | undefined): Arti
 	return out;
 }
 
-export function sameArtifactRef(left: ArtifactRef, right: ArtifactRef): boolean {
-	return left.rootID === right.rootID && left.artifactID === right.artifactID;
+export function sameArtifactRef(left: ArtifactRef | undefined, right: ArtifactRef | undefined): boolean {
+	return left?.rootID === right?.rootID && left?.artifactID === right?.artifactID;
 }

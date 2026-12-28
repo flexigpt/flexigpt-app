@@ -1,10 +1,10 @@
 import type {
+	Artifact,
 	ArtifactRef,
 	ArtifactRootID,
 	ArtifactSourceID,
+	ArtifactSourceSummary,
 	CapabilityPlan,
-	StoreArtifact,
-	StoreArtifactSourceSummary,
 } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -172,8 +172,8 @@ export async function getManagedSkillDocument(skill: ArtifactRef): Promise<Store
 	return managed;
 }
 
-export async function getSkill(skill: ArtifactRef): Promise<StoreArtifact> {
-	const artifact = fromWails<StoreArtifact>(await GetSkill(skill as Parameters<typeof GetSkill>[0]));
+export async function getSkill(skill: ArtifactRef): Promise<Artifact> {
+	const artifact = fromWails<Artifact>(await GetSkill(skill as Parameters<typeof GetSkill>[0]));
 	artifactFromWails(artifact, 'GetSkill');
 	return artifact;
 }
@@ -227,8 +227,8 @@ export async function refreshSkillSource(rootID: ArtifactRootID, sourceID: Artif
 	);
 }
 
-export async function registerSkillDirectory(request: SkillDirectoryRegistration): Promise<StoreArtifactSourceSummary> {
-	return fromWails<StoreArtifactSourceSummary>(
+export async function registerSkillDirectory(request: SkillDirectoryRegistration): Promise<ArtifactSourceSummary> {
+	return fromWails<ArtifactSourceSummary>(
 		await RegisterSkillDirectory(request as Parameters<typeof RegisterSkillDirectory>[0])
 	);
 }
@@ -269,8 +269,8 @@ export async function setSkillEnabled(
 	skill: ArtifactRef,
 	expectedRevision: number,
 	enabled: boolean
-): Promise<StoreArtifact> {
-	const artifact = fromWails<StoreArtifact>(
+): Promise<Artifact> {
+	const artifact = fromWails<Artifact>(
 		await SetSkillEnabled(skill as Parameters<typeof SetSkillEnabled>[0], expectedRevision, enabled)
 	);
 	artifactFromWails(artifact, 'SetSkillEnabled');

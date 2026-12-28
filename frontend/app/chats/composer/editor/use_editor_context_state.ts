@@ -9,6 +9,7 @@ import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/spec/base';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { getSupportedReasoningLevels } from '@/appsdk/models/lib/model_capability_helpers';
 import { ReasoningType } from '@/appsdk/models/spec/inference';
 import { isModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
@@ -26,7 +27,6 @@ import {
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/models/model_request_preferences';
-import { modelRefEqual } from '@/models/model_utils';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (configuration.history?.all === true) {
@@ -52,7 +52,7 @@ function unavailableModel(ref: ArtifactRef, revision?: number, digest?: string):
 
 function applicationDefaultModelOption(options: UIModelOption[], selection: SessionArtifactSelection): UIModelOption {
 	return (
-		options.find(option => modelRefEqual(option.model, selection)) ??
+		options.find(option => sameArtifactRef(option.model, selection)) ??
 		unavailableModel(selection, selection.expectedRevision, selection.expectedDigest)
 	);
 }
@@ -366,7 +366,7 @@ export function useComposerContextState(): ComposerContextController {
 		() => buildModelOptionsWithPreviousMessages(selectedModel, includePreviousMessages),
 		[includePreviousMessages, selectedModel]
 	);
-	const hasRunnableModel = allOptions.some(option => modelRefEqual(option.model, selectedModel.model));
+	const hasRunnableModel = allOptions.some(option => sameArtifactRef(option.model, selectedModel.model));
 
 	return {
 		modelOptions,

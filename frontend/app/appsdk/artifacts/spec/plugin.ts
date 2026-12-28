@@ -1,4 +1,5 @@
 import type {
+	Artifact,
 	ArtifactKind,
 	ArtifactRef,
 	ArtifactRootID,
@@ -7,7 +8,6 @@ import type {
 	CapabilityOccurrence,
 	CapabilityResolutionStatus,
 	CapabilityTarget,
-	StoreArtifact,
 } from '@/appsdk/artifacts/spec/artifact';
 
 export enum PluginMembershipMode {
@@ -62,7 +62,7 @@ interface PluginMemberView {
 }
 
 export interface PluginView {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	name: string;
 	displayName: string;
 	description?: string;

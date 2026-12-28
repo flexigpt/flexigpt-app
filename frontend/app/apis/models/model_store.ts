@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/artifacts/spec/artifact';
+import type { Artifact, ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	ManagedModelCreateRequest,
 	ManagedModelReplaceRequest,
@@ -110,12 +110,8 @@ export async function resetModelSettings(
 	);
 }
 
-export async function setModelEnabled(
-	ref: ArtifactRef,
-	expectedRevision: number,
-	enabled: boolean
-): Promise<StoreArtifact> {
-	const artifact = fromWails<StoreArtifact>(
+export async function setModelEnabled(ref: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<Artifact> {
+	const artifact = fromWails<Artifact>(
 		await SetModelEnabled(ref as Parameters<typeof SetModelEnabled>[0], expectedRevision, enabled)
 	);
 	artifactFromWails(artifact, 'SetModelEnabled');

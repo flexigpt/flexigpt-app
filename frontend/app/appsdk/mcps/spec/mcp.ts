@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactState, StoreArtifact, StoreArtifactAddress } from '@/appsdk/artifacts/spec/artifact';
+import type { Artifact, ArtifactAddress, ArtifactRef, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
 
 type MCPTimestamp = string;
@@ -479,8 +479,8 @@ export interface ManagedMCPCreateRequest {
 }
 
 export interface ManagedMCPCreateResult {
-	artifact: StoreArtifact;
-	address: StoreArtifactAddress;
+	artifact: Artifact;
+	address: ArtifactAddress;
 	plugin: PluginView;
 	membershipCreated: boolean;
 }
@@ -495,8 +495,8 @@ export interface ManagedMCPPolicyUpsertRequest {
 }
 
 export interface ManagedMCPPolicyUpsertResult {
-	artifact: StoreArtifact;
-	address: StoreArtifactAddress;
+	artifact: Artifact;
+	address: ArtifactAddress;
 	plugin: PluginView;
 	membershipCreated: boolean;
 }
@@ -511,13 +511,13 @@ export interface ManagedMCPReplaceRequest {
 }
 
 export interface ManagedMCPReplaceResult {
-	artifact: StoreArtifact;
-	address: StoreArtifactAddress;
+	artifact: Artifact;
+	address: ArtifactAddress;
 	plugin: PluginView;
 }
 
 export interface MCPServerInstallationView {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	document: MCPServerDocument;
 	installation: MCPServerInstallationDataView;
 	installationRevision: number;
@@ -525,7 +525,7 @@ export interface MCPServerInstallationView {
 }
 
 export interface MCPPolicyView {
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	body: MCPPolicy;
 	builtIn: boolean;
 }
@@ -666,7 +666,7 @@ export interface MCPPluginView {
 export interface MCPServerView {
 	ref: ArtifactRef;
 	runtimeServerID?: MCPRuntimeServerID;
-	artifact: StoreArtifact;
+	artifact: Artifact;
 	plugin: ArtifactRef;
 	logicalName: string;
 	displayName: string;

@@ -1,11 +1,11 @@
 import type {
+	Artifact,
 	ArtifactRef,
 	ArtifactRootID,
 	ArtifactSourceID,
+	ArtifactSourceSummary,
 	CapabilityPlan,
 	CapabilityTarget,
-	StoreArtifact,
-	StoreArtifactSourceSummary,
 } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -501,7 +501,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 	async addSkillPathAndAttach(
 		plugin: PluginListItem,
 		path: string
-	): Promise<{ artifact: StoreArtifact; attached: boolean; warning?: string }> {
+	): Promise<{ artifact: Artifact; attached: boolean; warning?: string }> {
 		await this.getMutablePlugin(plugin.ref, plugin.revision, true);
 		return this.mutate(async () => {
 			const registered = await skillStore.addSkillPath({
@@ -773,7 +773,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 		return skillStore.getManagedSkillDocument(skill);
 	}
 
-	getSkill(skill: ArtifactRef): Promise<StoreArtifact> {
+	getSkill(skill: ArtifactRef): Promise<Artifact> {
 		return skillStore.getSkill(skill);
 	}
 
@@ -822,7 +822,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 		return this.mutate(() => skillStore.refreshSkillSource(rootID, sourceID));
 	}
 
-	registerSkillDirectory(request: SkillDirectoryRegistration): Promise<StoreArtifactSourceSummary> {
+	registerSkillDirectory(request: SkillDirectoryRegistration): Promise<ArtifactSourceSummary> {
 		return this.mutate(() => skillStore.registerSkillDirectory(request));
 	}
 
@@ -838,7 +838,7 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 		return skillStore.resolveSkillPlugin(plugin);
 	}
 
-	setSkillEnabled(skill: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
+	setSkillEnabled(skill: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<Artifact> {
 		return this.mutate(() => skillStore.setSkillEnabled(skill, expectedRevision, enabled));
 	}
 

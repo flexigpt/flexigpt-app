@@ -50,7 +50,7 @@ interface ArtifactSourceBinding {
 	subresourceLocator?: ArtifactLocator;
 }
 
-export interface StoreArtifact {
+export interface Artifact {
 	id: string;
 	rootID: ArtifactRootID;
 	binding: ArtifactSourceBinding;
@@ -68,30 +68,30 @@ export interface StoreArtifact {
 	modifiedAt: string;
 }
 
-export interface StoreArtifactAddress {
+export interface ArtifactAddress {
 	rootID: ArtifactRootID;
 	artifactID: string;
 	kind: ArtifactKind;
 	logicalName: string;
 }
 
-interface StoreDirectoryRoot {
+interface ArtifactDirectoryRoot {
 	root: ArtifactLocator;
 	recursive?: boolean;
 	includePatterns?: string[];
 	excludePatterns?: string[];
 }
 
-interface StoreDecoderHint {
+interface ArtifactDecoderHint {
 	locator: ArtifactLocator;
 	recursive?: boolean;
 	decoderIDs: string[];
 }
 
-interface StoreDiscoverySpec {
+interface ArtifactDiscoverySpec {
 	explicitLocators?: ArtifactLocator[];
-	directoryRoots?: StoreDirectoryRoot[];
-	decoderHints?: StoreDecoderHint[];
+	directoryRoots?: ArtifactDirectoryRoot[];
+	decoderHints?: ArtifactDecoderHint[];
 	allowedDecoderIDs?: string[];
 	expectedContentDigests?: Record<string, string>;
 	authoritative?: boolean;
@@ -102,7 +102,7 @@ interface StoreDiscoverySpec {
 	maxDepth?: number;
 }
 
-export interface StoreArtifactSourceSummary {
+export interface ArtifactSourceSummary {
 	id: ArtifactSourceID;
 	rootID: ArtifactRootID;
 	rootStorageKey: ArtifactStorageKey;
@@ -110,14 +110,14 @@ export interface StoreArtifactSourceSummary {
 	kind: string;
 	displayName: string;
 	enabled: boolean;
-	discovery: StoreDiscoverySpec;
+	discovery: ArtifactDiscoverySpec;
 	revision: number;
 	createdAt: string;
 	modifiedAt: string;
 	retiredAt?: string;
 }
 
-export interface StoreArtifactRoot {
+export interface ArtifactRoot {
 	id: ArtifactRootID;
 	storageKey: ArtifactStorageKey;
 	displayName: string;
@@ -128,7 +128,7 @@ export interface StoreArtifactRoot {
 	retiredAt?: string;
 }
 
-export interface StoreManagedPackageFile {
+export interface ManagedPackageFile {
 	locator: ArtifactLocator;
 	content: number[];
 }

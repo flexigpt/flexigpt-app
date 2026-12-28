@@ -134,10 +134,8 @@ const chatsImportPattern = {
 		'!@/mcpservers/mcp_oauth_authorization_modal',
 
 		'!@/models/model_request_preferences',
-		'!@/models/model_utils',
 		'!@/models/model_request_patch',
 
-		'!@/skills/skill_utils',
 		'!@/skills/skill_details_subject',
 		'!@/skills/skill_details_modal',
 		'!@/skills/instruction_source_details_modal',

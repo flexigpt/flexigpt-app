@@ -24,6 +24,7 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_labels';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
@@ -52,7 +53,6 @@ import {
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';
-import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/skills/skill_utils';
 import { selectVerifiedTemplateResourcePaths, uniqueTemplateResourcePaths } from '@/skills/template_resource_selection';
 
 interface SkillTemplateDropdownProps {
