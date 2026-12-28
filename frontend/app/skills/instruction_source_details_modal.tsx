@@ -1,8 +1,7 @@
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 export interface InstructionSourceDetails {
 	displayName: string;
@@ -27,7 +26,7 @@ export function InstructionSourceDetailsModal({ isOpen, source, onClose }: Instr
 				<ModalHeader title={source.displayName} description={source.sourceLabel} onClose={onClose} />
 
 				<ModalBodyLayout>
-					<ManagementArtifactSource
+					<ViewArtifactSource
 						label="instruction text"
 						prefetched={{
 							data: source,

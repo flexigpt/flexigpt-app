@@ -1,7 +1,7 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
 import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
@@ -73,7 +73,7 @@ function WorkspaceSourceDetails({
 			modalKey={modalKey}
 		>
 			{subject.kind === 'text' ? (
-				<ManagementArtifactSource
+				<ViewArtifactSource
 					label="repository text"
 					load={async () => {
 						const text = await textAppAPI.materializeText(subject.artifact);
@@ -89,7 +89,7 @@ function WorkspaceSourceDetails({
 			) : null}
 
 			{subject.kind === 'mcp' ? (
-				<ManagementArtifactSource
+				<ViewArtifactSource
 					label="MCP server YAML"
 					load={() => mcpManagementAPI.exportMCPServerSource(subject.artifact)}
 					note="This portable server declaration excludes installation secrets and OAuth tokens."
@@ -106,7 +106,7 @@ function WorkspaceSourceDetails({
 			) : null}
 
 			{subject.kind === 'agent' ? (
-				<ManagementArtifactSource
+				<ViewArtifactSource
 					label="agent source"
 					load={() => loadAgentArtifactSource(subject.artifact)}
 					note="The extension follows the Agent source format supplied by the exporter."

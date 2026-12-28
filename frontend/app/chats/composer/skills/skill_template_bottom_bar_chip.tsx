@@ -23,11 +23,10 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_labels';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
-
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import {
@@ -634,7 +633,7 @@ function SkillTemplateRenderModalContent({
 						</div>
 					) : null}
 
-					<ManagementArtifactSource
+					<ViewArtifactSource
 						label="template SKILL.md"
 						defaultOpen
 						load={() => loadSkillArtifactSource(item.ref, item.revision)}

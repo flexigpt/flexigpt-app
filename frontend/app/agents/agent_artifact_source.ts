@@ -1,7 +1,7 @@
 import type { AgentExportResult } from '@/appsdk/agents/spec/agent';
+import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
-import type { ManagementArtifactSourceValue } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 function agentSourceExtension(result: AgentExportResult): string {
@@ -24,9 +24,7 @@ function agentSourceExtension(result: AgentExportResult): string {
  * The backend owns source normalization and filename selection. A backend
  * export may preserve JSON when the Agent source was supplied as JSON.
  */
-export async function loadAgentArtifactSource(
-	agent: ArtifactRef
-): Promise<ManagementArtifactSourceValue<AgentExportResult>> {
+export async function loadAgentArtifactSource(agent: ArtifactRef): Promise<ViewArtifactSourceValue<AgentExportResult>> {
 	const result = await agentManagementAPI.exportAgent(agent);
 
 	return {

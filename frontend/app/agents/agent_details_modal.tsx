@@ -7,9 +7,9 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
@@ -31,7 +31,7 @@ interface AgentDetailsModalContentProps {
 
 function AgentSourceDisclosure({ agentRef }: { agentRef: AgentView['ref'] }) {
 	return (
-		<ManagementArtifactSource
+		<ViewArtifactSource
 			label="agent source"
 			load={() => loadAgentArtifactSource(agentRef)}
 			note="The extension follows the Agent source format supplied by the exporter."

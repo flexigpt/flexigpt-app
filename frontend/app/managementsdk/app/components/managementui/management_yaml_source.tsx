@@ -1,4 +1,5 @@
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
 import { createPortableYAMLSource } from '@/managementsdk/app/lib/shareable_source';
 
 interface ManagementYAMLSourceProps<T> {
@@ -14,7 +15,7 @@ interface ManagementYAMLSourceProps<T> {
  */
 export function ManagementYAMLSource<T>({ label, fileName, load, note }: ManagementYAMLSourceProps<T>) {
 	return (
-		<ManagementArtifactSource
+		<ViewArtifactSource
 			label={label}
 			load={async () => {
 				const data = await load();

@@ -5,18 +5,18 @@ import { CopyButton } from '@/appsdk/app/components/copy_button';
 import { DownloadButton } from '@/appsdk/app/components/download_button';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
-export interface ManagementArtifactSourceValue<T> {
+export interface ViewArtifactSourceValue<T> {
 	text: string;
 	fileName: string;
 	extension: string;
 	data: T;
 }
 
-interface ManagementArtifactSourceProps<T> {
+interface ViewArtifactSourceProps<T> {
 	label: string;
-	load: () => Promise<ManagementArtifactSourceValue<T>>;
+	load: () => Promise<ViewArtifactSourceValue<T>>;
 	onLoaded?: (data: T) => void;
-	prefetched?: ManagementArtifactSourceValue<T> | null;
+	prefetched?: ViewArtifactSourceValue<T> | null;
 	defaultOpen?: boolean;
 	note?: string;
 }
@@ -26,20 +26,20 @@ interface ManagementArtifactSourceProps<T> {
  * share one request and one cached result. Keep this component keyed to the
  * artifact identity and revision when the selected artifact can change.
  */
-export function ManagementArtifactSource<T>({
+export function ViewArtifactSource<T>({
 	label,
 	load,
 	onLoaded,
 	prefetched,
 	defaultOpen = false,
 	note,
-}: ManagementArtifactSourceProps<T>) {
-	const [value, setValue] = useState<ManagementArtifactSourceValue<T> | null>(prefetched ?? null);
+}: ViewArtifactSourceProps<T>) {
+	const [value, setValue] = useState<ViewArtifactSourceValue<T> | null>(prefetched ?? null);
 	const [expanded, setExpanded] = useState(defaultOpen);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
-	const valueRef = useRef<ManagementArtifactSourceValue<T> | null>(prefetched ?? null);
-	const requestRef = useRef<Promise<ManagementArtifactSourceValue<T> | null> | null>(null);
+	const valueRef = useRef<ViewArtifactSourceValue<T> | null>(prefetched ?? null);
+	const requestRef = useRef<Promise<ViewArtifactSourceValue<T> | null> | null>(null);
 	const mountedRef = useRef(false);
 	const onLoadedRef = useRef(onLoaded);
 
@@ -54,7 +54,7 @@ export function ManagementArtifactSource<T>({
 		onLoadedRef.current = onLoaded;
 	}, [onLoaded]);
 
-	const ensureSource = useCallback(async (): Promise<ManagementArtifactSourceValue<T> | null> => {
+	const ensureSource = useCallback(async (): Promise<ViewArtifactSourceValue<T> | null> => {
 		if (valueRef.current) {
 			return valueRef.current;
 		}

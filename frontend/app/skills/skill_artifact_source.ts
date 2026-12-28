@@ -1,7 +1,7 @@
+import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ArtifactSkillDetails, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
 
-import type { ManagementArtifactSourceValue } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { encodeSkillDocument } from '@/skills/skill_management_utils';
@@ -23,7 +23,7 @@ export async function loadSkillArtifactSource(
 	ref: ArtifactRef,
 	expectedRevision?: number,
 	allowCurrentOnStale = false
-): Promise<ManagementArtifactSourceValue<LoadedSkillSource>> {
+): Promise<ViewArtifactSourceValue<LoadedSkillSource>> {
 	const revision = expectedRevision ?? (await skillManagementAPI.getSkill(ref)).revision;
 	let details: ArtifactSkillDetails;
 

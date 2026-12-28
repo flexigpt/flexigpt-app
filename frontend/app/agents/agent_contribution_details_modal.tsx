@@ -1,9 +1,9 @@
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
 import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
@@ -75,7 +75,7 @@ function SourceDetails({
 	return (
 		<ManagementDetailsModal isOpen onClose={onClose} title={title} description={occurrence.message} modalKey={modalKey}>
 			{occurrence.type === 'text' ? (
-				<ManagementArtifactSource
+				<ViewArtifactSource
 					label="text source"
 					load={async () => {
 						const text = await textAppAPI.materializeText(artifact);
@@ -100,7 +100,7 @@ function SourceDetails({
 			) : null}
 
 			{occurrence.type === 'mcp' ? (
-				<ManagementArtifactSource
+				<ViewArtifactSource
 					label="MCP server YAML"
 					load={() => mcpManagementAPI.exportMCPServerSource(artifact)}
 					note="This portable server declaration excludes installation secrets and OAuth tokens."
@@ -108,7 +108,7 @@ function SourceDetails({
 			) : null}
 
 			{occurrence.type === 'agent' ? (
-				<ManagementArtifactSource
+				<ViewArtifactSource
 					label="agent source"
 					load={() => loadAgentArtifactSource(artifact)}
 					note="The extension follows the Agent source format supplied by the exporter."

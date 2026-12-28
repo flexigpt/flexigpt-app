@@ -16,6 +16,7 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -28,7 +29,6 @@ import {
 	MCPToolRisk,
 } from '@/appsdk/mcps/spec/mcp';
 
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
@@ -294,7 +294,7 @@ function MCPServerDetailsModalContent({
 				</ModalSection>
 			) : null}
 
-			<ManagementArtifactSource
+			<ViewArtifactSource
 				label="MCP server YAML"
 				load={() => mcpManagementAPI.exportMCPServerSource(server.ref)}
 				note="This portable server declaration excludes installation secrets and OAuth tokens."

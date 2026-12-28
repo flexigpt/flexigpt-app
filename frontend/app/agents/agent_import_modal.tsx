@@ -11,9 +11,9 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
@@ -379,7 +379,7 @@ function AgentImportModalContent({
 								) : null}
 
 								{preview.normalizedYAML ? (
-									<ManagementArtifactSource
+									<ViewArtifactSource
 										key={preview.preparedFingerprint ?? preview.normalizedYAML}
 										label="agent YAML"
 										prefetched={{

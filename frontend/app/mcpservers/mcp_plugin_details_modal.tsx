@@ -1,6 +1,6 @@
 import type { MCPPluginView } from '@/appsdk/mcps/spec/mcp';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
@@ -46,7 +46,7 @@ export function MCPPluginDetailsModal({
 					<span className="whitespace-pre-wrap">{plugin.description || '—'}</span>
 				</ManagementInfoRow>
 			</ManagementInfoGrid>
-			<ManagementArtifactSource
+			<ViewArtifactSource
 				label="MCP plugin YAML"
 				load={() => mcpManagementAPI.exportMCPPluginSource(plugin.ref)}
 				note="This portable Plugin declaration excludes local state, source metadata, revisions, and resolved targets."

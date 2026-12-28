@@ -1,7 +1,6 @@
 import type { MCPReadResourceResponseBody, MCPResourceRef, MCPRuntimeServerID } from '@/appsdk/mcps/spec/mcp';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
-
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 export type MCPResourceSourceFormat = 'json' | 'yaml';
 
@@ -94,7 +93,7 @@ export function MCPResourceSource({ server, resource }: MCPResourceSourceProps) 
 	}
 
 	return (
-		<ManagementArtifactSource
+		<ViewArtifactSource
 			label={`resource ${format.toUpperCase()}`}
 			load={async () => {
 				const response = await mcpAppAPI.readMCPResource(server, resource.uri);

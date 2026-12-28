@@ -1,4 +1,4 @@
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 interface ManagementJSONSourceProps<T> {
 	label: string;
@@ -13,7 +13,7 @@ interface ManagementJSONSourceProps<T> {
  */
 export function ManagementJSONSource<T>({ label, fileName, load, note }: ManagementJSONSourceProps<T>) {
 	return (
-		<ManagementArtifactSource
+		<ViewArtifactSource
 			label={label}
 			load={async () => {
 				const data = await load();

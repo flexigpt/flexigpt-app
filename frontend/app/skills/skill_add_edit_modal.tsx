@@ -19,9 +19,9 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
-import { ManagementArtifactSource } from '@/managementsdk/app/components/managementui/management_artifact_source';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { canonicalSkillSource } from '@/skills/skill_artifact_source';
@@ -507,7 +507,7 @@ function ManagedSkillEditorModalContent({
 							</ModalSection>
 
 							{generatedSkillSource ? (
-								<ManagementArtifactSource
+								<ViewArtifactSource
 									key={generatedSkillSource}
 									label="generated SKILL.md"
 									prefetched={{
