@@ -4,6 +4,7 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import type { SessionModelPreferencesSnapshot } from '@/appsdk/sessions/components/use_session_model_preferences';
 import type {
 	Continuation,
 	SessionConfiguration,
@@ -18,6 +19,8 @@ import type {
 } from '@/appsdk/sessions/spec/workflow_base';
 import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { AdvancedParamsModal } from '@/appsdk/models/components/advanced_params_modal';
+import { useSessionModelPreferencesState } from '@/appsdk/sessions/components/use_session_model_preferences';
 import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	workflowDestinationKey,
@@ -27,15 +30,12 @@ import {
 
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { ComposerContextSnapshot } from '@/chats/composer/editor/use_editor_context_state';
 import type { SystemPromptSnapshot } from '@/chats/composer/skills/use_system_prompt';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
-import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
-import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
@@ -179,13 +179,13 @@ export const ComposerBox = memo(
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
 		const preEditComposerStateRef = useRef<
 			| {
-					context: ComposerContextSnapshot;
+					context: SessionModelPreferencesSnapshot;
 					prompt: SystemPromptSnapshot;
 					preferenceScope: UIWorkflowSessionPreferenceScope | undefined;
 			  }
 			| undefined
 		>(undefined);
-		const composerContext = useComposerContextState();
+		const modelPreferences = useSessionModelPreferencesState();
 		const [preferenceScopeOverride, setPreferenceScopeOverride] = useState<UIWorkflowSessionPreferenceScope>();
 		const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
 		const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
@@ -193,8 +193,8 @@ export const ComposerBox = memo(
 		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
-			modelDefaultPrompt: composerContext.selectedModel.systemPrompt,
-			modelOptionsLoaded: composerContext.modelOptionsLoaded,
+			modelDefaultPrompt: modelPreferences.selectedModel.systemPrompt,
+			modelOptionsLoaded: modelPreferences.modelOptionsLoaded,
 		});
 
 		const workflowDraft = useWorkflowSessionDraft(workflowSelection, sessionID);
@@ -234,8 +234,8 @@ export const ComposerBox = memo(
 					...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
 					...(selectedWorkflow ? { workflowSelection: selectedWorkflow } : {}),
 					...(workflowData === undefined ? {} : { workflowData }),
-					modelSelectionSource: composerContext.modelSelectionSource,
-					historySelection: composerContext.historySelection,
+					modelSelectionSource: modelPreferences.modelSelectionSource,
+					historySelection: modelPreferences.historySelection,
 					preferenceScope,
 					workflowLimits: continuationMode ? undefined : workflowDraft.limits,
 					workflowDisplayName: workflowDraft.selectedOption?.displayName,
@@ -246,8 +246,8 @@ export const ComposerBox = memo(
 			},
 			[
 				continuationMode,
-				composerContext.historySelection,
-				composerContext.modelSelectionSource,
+				modelPreferences.historySelection,
+				modelPreferences.modelSelectionSource,
 				preferenceScope,
 				sessionID,
 				workflowDraft,
@@ -262,11 +262,11 @@ export const ComposerBox = memo(
 
 			const intent = await buildWorkflowSessionSubmissionIntent(
 				enrichWorkflowSubmissionPayload(payload),
-				composerContext.modelOptions
+				modelPreferences.modelOptions
 			);
 
 			return intent.configuration;
-		}, [composerContext.modelOptions, enrichWorkflowSubmissionPayload]);
+		}, [modelPreferences.modelOptions, enrichWorkflowSubmissionPayload]);
 
 		const captureWorkflowDestinationConfiguration = useCallback(async (): Promise<
 			SessionInvocationDefaultsOverride | undefined
@@ -283,10 +283,10 @@ export const ComposerBox = memo(
 			async (configuration: SessionConfiguration) => {
 				// The outer operation owns the generation. A nested restore
 				// must not invalidate the request that called it.
-				composerContext.restoreSessionConfiguration(configuration);
+				modelPreferences.restoreSessionConfiguration(configuration);
 				systemPrompt.restoreSessionConfiguration(configuration);
 			},
-			[composerContext, systemPrompt]
+			[modelPreferences, systemPrompt]
 		);
 
 		const restoreDestinationConfigurationScope = useCallback(
@@ -390,7 +390,7 @@ export const ComposerBox = memo(
 
 				if (message.isEditing && !preEditComposerStateRef.current) {
 					preEditComposerStateRef.current = {
-						context: composerContext.captureSnapshot(),
+						context: modelPreferences.captureSnapshot(),
 						prompt: systemPrompt.captureSnapshot(),
 						preferenceScope: preferenceScopeOverride,
 					};
@@ -459,7 +459,7 @@ export const ComposerBox = memo(
 				return true;
 			},
 			[
-				composerContext,
+				modelPreferences,
 				preferenceScopeOverride,
 				restoreComposerConfiguration,
 				systemPrompt,
@@ -484,7 +484,7 @@ export const ComposerBox = memo(
 
 				composerConfigurationRef.current = previous ? structuredClone(previous) : undefined;
 				if (composerSnapshot) {
-					composerContext.restoreSnapshot(composerSnapshot.context);
+					modelPreferences.restoreSnapshot(composerSnapshot.context);
 					systemPrompt.restoreSnapshot(composerSnapshot.prompt);
 					setPreferenceScopeOverride(composerSnapshot.preferenceScope);
 				}
@@ -500,7 +500,7 @@ export const ComposerBox = memo(
 			})().catch((error: unknown) => {
 				chatDiagnostics.reportError('composer.edit.cancel-restore.failed', error, { tabID });
 			});
-		}, [clearPreEditSnapshots, composerContext, onCancelEditing, systemPrompt, tabID, workflowDraft]);
+		}, [clearPreEditSnapshots, modelPreferences, onCancelEditing, systemPrompt, tabID, workflowDraft]);
 
 		const resetComposerState = useCallback(() => {
 			restoreGuardRef.current.invalidate();
@@ -523,9 +523,9 @@ export const ComposerBox = memo(
 			editor?.clearWorkspace();
 			editor?.setSkillStateFromMessage([], []);
 
-			const model = composerContext.resetForNewConversation();
+			const model = modelPreferences.resetForNewConversation();
 			systemPrompt.resetForNewConversation(model.systemPrompt);
-		}, [clearPreEditSnapshots, composerContext, systemPrompt, workflowDraft]);
+		}, [clearPreEditSnapshots, modelPreferences, systemPrompt, workflowDraft]);
 
 		const resetForNewConversation = useCallback(async () => {
 			resetComposerState();
@@ -552,10 +552,10 @@ export const ComposerBox = memo(
 					preferenceScope: workflowPayload.preferenceScope,
 					historySelection: workflowPayload.historySelection,
 					preservedHistory: payload.preservedConfiguration?.history,
-					includePreviousMessages: composerContext.includePreviousMessages,
+					includePreviousMessages: modelPreferences.includePreviousMessages,
 				});
 
-				const acceptedConfiguration = await onSend(workflowPayload, composerContext.modelOptions);
+				const acceptedConfiguration = await onSend(workflowPayload, modelPreferences.modelOptions);
 
 				if (!acceptedConfiguration) {
 					chatDiagnostics.trace('composer.submit.not-accepted', {
@@ -581,8 +581,8 @@ export const ComposerBox = memo(
 			[
 				clearPreEditSnapshots,
 				continuationMode,
-				composerContext.includePreviousMessages,
-				composerContext.modelOptions,
+				modelPreferences.includePreviousMessages,
+				modelPreferences.modelOptions,
 				enrichWorkflowSubmissionPayload,
 				isAdmissionClosed,
 				onSend,
@@ -601,7 +601,7 @@ export const ComposerBox = memo(
 			ref,
 			() => ({
 				focus: () => editorAreaRef.current?.focus(),
-				getUIModelOption: () => composerContext.modelOptions,
+				getUIModelOption: () => modelPreferences.modelOptions,
 				resetEditor: () => editorAreaRef.current?.resetEditor(),
 				startNewRequestDraft: () => {
 					restoreGuardRef.current.invalidate();
@@ -692,7 +692,7 @@ export const ComposerBox = memo(
 				captureComposerConfiguration,
 				clearPreEditSnapshots,
 				continuationMode,
-				composerContext,
+				modelPreferences,
 				loadExternalMessage,
 				resetForNewConversation,
 				resetComposerState,
@@ -711,7 +711,7 @@ export const ComposerBox = memo(
 					disabled={isHydrating || isAdmissionClosed}
 				>
 					<ContextBar
-						context={composerContext}
+						context={modelPreferences}
 						workflowDraft={workflowDraft}
 						workflowSelectionDisabled={destinationConfigurationScope !== undefined}
 						sessionID={sessionID}
@@ -770,18 +770,18 @@ export const ComposerBox = memo(
 					onDismissExternalError={onDismissConversationError}
 					getSubmissionContextKey={() =>
 						JSON.stringify({
-							model: composerContext.modelOptions.model,
-							modelRevision: composerContext.modelOptions.modelArtifactRevision,
-							modelDigest: composerContext.modelOptions.modelDefinitionDigest,
-							requestPatch: composerContext.modelOptions.requestPatch,
-							modelSource: composerContext.modelSelectionSource,
-							history: composerContext.historySelection,
+							model: modelPreferences.modelOptions.model,
+							modelRevision: modelPreferences.modelOptions.modelArtifactRevision,
+							modelDigest: modelPreferences.modelOptions.modelDefinitionDigest,
+							requestPatch: modelPreferences.modelOptions.requestPatch,
+							modelSource: modelPreferences.modelSelectionSource,
+							history: modelPreferences.historySelection,
 							workflowDraftRevision: workflowDraft.getDraftRevision(),
 							preferenceScope,
 						})
 					}
 					isInputLocked={
-						isAdmissionClosed || (!continuationMode && (isHydrating || !composerContext.modelOptionsLoaded))
+						isAdmissionClosed || (!continuationMode && (isHydrating || !modelPreferences.modelOptionsLoaded))
 					}
 					runtimeActionsLocked={runtimeActionsLocked}
 					submissionBlockedReason={
@@ -835,9 +835,9 @@ export const ComposerBox = memo(
 					onClose={() => {
 						setModelSettingsOpen(false);
 					}}
-					currentModel={composerContext.selectedModel}
-					composerContext={composerContext}
-					onSave={composerContext.applyAdvancedModel}
+					currentModel={modelPreferences.selectedModel}
+					modelPreferences={modelPreferences}
+					onSave={modelPreferences.applyAdvancedModel}
 				/>
 
 				<WorkflowAdditionalInputModal

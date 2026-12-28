@@ -18,17 +18,6 @@ import { Link } from 'react-router';
 import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import type { SkillArgument } from '@/appsdk/skills/spec/skill';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import { skillAppAPI } from '@/appsdk/app/spec/appapi';
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
-import { SkillInsert } from '@/appsdk/skills/spec/skill';
-
-import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -38,17 +27,31 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { GroupedMenuSection } from '@/chats/components/grouped_menu_sections';
-import { HoverTip } from '@/chats/components/hover_tip';
-import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { GroupedMenuSection } from '@/appsdk/app/components/grouped_menu_sections';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import {
+	searchableMenuEmptyStateClasses,
+	SearchableMenuInput,
+} from '@/appsdk/app/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,
 	isSearchQueryActive,
 	rankSearchableItems,
 	useSearchableMenuState,
-} from '@/chats/components/searchmenu/searchable_menu_utils';
+} from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
+
+import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';

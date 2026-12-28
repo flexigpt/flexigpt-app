@@ -18,6 +18,28 @@ import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+	ActionTriggerMenu,
+	ActionTriggerMenuBody,
+	ActionTriggerMenuHeader,
+	actionTriggerMenuHeaderRowClasses,
+	actionTriggerMenuItemClasses,
+	actionTriggerMenuMetaClasses,
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import {
+	searchableMenuEmptyStateClasses,
+	SearchableMenuInput,
+} from '@/appsdk/app/components/searchmenu/searchable_menu';
+import {
+	focusFirstSearchableMenuItem,
+	isSearchQueryActive,
+	rankSearchableItems,
+	useSearchableMenuState,
+} from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
@@ -29,25 +51,6 @@ import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agen
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuItemClasses,
-	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/chats/components/hover_tip';
-import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
-import {
-	focusFirstSearchableMenuItem,
-	isSearchQueryActive,
-	rankSearchableItems,
-	useSearchableMenuState,
-} from '@/chats/components/searchmenu/searchable_menu_utils';
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill, skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';

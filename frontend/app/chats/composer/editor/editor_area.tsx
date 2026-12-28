@@ -29,6 +29,7 @@ import type {
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
 import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
 
@@ -41,7 +42,6 @@ import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
-import { HoverTip } from '@/chats/components/hover_tip';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';

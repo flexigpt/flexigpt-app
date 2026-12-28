@@ -25,6 +25,7 @@ import type {
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { DownloadButton } from '@/appsdk/app/components/download_button';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
 import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
@@ -47,7 +48,6 @@ import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_mod
 import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
 import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/chats/components/button_scroll_top_bottom';
-import { HoverTip } from '@/chats/components/hover_tip';
 import { ComposerAggregateActions, ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';

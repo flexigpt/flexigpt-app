@@ -2,25 +2,25 @@ import { LuSettings, LuSlidersHorizontal } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
+import type { SessionModelPreferencesController } from '@/appsdk/sessions/components/use_session_model_preferences';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/appsdk/app/components/action_trigger_chip';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { HybridReasoningDropdown } from '@/appsdk/models/components/hybrid_reasoning_dropdown';
+import { ModelDropdown } from '@/appsdk/models/components/model_dropdown';
+import { SingleReasoningDropdown } from '@/appsdk/models/components/reasoning_levels_dropdown';
+import { TemperatureDropdown } from '@/appsdk/models/components/temperature_dropdown';
+import { modelSupportsTemperatureControl } from '@/appsdk/models/lib/model_option_helpers';
 import { ReasoningLevel, ReasoningType } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
 
-import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/chats/components/action_trigger_chip';
-import { HoverTip } from '@/chats/components/hover_tip';
 import { AgentSelector } from '@/chats/composer/agents/agents_bottom_bar_chip';
-import { HybridReasoningDropdown } from '@/chats/composer/models/hybrid_reasoning_dropdown';
-import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
-import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
-import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
-import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
 import { WorkflowSelector } from '@/chats/composer/workflows/workflows_bottom_bar_chip';
 
 interface ContextBarProps {
-	context: ComposerContextController;
+	context: SessionModelPreferencesController;
 	workflowDraft: WorkflowSessionDraft;
 	sessionID?: SessionID;
 	onOpenWorkflowSettings: () => void;
@@ -32,7 +32,7 @@ function ModelSetupAction({
 	unavailableReason,
 	hasCatalogError,
 }: {
-	unavailableReason: ComposerContextController['modelCatalogUnavailableReason'];
+	unavailableReason: SessionModelPreferencesController['modelCatalogUnavailableReason'];
 	hasCatalogError: boolean;
 }) {
 	const noProvider = unavailableReason === 'no-runnable-provider';
@@ -133,6 +133,8 @@ export function ContextBar({
 							allOptions={context.allOptions}
 							modelSelectionSource={context.modelSelectionSource}
 							onUseApplicationModel={context.useApplicationModel}
+							manageModelsHref="/models"
+							manageModelsLabel="Create/Manage"
 							triggerLabelPrefix="Model"
 						/>
 					) : (

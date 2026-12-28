@@ -4,9 +4,6 @@ import { LuCheck, LuGitBranch, LuRefreshCw, LuTriangleAlert } from 'react-icons/
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
 import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
-import { WorkflowOptionAvailability } from '@/appsdk/sessions/spec/workflow_base';
-
-import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -16,16 +13,19 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/chats/components/hover_tip';
-import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { SearchableMenuInput } from '@/appsdk/app/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,
 	isSearchQueryActive,
 	rankSearchableItems,
 	useSearchableMenuState,
-} from '@/chats/components/searchmenu/searchable_menu_utils';
+} from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
+import { WorkflowOptionAvailability } from '@/appsdk/sessions/spec/workflow_base';
+
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;

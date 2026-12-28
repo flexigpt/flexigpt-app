@@ -5,8 +5,6 @@ import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/reac
 
 import type { AttachmentContentBlockMode, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
-import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -16,10 +14,12 @@ import {
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
-import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { SearchableMenuInput } from '@/appsdk/app/components/searchmenu/searchable_menu';
+import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
+import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+
 import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 import {
 	attachmentDisplayLabel,

@@ -13,9 +13,9 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerCurrentSettingPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/chats/components/hover_tip';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerCurrentSettingPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
 
 const defaultTemperatureOptions: Array<number | undefined> = [undefined, 0.0, 0.1, 0.5, 1.0];
 

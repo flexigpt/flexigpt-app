@@ -6,14 +6,6 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
-
-import type {
-	ComposerWorkspaceCandidate,
-	ComposerWorkspaceController,
-} from '@/chats/composer/workspaces/use_composer_workspace';
-import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -23,11 +15,19 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/chats/components/hover_tip';
-import { SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
-import { useSearchableMenuState } from '@/chats/components/searchmenu/searchable_menu_utils';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { SearchableMenuInput } from '@/appsdk/app/components/searchmenu/searchable_menu';
+import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
+
+import type {
+	ComposerWorkspaceCandidate,
+	ComposerWorkspaceController,
+} from '@/chats/composer/workspaces/use_composer_workspace';
+import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
 import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';

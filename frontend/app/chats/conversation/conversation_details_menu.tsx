@@ -3,14 +3,14 @@ import { LuInfo } from 'react-icons/lu';
 import { MenuButton, MenuItem, useMenuStore } from '@ariakit/react';
 
 import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
-
 import {
 	ActionTriggerMenu,
 	ActionTriggerMenuBody,
 	ActionTriggerMenuHeader,
 	actionTriggerMenuItemClasses,
-} from '@/chats/components/action_trigger_chip';
-import { HoverTip } from '@/chats/components/hover_tip';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+
 import { conversationUtilityActionButtonClasses } from '@/chats/conversation/workflow_runtime_controls';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 

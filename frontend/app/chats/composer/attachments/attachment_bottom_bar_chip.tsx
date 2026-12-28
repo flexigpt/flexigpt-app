@@ -8,9 +8,6 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
-import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
-
-import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -20,9 +17,12 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/chats/components/hover_tip';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
+
+import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';
 import {
 	defaultWorkflowAttachmentDestination,

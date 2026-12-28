@@ -6,9 +6,6 @@ import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/reac
 import { Link } from 'react-router';
 
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import { modelAppAPI } from '@/appsdk/app/spec/appapi';
-import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -18,17 +15,22 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { GroupedMenuSection } from '@/chats/components/grouped_menu_sections';
-import { HoverTip } from '@/chats/components/hover_tip';
-import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { GroupedMenuSection } from '@/appsdk/app/components/grouped_menu_sections';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import {
+	searchableMenuEmptyStateClasses,
+	SearchableMenuInput,
+} from '@/appsdk/app/components/searchmenu/searchable_menu';
 import {
 	focusFirstSearchableMenuItem,
 	isSearchQueryActive,
 	rankSearchableItems,
 	useSearchableMenuState,
-} from '@/chats/components/searchmenu/searchable_menu_utils';
+} from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
+import { modelAppAPI } from '@/appsdk/app/spec/appapi';
+import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 
 interface ProviderModelGroup {
 	providerName: string;
@@ -89,7 +91,9 @@ interface ModelDropdownProps {
 	allOptions: UIModelOption[];
 	modelSelectionSource: UIModelSelectionSource;
 	onUseApplicationModel: () => void;
+	manageModelsHref?: string;
 	triggerLabelPrefix?: string;
+	manageModelsLabel?: string;
 }
 
 export function ModelDropdown({
@@ -98,6 +102,8 @@ export function ModelDropdown({
 	allOptions,
 	modelSelectionSource,
 	onUseApplicationModel,
+	manageModelsHref,
+	manageModelsLabel = 'Create/Manage',
 	triggerLabelPrefix = 'Model',
 }: ModelDropdownProps) {
 	const currentKey = modelKey(selectedModel);
@@ -239,16 +245,18 @@ export function ModelDropdown({
 							<div className="flex shrink-0 items-center gap-2">
 								<span className={actionTriggerMenuMetaClasses}>{isRefreshing ? 'Refreshing…' : modelHeaderMeta}</span>
 								<div className="flex items-center gap-1">
-									<Link
-										to="/models"
-										className="btn btn-ghost btn-xs rounded-lg"
-										onClick={() => {
-											menu.hide();
-										}}
-									>
-										Create/Manage
-										<LuArrowRight size={12} />
-									</Link>
+									{manageModelsHref ? (
+										<Link
+											to={manageModelsHref}
+											className="btn btn-ghost btn-xs rounded-lg"
+											onClick={() => {
+												menu.hide();
+											}}
+										>
+											{manageModelsLabel}
+											<LuArrowRight size={12} />
+										</Link>
+									) : null}
 									<button
 										type="button"
 										className="btn btn-ghost btn-xs rounded-lg"

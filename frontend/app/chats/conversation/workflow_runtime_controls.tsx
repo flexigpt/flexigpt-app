@@ -6,10 +6,10 @@ import type {
 	WorkflowExecutionPresentation,
 	WorkflowResponsePresentation,
 } from '@/appsdk/sessions/spec/workflow';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';
 
-import { HoverTip } from '@/chats/components/hover_tip';
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/chats/workflowsession/runtime_presentation';
 
 export const conversationActionButtonClasses =

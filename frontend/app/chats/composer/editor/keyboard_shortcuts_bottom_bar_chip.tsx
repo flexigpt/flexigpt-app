@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -12,8 +11,10 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { HoverTip } from '@/chats/components/hover_tip';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+
+import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { buildShortcutDisplay } from '@/chats/lib/keyboard_shortcuts';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 

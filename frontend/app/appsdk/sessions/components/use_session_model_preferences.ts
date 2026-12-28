@@ -11,6 +11,11 @@ import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core'
 import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { getSupportedReasoningLevels } from '@/appsdk/models/lib/model_capability_helpers';
+import {
+	buildModelOptionsWithPreviousMessages,
+	findRestorableModelOption,
+	isHybridReasoningModel,
+} from '@/appsdk/models/lib/model_option_helpers';
 import { modelRequestPatchFromSessionOverrides } from '@/appsdk/models/lib/model_request_patch';
 import {
 	setHybridReasoningPreference,
@@ -21,12 +26,6 @@ import {
 import { ReasoningType } from '@/appsdk/models/spec/inference';
 import { isModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
-
-import {
-	buildModelOptionsWithPreviousMessages,
-	findRestorableModelOption,
-	isHybridReasoningModel,
-} from '@/chats/composer/models/model_option_helpers';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (configuration.history?.all === true) {
@@ -57,7 +56,7 @@ function applicationDefaultModelOption(options: UIModelOption[], selection: Sess
 	);
 }
 
-export interface ComposerContextSnapshot {
+export interface SessionModelPreferencesSnapshot {
 	selectedModel: UIModelOption;
 	includePreviousMessages: IncludePreviousMessages;
 	modelSelectionSource: UIModelSelectionSource;
@@ -66,7 +65,7 @@ export interface ComposerContextSnapshot {
 	historyIntentChanged: boolean;
 }
 
-export interface ComposerContextController {
+export interface SessionModelPreferencesController {
 	modelOptions: UIModelOption;
 	selectedModel: UIModelOption;
 	allOptions: UIModelOption[];
@@ -90,11 +89,11 @@ export interface ComposerContextController {
 	applyAdvancedModel: (updatedModel: UIModelOption) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => UIModelOption | null;
 	resetForNewConversation: () => UIModelOption;
-	captureSnapshot: () => ComposerContextSnapshot;
-	restoreSnapshot: (snapshot: ComposerContextSnapshot) => void;
+	captureSnapshot: () => SessionModelPreferencesSnapshot;
+	restoreSnapshot: (snapshot: SessionModelPreferencesSnapshot) => void;
 }
 
-export function useComposerContextState(): ComposerContextController {
+export function useSessionModelPreferencesState(): SessionModelPreferencesController {
 	const [selectedModel, setSelectedModel] = useState(DefaultUIModelOption);
 	const [allOptions, setAllOptions] = useState<UIModelOption[]>([]);
 	const [modelOptionsLoaded, setModelOptionsLoaded] = useState(false);
@@ -316,7 +315,7 @@ export function useComposerContextState(): ComposerContextController {
 	);
 
 	const captureSnapshot = useCallback(
-		(): ComposerContextSnapshot => ({
+		(): SessionModelPreferencesSnapshot => ({
 			selectedModel: structuredClone(selectedModelRef.current),
 			includePreviousMessages,
 			modelSelectionSource,
@@ -328,7 +327,7 @@ export function useComposerContextState(): ComposerContextController {
 	);
 
 	const restoreSnapshot = useCallback(
-		(snapshot: ComposerContextSnapshot) => {
+		(snapshot: SessionModelPreferencesSnapshot) => {
 			if (snapshot.pendingConfiguration && modelOptionsLoaded) {
 				pendingConfigurationRef.current = null;
 				applyRestoredSessionConfiguration(snapshot.pendingConfiguration, allOptionsRef.current);

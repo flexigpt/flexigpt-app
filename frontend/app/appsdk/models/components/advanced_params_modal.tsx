@@ -6,13 +6,16 @@ import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_c
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import type { SessionModelPreferencesController } from '@/appsdk/sessions/components/use_session_model_preferences';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { focusTextInputAtEnd } from '@/appsdk/app/lib/focus_input';
 import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
 import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
+import { PreviousMessagesDropdown } from '@/appsdk/models/components/history_scope_dropdown';
 import {
 	buildCacheControlFromForm,
 	buildCacheControlKindDropdownItems,
@@ -29,6 +32,7 @@ import {
 	getTopLevelCacheControlCapabilities,
 	supportsOutputVerbosity,
 } from '@/appsdk/models/lib/model_capability_helpers';
+import { modelSupportsTemperatureControl } from '@/appsdk/models/lib/model_option_helpers';
 import {
 	clearRequestDefault,
 	editRequestDefaults,
@@ -40,16 +44,11 @@ import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/app
 import { getOutputVerbosityDisplayName } from '@/appsdk/models/spec/inference_labels';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
 
-import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
-import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
-import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
-import { focusTextInputAtEnd } from '@/chats/lib/focus_input';
-
 interface AdvancedParamsModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	currentModel: UIModelOption;
-	composerContext?: ComposerContextController;
+	modelPreferences?: SessionModelPreferencesController;
 	onSave: (updatedModel: UIModelOption) => void;
 }
 
@@ -231,13 +230,13 @@ const validateNumberField = (field: 'maxPromptLength' | 'maxOutputLength' | 'tim
 	return undefined;
 };
 
-function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: AdvancedParamsModalInnerProps) {
+function AdvancedParamsModalInner({ currentModel, modelPreferences, onSave }: AdvancedParamsModalInnerProps) {
 	const { requestClose } = useModalDialogController();
 	const maxPromptLengthInputRef = useRef<HTMLInputElement | null>(null);
 
 	const [temperature, setTemperature] = useState(currentModel.requestPatch?.defaults?.temperature);
 	const [history, setHistory] = useState<IncludePreviousMessages>(
-		composerContext?.includePreviousMessages ?? currentModel.includePreviousMessages
+		modelPreferences?.includePreviousMessages ?? currentModel.includePreviousMessages
 	);
 	const [historyChanged, setHistoryChanged] = useState(false);
 
@@ -245,7 +244,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 	const requestClear = currentModel.requestPatch?.clear ?? [];
 	const modelReasoningType = currentModel.reasoning?.type ?? currentModel.requestPatch?.defaults?.reasoning?.type;
 	const showTemperaturePreference =
-		composerContext !== undefined && modelReasoningType !== undefined && modelSupportsTemperatureControl(currentModel);
+		modelPreferences !== undefined && modelReasoningType !== undefined && modelSupportsTemperatureControl(currentModel);
 
 	const outputVerbositySupported = supportsOutputVerbosity(currentModel.capabilities);
 	const supportedOutputFormats = useMemo(
@@ -652,7 +651,7 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 
 		onSave(updatedModel);
 		if (historyChanged) {
-			composerContext?.setIncludePreviousMessages(history);
+			modelPreferences?.setIncludePreviousMessages(history);
 		}
 		requestClose();
 	};
@@ -668,10 +667,10 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 
 			<form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
 				<ModalBodyLayout>
-					{showTemperaturePreference && composerContext ? (
+					{showTemperaturePreference && modelPreferences ? (
 						<TemperaturePreferenceField temperature={temperature} setTemperature={setTemperature} />
 					) : null}
-					{composerContext ? (
+					{modelPreferences ? (
 						<PreviousMessagesDropdown
 							value={history}
 							setValue={value => {
@@ -1101,7 +1100,7 @@ export function AdvancedParamsModal({
 	isOpen,
 	onClose,
 	currentModel,
-	composerContext,
+	modelPreferences,
 	onSave,
 }: AdvancedParamsModalProps) {
 	if (!isOpen || typeof document === 'undefined') {
@@ -1117,7 +1116,7 @@ export function AdvancedParamsModal({
 			<AdvancedParamsModalInner
 				key={modelIdentity}
 				currentModel={currentModel}
-				composerContext={composerContext}
+				modelPreferences={modelPreferences}
 				onSave={onSave}
 			/>
 		</ModalDialogLayout>

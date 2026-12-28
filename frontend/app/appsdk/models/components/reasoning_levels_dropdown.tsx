@@ -1,8 +1,5 @@
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { ReasoningLevel } from '@/appsdk/models/spec/inference';
-import { getReasoningLevelDisplayName } from '@/appsdk/models/spec/inference_labels';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -12,9 +9,11 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerCurrentSettingPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/chats/components/hover_tip';
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerCurrentSettingPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { ReasoningLevel } from '@/appsdk/models/spec/inference';
+import { getReasoningLevelDisplayName } from '@/appsdk/models/spec/inference_labels';
 
 const COMPOSER_DEFAULT_REASONING_LEVELS: readonly ReasoningLevel[] = [
 	ReasoningLevel.None,

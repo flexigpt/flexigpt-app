@@ -29,6 +29,27 @@ import type {
 	MCPServerView,
 	MCPToolCapability,
 } from '@/appsdk/mcps/spec/mcp';
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+	ActionTriggerMenu,
+	ActionTriggerMenuBody,
+	ActionTriggerMenuHeader,
+	actionTriggerMenuHeaderRowClasses,
+	actionTriggerMenuMetaClasses,
+} from '@/appsdk/app/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import {
+	searchableMenuEmptyStateClasses,
+	SearchableMenuInput,
+} from '@/appsdk/app/components/searchmenu/searchable_menu';
+import {
+	focusFirstSearchableMenuItem,
+	isSearchQueryActive,
+	rankSearchableItems,
+	useSearchableMenuState,
+} from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
 import {
@@ -55,24 +76,6 @@ import type {
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuMetaClasses,
-} from '@/chats/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/chats/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/chats/components/hover_tip';
-import { searchableMenuEmptyStateClasses, SearchableMenuInput } from '@/chats/components/searchmenu/searchable_menu';
-import {
-	focusFirstSearchableMenuItem,
-	isSearchQueryActive,
-	rankSearchableItems,
-	useSearchableMenuState,
-} from '@/chats/components/searchmenu/searchable_menu_utils';
 import {
 	mcpPromptKey,
 	mcpResourceKey,

@@ -9,14 +9,13 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { focusTextInputAtEnd } from '@/appsdk/app/lib/focus_input';
 import {
 	buildExampleFromDraft7Schema,
 	getJSONObject,
 	getPropertiesFromJSONSchema,
 	getRequiredFromJSONSchema,
 } from '@/appsdk/app/lib/jsonschema_utils';
-
-import { focusTextInputAtEnd } from '@/chats/lib/focus_input';
 
 interface ToolUserArgsModalProps {
 	isOpen: boolean;

@@ -5,12 +5,12 @@ import { LuArrowDown, LuArrowUp, LuChevronRight, LuCode, LuPencil } from 'react-
 import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/inference';
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import { CopyButton } from '@/appsdk/app/components/copy_button';
+import { HoverTip } from '@/appsdk/app/components/hover_tip';
 import { MessageDiffActions } from '@/appsdk/app/components/markdown/features/diff/message_diff_actions';
 import { stripCustomMDFences } from '@/appsdk/app/components/markdown/features/thinking/custom_md_utils';
 
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
-import { HoverTip } from '@/chats/components/hover_tip';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
 import { getDebugDetailsMarkdown } from '@/chats/workflowsession/completion_output_projection';
