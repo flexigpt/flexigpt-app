@@ -3,15 +3,15 @@ import { FiAlertCircle, FiArrowRight, FiBookOpen, FiSettings } from 'react-icons
 import { Popover, PopoverDisclosure, PopoverHeading, usePopoverStore } from '@ariakit/react';
 import { NavLink } from 'react-router';
 
-import type { SettingsSchema } from '@/components/settings/setting';
-import { DebugSettingsSection } from '@/components/settings/debug';
-import { ThemeSelector } from '@/components/settings/theme';
-
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
+
+import type { SettingsSchema } from '@/components/settings/setting';
+import { DebugSettingsSection } from '@/components/settings/debug';
+import { ThemeSelector } from '@/components/settings/theme';
 
 async function loadSettings(signal: AbortSignal): Promise<SettingsSchema> {
 	const settings = await settingstoreAPI.getSettings();

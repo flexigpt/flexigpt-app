@@ -78,8 +78,6 @@ const appsdkImportPattern = {
 		'!mermaid',
 		'!shiki',
 
-		'!@/hooks/**',
-
 		'!@/appsdk/**',
 	],
 	message: 'Files under @/appsdk can only import a restricted set of imports.',

@@ -3,11 +3,10 @@ import { FiCopy, FiMaximize2, FiMenu, FiMinus, FiX } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import { SettingsMenu } from '@/components/settings/settings_menu';
-
-import { useTitleBarSlots } from '@/appsdk/app/hooks/use_title_bar';
-
 import { backendAPI } from '@/apis/backendapi';
+
+import { SettingsMenu } from '@/components/settings/settings_menu';
+import { useTitleBarSlots } from '@/components/title_bar_slots';
 
 export const HAMBURGER_WIDTH = 'w-20';
 
@@ -166,7 +165,7 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 					</div>
 				</Link>
 
-				{slots.left ? <div className="min-w-0">{slots.left}</div> : null}
+				{slots.left ? <div className="app-no-drag min-w-0">{slots.left}</div> : null}
 			</div>
 
 			{/* CENTER */}
@@ -184,7 +183,7 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 
 			{/* RIGHT */}
 			<div ref={rightRef} className="app-drag flex shrink-0 items-center gap-2 pr-2">
-				{slots.right ? <div className="">{slots.right}</div> : null}
+				{slots.right ? <div className="app-no-drag">{slots.right}</div> : null}
 
 				<div className="app-no-drag flex shrink-0 items-center gap-1">
 					<SettingsMenu />

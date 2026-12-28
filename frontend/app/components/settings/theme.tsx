@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiMonitor, FiMoon, FiSun } from 'react-icons/fi';
 
-import { useTheme } from '@/hooks/use_theme_provider';
+import type { DropdownItem } from '@/appsdk/app/components/dropdown';
+import { Dropdown } from '@/appsdk/app/components/dropdown';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+
+import { settingstoreAPI } from '@/apis/setting_store_api';
 
 import type { AppTheme } from '@/components/settings/setting';
 import {
@@ -11,13 +15,8 @@ import {
 	DAISYUI_BUILTIN_THEMES,
 	ThemeType,
 } from '@/components/settings/setting';
+import { useTheme } from '@/components/settings/theme_provider';
 import { updateStartupTheme, useStartupTheme } from '@/components/settings/use_startup_theme';
-
-import type { DropdownItem } from '@/appsdk/app/components/dropdown';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-
-import { settingstoreAPI } from '@/apis/setting_store_api';
 
 function toThemeType(name: string): ThemeType {
 	switch (name) {

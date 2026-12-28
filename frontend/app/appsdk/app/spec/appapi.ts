@@ -6,6 +6,7 @@ import type {
 	ITextAppAPI,
 } from '@/appsdk/contexts/spec/context_app_interface';
 import type { IHostAppAPI } from '@/appsdk/host/spec/host_app_interface';
+import type { IHostEnvironmentAppAPI } from '@/appsdk/host/spec/host_environment';
 import type { ILogger } from '@/appsdk/logs/spec/log_app_interface';
 import type { IMCPAppAPI } from '@/appsdk/mcps/spec/mcp_app_interface';
 import type { IModelAppAPI } from '@/appsdk/models/spec/model_app_interface';
@@ -16,6 +17,7 @@ import type { IWorkflowAppAPI } from '@/appsdk/sessions/spec/workflow_app_interf
 import type { ISkillAppAPI } from '@/appsdk/skills/spec/skill_app_interface';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/spec/workspace_app_interface';
+import { EMPTY_HOST_ENVIRONMENT } from '@/appsdk/host/spec/host_environment';
 
 export interface AppAPIDependencies {
 	logger: ILogger;
@@ -31,6 +33,7 @@ export interface AppAPIDependencies {
 	attachments: IAttachmentAppAPI;
 	attachmentDrops: IAttachmentsDropAppAPI;
 	host: IHostAppAPI;
+	hostEnvironment?: IHostEnvironmentAppAPI;
 
 	sessions: IWorkflowSessionAppAPI;
 }
@@ -55,6 +58,7 @@ export class AppAPI {
 	readonly attachments: IAttachmentAppAPI;
 	readonly attachmentDrops: IAttachmentsDropAppAPI;
 	readonly host: IHostAppAPI;
+	readonly hostEnvironment: IHostEnvironmentAppAPI;
 
 	readonly sessions: IWorkflowSessionAppAPI;
 	readonly workflows: IWorkflowAppAPI;
@@ -75,6 +79,7 @@ export class AppAPI {
 		this.attachments = dependencies.attachments;
 		this.attachmentDrops = dependencies.attachmentDrops;
 		this.host = dependencies.host;
+		this.hostEnvironment = dependencies.hostEnvironment ?? EMPTY_HOST_ENVIRONMENT;
 
 		this.sessions = dependencies.sessions;
 		this.workflows = dependencies.sessions;
@@ -113,6 +118,7 @@ export let attachmentAppAPI = uninitializedAPI<IAttachmentAppAPI>('attachmentApp
 export let attachmentsDropAppAPI = uninitializedAPI<IAttachmentsDropAppAPI>('attachmentsDropAppAPI');
 
 export let hostAppAPI = uninitializedAPI<IHostAppAPI>('hostAppAPI');
+export let hostEnvironmentAppAPI: IHostEnvironmentAppAPI = EMPTY_HOST_ENVIRONMENT;
 export let workflowSessionAppAPI = uninitializedAPI<IWorkflowSessionAppAPI>('workflowSessionAppAPI');
 export let workflowAppAPI = uninitializedAPI<IWorkflowAppAPI>('workflowAppAPI');
 /** @public */
@@ -140,6 +146,7 @@ export function setAppAPI(api: AppAPI): void {
 	attachmentAppAPI = api.attachments;
 	attachmentsDropAppAPI = api.attachmentDrops;
 	hostAppAPI = api.host;
+	hostEnvironmentAppAPI = api.hostEnvironment;
 
 	workflowSessionAppAPI = api.sessions;
 	workflowAppAPI = api.workflows;

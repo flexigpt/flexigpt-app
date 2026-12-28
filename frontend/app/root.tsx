@@ -12,14 +12,11 @@ import {
 	useNavigate,
 } from 'react-router';
 
-import { GenericThemeProvider } from '@/hooks/use_theme_provider';
-
-import type { AppTheme } from '@/components/settings/setting';
 import { ErrorRecoveryScreen } from '@/components/apperror/error_recovery_screen';
 import { recordFrontendCrash, reportFrontendError } from '@/components/apperror/frontend_error_reporter';
-import { CustomThemeDark, CustomThemeLight, ThemeType } from '@/components/settings/setting';
-import { getStartupThemeSync, initStartupTheme } from '@/components/settings/use_startup_theme';
+import { CustomThemeProvider, initHostTheme } from '@/components/settings/theme_provider';
 import { Sidebar } from '@/components/sidebar';
+import { TitleBarProvider } from '@/components/title_bar_slots';
 
 // oxlint-disable-next-line import/no-unassigned-import
 import '@/globals.css';
@@ -29,27 +26,6 @@ import { ensureWorker } from '@/appsdk/app/components/markdown/features/highligh
 import { attachmentsDropHostAPI } from '@/apis/attachment_drop_api';
 
 import type { Route } from './+types/root';
-
-export function CustomThemeProvider({ children }: { children: ReactNode }) {
-	const startup: AppTheme = (() => {
-		try {
-			return getStartupThemeSync();
-		} catch {
-			return { type: ThemeType.System, name: 'system' } as AppTheme;
-		}
-	})();
-
-	return (
-		<GenericThemeProvider
-			storageKey="flexigpt-theme"
-			defaultTheme={startup.name}
-			lightTheme={CustomThemeLight}
-			darkTheme={CustomThemeDark}
-		>
-			{children}
-		</GenericThemeProvider>
-	);
-}
 
 // oxlint-disable-next-line react/only-export-components
 export const meta: Route.MetaFunction = () => [
@@ -139,8 +115,8 @@ export async function clientLoader() {
 
 	// These are startup initializers. If one fails, log it but do not blank the app.
 	// If you later decide one of these is truly mandatory, rethrow that specific failure.
-	const results = await Promise.allSettled([initStartupTheme()]);
-	const names = ['initStartupTheme'];
+	const results = await Promise.allSettled([initHostTheme()]);
+	const names = ['initHostTheme'];
 
 	results.forEach((result, index) => {
 		if (result.status === 'rejected') {
@@ -226,9 +202,11 @@ export default function Root() {
 
 	return (
 		<CustomThemeProvider>
-			<Sidebar>
-				<Outlet />
-			</Sidebar>
+			<TitleBarProvider>
+				<Sidebar>
+					<Outlet />
+				</Sidebar>
+			</TitleBarProvider>
 		</CustomThemeProvider>
 	);
 }

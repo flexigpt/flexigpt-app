@@ -1,75 +1,62 @@
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useContext, useLayoutEffect } from 'react';
 
+/**
+ * Application-provided content for host-owned title bar regions.
+ *
+ * The host controls layout, window controls, drag regions,
+ * and whether a title bar is available.
+ */
 export interface TitleBarSlots {
-	/**
-	 * Extra content on the left, AFTER the fixed app title/version (optional).
-	 * Good for page title chips, breadcrumbs, etc.
-	 */
-	left?: ReactNode;
-
-	/** Center content: search bar, page title, etc. */
-	center?: ReactNode;
-
-	/** Right content: page actions, etc. (window buttons are always after this) */
-	right?: ReactNode;
-}
-
-interface StoreState {
-	slots: TitleBarSlots;
-	owner: symbol | null;
-}
-
-const EMPTY_TITLE_BAR_DEPS: readonly unknown[] = [];
-let state: StoreState = { slots: {}, owner: null };
-const listeners = new Set<() => void>();
-
-function emit() {
-	for (const l of listeners) {
-		l();
-	}
-}
-
-function subscribe(listener: () => void) {
-	listeners.add(listener);
-	return () => listeners.delete(listener);
-}
-
-function getSnapshot() {
-	return state;
-}
-
-export function useTitleBarSlots(): TitleBarSlots {
-	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot).slots;
-}
-
-function setTitleBarSlots(next: TitleBarSlots, owner: symbol) {
-	state = { slots: next, owner };
-	emit();
-}
-
-function clearTitleBarSlots(owner: symbol) {
-	if (state.owner !== owner) {
-		return;
-	}
-	state = { slots: {}, owner: null };
-	emit();
+	readonly left?: ReactNode;
+	readonly center?: ReactNode;
+	readonly right?: ReactNode;
 }
 
 /**
- * Call from any page to set titlebar content while that page is mounted.
+ * Register a contribution and return its release function.
  *
- * Example:
- *   useTitleBarContent({ center: <MySearch /> }, [someDep])
+ * A release function must remove only its own contribution.
  */
-export function useTitleBarContent(slots: TitleBarSlots, deps: readonly unknown[] = EMPTY_TITLE_BAR_DEPS) {
-	const owner = useMemo(() => Symbol('titlebar-owner'), []);
+export type TitleBarContributor = (slots: TitleBarSlots) => () => void;
 
-	// useLayoutEffect reduces visual flicker when switching routes
+const TitleBarContributionContext = createContext<TitleBarContributor | null>(null);
+
+/**
+ * Host composition point.
+ *
+ * A host without a title bar can omit this provider entirely.
+ */
+export const TitleBarContributionProvider = TitleBarContributionContext.Provider;
+
+const EMPTY_TITLE_BAR_DEPS: readonly unknown[] = [];
+
+/**
+ * Indicates whether the current host shell accepts title bar content.
+ */
+/** @public */
+// oxlint-disable-next-line react/only-export-components
+export function useHasTitleBar(): boolean {
+	return useContext(TitleBarContributionContext) !== null;
+}
+
+/**
+ * Contribute title bar content while the calling component is mounted.
+ *
+ * The optional dependency argument preserves the existing consumer API.
+ * The host controls ownership and rendering.
+ *
+ * Without a host provider, this hook is a no-op.
+ */
+// oxlint-disable-next-line react/only-export-components
+export function useTitleBarContent(slots: TitleBarSlots, deps: readonly unknown[] = EMPTY_TITLE_BAR_DEPS): void {
+	const contribute = useContext(TitleBarContributionContext);
+
 	useLayoutEffect(() => {
-		setTitleBarSlots(slots, owner);
-		return () => {
-			clearTitleBarSlots(owner);
-		};
-	}, [deps, owner, slots]);
+		if (!contribute) {
+			return;
+		}
+
+		return contribute(slots);
+	}, [contribute, deps, slots]);
 }

@@ -1,5 +1,3 @@
-import { setFrontendErrorLogger } from '@/components/apperror/frontend_error_reporter';
-
 import type {
 	IAttachmentAppAPI,
 	IAttachmentsDropAppAPI,
@@ -23,6 +21,9 @@ import { WorkflowSessionManagementAPI } from '@/apis/sessions/workflowsession_ma
 import { SkillManagementAPI } from '@/apis/skills/skill_management';
 import { ToolManagementAPI } from '@/apis/tools/tool_management';
 import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
+
+import { setFrontendErrorLogger } from '@/components/apperror/frontend_error_reporter';
+import { hostThemeSource } from '@/components/settings/host_theme';
 
 const IS_WAILS_PLATFORM = import.meta.env.VITE_PLATFORM === 'wails';
 
@@ -84,6 +85,7 @@ const appAPI = new AppAPI({
 	attachments: attachmentAPI,
 	attachmentDrops: attachmentsDropAPI,
 	host: hostAPI,
+	hostEnvironment: Object.freeze({ theme: hostThemeSource }),
 	sessions: workflowSessionManagementAPI,
 });
 setAppAPI(appAPI);
