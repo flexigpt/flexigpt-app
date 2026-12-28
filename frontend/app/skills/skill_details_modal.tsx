@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText, FiPlay, FiRefreshCw } from 'react-icons/fi';
 
 import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
-import { MarkdownContent } from '@/appsdk/app/components/markdown_v2/presets/full';
+import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';

@@ -25,7 +25,7 @@ import type {
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { DownloadButton } from '@/appsdk/app/components/download_button';
-import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_controller';
+import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';

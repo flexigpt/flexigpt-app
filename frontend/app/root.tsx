@@ -24,7 +24,7 @@ import { Sidebar } from '@/components/sidebar';
 // oxlint-disable-next-line import/no-unassigned-import
 import '@/globals.css';
 
-import { ensureWorker } from '@/appsdk/app/components/markdown_v2/features/highlight/use_highlight';
+import { ensureWorker } from '@/appsdk/app/components/markdown/features/highlight/use_highlight';
 
 import { attachmentsDropHostAPI } from '@/apis/attachment_drop_api';
 

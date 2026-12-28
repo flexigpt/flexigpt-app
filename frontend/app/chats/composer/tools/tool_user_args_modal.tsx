@@ -4,7 +4,7 @@ import { FiAlertCircle, FiRefreshCcw, FiTool } from 'react-icons/fi';
 
 import type { JSONObject } from '@/appsdk/jsonschema/spec/json';
 import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
-import { CodeBlock } from '@/appsdk/app/components/markdown_v2/presets/full';
+import { CodeBlock } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';

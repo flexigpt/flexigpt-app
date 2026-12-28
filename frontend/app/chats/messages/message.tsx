@@ -5,8 +5,8 @@ import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
-import { MessageDiffScope } from '@/appsdk/app/components/markdown_v2/features/diff/diff_scope';
-import { MarkdownContent } from '@/appsdk/app/components/markdown_v2/presets/full';
+import { MessageDiffScope } from '@/appsdk/app/components/markdown/features/diff/diff_scope';
+import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';

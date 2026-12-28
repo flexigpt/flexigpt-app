@@ -8,7 +8,7 @@ import type {
 	ResolutionItem,
 	SessionModelOperationFacts,
 } from '@/appsdk/sessions/spec/base';
-import { MarkdownContent, PlainMessageText } from '@/appsdk/app/components/markdown_v2/presets/full';
+import { MarkdownContent, PlainMessageText } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';

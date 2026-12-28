@@ -157,7 +157,7 @@
 		"entry": [
 			"vite.config.{js,cjs,mjs,ts}",
 			"react-router.config.{js,cjs,mjs,ts}",
-			"app/appsdk/app/components/markdown_v2/features/highlight/highlight_worker.ts"
+			"app/appsdk/app/components/markdown/features/highlight/highlight_worker.ts"
 		],
 		"exclude": [
 			"enumMembers"

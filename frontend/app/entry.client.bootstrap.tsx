@@ -13,7 +13,7 @@ import '@/apis/setting_store_api';
 
 import { AppFatalBoundary } from '@/components/apperror/error_app_fatal_boundary';
 
-import { initializeMarkdownDiffDiagnostics } from '@/appsdk/app/components/markdown_v2/features/diff/markdown_diff_diagnostics';
+import { initializeMarkdownDiffDiagnostics } from '@/appsdk/app/components/markdown/features/diff/markdown_diff_diagnostics';
 
 import { initializeApiDiagnostics } from '@/apis/api_diagnostics';
 

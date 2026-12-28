@@ -7,7 +7,7 @@ import type {
 	UIToolSelection,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
-import { MarkdownContent } from '@/appsdk/app/components/markdown_v2/presets/full';
+import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
