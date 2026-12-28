@@ -157,16 +157,13 @@
 		"entry": [
 			"vite.config.{js,cjs,mjs,ts}",
 			"react-router.config.{js,cjs,mjs,ts}",
-			"app/hooks/highlight_worker.ts",
 			"app/appsdk/app/components/markdown_v2/features/highlight/highlight_worker.ts"
 		],
 		"exclude": [
 			"enumMembers"
 		],
 		"ignore": [
-			"app/apis/wailsbinding/**",
-			"app/appsdk/app/components/markdown/**",
-			"app/hooks/use_highlight.tsx"
+			"app/apis/wailsbinding/**"
 		],
 		"ignoreBinaries": [],
 		"ignoreDependencies": [

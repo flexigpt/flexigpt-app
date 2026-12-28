@@ -15,10 +15,10 @@ import * as model$2 from "../../artifactory-go/store/source/model/models.js";
 import * as spec$0 from "../../artifactory-go/store/spec/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as composition$0 from "@/appsdk/app/components/markdown_v2/core/composition/models.js";
+import * as composition$0 from "../core/composition/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as declaration$0 from "@/appsdk/app/components/markdown_v2/core/declaration/models.js";
+import * as declaration$0 from "../core/declaration/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as domain$0 from "./domain/models.js";
@@ -84,7 +84,7 @@ export interface DirectMember {
 
 /**
  * DirectMembership is the resolved immediate membership of one Plugin.
- *
+ * 
  * It intentionally does not recursively expand a selected Agent, Skill, MCP,
  * Tool, Workflow, or nested Plugin capability graph. Recursive
  * expansion remains ResolveCapabilities.
@@ -109,7 +109,7 @@ export interface DirectSelectorMatch {
 
 /**
  * ListItem is a lightweight Plugin projection.
- *
+ * 
  * Members are not returned in ordinary listings. The member count is enough
  * for management pages to determine whether deletion can be offered. Read
  * returns PluginView when a caller explicitly selects one Plugin.

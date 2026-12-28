@@ -12,7 +12,7 @@ import * as spec$0 from "../../artifactory-go/store/spec/models.js";
 import * as cryptoutil$0 from "../../cryptoutil/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as declaration$0 from "@/appsdk/app/components/markdown_v2/core/declaration/models.js";
+import * as declaration$0 from "../core/declaration/models.js";
 
 export interface Materialization {
     "artifact": model$0.ArtifactRef;

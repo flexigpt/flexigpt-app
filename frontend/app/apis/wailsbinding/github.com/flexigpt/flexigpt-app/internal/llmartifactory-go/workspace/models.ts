@@ -21,10 +21,10 @@ import * as diagnostic$0 from "../../artifactory-go/store/spec/diagnostic/models
 import * as cryptoutil$0 from "../../cryptoutil/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as composition$0 from "@/appsdk/app/components/markdown_v2/core/composition/models.js";
+import * as composition$0 from "../core/composition/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as declaration$0 from "@/appsdk/app/components/markdown_v2/core/declaration/models.js";
+import * as declaration$0 from "../core/declaration/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as contextengine$0 from "./contextengine/models.js";
