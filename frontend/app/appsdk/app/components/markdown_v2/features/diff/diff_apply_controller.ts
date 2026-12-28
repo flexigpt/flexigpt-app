@@ -55,6 +55,13 @@ export interface DiffApplyFileView {
 	 * file or directory evidence. Backend validation remains authoritative.
 	 */
 	targetPath: string;
+	/**
+	 * True only when the user selected or entered the target.
+	 *
+	 * A uniquely inferred candidate is useful evidence, but does not
+	 * silently bypass a blocked backend review in aggregate Apply actions.
+	 */
+	hasExplicitTarget: boolean;
 	/** Absolute target supplied to the backend for this scope. */
 	effectiveTargetPath: string;
 	candidates: string[];
@@ -65,7 +72,10 @@ export interface DiffApplyFileView {
 	hunkReviewAttempted: boolean;
 	selectedHunkIDs: string[];
 	status: Status;
+	/** Eligible for aggregate Apply after backend review or hunk progress. */
 	canApply: boolean;
+	/** Eligible for explicit one-file Apply from patch details. */
+	canApplyDirectly: boolean;
 	canTryHunks: boolean;
 	completedHunkCount: number;
 	appliedHunkCount: number;
@@ -383,6 +393,7 @@ class DiffApplyRuntime {
 			const known = (path: string) =>
 				Boolean(path) && candidates.some(candidate => pathIdentity(candidate) === pathIdentity(path));
 			const targetPath = known(absoluteInput) ? absoluteInput : '';
+			const hasExplicitTarget = state.pathInput !== undefined && Boolean(targetPath);
 			const invalidTarget = pathInput.trim().length > 0 && !targetPath;
 			const reportedTarget = absolutePath(
 				state.applyOutcome?.resolvedTargetPath ?? state.reviewOutcome?.resolvedTargetPath
@@ -410,11 +421,13 @@ class DiffApplyRuntime {
 			const completedHunkCount = completed
 				? file.hunks.length
 				: Math.min(file.hunks.length, state.completedHunkIDs.size);
+			const hasApplyTarget = !completed && !invalidTarget && Boolean(effectiveTargetPath);
 
 			return {
 				file,
 				pathInput,
 				targetPath,
+				hasExplicitTarget,
 				effectiveTargetPath,
 				candidates,
 				fingerprint: `${file.id}\u0000${effectiveTargetPath}\u0000${this.strict}`,
@@ -424,11 +437,8 @@ class DiffApplyRuntime {
 				hunkReviewAttempted: state.hunkReviewAttempted,
 				selectedHunkIDs: [...state.selectedHunkIDs],
 				status,
-				canApply:
-					!completed &&
-					!invalidTarget &&
-					Boolean(effectiveTargetPath) &&
-					(Boolean(targetPath) || reviewed || completedHunkCount > 0),
+				canApply: hasApplyTarget && (reviewed || completedHunkCount > 0),
+				canApplyDirectly: hasApplyTarget && (hasExplicitTarget || reviewed || completedHunkCount > 0),
 				canTryHunks: file.hunks.length > 0,
 				completedHunkCount,
 				appliedHunkCount: Math.min(file.hunks.length, state.appliedHunks),
@@ -690,7 +700,15 @@ class DiffApplyRuntime {
 	};
 
 	private applyFiles = async (fileID?: string): Promise<void> => {
-		const selected = this.snapshot.files.filter(view => (!fileID || view.file.id === fileID) && view.canApply);
+		const selected = this.snapshot.files.filter(view => {
+			if (fileID && view.file.id !== fileID) {
+				return false;
+			}
+
+			// Aggregate Apply follows successful backend review. A one-file
+			// Apply from patch details can intentionally use an explicit target.
+			return fileID ? view.canApplyDirectly : view.canApply;
+		});
 		const operation = this.begin('apply', selected.length);
 		if (!operation) {
 			return;

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { MarkdownDiffControlProps } from '@/appsdk/app/components/markdown_v2/core/contracts';
+import type { DiffApplyController } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_controller';
 import type { ParsedInteractiveDiff } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
-import { getDiffBlockPresentation } from '@/appsdk/app/components/markdown_v2/features/diff/diff_action_presentation';
+import {
+	getDiffBlockPresentation,
+	getDiffControllerOutcomeSummary,
+	getDiffOutcomeSummaryLabel,
+} from '@/appsdk/app/components/markdown_v2/features/diff/diff_action_presentation';
 import { DiffApplyActions } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_actions';
 import { useDiffApplyController } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_controller';
 import { DiffApplyModal } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_modal';
@@ -16,6 +21,28 @@ interface DiffApplySessionProps {
 	parsed: ParsedInteractiveDiff;
 	openInitially: boolean;
 	consumeInitialReview: (parsed: ParsedInteractiveDiff) => boolean;
+}
+
+function getApplyLabel(controller: DiffApplyController): string {
+	const total = controller.files.length;
+
+	if (controller.submittableFileCount > 0) {
+		return total === 1 ? 'Apply' : `Apply ${controller.submittableFileCount}/${total}`;
+	}
+
+	const hasOutcome =
+		controller.hasReviewResult ||
+		controller.appliedFileCount > 0 ||
+		controller.alreadyAppliedFileCount > 0 ||
+		controller.blockedFileCount > 0 ||
+		controller.needsInfoFileCount > 0 ||
+		controller.partialFileCount > 0;
+
+	if (!hasOutcome) {
+		return total <= 1 ? 'Apply' : `Apply 0/${total}`;
+	}
+
+	return getDiffOutcomeSummaryLabel(getDiffControllerOutcomeSummary(controller), false);
 }
 
 function DiffApplySession({ parsed, openInitially, consumeInitialReview }: DiffApplySessionProps) {
@@ -42,6 +69,7 @@ function DiffApplySession({ parsed, openInitially, consumeInitialReview }: DiffA
 	const presentation = getDiffBlockPresentation(controller);
 	const busy = controller.busy !== null;
 	const total = controller.files.length;
+	const applyLabel = getApplyLabel(controller);
 
 	return (
 		<>
@@ -63,7 +91,7 @@ function DiffApplySession({ parsed, openInitially, consumeInitialReview }: DiffA
 				detailsLabel={presentation.label}
 				detailsTone={presentation.tone}
 				reviewLabel={controller.hasReviewResult ? 'Re-review' : 'Review'}
-				applyLabel={total === 1 ? 'Apply' : `Apply ${controller.submittableFileCount}/${total}`}
+				applyLabel={applyLabel}
 			/>
 
 			<DiffApplyModal
@@ -164,7 +192,11 @@ function MessageOwnedDiffApplyControl({
 	const presentation = controller
 		? getDiffBlockPresentation(controller)
 		: { label: 'Details / targets', tone: 'neutral' as const };
-
+	const applyLabel = controller
+		? getApplyLabel(controller)
+		: total === undefined || total === 1
+			? 'Apply'
+			: `Apply 0/${total}`;
 	const operation = snapshot.operation;
 	const active = operation?.activeBlockID === messageDiffID;
 	const disabled = !snapshot.targetsReady || snapshot.isBusy || Boolean(operation);
@@ -189,12 +221,8 @@ function MessageOwnedDiffApplyControl({
 			detailsLabel={presentation.label}
 			detailsTone={presentation.tone}
 			reviewLabel={controller?.hasReviewResult ? 'Re-review' : 'Review'}
-			applyLabel={total === undefined || total === 1 ? 'Apply' : `Apply ${eligible}/${total}`}
-			applyTitle={
-				controller?.files.some(file => file.targetPath)
-					? 'Submit eligible unfinished changes. Explicit targets can permit submission without review.'
-					: 'Submit eligible unfinished changes with successful backend reviews.'
-			}
+			applyLabel={applyLabel}
+			applyTitle="Submit backend-reviewed unfinished changes. Use patch details to submit one explicitly targeted file."
 		/>
 	);
 }

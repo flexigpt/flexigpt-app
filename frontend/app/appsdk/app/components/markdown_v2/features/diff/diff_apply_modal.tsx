@@ -13,6 +13,10 @@ import type {
 } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_model';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
 import {
+	getDiffControllerOutcomeSummary,
+	getDiffOutcomeSummaryLabel,
+} from '@/appsdk/app/components/markdown_v2/features/diff/diff_action_presentation';
+import {
 	diffStatusTint,
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
@@ -371,7 +375,14 @@ function FileCard({
 					<button
 						type="button"
 						className="btn btn-primary btn-xs rounded-lg"
-						disabled={busy || complete || !view.canApply}
+						disabled={busy || complete || !view.canApplyDirectly}
+						title={
+							view.canApply
+								? 'Apply this backend-reviewed change.'
+								: view.hasExplicitTarget
+									? 'Submit this explicitly targeted change to the backend.'
+									: 'Review this change before applying it.'
+						}
 						onClick={() => {
 							void controller.applyFile(view.file.id);
 						}}
@@ -419,6 +430,7 @@ export function DiffApplyModal({ isOpen, onClose, controller, focusFileID }: Dif
 	}
 
 	const completed = controller.appliedFileCount + controller.alreadyAppliedFileCount;
+	const outcomeLabel = getDiffOutcomeSummaryLabel(getDiffControllerOutcomeSummary(controller), false);
 
 	return (
 		<ModalDialog isOpen onClose={onClose} data-local-shortcuts="true">
@@ -500,7 +512,7 @@ export function DiffApplyModal({ isOpen, onClose, controller, focusFileID }: Dif
 					>
 						{controller.submittableFileCount > 0
 							? `Apply remaining (${controller.submittableFileCount})`
-							: `${completed} applied out of ${controller.files.length}`}
+							: outcomeLabel}
 					</button>
 				</ModalActions>
 			</div>

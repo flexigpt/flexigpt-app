@@ -3,6 +3,66 @@ import type { Status } from '@/appsdk/app/components/markdown_v2/features/diff/d
 
 export type DiffActionTone = 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'content';
 
+export interface DiffOutcomeSummary {
+	total: number;
+	completed: number;
+	applied: number;
+	alreadyApplied: number;
+	ready: number;
+	blocked: number;
+	needsInfo: number;
+	partial: number;
+	pending: number;
+}
+
+export function getDiffControllerOutcomeSummary(controller: DiffApplyController): DiffOutcomeSummary {
+	return {
+		total: controller.files.length,
+		completed: controller.appliedFileCount + controller.alreadyAppliedFileCount,
+		applied: controller.appliedFileCount,
+		alreadyApplied: controller.alreadyAppliedFileCount,
+		ready: controller.readyFileCount,
+		blocked: controller.blockedFileCount,
+		needsInfo: controller.needsInfoFileCount,
+		partial: controller.partialFileCount,
+		pending: controller.pendingFileCount,
+	};
+}
+
+export function getDiffOutcomeSummaryLabel(summary: Readonly<DiffOutcomeSummary>, includeCompletion = true): string {
+	if (summary.total === 0) {
+		return 'No file changes';
+	}
+
+	const parts: string[] = [];
+
+	if (summary.applied > 0) {
+		parts.push(`Applied ${summary.applied}`);
+	}
+	if (summary.alreadyApplied > 0) {
+		parts.push(`Already present ${summary.alreadyApplied}`);
+	}
+	if (summary.ready > 0) {
+		parts.push(`Ready ${summary.ready}`);
+	}
+	if (summary.blocked > 0) {
+		parts.push(`Blocked ${summary.blocked}`);
+	}
+	if (summary.needsInfo > 0) {
+		parts.push(`Needs info ${summary.needsInfo}`);
+	}
+	if (summary.partial > 0) {
+		parts.push(`Partial ${summary.partial}`);
+	}
+	if (summary.pending > 0) {
+		parts.push(`Pending ${summary.pending}`);
+	}
+
+	const label = parts.length > 0 ? parts.join(' · ') : 'No changes ready';
+
+	return includeCompletion ? `${label} · ${summary.completed}/${summary.total} complete` : label;
+}
+
 export function getDiffActionButtonClassName(tone: DiffActionTone = 'neutral'): string {
 	const toneClassName = {
 		neutral: 'app-text-code',
@@ -87,25 +147,25 @@ export function getDiffBlockPresentation(controller: DiffApplyController): {
 	if (controller.files.length === 1) {
 		const view = controller.files[0];
 
-		return getDiffFilePresentation(view.status, Boolean(view.targetPath));
+		return getDiffFilePresentation(view.status, view.hasExplicitTarget);
 	}
 
-	const completed = controller.appliedFileCount + controller.alreadyAppliedFileCount;
-
+	const summary = getDiffControllerOutcomeSummary(controller);
+	const completed = summary.completed;
 	const attention = controller.blockedFileCount + controller.needsInfoFileCount + controller.partialFileCount;
 
 	const label =
-		completed === controller.files.length && completed > 0
-			? `${completed} completed`
-			: attention > 0
-				? `${controller.readyFileCount} ready · ${attention} need attention`
-				: controller.readyFileCount > 0
-					? `${controller.readyFileCount} ready`
-					: controller.hasReviewResult
-						? `${controller.reviewedFileCount} reviewed`
-						: controller.files.length > 0
-							? 'Details / targets'
-							: 'Patch notes';
+		completed === summary.total && completed > 0
+			? getDiffOutcomeSummaryLabel(summary, false)
+			: controller.readyFileCount > 0
+				? attention > 0
+					? `${controller.readyFileCount} ready · ${attention} need attention`
+					: `${controller.readyFileCount} ready`
+				: controller.hasReviewResult
+					? getDiffOutcomeSummaryLabel(summary, false)
+					: controller.files.length > 0
+						? 'Details / targets'
+						: 'Patch notes';
 
 	const tone: DiffActionTone =
 		controller.blockedFileCount > 0

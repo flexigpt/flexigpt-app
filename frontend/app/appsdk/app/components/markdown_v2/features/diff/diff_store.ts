@@ -66,6 +66,8 @@ export interface MessageDiffSummary {
 	total: number;
 	eligible: number;
 	completed: number;
+	applied: number;
+	alreadyApplied: number;
 	ready: number;
 	needsInfo: number;
 	blocked: number;
@@ -679,6 +681,8 @@ export function getMessageDiffSummary(rows: readonly MessageDiffRow[]): MessageD
 		total: 0,
 		eligible: 0,
 		completed: 0,
+		applied: 0,
+		alreadyApplied: 0,
 		ready: 0,
 		needsInfo: 0,
 		blocked: 0,
@@ -700,7 +704,11 @@ export function getMessageDiffSummary(rows: readonly MessageDiffRow[]): MessageD
 
 		switch (status) {
 			case 'applied':
+				summary.applied += 1;
+				summary.completed += 1;
+				break;
 			case 'already-applied':
+				summary.alreadyApplied += 1;
 				summary.completed += 1;
 				break;
 			case 'ready':

@@ -41,7 +41,7 @@ export function DiffApplyActions({
 	applyLabel = 'Apply',
 	reviewLabel = 'Review',
 	reviewTitle = 'Run a fresh backend dry-run review. No files are changed.',
-	applyTitle = 'Submit with an explicit target or a successful backend review.',
+	applyTitle = 'Submit backend-reviewed unfinished changes. Use patch details to submit one explicitly targeted file.',
 	className = '',
 }: DiffApplyActionsProps) {
 	return (

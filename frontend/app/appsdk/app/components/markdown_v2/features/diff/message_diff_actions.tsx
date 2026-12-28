@@ -11,6 +11,7 @@ import type {
 import {
 	getDiffActionButtonClassName,
 	getDiffFilePresentation,
+	getDiffOutcomeSummaryLabel,
 } from '@/appsdk/app/components/markdown_v2/features/diff/diff_action_presentation';
 import { DiffApplyActions } from '@/appsdk/app/components/markdown_v2/features/diff/diff_apply_actions';
 import {
@@ -62,10 +63,10 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 	const rows = getMessageDiffRows(snapshot);
 	const summary = getMessageDiffSummary(rows);
 	const operation = snapshot.operation;
+	const hasRecordedResults = rows.some(row => row.view?.status !== undefined && row.view.status !== 'pending');
 	const progress = store.getProgress();
 	const attention = summary.needsInfo + summary.blocked + summary.partial;
 	const hasUnparsedBlocks = snapshot.blocks.some(block => !block.parsed);
-	const allComplete = !hasUnparsedBlocks && summary.total > 0 && summary.completed === summary.total;
 	const unavailable = !snapshot.targetsReady || Boolean(operation);
 	const hasPatchNotes = snapshot.blocks.some(block => (block.parsed?.diagnostics.length ?? 0) > 0);
 
@@ -75,7 +76,7 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 			: summary.unresolved > 0
 				? `${summary.total} change entries; ${summary.unresolved} contain unresolved file sections`
 				: `${summary.total} file change${summary.total === 1 ? '' : 's'} in this document`,
-		`${summary.eligible} can be submitted`,
+		`${summary.eligible} ready to apply`,
 		`${summary.completed} completed`,
 		`${summary.ready} ready`,
 		`${summary.needsInfo} need information`,
@@ -84,9 +85,27 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 		`${summary.pending} not reviewed`,
 	].join('\n');
 
-	const applyLabel = allComplete
-		? `Applied ${summary.completed}/${summary.total}`
-		: `Apply ${summary.eligible} · ${summary.completed}/${summary.total} complete`;
+	const pendingBlocksLabel = `${snapshot.blocks.length} patch block${
+		snapshot.blocks.length === 1 ? '' : 's'
+	} pending review`;
+
+	const applyLabel =
+		summary.eligible > 0
+			? `Apply ${summary.eligible} · ${summary.completed}/${summary.total} complete`
+			: hasRecordedResults
+				? getDiffOutcomeSummaryLabel(summary)
+				: hasUnparsedBlocks
+					? `Apply 0 · ${pendingBlocksLabel}`
+					: `Apply 0 · ${summary.completed}/${summary.total} complete`;
+
+	const applyTitle =
+		summary.eligible > 0
+			? `${summaryText}\n\nSubmit backend-reviewed unfinished changes in message order. To submit one explicitly targeted file without a successful review, use patch details.`
+			: hasRecordedResults
+				? getDiffOutcomeSummaryLabel(summary)
+				: hasUnparsedBlocks
+					? 'Review or open the file list to parse the patch blocks.'
+					: summaryText;
 
 	const operationLabel = operation
 		? operation.stopping
@@ -112,8 +131,6 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 			sourceOccurrence.set(row, occurrence);
 		}
 	}
-
-	const hasRecordedResults = rows.some(row => row.view?.status !== undefined && row.view.status !== 'pending');
 
 	return (
 		<div className="flex shrink-0 items-center" data-message-diff-actions>
@@ -169,7 +186,7 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 								onClick={() => {
 									void store.applyAll();
 								}}
-								title={`${summaryText}\n\nSubmit eligible unfinished changes in message order. Explicit targets can permit submission without review.`}
+								title={applyTitle}
 							>
 								{applyLabel}
 							</button>
@@ -237,7 +254,7 @@ function DiffActionsSurface({ store, snapshot }: { store: MessageDiffStore; snap
 								const repeated = (pathOccurrences.get(path) ?? 0) > 1;
 								const view = row.view;
 								const status = view?.status ?? 'pending';
-								const presentation = getDiffFilePresentation(status, Boolean(view?.targetPath));
+								const presentation = getDiffFilePresentation(status, Boolean(view?.hasExplicitTarget));
 								const nativeBusy = snapshot.controllers.get(row.blockID)?.busy;
 								const active =
 									operation?.activeBlockID === row.blockID &&
