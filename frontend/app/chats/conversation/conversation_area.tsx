@@ -112,20 +112,6 @@ function closed(tab?: ChatTabState) {
 	);
 }
 
-function hasVisibleAssistantResponseContent(message: UIConversationMessage): boolean {
-	return Boolean(
-		message.uiContent.trim() ||
-		message.error ||
-		(message.uiToolCalls?.length ?? 0) > 0 ||
-		(message.uiToolOutputs?.length ?? 0) > 0 ||
-		(message.uiReasoningContents ?? []).some(
-			content =>
-				(content.summary ?? []).some(value => /\S/.test(value)) ||
-				(content.thinking ?? []).some(value => /\S/.test(value))
-		)
-	);
-}
-
 function pendingInitialResponseOwnsUserMessage(
 	pending: PendingInitialResponse | undefined,
 	message: UIConversationMessage,
@@ -148,12 +134,13 @@ function pendingInitialResponseOwnsAssistantMessage(
 	message: UIConversationMessage,
 	store: SessionRuntimeStore | undefined
 ): boolean {
-	return Boolean(
-		pending &&
-		pending.expectedExecutionID !== undefined &&
-		message.role === RoleEnum.Assistant &&
-		store?.getExecutionIDForMessage(message.id) === pending.expectedExecutionID
-	);
+	const executionID = pending?.expectedExecutionID;
+
+	if (!executionID || message.role !== RoleEnum.Assistant) {
+		return false;
+	}
+
+	return store?.getExecutionIDForMessage(message.id) === executionID;
 }
 
 function initialResponseStatusLabel(pending: PendingInitialResponse): string {
@@ -519,7 +506,19 @@ export const ConversationArea = memo(
 			Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0))) ||
 			Boolean(tab?.runtimeError || tab?.preparationFailure || closed(tab) || unknown);
 		const [element, setElement] = useState<HTMLDivElement | null>(null);
+
 		const pendingInitialResponse = tab?.pendingInitialResponse;
+		const initialResponseID = pendingInitialResponse?.localMessageID ?? pendingInitialResponse?.expectedExecutionID;
+		const [startedInitialResponseID, setStartedInitialResponseID] = useState<string>();
+		const initialResponseHasStarted = initialResponseID !== undefined && startedInitialResponseID === initialResponseID;
+		const markInitialResponseStarted = useCallback(() => {
+			if (!initialResponseID) {
+				return;
+			}
+
+			setStartedInitialResponseID(previous => (previous === initialResponseID ? previous : initialResponseID));
+		}, [initialResponseID]);
+
 		const collapsedRequestDetails = pendingInitialResponse
 			? [
 					initialResponseStatusLabel(pendingInitialResponse),
@@ -780,23 +779,24 @@ export const ConversationArea = memo(
 			const id = store?.getExecutionIDForMessage(m.id);
 			const execution = view.executions.find(e => e.executionID === id);
 			const pending = m.id === tab?.pendingSubmission?.id;
-			const waitingForInitialResponse = pendingInitialResponseOwnsUserMessage(pendingInitialResponse, m, store);
+			const ownsInitialResponse = pendingInitialResponseOwnsUserMessage(pendingInitialResponse, m, store);
+			const ownsInitialAssistantResponse = pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, m, store);
+			const waitingForInitialResponse = ownsInitialResponse && !initialResponseHasStarted;
 			const streaming = pending || waitingForInitialResponse || (store?.isResponseBusyForMessage(m.id) ?? false);
-			const suppressInitialAssistantPlaceholder =
-				pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, m, store) &&
-				streaming &&
-				!hasVisibleAssistantResponseContent(m);
 
-			if (suppressInitialAssistantPlaceholder) {
-				return null;
-			}
+			/*
+			 * ChatMessage owns the MessageStreamSource subscription. Keep an
+			 * initially empty assistant row mounted until the durable message
+			 * projection receives its first content.
+			 */
+			const deferRichRendering = deferred && !streaming;
 
 			return (
 				<MessageRow
 					message={m}
 					isBusy={streaming}
 					isEditing={m.id === tab?.editingMessageId}
-					deferRichRendering={deferred}
+					deferRichRendering={deferRichRendering}
 					edit={edit}
 					inspect={
 						store && id
@@ -812,6 +812,9 @@ export const ConversationArea = memo(
 							: undefined
 					}
 					streamSource={store?.getStreamSourceForMessage(m.id)}
+					showStreamingState={!ownsInitialResponse || !initialResponseHasStarted}
+					hideStreamingFooterUntilActivity={ownsInitialAssistantResponse && !initialResponseHasStarted}
+					onStreamingActivity={ownsInitialAssistantResponse ? markInitialResponseStarted : undefined}
 					responseTiming={
 						view.responseTimingByMessageID.get(m.id) ??
 						(pending
@@ -1363,7 +1366,7 @@ export const ConversationArea = memo(
 					</div>
 					{!visible && pendingInitialResponse ? (
 						<output
-							className="bg-base-100/95 border-base-300 pointer-events-none absolute right-16 bottom-3 z-30 flex max-w-120 items-center gap-1.5 rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
+							className="bg-base-100/95 border-base-300 pointer-events-none absolute right-16 bottom-5 z-30 flex max-w-120 items-center gap-1.5 rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
 							aria-live="polite"
 							aria-label={collapsedRequestDetails.join(', ')}
 							title={collapsedRequestDetails.join('\n')}

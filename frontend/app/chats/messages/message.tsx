@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
@@ -37,6 +37,9 @@ interface ChatMessageProps {
 	deferRichRendering: boolean;
 	onEdit?: () => void;
 	streamSource?: MessageStreamSource;
+	showStreamingState?: boolean;
+	hideStreamingFooterUntilActivity?: boolean;
+	onStreamingActivity?: () => void;
 	responseTiming?: AssistantResponseTiming;
 	streamingContext?: MessageStreamingContext;
 	workflowActivity?: MessageWorkflowActivity;
@@ -95,6 +98,15 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (prev.streamSource !== next.streamSource) {
+		return false;
+	}
+	if (prev.showStreamingState !== next.showStreamingState) {
+		return false;
+	}
+	if (prev.hideStreamingFooterUntilActivity !== next.hideStreamingFooterUntilActivity) {
+		return false;
+	}
+	if (prev.onStreamingActivity !== next.onStreamingActivity) {
 		return false;
 	}
 	if (
@@ -317,6 +329,9 @@ export const ChatMessage = memo(function ChatMessage({
 	deferRichRendering,
 	onEdit,
 	streamSource,
+	showStreamingState = true,
+	hideStreamingFooterUntilActivity = false,
+	onStreamingActivity,
 	responseTiming,
 	streamingContext,
 	workflowActivity,
@@ -356,6 +371,30 @@ export const ChatMessage = memo(function ChatMessage({
 		.join(' ');
 
 	const baseContent = message.uiContent ?? '';
+	const hasStreamTextBytes = streamSnapshot.text.length > 0;
+	const hasStreamThinkingBytes = streamSnapshot.thinking.length > 0;
+	const hasReasoningBytes =
+		message.uiReasoningContents?.some(reasoning => {
+			return (
+				(reasoning?.summary ?? []).some(value => (value ?? '').length > 0) ||
+				(reasoning?.thinking ?? []).some(value => (value ?? '').length > 0)
+			);
+		}) ?? false;
+	const hasStreamingActivity =
+		hasStreamTextBytes || hasStreamThinkingBytes || baseContent.length > 0 || hasReasoningBytes;
+	const hideStreamingFooter = isBusy && hideStreamingFooterUntilActivity && !hasStreamingActivity;
+
+	/*
+	 * The parent uses this signal to move the waiting indicator from the
+	 * pending user message to the assistant message before the browser paints
+	 * the first streamed text or reasoning chunk.
+	 */
+	useLayoutEffect(() => {
+		if (hasStreamingActivity) {
+			onStreamingActivity?.();
+		}
+	}, [hasStreamingActivity, onStreamingActivity]);
+
 	const displayedContent = isBusy && streamSnapshot.text ? streamSnapshot.text : baseContent;
 	const markdownMode = deferRichRendering ? 'deferred' : renderMarkdown ? 'markdown' : 'plain';
 	const hasAnyContent = /\S/.test(baseContent);
@@ -679,56 +718,61 @@ export const ChatMessage = memo(function ChatMessage({
 					</>
 				)}
 
-				{/* Row 2 ── footer bar */}
-				<div className={`${sideColSpan} flex justify-end`}>
-					{/* If the card row is hidden, keep the avatar aligned with the footer row */}
-					{!showBodyWithMedia && isUser && (
-						<div className="my-0 mr-2 ml-0 flex size-8 items-center justify-center">
-							<InputIcon size={24} />
+				{!hideStreamingFooter ? (
+					<>
+						{/* Row 2 ── footer bar */}
+						<div className={`${sideColSpan} flex justify-end`}>
+							{/* If the card row is hidden, keep the avatar aligned with the footer row */}
+							{!showBodyWithMedia && isUser && (
+								<div className="my-0 mr-2 ml-0 flex size-8 items-center justify-center">
+									<InputIcon size={24} />
+								</div>
+							)}
 						</div>
-					)}
-				</div>
-				<div className="col-span-10 min-w-0">
-					<div className="flex min-w-0 items-center overflow-x-hidden px-1 py-0">
-						<MessageFooterArea
-							messageID={message.id}
-							isUser={isUser}
-							cardCopyContent={message.uiContent}
-							contextChips={footerContextChips}
-							onEdit={
-								message.role === RoleEnum.User && (hasAnyContent || (message.attachmentHandles?.length ?? 0) > 0)
-									? onEdit
-									: undefined
-							}
-							reasoningContents={message.uiReasoningContents}
-							isBusy={isBusy}
-							bodyPresent={showBodyWithMedia}
-							streamText={hasStreamedText || hasAnyContent ? ' ' : ''}
-							streamThinking={hasStreamedThinking || hasAnyReasoning ? ' ' : ''}
-							streamingContext={streamingContext}
-							disableMarkdown={!renderMarkdown}
-							onDisableMarkdownChange={handleDisableMarkdownChange}
-							usage={message.usage}
-							debugDetails={message.debugDetails}
-							debugDetailsError={message.debugDetailsError}
-							errorDetails={message.error}
-							responseTiming={responseTiming}
-							operationFacts={message.operationFacts}
-							onLoadOperationFacts={onLoadOperationFacts}
-							workflowActivity={workflowActivity}
-							detailsContent={detailsContent}
-							onInspectWorkflow={onInspectWorkflow}
-						/>
-					</div>
-				</div>
-				<div className={`${sideColSpan} flex justify-start`}>
-					{/* If the card row is hidden, keep the assistant icon aligned with the footer row */}
-					{!showBodyWithMedia && !isUser && (
-						<div className="my-0 mr-0 ml-2 flex size-8 items-center justify-center">
-							<FiCpu size={24} />
+						<div className="col-span-10 min-w-0">
+							<div className="flex min-w-0 items-center overflow-x-hidden px-1 py-0">
+								<MessageFooterArea
+									messageID={message.id}
+									isUser={isUser}
+									cardCopyContent={message.uiContent}
+									contextChips={footerContextChips}
+									onEdit={
+										message.role === RoleEnum.User && (hasAnyContent || (message.attachmentHandles?.length ?? 0) > 0)
+											? onEdit
+											: undefined
+									}
+									reasoningContents={message.uiReasoningContents}
+									isBusy={isBusy}
+									bodyPresent={showBodyWithMedia}
+									streamText={hasStreamTextBytes || hasAnyContent ? ' ' : ''}
+									streamThinking={hasStreamThinkingBytes || hasAnyReasoning ? ' ' : ''}
+									streamingContext={streamingContext}
+									showStreamingState={showStreamingState}
+									disableMarkdown={!renderMarkdown}
+									onDisableMarkdownChange={handleDisableMarkdownChange}
+									usage={message.usage}
+									debugDetails={message.debugDetails}
+									debugDetailsError={message.debugDetailsError}
+									errorDetails={message.error}
+									responseTiming={responseTiming}
+									operationFacts={message.operationFacts}
+									onLoadOperationFacts={onLoadOperationFacts}
+									workflowActivity={workflowActivity}
+									detailsContent={detailsContent}
+									onInspectWorkflow={onInspectWorkflow}
+								/>
+							</div>
 						</div>
-					)}
-				</div>
+						<div className={`${sideColSpan} flex justify-start`}>
+							{/* If the card row is hidden, keep the assistant icon aligned with the footer row */}
+							{!showBodyWithMedia && !isUser && (
+								<div className="my-0 mr-0 ml-2 flex size-8 items-center justify-center">
+									<FiCpu size={24} />
+								</div>
+							)}
+						</div>
+					</>
+				) : null}
 				{/* Tool choice/call/output details (JSON) */}
 				{toolDetailsState ? (
 					<ToolDetailsModal

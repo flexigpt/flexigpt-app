@@ -26,6 +26,19 @@ import { thinkingPlugin } from '@/appsdk/app/components/markdown/features/thinki
  * Consumers can extend or replace individual named plugins without
  * modifying this preset or another renderer instance.
  */
+const boundedStreamingPlugin: MarkdownPlugin = {
+	name: 'full-bounded-streaming',
+
+	/*
+	 * Keep normal chat output rich while it is within the existing
+	 * streaming budget. BoundedMarkdown still falls back to plain source
+	 * for oversized or markup-heavy partial documents.
+	 */
+	streaming: {
+		cardMode: 'bounded',
+	},
+};
+
 const fullPlugins: readonly MarkdownPlugin[] = Object.freeze([
 	shikiPlugin,
 	hostLinksPlugin,
@@ -39,6 +52,7 @@ const fullPlugins: readonly MarkdownPlugin[] = Object.freeze([
 	mermaidPlugin,
 	thinkingPlugin,
 	interactiveDiffPlugin,
+	boundedStreamingPlugin,
 ]);
 
 /** @public */

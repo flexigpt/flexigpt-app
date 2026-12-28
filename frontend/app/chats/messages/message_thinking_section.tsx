@@ -39,7 +39,8 @@ export const MessageThinkingSection = memo(function MessageThinkingSection(props
 	const shouldShow = hasSummary || hasThinking;
 
 	const [manualOpen, setManualOpen] = useState<boolean | null>(null);
-	const open = manualOpen ?? openWhenComplete;
+	const automaticOpen = isBusy || openWhenComplete;
+	const open = manualOpen ?? automaticOpen;
 
 	const summaryNode = (
 		<div className="flex items-center gap-2">

@@ -32,6 +32,7 @@ interface MessageFooterAreaProps {
 	streamText?: string;
 	streamThinking?: string;
 	streamingContext?: MessageStreamingContext;
+	showStreamingState?: boolean;
 	disableMarkdown: boolean;
 	onDisableMarkdownChange: (checked: boolean) => void;
 	usage?: InferenceUsage;
@@ -158,6 +159,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	streamText,
 	streamThinking,
 	streamingContext,
+	showStreamingState = true,
 	disableMarkdown,
 	onDisableMarkdownChange,
 	usage,
@@ -249,7 +251,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 						{hasContextChips ? <div className="flex min-w-max shrink-0 items-center gap-1">{contextChips}</div> : null}
 
 						<div className="flex min-w-max shrink-0 items-center gap-3">
-							{isBusy ? (
+							{isBusy && showStreamingState ? (
 								<MessageStreamingStatus
 									streamText={streamText}
 									streamThinking={streamThinking}
@@ -267,7 +269,9 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 								</HoverTip>
 							) : null}
 
-							{!isUser || isBusy ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
+							{(!isUser || isBusy) && (!isBusy || showStreamingState) ? (
+								<AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} />
+							) : null}
 						</div>
 					</div>
 

@@ -74,7 +74,12 @@ export const CodeBlock = memo(function CodeBlock(props: CodeProps) {
 			: (preview.defaultExpanded ?? false)
 		: ordinaryDefault;
 
-	const isExpanded = expansion?.key === sourceKey ? expansion.expanded : initialExpanded;
+	/*
+	 * Previews and controls stay disabled while streamed source changes.
+	 * Keep the source open so preview-capable fences do not become a
+	 * header-only card until the response settles.
+	 */
+	const isExpanded = isBusy || (expansion?.key === sourceKey ? expansion.expanded : initialExpanded);
 
 	const controlsEnabled = !isBusy;
 
