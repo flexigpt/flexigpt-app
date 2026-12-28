@@ -3,10 +3,12 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { TabsWorkspace } from '@/appsdk/app/components/tabs/tabs_bar';
 import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
+import { BusyDot } from '@/chats/components/busy_dot';
 import { ConversationArea } from '@/chats/conversation/conversation_area';
 import {
 	parseChatWorkflowStarterSearchParams,
@@ -14,8 +16,8 @@ import {
 } from '@/chats/conversation/starter_intent';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { ConversationSearch } from '@/chats/search/conversation_search';
-import { ChatTabsBar } from '@/chats/tabs/chat_tabs_bar';
 import { useChatsController } from '@/chats/tabs/use_chats_controller';
+import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 // oxlint-disable-next-line no-restricted-exports
 export default function ChatsPage() {
@@ -31,7 +33,6 @@ export default function ChatsPage() {
 	);
 
 	const {
-		tabStore,
 		tabs,
 		tabsRef,
 		selectedTabId,
@@ -128,20 +129,25 @@ export default function ChatsPage() {
 
 	return (
 		<PageFrame contentScrollable={false}>
-			<div className="grid size-full grid-rows-[auto_1fr] overflow-hidden">
-				<div className="relative row-start-1 row-end-2 min-h-0 min-w-0 p-0">
-					<ChatTabsBar
-						store={tabStore}
-						selectedTabId={selectedTabId}
-						tabs={tabBarItems}
-						maxTabs={maxTabs}
-						onSelectTab={selectTab}
-						onNewTab={openNewTab}
-						onCloseTab={closeTab}
-						onRenameTab={renameTabTitle}
-					/>
-				</div>
-
+			<TabsWorkspace
+				tabs={tabBarItems}
+				selectedTabId={selectedTabId}
+				labels={{
+					list: workflowSessionLabels.tabList,
+					newTab: workflowSessionLabels.new,
+					rename: workflowSessionLabels.rename,
+				}}
+				newTabHint={
+					tabBarItems.length >= maxTabs
+						? `${workflowSessionLabels.new} (reuses the scratch tab at the ${maxTabs}-tab limit)`
+						: workflowSessionLabels.new
+				}
+				busyIndicator={<BusyDot />}
+				onSelectTab={selectTab}
+				onNewTab={openNewTab}
+				onCloseTab={closeTab}
+				onRenameTab={renameTabTitle}
+			>
 				<ConversationArea
 					ref={conversationAreaRef}
 					tabs={tabs}
@@ -156,7 +162,7 @@ export default function ChatsPage() {
 					prepareSessionRuntimeForTab={prepareSessionRuntimeForTab}
 					discardPreparedSessionRuntimeForTab={discardPreparedSessionRuntimeForTab}
 				/>
-			</div>
+			</TabsWorkspace>
 		</PageFrame>
 	);
 }

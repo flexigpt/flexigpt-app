@@ -380,7 +380,7 @@ export function useChatShortcuts({ config, isBusy, handlers }: UseShortcutsOptio
 			// Important since we listen in capture phase.
 			const target = event.target as HTMLElement | null;
 
-			if (target?.closest?.('[data-disable-chat-shortcuts="true"]')) {
+			if (target?.closest?.('[data-disable-chat-shortcuts="true"], [data-disable-app-shortcuts="true"]')) {
 				return;
 			}
 

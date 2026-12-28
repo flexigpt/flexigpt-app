@@ -1,11 +1,9 @@
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useStoreState } from '@ariakit/react';
-import { useTabStore } from '@ariakit/react/tab';
-
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
+import { useWorkspaceTabs } from '@/appsdk/app/components/tabs/use_workspace_tabs';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
 import { SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
@@ -20,16 +18,14 @@ import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_mod
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { defaultShortcutConfig, useChatShortcuts } from '@/chats/lib/keyboard_shortcuts';
 import {
-	createEmptyTab,
+	chatTabsPolicy,
 	isScratchTab,
 	MAX_TABS,
-	normalizeTabsForInvariants,
 	pendingChatSubmissionExpectsDurableMessage,
 	pendingChatSubmissionIsAcknowledged,
 	sanitizeConversationTitle,
-	toTimestampMap,
 } from '@/chats/tabs/tabs_model';
-import { buildInitialChatsModel, writePersistedChatsPageState } from '@/chats/tabs/tabs_persistence';
+import { chatTabsPersistence, removeRetiredChatTabStorage } from '@/chats/tabs/tabs_persistence';
 import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
 import { SessionRuntimeConnection } from '@/chats/workflowsession/session_runtime_connection';
@@ -37,22 +33,6 @@ import { SessionRuntimeConnection } from '@/chats/workflowsession/session_runtim
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;
 	searchRef: RefObject<ConversationSearchHandle | null>;
-}
-
-function initialModel() {
-	const built = buildInitialChatsModel();
-	const normalized = normalizeTabsForInvariants(
-		built.tabs,
-		built.selectedTabId,
-		toTimestampMap(built.lastActivatedAtByTab)
-	);
-	return {
-		...built,
-		tabs: normalized.tabs,
-		selectedTabId: normalized.tabs.some(tab => tab.tabId === built.selectedTabId)
-			? built.selectedTabId
-			: normalized.tabs[0].tabId,
-	};
 }
 
 function lifecycle(view: SessionRuntimeView): UIWorkflowSessionViewLifecycle {
@@ -130,25 +110,15 @@ function initialResponseHasStarted(
 }
 
 export function useChatsController({ conversationAreaRef, searchRef }: UseChatsControllerArgs) {
-	const [initial] = useState(initialModel);
-	const [tabs, setTabs] = useState(initial.tabs);
-	const tabsRef = useRef(initial.tabs);
+	const [initialScrollTopByTab] = useState<Record<string, number>>({});
 	const aliveRef = useRef(true);
 	const connectionsRef = useRef(new Map<string, SessionRuntimeConnection>());
 	const loadsRef = useRef(new Map<string, { sessionID: string; promise: Promise<void> }>());
 	const composerRestoreAttemptsRef = useRef(new Map<string, string>());
-	const lastActivatedRef = useRef(toTimestampMap(initial.lastActivatedAtByTab));
-	const [mountedInputTabIds, setMountedInputTabIds] = useState<ReadonlySet<string>>(
-		() => new Set([initial.selectedTabId])
-	);
 	const [searchRefreshKey, setSearchRefreshKey] = useState(0);
 	const searchRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const lifecycleGenerationRef = useRef(0);
 	const deferredRuntimeTeardownRef = useRef<{ generation: number; timer: number } | undefined>(undefined);
-	const tabStore = useTabStore({ defaultSelectedId: initial.selectedTabId });
-	const storeSelected = useStoreState(tabStore, 'selectedId') ?? initial.selectedTabId;
-	const selectedTabId = tabs.some(tab => tab.tabId === storeSelected) ? storeSelected : tabs[0].tabId;
-	const selectedTabIdRef = useRef(selectedTabId);
 
 	const scheduleSearchRefresh = useCallback(() => {
 		clearTimeout(searchRefreshTimerRef.current);
@@ -159,81 +129,33 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		}, 250);
 	}, []);
 
-	const selectTab = useCallback(
-		(tabId: string) => {
-			if (!tabId) {
-				return;
-			}
-			selectedTabIdRef.current = tabId;
-			lastActivatedRef.current.set(tabId, Date.now());
-			setMountedInputTabIds(previous => (previous.has(tabId) ? previous : new Set([...previous, tabId])));
-			tabStore.setSelectedId(tabId);
-		},
-		[tabStore]
-	);
-
 	const disposeTabRuntime = useCallback(
 		(tabId: string) => {
 			connectionsRef.current.get(tabId)?.dispose();
 			connectionsRef.current.delete(tabId);
 			loadsRef.current.delete(tabId);
 			composerRestoreAttemptsRef.current.delete(tabId);
-			lastActivatedRef.current.delete(tabId);
 			conversationAreaRef.current?.disposeTabRuntime(tabId);
 		},
 		[conversationAreaRef]
 	);
 
-	const commitTabs = useCallback(
-		(next: ChatTabState[], preferredSelected?: string) => {
-			const normalized = normalizeTabsForInvariants(
-				next,
-				preferredSelected ?? selectedTabIdRef.current,
-				lastActivatedRef.current
-			);
-			for (const tabId of normalized.removedTabIds) {
-				disposeTabRuntime(tabId);
-			}
-			if (normalized.addedScratchTabId) {
-				lastActivatedRef.current.set(normalized.addedScratchTabId, Date.now());
-			}
-
-			tabsRef.current = normalized.tabs;
-			setTabs(normalized.tabs);
-			const ids = new Set(normalized.tabs.map(tab => tab.tabId));
-			setMountedInputTabIds(previous => {
-				const retained = new Set([...previous].filter(id => ids.has(id)));
-				return retained.size === previous.size ? previous : retained;
-			});
-
-			const selected =
-				(preferredSelected && ids.has(preferredSelected) ? preferredSelected : undefined) ??
-				(ids.has(selectedTabIdRef.current) ? selectedTabIdRef.current : normalized.tabs[0].tabId);
-			if (selected !== selectedTabIdRef.current) {
-				selectTab(selected);
-			}
-			return normalized.tabs;
-		},
-		[disposeTabRuntime, selectTab]
-	);
-
-	const updateTab = useCallback(
-		(tabId: string, updater: (tab: ChatTabState) => ChatTabState) => {
-			const current = tabsRef.current;
-			const index = current.findIndex(tab => tab.tabId === tabId);
-			if (index < 0) {
-				return;
-			}
-			const updated = updater(current[index]);
-			if (updated === current[index]) {
-				return;
-			}
-			const next = [...current];
-			next[index] = updated;
-			commitTabs(next);
-		},
-		[commitTabs]
-	);
+	const {
+		tabs,
+		tabsRef,
+		selectedTabId,
+		selectedTabIdRef,
+		visitedTabIds: mountedInputTabIds,
+		selectTab,
+		openNewTab: activateScratch,
+		closeTab,
+		cycleTab,
+		updateTab,
+	} = useWorkspaceTabs<ChatTabState>({
+		policy: chatTabsPolicy,
+		persistence: chatTabsPersistence,
+		onRemove: disposeTabRuntime,
+	});
 
 	const prepareSessionRuntimeForTab = useCallback(
 		(tabId: string, sessionID: string): SessionRuntimeStore => {
@@ -356,19 +278,22 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			updateTab(tabId, tab => (tab.sessionID === sessionID ? { ...tab, runtimeStore: connection.store } : tab));
 			return connection.store;
 		},
-		[scheduleSearchRefresh, updateTab]
+		[scheduleSearchRefresh, tabsRef, updateTab]
 	);
 
-	const discardPreparedSessionRuntimeForTab = useCallback((tabId: string, sessionID: string) => {
-		if (tabsRef.current.find(tab => tab.tabId === tabId)?.sessionID === sessionID) {
-			return;
-		}
-		const connection = connectionsRef.current.get(tabId);
-		if (connection?.sessionID === sessionID) {
-			connection.dispose();
-			connectionsRef.current.delete(tabId);
-		}
-	}, []);
+	const discardPreparedSessionRuntimeForTab = useCallback(
+		(tabId: string, sessionID: string) => {
+			if (tabsRef.current.find(tab => tab.tabId === tabId)?.sessionID === sessionID) {
+				return;
+			}
+			const connection = connectionsRef.current.get(tabId);
+			if (connection?.sessionID === sessionID) {
+				connection.dispose();
+				connectionsRef.current.delete(tabId);
+			}
+		},
+		[tabsRef]
+	);
 
 	const ensureTabLoaded = useCallback(
 		(tabId: string): Promise<void> => {
@@ -482,10 +407,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			loadsRef.current.set(tabId, { sessionID, promise });
 			return promise;
 		},
-		[conversationAreaRef, prepareSessionRuntimeForTab, updateTab]
+		[conversationAreaRef, prepareSessionRuntimeForTab, tabsRef, updateTab]
 	);
 
 	useEffect(() => {
+		removeRetiredChatTabStorage();
 		const generation = lifecycleGenerationRef.current + 1;
 		lifecycleGenerationRef.current = generation;
 		aliveRef.current = true;
@@ -531,11 +457,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	}, []);
 
 	useEffect(() => {
-		selectedTabIdRef.current = selectedTabId;
-		lastActivatedRef.current.set(selectedTabId, Date.now());
-	}, [selectedTabId]);
-
-	useEffect(() => {
 		for (const tab of tabs) {
 			if (
 				tab.sessionID &&
@@ -547,74 +468,19 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		}
 	}, [ensureTabLoaded, selectedTabId, tabs]);
 
-	const persistenceIdentity = JSON.stringify(
-		tabs.map(tab => ({
-			tabId: tab.tabId,
-			sessionID: tab.isPersisted || tab.submissionRecovery ? tab.sessionID : undefined,
-			submissionRecovery: tab.submissionRecovery,
-		}))
-	);
-	const persistNow = useCallback(() => {
-		writePersistedChatsPageState({
-			v: 1,
-			selectedTabId: selectedTabIdRef.current,
-			tabs: tabsRef.current.slice(0, MAX_TABS).map(tab => ({
-				tabId: tab.tabId,
-				sessionID: tab.isPersisted || tab.submissionRecovery ? tab.sessionID : undefined,
-				submissionRecovery: tab.submissionRecovery,
-			})),
-		});
-	}, []);
-
-	useEffect(() => {
-		const timer = setTimeout(persistNow, 250);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [persistNow, persistenceIdentity, selectedTabId]);
-
-	useEffect(() => {
-		window.addEventListener('pagehide', persistNow);
-		return () => {
-			window.removeEventListener('pagehide', persistNow);
-			persistNow();
-		};
-	}, [persistNow]);
-
-	const scratchTab = useCallback(() => {
-		const existing = tabsRef.current.find(isScratchTab);
-		if (existing) {
-			return existing.tabId;
-		}
-		const created = createEmptyTab();
-		commitTabs([...tabsRef.current, created], created.tabId);
-		return created.tabId;
-	}, [commitTabs]);
-
 	const openNewTab = useCallback(() => {
-		const tabId = scratchTab();
-		selectTab(tabId);
+		const tabId = activateScratch();
 		requestAnimationFrame(() => {
+			if (
+				selectedTabIdRef.current !== tabId ||
+				!tabsRef.current.some(tab => tab.tabId === tabId && isScratchTab(tab))
+			) {
+				return;
+			}
 			void conversationAreaRef.current?.resetComposerForNewConversation(tabId);
 			conversationAreaRef.current?.focusInput(tabId);
 		});
-	}, [conversationAreaRef, scratchTab, selectTab]);
-
-	const closeTab = useCallback(
-		(tabId: string) => {
-			const current = tabsRef.current;
-			const index = current.findIndex(tab => tab.tabId === tabId);
-			if (index < 0) {
-				return;
-			}
-			const next = current.filter(tab => tab.tabId !== tabId);
-			const preferred =
-				tabId === selectedTabIdRef.current ? (current[index - 1]?.tabId ?? current[index + 1]?.tabId) : undefined;
-			disposeTabRuntime(tabId);
-			commitTabs(next, preferred);
-		},
-		[commitTabs, disposeTabRuntime]
-	);
+	}, [activateScratch, conversationAreaRef, selectedTabIdRef, tabsRef]);
 
 	const loadConversationIntoTab = useCallback(
 		async (tabId: string, item: SessionListItem) => {
@@ -673,11 +539,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				await ensureTabLoaded(existing.tabId);
 				return;
 			}
-			const tabId = scratchTab();
-			selectTab(tabId);
+			const tabId = activateScratch();
 			await loadConversationIntoTab(tabId, item);
 		},
-		[ensureTabLoaded, loadConversationIntoTab, scratchTab, selectTab]
+		[activateScratch, ensureTabLoaded, loadConversationIntoTab, selectTab, tabsRef]
 	);
 
 	const openSessionForMCPAppMessage = useCallback(
@@ -686,9 +551,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				return null;
 			}
 			const existing = tabsRef.current.find(tab => tab.sessionID === sessionID);
-			const tabId = existing?.tabId ?? scratchTab();
-			selectTab(tabId);
+			const tabId = existing?.tabId ?? activateScratch();
 			if (existing) {
+				selectTab(tabId);
 				await ensureTabLoaded(tabId);
 			} else {
 				// These are temporary display fields. Hydration supplies all facts.
@@ -704,13 +569,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			const loaded = tabsRef.current.find(tab => tab.tabId === tabId);
 			return loaded?.runtimeStore?.getSnapshot().hydrated ? tabId : null;
 		},
-		[ensureTabLoaded, loadConversationIntoTab, scratchTab, selectTab]
+		[activateScratch, ensureTabLoaded, loadConversationIntoTab, selectTab, tabsRef]
 	);
 
 	const preloadWorkflowStarter = useCallback(
 		async (starter: ChatWorkflowStarter) => {
-			const tabId = scratchTab();
-			selectTab(tabId);
+			const tabId = activateScratch();
 			await afterPaint();
 			const applied = await conversationAreaRef.current?.applyWorkflowStarter(tabId, starter);
 			if (applied) {
@@ -718,7 +582,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 			return applied ?? false;
 		},
-		[conversationAreaRef, scratchTab, selectTab]
+		[activateScratch, conversationAreaRef]
 	);
 
 	const renameTabTitle = useCallback(
@@ -759,20 +623,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					);
 				});
 		},
-		[scheduleSearchRefresh, updateTab]
+		[scheduleSearchRefresh, tabsRef, updateTab]
 	);
 
-	const cycleTab = useCallback(
-		(delta: number) => {
-			const current = tabsRef.current;
-			const index = Math.max(
-				0,
-				current.findIndex(tab => tab.tabId === selectedTabIdRef.current)
-			);
-			selectTab(current[(index + delta + current.length) % current.length].tabId);
-		},
-		[selectTab]
-	);
 	const [shortcutConfig] = useState<ShortcutConfig>(defaultShortcutConfig);
 
 	useChatShortcuts({
@@ -809,7 +662,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		}
 
 		return workflowSessionAppAPI.exportSemanticSession(tab.sessionID);
-	}, []);
+	}, [selectedTabIdRef, tabsRef]);
 
 	const sessionIDsJSON = JSON.stringify(tabs.flatMap(tab => (tab.sessionID ? [tab.sessionID] : [])));
 	const openConversationIds = useMemo(() => JSON.parse(sessionIDsJSON) as string[], [sessionIDsJSON]);
@@ -819,7 +672,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				tabId: tab.tabId,
 				title: tab.conversation.title,
 				isBusy: tab.isBusy || tab.isHydrating,
-				isEmpty: tab.conversation.messages.length === 0,
 				renameEnabled:
 					Boolean(tab.sessionID) &&
 					!tab.isHydrating &&
@@ -830,12 +682,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	return {
-		tabStore,
 		tabs,
 		tabsRef,
 		selectedTabId,
 		mountedInputTabIds,
-		initialScrollTopByTab: initial.scrollTopByTab,
+		initialScrollTopByTab,
 		shortcutConfig,
 		updateTab,
 		selectTab,

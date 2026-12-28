@@ -1248,7 +1248,7 @@ export const ConversationArea = memo(
 		);
 		return (
 			<>
-				<div className="relative row-start-2 row-end-3 mt-2 min-h-0">
+				<div className="relative col-start-1 row-start-1 mt-2 min-h-0 min-w-0">
 					<div
 						ref={scroll.setScrollContainerRef}
 						onScroll={scroll.handleScroll}

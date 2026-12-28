@@ -2,13 +2,16 @@
 
 In this proposal, I outline the architecture, symmetric collapsible layout, and concrete LLM protocol for an offline-first, multi-format Diagramming Studio inside our Wails (Go + React/TypeScript) desktop app.
 
-The studio mirrors our existing Chat UI's muscle memory while extracting reusable primitives (`tabsdk` and a shared interactive SVG viewport). By framing the center diagram canvas with three independently collapsible surfaces—**Version Timeline (Left)**, **Code Panel (Right)**, and **AI Composer (Bottom)**—we support **Mermaid, D2, PlantUML, Graphviz, Excalidraw, and Draw.io** with zero Docker, zero external servers, and zero MCP dependencies.
+The studio mirrors our existing Chat UI's muscle memory while using reusable primitives from the App SDK, including the shared workspace tabs and a shared interactive SVG viewport. The center diagram canvas has three independently collapsible surfaces: **Version Timeline (Left)**, **Code Panel (Right)**, and **AI Composer (Bottom)**. We support **Mermaid, D2, PlantUML, Graphviz, Excalidraw, and Draw.io** with zero Docker, zero external servers, and zero MCP dependencies.
 
 ---
 
 ## 1. Shared Component Strategy & Reuse
 
-- **Generic Tabbed Sessions (`tabsdk`):** Extract our tabbed workspace into a generic helper in `tabsdk`. Each tab maps to a standard session, and **the diagram's title lives exclusively in the tab title** (no redundant headers inside the workspace). Diagrammer adopts this first; Chat migrates afterward.
+- **Generic Workspace Tabs (`appsdk/app/components/tabs`):** Chat and Diagrammer use the same headless tab runtime, React integration hook, tab bar, and workspace layout. Each application owns its tab model and session integration. **The diagram's title lives exclusively in the tab title** (no redundant headers inside the workspace).
+  - Chat maintains one reusable scratch tab and its existing 16-tab LRU policy.
+  - Diagrammer creates independent diagram tabs without automatic eviction of unsaved work. It owns dirty-state confirmation, session hydration, and editor lifecycle.
+  - Each application selects a separate persistence key and explicitly projects safe tab metadata. Diagram source and version history remain session-owned.
 - **Shared `<InteractiveSvgViewport />` Component:** Extract our existing Mermaid zoom/pan logic into a prop-controlled viewport supporting **zoom, pan, fit-to-screen, fullscreen expand, dark/light diagram theme toggle, theme-aware PNG/SVG download, and optional click-to-select node callbacks**. Chat markdown renders use it with selection disabled; Diagrammer enables click-to-target selection via props.
 - **Reused Cockpit Controls:** Directly reuse our existing **Attach (Files, Directories, URLs)** component and **History Scope** selector inside the bottom composer.
 - **Decoupled Prompt Input & Monokai Code Editor:**
@@ -43,7 +46,7 @@ The studio mirrors our existing Chat UI's muscle memory while extracting reusabl
 
 ### Panel Placement & Behavior
 
-- **Top Bar:** Only `tabsdk` tabs (tab title = diagram title) and `+` for a new session.
+- **Top Bar:** Use `TabsWorkspace` from `appsdk/app/components/tabs`. The tab title is the diagram title. The `+` action creates an independent diagram workspace.
 - **Left Collapsible Panel (Version Timeline):** Subtle list of AI-committed versions, where **every version displays its format badge** (e.g., `v1 [Mermaid]`, `v3 [D2]`). Assistant text replies are collapsed by default between versions.
 - **Center Viewport (`<InteractiveSvgViewport />`):** Houses the rendered diagram with a top-right floating toolbar for **Dark/Light Theme**, **Zoom**, **Expand to Fullscreen**, and **Theme-Aware Download (PNG / SVG)**.
 - **Right Collapsible Panel (Code Panel — Current Version):** Displays the active version's source in Monokai. All code-level actions live together in its header: **Import**, **Export**, and **Save**.
