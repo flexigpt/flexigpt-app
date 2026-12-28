@@ -50,12 +50,12 @@ const rootApiImportPattern = {
 const settingsApiImportPattern = {
 	group: ['@/apis/**', '!@/apis/setting_store_api'],
 	message:
-		'Only files under @/apis can import API modules. Files under @/components/settings can also import @/apis/setting_store_api.',
+		'Only files under @/apis can import API modules. Files under @/hostenv/settings can also import @/apis/setting_store_api.',
 };
 
 const titleBarApiImportPattern = {
 	group: ['@/apis/**', '!@/apis/backendapi'],
-	message: 'Only files under @/apis can import API modules. @/components/title_bar can also import @/apis/backendapi.',
+	message: 'Only files under @/apis can import API modules. @/hostenv/titlebar/** can also import @/apis/backendapi.',
 };
 
 const appsdkImportPattern = {
@@ -693,7 +693,7 @@ export default defineConfig({
 			},
 		},
 		{
-			files: ['app/components/settings/**/*'],
+			files: ['app/hostenv/settings/**/*'],
 			rules: {
 				...createNoRestrictedImportsRules([
 					relativeImportPattern,
@@ -703,7 +703,7 @@ export default defineConfig({
 			},
 		},
 		{
-			files: ['app/components/title_bar.ts', 'app/components/title_bar.tsx'],
+			files: ['app/hostenv/titlebar/**'],
 			rules: {
 				...createNoRestrictedImportsRules([
 					relativeImportPattern,

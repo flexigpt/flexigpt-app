@@ -22,8 +22,8 @@ import { SkillManagementAPI } from '@/apis/skills/skill_management';
 import { ToolManagementAPI } from '@/apis/tools/tool_management';
 import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
 
-import { setFrontendErrorLogger } from '@/components/apperror/frontend_error_reporter';
-import { hostThemeSource } from '@/components/settings/host_theme';
+import { setFrontendErrorLogger } from '@/hostenv/apperror/frontend_error_reporter';
+import { hostThemeSource } from '@/hostenv/settings/host_theme';
 
 const IS_WAILS_PLATFORM = import.meta.env.VITE_PLATFORM === 'wails';
 

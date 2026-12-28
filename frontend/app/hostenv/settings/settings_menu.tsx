@@ -9,9 +9,9 @@ import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 
-import type { SettingsSchema } from '@/components/settings/setting';
-import { DebugSettingsSection } from '@/components/settings/debug';
-import { ThemeSelector } from '@/components/settings/theme';
+import type { SettingsSchema } from '@/hostenv/settings/setting';
+import { DebugSettingsSection } from '@/hostenv/settings/debug';
+import { ThemeSelector } from '@/hostenv/settings/theme';
 
 async function loadSettings(signal: AbortSignal): Promise<SettingsSchema> {
 	const settings = await settingstoreAPI.getSettings();

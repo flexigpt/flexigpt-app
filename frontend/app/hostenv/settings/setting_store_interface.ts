@@ -1,4 +1,4 @@
-import type { AppTheme, DebugSettings, SettingsSchema } from '@/components/settings/setting';
+import type { AppTheme, DebugSettings, SettingsSchema } from '@/hostenv/settings/setting';
 
 export interface ISettingStoreAPI {
 	setAppTheme: (theme: AppTheme) => Promise<void>;

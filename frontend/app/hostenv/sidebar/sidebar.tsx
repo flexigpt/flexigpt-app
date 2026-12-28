@@ -4,7 +4,7 @@ import { FiFilePlus, FiFolderPlus, FiLayers, FiMessageSquare, FiServer, FiSlider
 
 import { NavLink } from 'react-router';
 
-import { HAMBURGER_WIDTH, TitleBar } from '@/components/title_bar';
+import { HAMBURGER_WIDTH, TitleBar } from '@/hostenv/titlebar/title_bar';
 
 const SIDEBAR_STORAGE_KEY = 'flexigpt.sidebar.open';
 

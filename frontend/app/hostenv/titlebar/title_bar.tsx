@@ -5,8 +5,8 @@ import { Link } from 'react-router';
 
 import { backendAPI } from '@/apis/backendapi';
 
-import { SettingsMenu } from '@/components/settings/settings_menu';
-import { useTitleBarSlots } from '@/components/title_bar_slots';
+import { SettingsMenu } from '@/hostenv/settings/settings_menu';
+import { useTitleBarSlots } from '@/hostenv/titlebar/title_bar_slots';
 
 export const HAMBURGER_WIDTH = 'w-20';
 

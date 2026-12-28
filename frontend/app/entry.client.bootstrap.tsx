@@ -4,7 +4,7 @@ import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { HydratedRouter } from 'react-router/dom';
 
-import { renderFatalStartupScreen, reportFrontendError } from '@/components/apperror/frontend_error_reporter';
+import { renderFatalStartupScreen, reportFrontendError } from '@/hostenv/apperror/frontend_error_reporter';
 
 import '@/apis/attachment_drop_api';
 import '@/apis/backendapi';
@@ -15,7 +15,7 @@ import { initializeMarkdownDiffDiagnostics } from '@/appsdk/app/components/markd
 
 import { initializeApiDiagnostics } from '@/apis/api_diagnostics';
 
-import { AppFatalBoundary } from '@/components/apperror/error_app_fatal_boundary';
+import { AppFatalBoundary } from '@/hostenv/apperror/error_app_fatal_boundary';
 
 import { initializeChatDiagnostics } from '@/chats/lib/chat_diagnostics';
 

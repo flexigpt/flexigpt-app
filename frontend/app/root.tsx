@@ -12,11 +12,11 @@ import {
 	useNavigate,
 } from 'react-router';
 
-import { ErrorRecoveryScreen } from '@/components/apperror/error_recovery_screen';
-import { recordFrontendCrash, reportFrontendError } from '@/components/apperror/frontend_error_reporter';
-import { CustomThemeProvider, initHostTheme } from '@/components/settings/theme_provider';
-import { Sidebar } from '@/components/sidebar';
-import { TitleBarProvider } from '@/components/title_bar_slots';
+import { ErrorRecoveryScreen } from '@/hostenv/apperror/error_recovery_screen';
+import { recordFrontendCrash, reportFrontendError } from '@/hostenv/apperror/frontend_error_reporter';
+import { CustomThemeProvider, initHostTheme } from '@/hostenv/settings/theme_provider';
+import { Sidebar } from '@/hostenv/sidebar/sidebar';
+import { TitleBarProvider } from '@/hostenv/titlebar/title_bar_slots';
 
 // oxlint-disable-next-line import/no-unassigned-import
 import '@/globals.css';

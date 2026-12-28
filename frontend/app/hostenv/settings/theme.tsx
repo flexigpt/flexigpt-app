@@ -7,16 +7,16 @@ import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 
-import type { AppTheme } from '@/components/settings/setting';
+import type { AppTheme } from '@/hostenv/settings/setting';
 import {
 	CustomThemeDark,
 	CustomThemeLight,
 	CustomThemeSystem,
 	DAISYUI_BUILTIN_THEMES,
 	ThemeType,
-} from '@/components/settings/setting';
-import { useTheme } from '@/components/settings/theme_provider';
-import { updateStartupTheme, useStartupTheme } from '@/components/settings/use_startup_theme';
+} from '@/hostenv/settings/setting';
+import { useTheme } from '@/hostenv/settings/theme_provider';
+import { updateStartupTheme, useStartupTheme } from '@/hostenv/settings/use_startup_theme';
 
 function toThemeType(name: string): ThemeType {
 	switch (name) {

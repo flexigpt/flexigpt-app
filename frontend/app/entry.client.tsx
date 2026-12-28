@@ -2,7 +2,7 @@ import {
 	installGlobalFrontendErrorHandlers,
 	renderFatalStartupScreen,
 	reportFrontendError,
-} from '@/components/apperror/frontend_error_reporter';
+} from '@/hostenv/apperror/frontend_error_reporter';
 
 installGlobalFrontendErrorHandlers();
 

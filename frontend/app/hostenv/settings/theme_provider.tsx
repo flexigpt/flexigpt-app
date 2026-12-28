@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 
-import { hostThemeSource, publishAppliedTheme } from '@/components/settings/host_theme';
-import { ALL_DARK_THEMES, CustomThemeDark, CustomThemeLight, CustomThemeSystem } from '@/components/settings/setting';
-import { getStartupThemeSync, initStartupTheme } from '@/components/settings/use_startup_theme';
+import { hostThemeSource, publishAppliedTheme } from '@/hostenv/settings/host_theme';
+import { ALL_DARK_THEMES, CustomThemeDark, CustomThemeLight, CustomThemeSystem } from '@/hostenv/settings/setting';
+import { getStartupThemeSync, initStartupTheme } from '@/hostenv/settings/use_startup_theme';
 
 const THEME_STORAGE_KEY = 'flexigpt-theme';
 const PREFERS_DARK_QUERY = '(prefers-color-scheme: dark)';

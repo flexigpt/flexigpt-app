@@ -6,8 +6,8 @@ import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 
-import type { DebugSettings } from '@/components/settings/setting';
-import { DebugLogLevel, DEFAULT_DEBUG_SETTINGS } from '@/components/settings/setting';
+import type { DebugSettings } from '@/hostenv/settings/setting';
+import { DebugLogLevel, DEFAULT_DEBUG_SETTINGS } from '@/hostenv/settings/setting';
 
 const LOG_LEVEL_OPTIONS: Array<{ value: DebugLogLevel; label: string }> = [
 	{ value: DebugLogLevel.Debug, label: 'Debug' },
