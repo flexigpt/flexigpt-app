@@ -1,6 +1,5 @@
 import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
-
-import { emitCustomEvent, useEvent } from '@/chats/composer/tools/use_event';
+import { emitCustomEvent, useEvent } from '@/appsdk/app/hooks/use_event';
 
 const OPEN_TOOL_ARGS_EVENT = 'tool-args:open';
 interface Detail {

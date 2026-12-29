@@ -9,6 +9,7 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/spec/workspace';
+import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
@@ -20,8 +21,6 @@ import {
 	workspacePathParts,
 } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
-
-import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
 
 interface WorkspaceContentsProps {
 	plan: WorkspaceRuntimePlan;
@@ -231,11 +230,7 @@ export function WorkspaceContents({
 		plan.mcpServers.servers.length > 0;
 
 	if (!hasContents) {
-		return (
-			<ManagementEmptyState>
-				This Workspace does not currently add repository files, Skills, or MCP servers.
-			</ManagementEmptyState>
-		);
+		return <EmptyState>This Workspace does not currently add repository files, Skills, or MCP servers.</EmptyState>;
 	}
 
 	const renderContext = (context: WorkspacePromptContribution, instruction: boolean, index: number) => {

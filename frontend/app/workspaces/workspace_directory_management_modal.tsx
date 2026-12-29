@@ -20,6 +20,7 @@ import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
 import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { workspaceDisplayName, workspaceRef } from '@/appsdk/workspaces/lib/workspace_presentation';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
@@ -27,7 +28,6 @@ import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/worksp
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
 import { WorkspaceSource } from '@/workspaces/workspace_source';
 

@@ -13,6 +13,7 @@ import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
 import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
@@ -33,7 +34,6 @@ import type {
 	AgentManagementPageData,
 	AgentPluginData,
 } from '@/managementsdk/agents/spec/agent_management_page_interface';
-import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
 import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
 import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
@@ -363,13 +363,13 @@ function AgentPluginCard({
 			{isExpanded ? (
 				<div className="mt-6 space-y-3">
 					{!data.agentsLoaded ? (
-						<ManagementEmptyState>
+						<EmptyState>
 							{data.isLoadingAgents
 								? 'Loading Agents in this Plugin...'
 								: data.agentLoadError
 									? 'Agent contents are unavailable.'
 									: 'Agent contents have not been loaded.'}
-						</ManagementEmptyState>
+						</EmptyState>
 					) : null}
 
 					{data.agentsLoaded
@@ -457,7 +457,7 @@ function AgentPluginCard({
 						: null}
 
 					{data.agentsLoaded && data.agents.length === 0 ? (
-						<ManagementEmptyState>No resolved Agents are currently available in this Plugin.</ManagementEmptyState>
+						<EmptyState>No resolved Agents are currently available in this Plugin.</EmptyState>
 					) : null}
 				</div>
 			) : null}

@@ -13,13 +13,13 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
 import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { WorkspaceSource } from '@/workspaces/workspace_source';
 
 interface WorkspaceSelectionModalProps {

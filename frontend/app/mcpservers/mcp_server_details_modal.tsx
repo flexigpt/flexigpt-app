@@ -24,6 +24,7 @@ import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+import { MCPResourceSource } from '@/appsdk/mcps/components/mcp_resource_source';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -40,7 +41,6 @@ import { MCPServerType, MCPToolRisk } from '@/appsdk/mcps/spec/mcp';
 
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
 import { requireMCPRuntimeServerID } from '@/mcpservers/mcp_utils';
 
 interface MCPServerDetailsModalProps {

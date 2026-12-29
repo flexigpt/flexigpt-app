@@ -16,6 +16,7 @@ import type {
 	UIMCPRuntimeToolSelection,
 } from '@/appsdk/mcps/spec/ui_mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
@@ -47,7 +48,6 @@ import {
 	mcpServerKey,
 	mcpToolKey,
 } from '@/chats/composer/mcp/mcp_composer_types';
-import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 import { reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 
 type MCPDiscoveryLoadResult = Pick<MCPComposerServerOption, 'tools' | 'resources' | 'resourceTemplates' | 'prompts'>;

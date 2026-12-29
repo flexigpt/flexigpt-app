@@ -131,7 +131,6 @@ const chatsImportPattern = {
 		'!@/skills/skill_artifact_source',
 
 		'!@/workspaces/workspace_contribution_details_modal',
-		'!@/workspaces/workspace_contents',
 		'!@/workspaces/workspace_source',
 	],
 	message: 'Files under @/chats can only import a restricted set of imports.',

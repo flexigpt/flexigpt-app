@@ -24,6 +24,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
@@ -34,7 +35,6 @@ import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { skillDetailsSubjectFromStoreSkill } from '@/appsdk/skills/lib/skill_details_subject';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
-import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
 import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
@@ -546,9 +546,7 @@ export function SkillPluginCard({
 				{expanded ? (
 					<div className="mt-5 space-y-3">
 						{!skillsLoaded ? (
-							<ManagementEmptyState>
-								{skillsLoading ? 'Loading Skills...' : 'Skill contents have not been loaded.'}
-							</ManagementEmptyState>
+							<EmptyState>{skillsLoading ? 'Loading Skills...' : 'Skill contents have not been loaded.'}</EmptyState>
 						) : null}
 
 						{visibleSkills.map(skill => {
@@ -706,10 +704,10 @@ export function SkillPluginCard({
 						})}
 
 						{skillsLoaded && skills.length === 0 ? (
-							<ManagementEmptyState>No Skill currently resolves through this Plugin.</ManagementEmptyState>
+							<EmptyState>No Skill currently resolves through this Plugin.</EmptyState>
 						) : null}
 						{skillsLoaded && skills.length > 0 && visibleSkills.length === 0 ? (
-							<ManagementEmptyState>No Skills match the current filters.</ManagementEmptyState>
+							<EmptyState>No Skills match the current filters.</EmptyState>
 						) : null}
 					</div>
 				) : null}

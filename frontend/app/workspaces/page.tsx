@@ -5,6 +5,7 @@ import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
@@ -17,7 +18,6 @@ import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
 
-import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
 import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
 import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
@@ -437,13 +437,13 @@ export default function WorkspaceDirectoryManagement() {
 						})}
 
 						{directories.length === 0 ? (
-							<ManagementEmptyState>
+							<EmptyState>
 								No Workspace directories are configured. Add a repository directory to get started.
-							</ManagementEmptyState>
+							</EmptyState>
 						) : null}
 
 						{directories.length > 0 && visibleDirectories.length === 0 ? (
-							<ManagementEmptyState>No Workspace directories match the current search.</ManagementEmptyState>
+							<EmptyState>No Workspace directories match the current search.</EmptyState>
 						) : null}
 					</div>
 				</ManagementPageContent>

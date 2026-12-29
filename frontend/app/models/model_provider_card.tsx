@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LuChevronDown, LuChevronUp, LuEye, LuKey, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
 
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
 import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
@@ -16,7 +17,6 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
-import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
 import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
@@ -231,7 +231,7 @@ export function ModelProviderCard({
 								))}
 							</div>
 						) : (
-							<ManagementEmptyState>No models are linked to this provider.</ManagementEmptyState>
+							<EmptyState>No models are linked to this provider.</EmptyState>
 						)}
 					</div>
 				) : null}

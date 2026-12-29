@@ -18,6 +18,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
 import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
 import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { AdvancedParamsModal } from '@/appsdk/models/components/advanced_params_modal';
 import {
@@ -48,7 +49,6 @@ import { WorkflowAdditionalInputModal } from '@/chats/composer/workflows/workflo
 import { WorkflowAdvancedSettingsModal } from '@/chats/composer/workflows/workflow_advanced_settings_modal';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
 
 function hasUnsubmittedComposerDraft(

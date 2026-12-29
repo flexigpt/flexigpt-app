@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ModelParam } from '@/appsdk/models/spec/inference';
 import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
+import { dedupeStringArray } from '@/appsdk/app/lib/compare_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import {
 	ModelDefaultField,
@@ -14,7 +15,6 @@ import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core'
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
 import { retainInstructionOverrides } from '@/chats/composer/skills/retained_instruction_overrides';
-import { dedupeStringArray } from '@/chats/lib/compare_utils';
 import { workflowSessionLabels } from '@/chats/workflowsession/session_labels';
 
 interface RenderedInstructionSkillSource {

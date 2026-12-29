@@ -5,12 +5,12 @@ import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
+import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 
-import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
 import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
@@ -148,9 +148,9 @@ export function ToolPluginCard({
 				) : null}
 
 				{expanded && !toolsLoaded && !toolLoadError ? (
-					<ManagementEmptyState>
+					<EmptyState>
 						{isLoadingTools ? 'Loading tools in this Plugin...' : 'Tool contents have not been loaded.'}
-					</ManagementEmptyState>
+					</EmptyState>
 				) : null}
 
 				{expanded ? (
@@ -212,7 +212,7 @@ export function ToolPluginCard({
 						})}
 
 						{toolsLoaded && tools.length === 0 && !toolLoadError ? (
-							<ManagementEmptyState>No tools are registered in this Plugin.</ManagementEmptyState>
+							<EmptyState>No tools are registered in this Plugin.</EmptyState>
 						) : null}
 					</div>
 				) : null}

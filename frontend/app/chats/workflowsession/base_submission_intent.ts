@@ -18,6 +18,7 @@ import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceRuntimePlan,
 } from '@/appsdk/workspaces/spec/workspace';
+import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
 import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
@@ -38,7 +39,6 @@ import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;
