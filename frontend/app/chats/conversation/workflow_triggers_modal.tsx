@@ -17,7 +17,7 @@ import { WorkflowTriggerRegistrationState } from '@/appsdk/sessions/spec/workflo
 
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
+import { humanizeWorkflowState } from '@/chats/workflowsession/session_labels';
 
 interface WorkflowTriggersModalProps {
 	isOpen: boolean;

@@ -16,7 +16,7 @@ import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { buildShortcutDisplay } from '@/chats/lib/keyboard_shortcuts';
-import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
+import { workflowSessionLabels } from '@/chats/workflowsession/session_labels';
 
 interface KeyboardShortcutsMenuProps {
 	shortcutConfig: ShortcutConfig;

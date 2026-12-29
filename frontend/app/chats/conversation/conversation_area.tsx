@@ -89,7 +89,6 @@ import { ChatMessage } from '@/chats/messages/message';
 import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_workflow_activity';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { useComposerCommandBusy, withComposerCommand } from '@/chats/workflowsession/composer_command_lock';
-import { formatWorkflowCanonicalValue, workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import { manualPlan, pendingComposer } from '@/chats/workflowsession/manual_action_plan';
 import {
 	ComposerReviewNeeded,
@@ -97,6 +96,7 @@ import {
 	resolveComposerReview,
 	runManualPlan,
 } from '@/chats/workflowsession/run_response_batch';
+import { formatWorkflowCanonicalValue, workflowSessionLabels } from '@/chats/workflowsession/session_labels';
 import { INSPECT_TOOL_ACTIONS, printToolActionInspection } from '@/chats/workflowsession/tool_action_inspection';
 import { useSendMessage } from '@/chats/workflowsession/use_session_submission';
 import { isChatActionTransition, reportChatFailure } from '@/chats/workflowsession/workflow_commands';

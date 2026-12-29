@@ -13,7 +13,7 @@ import { RoleEnum } from '@/appsdk/models/spec/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 
 import { generateTitle } from '@/chats/lib/title_utils';
-import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
+import { workflowSessionLabels } from '@/chats/workflowsession/session_labels';
 
 export const MAX_TABS = 16;
 

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 
-import type { SearchResult } from '@/chats/search/conversation_search_utils';
+import type { SearchResult } from '@/chats/search/session_search_utils';
 import { GroupedDropdown } from '@/chats/components/date_grouped_dropdown';
-import { ConversationSearchFlatRow, ConversationSearchRowMeta } from '@/chats/search/conversation_search_row';
-import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
-import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
+import { SessionSearchFlatRow, SessionSearchRowMeta } from '@/chats/search/session_search_row';
+import { sessionSearchDate } from '@/chats/search/session_search_utils';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/session_labels';
 
-interface ConversationSearchDropdownProps {
+interface SessionSearchDropdownProps {
 	results: SearchResult[];
 	loading: boolean;
 	error?: string;
@@ -23,11 +23,11 @@ interface ConversationSearchDropdownProps {
 	openSessionIdSet: Set<string>;
 }
 
-function conversationSearchGroupLabel(result: SearchResult): string {
+function sessionSearchGroupLabel(result: SearchResult): string {
 	return workflowSessionTitle(result.searchSession.title);
 }
 
-export function ConversationSearchDropdown({
+export function SessionSearchDropdown({
 	results,
 	loading,
 	error,
@@ -40,7 +40,7 @@ export function ConversationSearchDropdown({
 	query,
 	showSearchAllHintShortQuery,
 	openSessionIdSet,
-}: ConversationSearchDropdownProps) {
+}: SessionSearchDropdownProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const shouldGroup = query.length === 0 || showSearchAllHintShortQuery;
 
@@ -136,22 +136,18 @@ export function ConversationSearchDropdown({
 								return sessionSearchDate(result.searchSession);
 							}}
 							getKey={result => result.searchSession.id}
-							getLabel={conversationSearchGroupLabel}
+							getLabel={sessionSearchGroupLabel}
 							onPick={result => {
 								onPick(result.searchSession);
 							}}
 							renderItemExtra={result => (
-								<ConversationSearchRowMeta
-									result={result}
-									openSessionIdSet={openSessionIdSet}
-									onAskDelete={onAskDelete}
-								/>
+								<SessionSearchRowMeta result={result} openSessionIdSet={openSessionIdSet} onAskDelete={onAskDelete} />
 							)}
 						/>
 					) : (
 						<ul className="w-full text-sm">
 							{results.map((result, index) => (
-								<ConversationSearchFlatRow
+								<SessionSearchFlatRow
 									key={result.searchSession.id}
 									result={result}
 									index={index}

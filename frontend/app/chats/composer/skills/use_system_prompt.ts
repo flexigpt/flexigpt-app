@@ -15,7 +15,7 @@ import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_uti
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
 import { retainInstructionOverrides } from '@/chats/composer/skills/retained_instruction_overrides';
 import { dedupeStringArray } from '@/chats/lib/compare_utils';
-import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
+import { workflowSessionLabels } from '@/chats/workflowsession/session_labels';
 
 interface RenderedInstructionSkillSource {
 	identityKey?: string;

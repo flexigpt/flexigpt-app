@@ -3,8 +3,7 @@ import type { WorkflowSessionListItem } from '@/appsdk/sessions/spec/store';
 
 export const CACHE_EXPIRY_TIME = 60_000;
 
-/** @public */
-export enum ConversationSearchMatchKind {
+enum SessionSearchMatchKind {
 	Session = 'session',
 }
 
@@ -14,7 +13,7 @@ export interface SearchSessionListItem extends SessionListItem {
 
 export interface SearchResult {
 	searchSession: SearchSessionListItem;
-	matchType: ConversationSearchMatchKind;
+	matchType: SessionSearchMatchKind;
 }
 
 export function sessionSearchDate(session: SessionListItem): Date {
@@ -43,7 +42,7 @@ export function mergeUniqBy<T>(left: T[], right: T[], getKey: (item: T) => Prope
 	return uniqBy([...left, ...right], getKey);
 }
 
-export function sortConversationSearchResults(left: SearchResult, right: SearchResult): number {
+export function sortSessionSearchResults(left: SearchResult, right: SearchResult): number {
 	return sessionSearchDate(right.searchSession).getTime() - sessionSearchDate(left.searchSession).getTime();
 }
 
@@ -70,6 +69,6 @@ export function workflowSessionToSearchItem(value: WorkflowSessionListItem): Sea
 export function sessionsToSearchResults(sessions: SearchSessionListItem[]): SearchResult[] {
 	return sessions.map(searchSession => ({
 		searchSession,
-		matchType: ConversationSearchMatchKind.Session,
+		matchType: SessionSearchMatchKind.Session,
 	}));
 }

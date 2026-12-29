@@ -12,7 +12,7 @@ import {
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import { conversationUtilityActionButtonClasses } from '@/chats/conversation/workflow_runtime_controls';
-import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
+import { humanizeWorkflowState } from '@/chats/workflowsession/session_labels';
 
 interface ConversationDetailsMenuProps {
 	executions: WorkflowExecutionPresentation[];

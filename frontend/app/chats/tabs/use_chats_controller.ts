@@ -17,7 +17,7 @@ import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
-import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
+import type { SessionSearchHandle } from '@/chats/search/session_search';
 import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_model';
 import { defaultShortcutConfig, useChatShortcuts } from '@/chats/lib/keyboard_shortcuts';
 import {
@@ -29,11 +29,11 @@ import {
 	sanitizeConversationTitle,
 } from '@/chats/tabs/tabs_model';
 import { chatTabsPersistence, removeRetiredChatTabStorage } from '@/chats/tabs/tabs_persistence';
-import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/session_labels';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;
-	searchRef: RefObject<ConversationSearchHandle | null>;
+	searchRef: RefObject<SessionSearchHandle | null>;
 }
 
 function lifecycle(view: SessionRuntimeView): UIWorkflowSessionViewLifecycle {

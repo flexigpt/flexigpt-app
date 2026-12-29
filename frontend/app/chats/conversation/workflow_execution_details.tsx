@@ -11,7 +11,7 @@ import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activit
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
-import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
+import { humanizeWorkflowState } from '@/chats/workflowsession/session_labels';
 
 interface WorkflowExecutionDetailsModalProps {
 	isOpen: boolean;

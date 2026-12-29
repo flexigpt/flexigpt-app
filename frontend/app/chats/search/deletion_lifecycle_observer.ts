@@ -37,7 +37,7 @@ function snapshotFromRead(result: SessionLifecycleReadResult): DeletionLifecycle
 
 /**
  * Tracks only the affected deletion observer. It never hydrates a Session,
- * conversation, execution graph, or search page to infer terminal deletion.
+ * execution graph, or search page to infer terminal deletion.
  */
 export function createDeletionLifecycleObserver(args: DeletionLifecycleObserverArgs): DeletionLifecycleObserver {
 	let disposed = false;
@@ -71,7 +71,7 @@ export function createDeletionLifecycleObserver(args: DeletionLifecycleObserverA
 			.getSessionLifecycleReadResult(args.sessionID)
 			.then(result => {
 				if (result.sessionID !== args.sessionID) {
-					throw new Error('Deletion lifecycle read belongs to another conversation.');
+					throw new Error('Deletion lifecycle read belongs to another session.');
 				}
 				apply(snapshotFromRead(result));
 			})

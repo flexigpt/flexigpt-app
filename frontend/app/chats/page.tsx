@@ -7,7 +7,7 @@ import { TabsWorkspace } from '@/appsdk/app/components/tabs/tabs_bar';
 import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
-import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
+import type { SessionSearchHandle } from '@/chats/search/session_search';
 import { BusyDot } from '@/chats/components/busy_dot';
 import { ConversationArea } from '@/chats/conversation/conversation_area';
 import {
@@ -15,14 +15,14 @@ import {
 	removeChatWorkflowStarterSearchParams,
 } from '@/chats/conversation/starter_intent';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { ConversationSearch } from '@/chats/search/conversation_search';
+import { SessionSearch } from '@/chats/search/session_search';
 import { useChatsController } from '@/chats/tabs/use_chats_controller';
-import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
+import { workflowSessionLabels } from '@/chats/workflowsession/session_labels';
 
 // oxlint-disable-next-line no-restricted-exports
 export default function ChatsPage() {
 	const conversationAreaRef = useRef<ConversationAreaHandle | null>(null);
-	const searchRef = useRef<ConversationSearchHandle | null>(null);
+	const searchRef = useRef<SessionSearchHandle | null>(null);
 
 	const [searchParams, setSearchParams] = useSearchParams();
 	const workflowStarterSearch = searchParams.toString();
@@ -112,7 +112,7 @@ export default function ChatsPage() {
 		() => ({
 			center: (
 				<div className="mx-auto flex w-4/5 items-center justify-center">
-					<ConversationSearch
+					<SessionSearch
 						ref={searchRef}
 						compact={true}
 						onSelectSession={handleSelectSession}

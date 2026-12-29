@@ -3,18 +3,18 @@ import { LuTrash2 } from 'react-icons/lu';
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
-import type { SearchResult } from '@/chats/search/conversation_search_utils';
+import type { SearchResult } from '@/chats/search/session_search_utils';
 import { formatDateAsString } from '@/chats/lib/date_utils';
-import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
-import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
+import { sessionSearchDate } from '@/chats/search/session_search_utils';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/session_labels';
 
-interface ConversationSearchRowMetaProps {
+interface SessionSearchRowMetaProps {
 	result: SearchResult;
 	openSessionIdSet: Set<string>;
 	onAskDelete: (item: SessionListItem) => void;
 }
 
-export function ConversationSearchRowMeta({ result, openSessionIdSet, onAskDelete }: ConversationSearchRowMetaProps) {
+export function SessionSearchRowMeta({ result, openSessionIdSet, onAskDelete }: SessionSearchRowMetaProps) {
 	const session = result.searchSession;
 	const isOpenSession = openSessionIdSet.has(session.id);
 	const modifiedAt = sessionSearchDate(session);
@@ -45,7 +45,7 @@ export function ConversationSearchRowMeta({ result, openSessionIdSet, onAskDelet
 	);
 }
 
-interface ConversationSearchFlatRowProps {
+interface SessionSearchFlatRowProps {
 	result: SearchResult;
 	index: number;
 	isFocused: boolean;
@@ -54,14 +54,14 @@ interface ConversationSearchFlatRowProps {
 	onAskDelete: (item: SessionListItem) => void;
 }
 
-export function ConversationSearchFlatRow({
+export function SessionSearchFlatRow({
 	result,
 	index,
 	isFocused,
 	onPick,
 	openSessionIdSet,
 	onAskDelete,
-}: ConversationSearchFlatRowProps) {
+}: SessionSearchFlatRowProps) {
 	return (
 		<li
 			key={result.searchSession.id}
@@ -81,7 +81,7 @@ export function ConversationSearchFlatRow({
 			</button>
 
 			<span className="app-text-neutral hidden text-xs lg:block">
-				<ConversationSearchRowMeta result={result} openSessionIdSet={openSessionIdSet} onAskDelete={onAskDelete} />
+				<SessionSearchRowMeta result={result} openSessionIdSet={openSessionIdSet} onAskDelete={onAskDelete} />
 			</span>
 		</li>
 	);

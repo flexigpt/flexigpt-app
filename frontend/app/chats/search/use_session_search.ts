@@ -8,19 +8,19 @@ import { runtimeClosingMessage } from '@/appsdk/sessions/lib/runtime_presentatio
 import { workflowSessionCommandMeta } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { DEFAULT_SESSION_OWNER } from '@/appsdk/sessions/spec/base_core';
 
-import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import type { DeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
+import type { SearchResult, SearchSessionListItem } from '@/chats/search/session_search_utils';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { cleanSearchQuery } from '@/chats/lib/title_utils';
+import { createDeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,
 	sessionsToSearchResults,
-	sortConversationSearchResults,
+	sortSessionSearchResults,
 	workflowSessionToSearchItem,
-} from '@/chats/search/conversation_search_utils';
-import { createDeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
-import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
+} from '@/chats/search/session_search_utils';
+import { workflowSessionTitle } from '@/chats/workflowsession/session_labels';
 
 interface SearchState {
 	query: string;
@@ -53,7 +53,7 @@ function rankLocal(sessions: SearchSessionListItem[], raw: string): SearchSessio
 		.map(item => item.session);
 }
 
-export function useConversationSearch({
+export function useSessionSearch({
 	onSelectSession,
 	refreshKey,
 }: {
@@ -410,7 +410,7 @@ export function useConversationSearch({
 	}, [loadRecents, performSearch, refreshKey]);
 
 	const results = useMemo(
-		() => (localMode && !state.query ? state.results.toSorted(sortConversationSearchResults) : state.results),
+		() => (localMode && !state.query ? state.results.toSorted(sortSessionSearchResults) : state.results),
 		[localMode, state.query, state.results]
 	);
 
