@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
@@ -11,6 +12,7 @@ import (
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/chattrace"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
 const (
@@ -71,10 +73,13 @@ type WorkflowAttachmentSubmissionInput struct {
 }
 
 type SubmitInput struct {
-	Message         *basesession.UserInput              `json:"message,omitempty"`
-	Data            jsonutil.CanonicalValue             `json:"data,omitempty"`
-	Attachments     []WorkflowAttachmentSubmissionInput `json:"attachments,omitempty"`
-	UsePendingInput bool                                `json:"usePendingInput,omitempty"`
+	Message     *basesession.UserInput              `json:"message,omitempty"`
+	Data        jsonutil.CanonicalValue             `json:"data,omitempty"`
+	Attachments []WorkflowAttachmentSubmissionInput `json:"attachments,omitempty"`
+
+	// UsePendingInput is explicit. When false, Submit uses only Message and
+	// does not read, merge, consume, or clear a saved next-turn input.
+	UsePendingInput bool `json:"usePendingInput,omitempty"`
 }
 
 // SubmitLimits has separate Base Turn and graph scopes. The graph scope can
@@ -110,8 +115,13 @@ type WorkflowMessageEditDraft struct {
 	MessageID         basesession.MessageID              `json:"messageID"`
 	ExecutionID       workflowsessionRuntime.ExecutionID `json:"executionID"`
 	ExecutionRevision basesession.Revision               `json:"executionRevision"`
-	Message           basesession.UserInput              `json:"message"`
-	Data              jsonutil.CanonicalValue            `json:"data"`
+	// InvocationCaptured reports whether this draft reuses invocation facts
+	// captured by an execution or a pending or failed submission. False means
+	// the message is durable but its original Workflow never reached a
+	// durable invocation boundary, so the draft uses current Session choices.
+	InvocationCaptured bool                    `json:"invocationCaptured"`
+	Message            basesession.UserInput   `json:"message"`
+	Data               jsonutil.CanonicalValue `json:"data"`
 	// WorkflowAttachments contains immutable handles grouped by their
 	// original Workflow attachment destination. Attachment content remains
 	// immutable and is not editable through this draft.
@@ -268,8 +278,18 @@ type UnifiedSessionPresentation struct {
 	Responses         []workflowsessionRuntime.WorkflowResponsePresentation    `json:"responses"`
 	Apps              []workflowsessionRuntime.WorkflowResponseAppPresentation `json:"apps"`
 	MessageOrigins    []workflowsessionRuntime.WorkflowMessageOrigin           `json:"messageOrigins"`
+	MessageUsages     []UnifiedMessageUsage                                    `json:"messageUsages"`
 	Actions           []workflowsessionRuntime.WorkflowActionDescriptor        `json:"actions"`
 	WaitRelations     []UnifiedWaitRelation                                    `json:"waitRelations"`
+}
+
+// UnifiedMessageUsage is the safe provider usage projection for one visible
+// assistant message. It is derived from the durable ModelOperation and does
+// not expose provider protocol payloads or runtime configuration.
+type UnifiedMessageUsage struct {
+	MessageID   basesession.MessageID        `json:"messageID"`
+	OperationID basesession.ModelOperationID `json:"operationID"`
+	Usage       *inferenceSpec.Usage         `json:"usage,omitempty"`
 }
 
 type UnifiedWaitRelation struct {
@@ -1518,9 +1538,11 @@ func (s *SessionService) GetConversation(
 	return basesession.BuildConversationProjection(session), nil
 }
 
-// PrepareMessageEditDraft returns only caller-editable facts from the
-// Workflow invocation that admitted messageID. The frontend uses it before
-// opening an edit UI and must not read a raw Session document.
+// PrepareMessageEditDraft returns caller-editable facts for a durable user
+// message. It prefers the exact captured invocation, then a pending or failed
+// submission invocation. A user message can be durable even when Workflow
+// admission failed before an Execution was created, so a final fallback uses
+// current Session workflow choices instead of rejecting the edit.
 func (s *SessionService) PrepareMessageEditDraft(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -1530,51 +1552,108 @@ func (s *SessionService) PrepareMessageEditDraft(
 		return WorkflowMessageEditDraft{}, err
 	}
 
-	session, err := s.workflow.GetSession(ctx, sessionID)
+	workflowSession, err := s.workflow.GetSession(ctx, sessionID)
+	if err != nil {
+		return WorkflowMessageEditDraft{}, err
+	}
+	baseSession, err := s.base.GetSession(ctx, sessionID)
 	if err != nil {
 		return WorkflowMessageEditDraft{}, err
 	}
 
-	var message *basesession.ConversationMessage
-	for index := range session.Conversation.Messages {
-		if session.Conversation.Messages[index].ID == messageID {
-			value := session.Conversation.Messages[index]
-			message = &value
-			break
-		}
-	}
+	message := workflowEditableUserMessage(
+		baseSession.Conversation.Messages,
+		messageID,
+	)
 	if message == nil || message.Role != basesession.MessageRoleUser {
 		return WorkflowMessageEditDraft{}, errors.New(
 			"editable user message is unavailable",
 		)
 	}
 
-	var execution *workflowsessionRuntime.Execution
-	for index := range session.Executions {
-		current := &session.Executions[index]
-		if current.Origin == nil ||
-			current.Origin.InputMessageID != messageID ||
-			current.Origin.Invocation == nil {
+	input := workflowUserInputForEdit(*message)
+	resultSource := workflowMessageResultSource(workflowSession, *message)
+
+	for _, execution := range slices.Backward(workflowSession.Executions) {
+
+		if execution.Origin == nil ||
+			execution.Origin.InputMessageID != messageID ||
+			execution.Origin.Invocation == nil {
 			continue
 		}
-		value := *current
-		execution = &value
-		break
-	}
-	if execution == nil || execution.Origin == nil ||
-		execution.Origin.Invocation == nil {
-		return WorkflowMessageEditDraft{}, errors.New(
-			"workflow invocation for editable message is unavailable",
-		)
-	}
-	workflowAttachments, attachmentErr := workflowExecutionAttachmentInputs(
-		*execution,
-	)
-	if attachmentErr != nil {
-		return WorkflowMessageEditDraft{}, attachmentErr
+		return workflowMessageEditDraftFromInvocation(
+			sessionID,
+			messageID,
+			execution.ID,
+			execution.Revision,
+			*execution.Origin,
+			*execution.Origin.Invocation,
+			input,
+			resultSource,
+		), nil
 	}
 
-	input := basesession.UserInput{
+	for _, submission := range slices.Backward(workflowSession.Submissions) {
+
+		if submission.Origin.InputMessageID != messageID ||
+			submission.Origin.Invocation == nil {
+			continue
+		}
+		// A submission that did not start has no durable Execution to reuse.
+		// Its invocation remains a valid exact edit source.
+		return workflowMessageEditDraftFromInvocation(
+			sessionID,
+			messageID,
+			"",
+			0,
+			submission.Origin,
+			*submission.Origin.Invocation,
+			input,
+			resultSource,
+		), nil
+	}
+
+	if workflowSession.WorkflowSelection == nil {
+		return WorkflowMessageEditDraft{}, errors.New(
+			"workflow selection is unavailable for editable message",
+		)
+	}
+
+	return WorkflowMessageEditDraft{
+		SessionID:          sessionID,
+		MessageID:          messageID,
+		InvocationCaptured: false,
+		Message:            input,
+		Data:               jsonutil.MustCanonicalValue(map[string]any{}),
+		Configuration:      jsonutil.CloneJSONInValue(baseSession.Defaults),
+		Workflow: WorkflowSelectionRequest{
+			Workflow: workflowSession.WorkflowSelection.Workflow,
+			Bindings: jsonutil.CloneJSONInValue(
+				workflowSession.WorkflowSelection.Bindings,
+			),
+		},
+		ResultSource: resultSource,
+	}, nil
+}
+
+func workflowEditableUserMessage(
+	messages []basesession.ConversationMessage,
+	messageID basesession.MessageID,
+) *basesession.ConversationMessage {
+	for index := range messages {
+		if messages[index].ID != messageID {
+			continue
+		}
+		value := messages[index]
+		return &value
+	}
+	return nil
+}
+
+func workflowUserInputForEdit(
+	message basesession.ConversationMessage,
+) basesession.UserInput {
+	output := basesession.UserInput{
 		Text:        message.Text,
 		Attachments: append([]attachmentRuntime.AttachmentHandle(nil), message.Attachments...),
 		AppContext:  jsonutil.CloneJSONInValue(message.AppContext),
@@ -1582,18 +1661,21 @@ func (s *SessionService) PrepareMessageEditDraft(
 	}
 	if message.Source != nil {
 		value := *message.Source
-		input.Source = &value
+		output.Source = &value
 	}
+	return output
+}
 
-	invocation := execution.Origin.Invocation
-	bindings := jsonutil.CloneJSONInValue(execution.Origin.Bindings)
-	if execution.Origin.BindingsCaptured {
-		bindings = workflowBindingSelectionsFromPins(
-			execution.Origin.BindingPins,
-		)
-	}
-	resultSource := workflowMessageResultSource(session, *message)
-
+func workflowMessageEditDraftFromInvocation(
+	sessionID basesession.SessionID,
+	messageID basesession.MessageID,
+	executionID workflowsessionRuntime.ExecutionID,
+	executionRevision basesession.Revision,
+	origin workflowsessionRuntime.WorkflowExecutionOrigin,
+	invocation workflowsessionRuntime.WorkflowInvocation,
+	message basesession.UserInput,
+	resultSource *WorkflowResultSourceReference,
+) WorkflowMessageEditDraft {
 	var limits *SubmitLimits
 	if invocation.TurnLimits != nil || invocation.ExecutionLimits != nil {
 		limits = &SubmitLimits{
@@ -1603,24 +1685,37 @@ func (s *SessionService) PrepareMessageEditDraft(
 	}
 
 	return WorkflowMessageEditDraft{
-		SessionID:           sessionID,
-		MessageID:           messageID,
-		ExecutionID:         execution.ID,
-		ExecutionRevision:   execution.Revision,
-		Message:             input,
-		Data:                invocation.Input.Clone(),
-		WorkflowAttachments: workflowAttachments,
-		Configuration:       jsonutil.CloneJSONInValue(invocation.Configuration),
-		Workflow: WorkflowSelectionRequest{
-			Workflow: execution.Origin.Workflow.Selection(),
-			Bindings: bindings,
-		},
-		Limits: limits,
+		SessionID:          sessionID,
+		MessageID:          messageID,
+		ExecutionID:        executionID,
+		ExecutionRevision:  executionRevision,
+		InvocationCaptured: true,
+		Message:            message,
+		Data:               invocation.Input.Clone(),
+		WorkflowAttachments: jsonutil.CloneJSONInValue(
+			invocation.Attachments,
+		),
+		Configuration: jsonutil.CloneJSONInValue(invocation.Configuration),
+		Workflow:      workflowSelectionRequestFromOrigin(origin),
+		Limits:        limits,
 		DestinationOverrides: jsonutil.CloneJSONInValue(
 			invocation.DestinationOverrides,
 		),
 		ResultSource: resultSource,
-	}, nil
+	}
+}
+
+func workflowSelectionRequestFromOrigin(
+	origin workflowsessionRuntime.WorkflowExecutionOrigin,
+) WorkflowSelectionRequest {
+	bindings := jsonutil.CloneJSONInValue(origin.Bindings)
+	if origin.BindingsCaptured {
+		bindings = workflowBindingSelectionsFromPins(origin.BindingPins)
+	}
+	return WorkflowSelectionRequest{
+		Workflow: origin.Workflow.Selection(),
+		Bindings: bindings,
+	}
 }
 
 func (s *SessionService) PrepareExecutionReuseDraft(
@@ -1670,14 +1765,9 @@ func (s *SessionService) PrepareExecutionReuseDraft(
 		return draft, nil
 	}
 
-	attachments, attachmentErr := workflowExecutionAttachmentInputs(*execution)
-	if attachmentErr != nil {
-		draft.UnavailableReason = attachmentErr.Error()
-		return draft, nil
-	}
-
 	origin := execution.Origin
 	invocation := origin.Invocation
+	attachments := jsonutil.CloneJSONInValue(invocation.Attachments)
 	draft.Workflow = WorkflowSelectionRequest{
 		Workflow: origin.Workflow.Selection(),
 		Bindings: workflowBindingSelectionsFromPins(origin.BindingPins),
@@ -1768,29 +1858,6 @@ func workflowMessageResultSource(
 		}
 	}
 	return nil
-}
-
-func workflowExecutionAttachmentInputs(
-	execution workflowsessionRuntime.Execution,
-) ([]workflowsessionRuntime.WorkflowAttachmentInput, error) {
-	for _, frame := range execution.ProgramFrames {
-		if frame.ParentFrameID != "" ||
-			frame.Program.InterpreterID != workflowsessionRuntime.WorkflowInterpreterID {
-			continue
-		}
-		program, err := workflowsessionRuntime.WorkflowProgramFromSnapshot(
-			frame.Program,
-		)
-		if err != nil {
-			return nil, errors.New(
-				"execution has no readable reusable workflow attachment inputs",
-			)
-		}
-		return jsonutil.CloneJSONInValue(program.Scope.Attachments), nil
-	}
-	return nil, errors.New(
-		"execution has no readable root workflow program",
-	)
 }
 
 func (s *SessionService) RenameSession(

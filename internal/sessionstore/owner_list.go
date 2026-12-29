@@ -9,7 +9,8 @@ func sessionListItemMatchesOwner(
 	item SessionListItem,
 	owner basesession.SessionOwner,
 ) bool {
-	return item.Owner == owner
+	return basesession.NormalizeSessionOwner(item.Owner) ==
+		basesession.NormalizeSessionOwner(owner)
 }
 
 // listSessionsForOwnerLocked creates exact owner-filtered chronological pages.

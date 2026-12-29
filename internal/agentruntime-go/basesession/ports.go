@@ -349,6 +349,9 @@ type ModelOperationFinishedEventData struct {
 	Usable bool                `json:"usable"`
 	Error  *OperationError     `json:"error,omitempty"`
 
+	// Usage is provider-reported usage for this completed operation.
+	Usage *inferenceSpec.Usage `json:"usage,omitempty"`
+
 	// ResponseText and ResponseThinking are the authoritative complete values.
 	// A consumer must replace any locally accumulated stream buffers with these
 	// values when it receives the completion event.

@@ -26,7 +26,10 @@ func (s *Store) lock() error {
 	return nil
 }
 
-func (s *Store) readDocument(id basesession.SessionID, _ bool) (sessionDocument, bool, error) {
+func (s *Store) readDocument(
+	id basesession.SessionID,
+	hydrateAttachmentPresentations bool,
+) (sessionDocument, bool, error) {
 	if err := validateStoreSessionID(id); err != nil {
 		return sessionDocument{}, false, err
 	}
@@ -47,7 +50,7 @@ func (s *Store) readDocument(id basesession.SessionID, _ bool) (sessionDocument,
 	if err != nil {
 		return sessionDocument{}, false, err
 	}
-	if doc.Base != nil {
+	if doc.Base != nil && hydrateAttachmentPresentations {
 		s.hydrateBaseAttachmentPresentations(doc.Base)
 	}
 	if doc.SessionID != id {
@@ -238,10 +241,23 @@ func (s *Store) readIndexFile(filename string) (sessionIndexRecord, error) {
 	if expected != filename {
 		return sessionIndexRecord{}, fmt.Errorf("%w: index identity mismatch", ErrInvalidDocument)
 	}
+	record.Item.Owner = basesession.NormalizeSessionOwner(
+		record.Item.Owner,
+	)
 	return record, nil
 }
 
 func (s *Store) allDocuments() ([]sessionDocument, error) {
+	return s.allDocumentsWithAttachmentPresentations(true)
+}
+
+func (s *Store) allDocumentsWithoutAttachmentPresentations() ([]sessionDocument, error) {
+	return s.allDocumentsWithAttachmentPresentations(false)
+}
+
+func (s *Store) allDocumentsWithAttachmentPresentations(
+	hydrateAttachmentPresentations bool,
+) ([]sessionDocument, error) {
 	filenames, err := listAllStoreFiles(s.documents, documentExtension)
 	if err != nil {
 		return nil, err
@@ -256,9 +272,6 @@ func (s *Store) allDocuments() ([]sessionDocument, error) {
 		if err != nil {
 			return nil, err
 		}
-		if doc.Base != nil {
-			s.hydrateBaseAttachmentPresentations(doc.Base)
-		}
 		expected, err := stableSessionFilename(doc.SessionID, documentExtension)
 		if err != nil {
 			return nil, err
@@ -270,6 +283,19 @@ func (s *Store) allDocuments() ([]sessionDocument, error) {
 			)
 		}
 		out = append(out, doc)
+	}
+	if hydrateAttachmentPresentations {
+		sessions := make(
+			[]*basesession.Session,
+			0,
+			len(out),
+		)
+		for index := range out {
+			if out[index].Base != nil {
+				sessions = append(sessions, out[index].Base)
+			}
+		}
+		s.hydrateBaseAttachmentPresentations(sessions...)
 	}
 	return out, nil
 }

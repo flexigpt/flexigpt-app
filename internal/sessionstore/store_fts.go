@@ -140,7 +140,7 @@ func documentFTSValues(document sessionDocument, mtime string) map[string]string
 
 // sessionOwnerFTSToken is an exact-token representation of the opaque Session
 // owner. A digest prevents FTS tokenization rules from changing owner equality
-// semantics for values such as "generic/base".
+// semantics for values such as "genericsession".
 func sessionOwnerFTSToken(owner basesession.SessionOwner) string {
 	owner = basesession.NormalizeSessionOwner(owner)
 	sum := sha256.Sum256([]byte(owner))

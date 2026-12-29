@@ -19,6 +19,7 @@ func buildUnifiedSessionPresentation(
 		Executions:        workflow.Presentations,
 		Responses:         workflow.Responses,
 		MessageOrigins:    workflow.MessageOrigins,
+		MessageUsages:     workflowMessageUsages(session),
 		Actions:           []workflowsessionRuntime.WorkflowActionDescriptor{},
 		WaitRelations:     []UnifiedWaitRelation{},
 	}
@@ -54,6 +55,69 @@ func buildUnifiedSessionPresentation(
 		return output.Timeline[left].TieBreaker < output.Timeline[right].TieBreaker
 	})
 	return output
+}
+
+func workflowMessageUsages(
+	session workflowsessionRuntime.Session,
+) []UnifiedMessageUsage {
+	byMessageID := make(
+		map[basesession.MessageID]UnifiedMessageUsage,
+	)
+
+	for _, turn := range session.Turns {
+		for _, operation := range turn.ModelOperations {
+			messageID := operation.AssistantMessageID
+			if messageID == "" {
+				messageID = assistantMessageIDForOperation(
+					session.Conversation.Messages,
+					operation.ID,
+				)
+			}
+			if messageID == "" {
+				continue
+			}
+
+			value := UnifiedMessageUsage{
+				MessageID:   messageID,
+				OperationID: operation.ID,
+			}
+			if operation.Usage != nil {
+				usage := *operation.Usage
+				value.Usage = &usage
+			}
+			byMessageID[messageID] = value
+		}
+	}
+
+	output := make(
+		[]UnifiedMessageUsage,
+		0,
+		len(byMessageID),
+	)
+	for _, message := range session.Conversation.Messages {
+		if message.Role != basesession.MessageRoleAssistant {
+			continue
+		}
+		value, found := byMessageID[message.ID]
+		if !found {
+			continue
+		}
+		output = append(output, value)
+	}
+	return output
+}
+
+func assistantMessageIDForOperation(
+	messages []basesession.ConversationMessage,
+	operationID basesession.ModelOperationID,
+) basesession.MessageID {
+	for _, message := range messages {
+		if message.Role == basesession.MessageRoleAssistant &&
+			message.ModelOperationID == operationID {
+			return message.ID
+		}
+	}
+	return ""
 }
 
 func workflowBaseWaitRelations(

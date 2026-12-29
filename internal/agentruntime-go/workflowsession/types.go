@@ -8,6 +8,7 @@ import (
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
 type (
@@ -1641,6 +1642,7 @@ type WorkflowResponseCompletedEventData struct {
 	Thinking      string                      `json:"thinking,omitempty"`
 	Usable        bool                        `json:"usable"`
 	Error         *basesession.OperationError `json:"error,omitempty"`
+	Usage         *inferenceSpec.Usage        `json:"usage,omitempty"`
 	ToolCallIDs   []basesession.ToolCallID    `json:"toolCallIDs,omitempty"`
 }
 

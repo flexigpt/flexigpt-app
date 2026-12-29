@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-const streamEventFlushInterval = 75 * time.Millisecond
+const streamEventFlushInterval = 100 * time.Millisecond
 
 type modelStreamEventKey struct {
 	sessionID   SessionID

@@ -319,7 +319,7 @@ func (s *Store) Restore(ctx context.Context, restorer workflowsessionRuntime.Run
 	if err := s.lock(); err != nil {
 		return err
 	}
-	documents, err := s.allDocuments()
+	documents, err := s.allDocumentsWithoutAttachmentPresentations()
 	s.mu.Unlock()
 	if err != nil {
 		return err
@@ -354,7 +354,7 @@ func (s *Store) ReadSession(id basesession.SessionID) (workflowsessionRuntime.Se
 		return workflowsessionRuntime.Session{}, err
 	}
 	defer s.mu.Unlock()
-	doc, found, err := s.readDocument(id, false)
+	doc, found, err := s.readDocument(id, true)
 	if err != nil {
 		return workflowsessionRuntime.Session{}, err
 	}
@@ -582,7 +582,7 @@ func (s *Store) scheduleDerivedRepairLocked() {
 }
 
 func (s *Store) rebuildDerivedLocked(ctx context.Context) error {
-	documents, err := s.allDocuments()
+	documents, err := s.allDocumentsWithoutAttachmentPresentations()
 	if err != nil {
 		return err
 	}
@@ -649,7 +649,7 @@ func (s *Store) readSemanticSessionExportDocument(
 	}
 	defer s.mu.Unlock()
 
-	document, found, err := s.readDocument(id, false)
+	document, found, err := s.readDocument(id, true)
 	if err != nil {
 		return SemanticSessionExport{}, err
 	}

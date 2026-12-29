@@ -352,7 +352,45 @@ func (s *Store) LoadSnapshots(
 		return nil, err
 	}
 	defer s.mu.Unlock()
+	return s.loadSnapshotsLocked(ctx, handles)
+}
 
+func (s *Store) loadSnapshotsLocked(
+	ctx context.Context,
+	handles []attachmentRuntime.AttachmentHandle,
+) ([]attachmentRuntime.AttachmentSnapshot, error) {
+	records, err := s.loadAttachmentRecordsLocked(ctx, handles, true)
+	if err != nil {
+		return nil, err
+	}
+
+	output := make(
+		[]attachmentRuntime.AttachmentSnapshot,
+		0,
+		len(handles),
+	)
+	for _, handle := range handles {
+		record, found := records[attachmentSnapshotRecordKey(handle)]
+		if !found {
+			return nil, attachmentRuntime.ErrAttachmentSnapshotNotFound
+		}
+		output = append(
+			output,
+			jsonutil.CloneJSONInValue(record.Snapshot),
+		)
+	}
+	return output, nil
+}
+
+// loadAttachmentRecordsLocked enumerates attachment files once for all
+// handles. Callers must hold Store.mu. Strict callers receive the first
+// missing or unreadable record; presentation hydration can safely skip one
+// damaged historical snapshot.
+func (s *Store) loadAttachmentRecordsLocked(
+	ctx context.Context,
+	handles []attachmentRuntime.AttachmentHandle,
+	strict bool,
+) (map[string]attachmentSnapshotRecord, error) {
 	if s.attachments == nil {
 		return nil, ErrStoreClosed
 	}
@@ -369,51 +407,60 @@ func (s *Store) LoadSnapshots(
 		available[filename] = struct{}{}
 	}
 
-	records := make(
-		map[string]attachmentSnapshotRecord,
-		len(handles),
-	)
-	output := make(
-		[]attachmentRuntime.AttachmentSnapshot,
-		0,
-		len(handles),
-	)
+	records := make(map[string]attachmentSnapshotRecord, len(handles))
+	seen := make(map[string]struct{}, len(handles))
 	for _, handle := range handles {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 
-		key := string(handle.AttachmentID) + "\x00" +
-			string(handle.SnapshotID)
-		record, found := records[key]
-		if !found {
-			filename, filenameErr := attachmentHandleFileName(handle)
-			if filenameErr != nil {
+		key := attachmentSnapshotRecordKey(handle)
+		if _, duplicate := seen[key]; duplicate {
+			continue
+		}
+		seen[key] = struct{}{}
+
+		filename, filenameErr := attachmentHandleFileName(handle)
+		if filenameErr != nil {
+			if strict {
 				return nil, filenameErr
 			}
-			if _, exists := available[filename]; !exists {
+			continue
+		}
+		if _, exists := available[filename]; !exists {
+			if strict {
 				return nil, attachmentRuntime.ErrAttachmentSnapshotNotFound
 			}
-
-			data, readErr := s.attachments.GetFileData(
-				mapstore.FileKey{FileName: filename},
-				false,
-			)
-			if readErr != nil {
-				return nil, readErr
-			}
-			record, readErr = decodeAttachmentSnapshotRecord(handle, data)
-			if readErr != nil {
-				return nil, readErr
-			}
-			records[key] = record
+			continue
 		}
-		output = append(
-			output,
-			jsonutil.CloneJSONInValue(record.Snapshot),
+
+		data, readErr := s.attachments.GetFileData(
+			mapstore.FileKey{FileName: filename},
+			false,
 		)
+		if readErr != nil {
+			if strict {
+				return nil, readErr
+			}
+			continue
+		}
+		record, decodeErr := decodeAttachmentSnapshotRecord(handle, data)
+		if decodeErr != nil {
+			if strict {
+				return nil, decodeErr
+			}
+			continue
+		}
+		records[key] = record
 	}
-	return output, nil
+	return records, nil
+}
+
+func attachmentSnapshotRecordKey(
+	handle attachmentRuntime.AttachmentHandle,
+) string {
+	return string(handle.AttachmentID) + "\x00" +
+		string(handle.SnapshotID)
 }
 
 func (s *Store) HasSnapshot(
@@ -544,17 +591,34 @@ func decodeAttachmentSnapshotRecord(
 // hydrateBaseAttachmentPresentations fills display-only attachment source
 // facts from their immutable snapshots. It intentionally ignores a missing or
 // unreadable snapshot so a historical session remains readable even if its
-// attachment payload was removed outside this store.
+// attachment payload was removed outside this store. Callers hold Store.mu.
+//
+// It batches every missing presentation across all supplied sessions. The old
+// path called readAttachmentRecord for each handle, which caused repeated
+// attachment-directory enumeration during recovery and historical hydration.
 func (s *Store) hydrateBaseAttachmentPresentations(
-	value *basesession.Session,
+	values ...*basesession.Session,
 ) {
-	if s == nil || value == nil {
+	if s == nil || len(values) == 0 {
 		return
 	}
 
-	hydrateHandles := func(values []attachmentRuntime.AttachmentHandle) {
-		for index := range values {
-			s.hydrateAttachmentHandlePresentation(&values[index])
+	handles := make([]attachmentRuntime.AttachmentHandle, 0)
+	targets := make(map[string][]*attachmentRuntime.AttachmentHandle)
+	addHandle := func(handle *attachmentRuntime.AttachmentHandle) {
+		if handle == nil || !attachmentHandleNeedsPresentation(*handle) {
+			return
+		}
+
+		key := attachmentSnapshotRecordKey(*handle)
+		if _, found := targets[key]; !found {
+			handles = append(handles, *handle)
+		}
+		targets[key] = append(targets[key], handle)
+	}
+	hydrateHandles := func(handles []attachmentRuntime.AttachmentHandle) {
+		for index := range handles {
+			addHandle(&handles[index])
 		}
 	}
 	hydrateMessage := func(message *basesession.ConversationMessage) {
@@ -563,41 +627,54 @@ func (s *Store) hydrateBaseAttachmentPresentations(
 		}
 	}
 
-	for index := range value.Conversation.Messages {
-		hydrateMessage(&value.Conversation.Messages[index])
-	}
-	for turnIndex := range value.Turns {
-		turn := &value.Turns[turnIndex]
-		hydrateHandles(turn.Continuation.Attachments)
-		for messageIndex := range turn.Transcript {
-			hydrateMessage(&turn.Transcript[messageIndex])
+	for _, value := range values {
+		if value == nil {
+			continue
 		}
-		for operationIndex := range turn.ModelOperations {
-			operation := &turn.ModelOperations[operationIndex]
-			for messageIndex := range operation.History {
-				hydrateMessage(&operation.History[messageIndex])
-			}
-			hydrateMessage(&operation.Current)
-		}
-	}
-}
 
-func (s *Store) hydrateAttachmentHandlePresentation(
-	handle *attachmentRuntime.AttachmentHandle,
-) {
-	if s == nil || handle == nil ||
-		!attachmentHandleNeedsPresentation(*handle) {
+		for index := range value.Conversation.Messages {
+			hydrateMessage(&value.Conversation.Messages[index])
+		}
+		for turnIndex := range value.Turns {
+			turn := &value.Turns[turnIndex]
+			hydrateHandles(turn.Continuation.Attachments)
+			for messageIndex := range turn.Transcript {
+				hydrateMessage(&turn.Transcript[messageIndex])
+			}
+			for operationIndex := range turn.ModelOperations {
+				operation := &turn.ModelOperations[operationIndex]
+				for messageIndex := range operation.History {
+					hydrateMessage(&operation.History[messageIndex])
+				}
+				hydrateMessage(&operation.Current)
+			}
+		}
+	}
+
+	if len(handles) == 0 {
 		return
 	}
 
-	record, err := s.readAttachmentRecord(*handle)
+	records, err := s.loadAttachmentRecordsLocked(
+		context.Background(),
+		handles,
+		false,
+	)
 	if err != nil {
 		return
 	}
-	attachmentRuntime.PopulateHandlePresentation(
-		handle,
-		record.Snapshot.Reference,
-	)
+	for key, targetHandles := range targets {
+		record, found := records[key]
+		if !found {
+			continue
+		}
+		for _, handle := range targetHandles {
+			attachmentRuntime.PopulateHandlePresentation(
+				handle,
+				record.Snapshot.Reference,
+			)
+		}
+	}
 }
 
 func attachmentHandleNeedsPresentation(

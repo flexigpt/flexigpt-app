@@ -627,6 +627,7 @@ func (r *Runtime) finishModelExecution(
 			State:                  operation.State,
 			Usable:                 result.Usable,
 			Error:                  cloneOperationError(result.Error),
+			Usage:                  cloneInferenceUsage(operation.Usage),
 			ResponseText:           result.Text,
 			ResponseThinking:       result.Thinking,
 			AssistantMessageID:     assistantMessageID,

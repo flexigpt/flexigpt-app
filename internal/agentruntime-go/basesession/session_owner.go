@@ -4,7 +4,9 @@ import "strings"
 
 // DefaultSessionOwner identifies ordinary Sessions that have no more specific
 // controller owner. It is intentionally generic and is not Chat-specific.
-const DefaultSessionOwner SessionOwner = "genericsession"
+const (
+	DefaultSessionOwner SessionOwner = "genericsession"
+)
 
 // SessionOwner identifies the controller that creates and presents a Session.
 // It is not a user identity, authorization principal, workflow target, or

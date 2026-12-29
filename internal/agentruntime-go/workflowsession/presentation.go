@@ -136,6 +136,7 @@ type WorkflowResponsePresentation struct {
 	Text             string                                   `json:"text,omitempty"`
 	Thinking         string                                   `json:"thinking,omitempty"`
 	Error            *basesession.OperationError              `json:"error,omitempty"`
+	Usage            *inferenceSpec.Usage                     `json:"usage,omitempty"`
 	Automation       *WorkflowResponseAutomationPresentation  `json:"automation,omitempty"`
 	Continuation     WorkflowResponseContinuationPresentation `json:"continuation"`
 	ToolCalls        []basesession.ToolCall                   `json:"toolCalls,omitempty"`
@@ -340,6 +341,10 @@ func BuildWorkflowResponsePresentation(
 	if operation.Error != nil {
 		value := *operation.Error
 		output.Error = &value
+	}
+	if operation.Usage != nil {
+		value := *operation.Usage
+		output.Usage = &value
 	}
 
 	if output.MessageID != "" && output.Status != "" {

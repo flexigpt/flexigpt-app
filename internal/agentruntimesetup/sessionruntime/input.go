@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"strings"
 
-	inferenceSpec "github.com/flexigpt/inference-go/spec"
-
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
 func (c *coordinator) buildInputs(
@@ -24,10 +24,24 @@ func (c *coordinator) buildInputs(
 	currentInjectedContext []string,
 	err error,
 ) {
+	materializedAttachments, err := c.materializeInputAttachmentBlocks(
+		ctx,
+		history,
+		current,
+	)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
 	all := make([]inferenceSpec.InputUnion, 0)
 
 	for index := range history {
-		inputs, err := c.messageInputs(ctx, history[index], true)
+		inputs, err := c.messageInputs(
+			ctx,
+			history[index],
+			true,
+			materializedAttachments,
+		)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf(
 				"prepare history message %d: %w",
@@ -38,7 +52,12 @@ func (c *coordinator) buildInputs(
 		all = append(all, inputs...)
 	}
 
-	currentInputs, err := c.messageInputs(ctx, current, true)
+	currentInputs, err := c.messageInputs(
+		ctx,
+		current,
+		true,
+		materializedAttachments,
+	)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf(
 			"prepare current message: %w",
@@ -107,10 +126,75 @@ func (c *coordinator) buildInputs(
 	return all, currentInputs, currentInjectedContext, nil
 }
 
+// materializeInputAttachmentBlocks loads every attachment needed by this
+// provider request in one batch. Calling MaterializeBlocks once per historical
+// message caused one attachment-store enumeration per message.
+func (c *coordinator) materializeInputAttachmentBlocks(
+	ctx context.Context,
+	history []basesession.ConversationMessage,
+	current basesession.ConversationMessage,
+) (map[string]attachmentRuntime.ContentBlock, error) {
+	handles := make([]attachmentRuntime.AttachmentHandle, 0)
+	seen := make(map[string]struct{})
+	appendMessage := func(message basesession.ConversationMessage) {
+		if message.Role != basesession.MessageRoleUser ||
+			len(message.ProtocolInputs) != 0 {
+			return
+		}
+		for _, handle := range message.Attachments {
+			key := materializedAttachmentHandleKey(handle)
+			if _, duplicate := seen[key]; duplicate {
+				continue
+			}
+			seen[key] = struct{}{}
+			handles = append(handles, handle)
+		}
+	}
+
+	for _, message := range history {
+		appendMessage(message)
+	}
+	appendMessage(current)
+
+	if len(handles) == 0 {
+		return nil, nil
+	}
+
+	blocks, err := c.attachments.ContentBlocksForHandles(ctx, handles)
+	if err != nil {
+		return nil, err
+	}
+	if len(blocks) != len(handles) {
+		return nil, fmt.Errorf(
+			"attachment materializer returned %d blocks for %d handles",
+			len(blocks),
+			len(handles),
+		)
+	}
+
+	output := make(
+		map[string]attachmentRuntime.ContentBlock,
+		len(handles),
+	)
+	for index := range handles {
+		output[materializedAttachmentHandleKey(handles[index])] = blocks[index]
+	}
+	return output, nil
+}
+
+func materializedAttachmentHandleKey(
+	handle attachmentRuntime.AttachmentHandle,
+) string {
+	return string(handle.AttachmentID) + "\x00" +
+		string(handle.SnapshotID) + "\x00" +
+		string(handle.Mode)
+}
+
 func (c *coordinator) messageInputs(
 	ctx context.Context,
 	message basesession.ConversationMessage,
 	includeAttachments bool,
+	materializedAttachments map[string]attachmentRuntime.ContentBlock,
 ) ([]inferenceSpec.InputUnion, error) {
 	if message.Role == basesession.MessageRoleAssistant {
 		if len(message.ProtocolOutputs) != 0 {
@@ -134,9 +218,10 @@ func (c *coordinator) messageInputs(
 	if includeAttachments &&
 		message.Role == basesession.MessageRoleUser &&
 		len(message.Attachments) != 0 {
-		blocks, err := c.attachments.ContentBlocksForHandles(
+		blocks, err := c.messageAttachmentBlocks(
 			ctx,
 			message.Attachments,
+			materializedAttachments,
 		)
 		if err != nil {
 			return nil, err
@@ -172,6 +257,29 @@ func (c *coordinator) messageInputs(
 			return nil, err
 		}
 		output = append(output, input)
+	}
+	return output, nil
+}
+
+func (c *coordinator) messageAttachmentBlocks(
+	ctx context.Context,
+	handles []attachmentRuntime.AttachmentHandle,
+	materialized map[string]attachmentRuntime.ContentBlock,
+) ([]attachmentRuntime.ContentBlock, error) {
+	if materialized == nil {
+		return c.attachments.ContentBlocksForHandles(ctx, handles)
+	}
+
+	output := make([]attachmentRuntime.ContentBlock, 0, len(handles))
+	for index, handle := range handles {
+		block, found := materialized[materializedAttachmentHandleKey(handle)]
+		if !found {
+			return nil, fmt.Errorf(
+				"materialized attachment %d is unavailable",
+				index,
+			)
+		}
+		output = append(output, block)
 	}
 	return output, nil
 }

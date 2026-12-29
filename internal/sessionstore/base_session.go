@@ -46,7 +46,7 @@ func (s *Store) ReadBaseSession(id basesession.SessionID) (basesession.Session, 
 
 	document, found, err := s.readDocument(
 		id,
-		false,
+		true,
 	)
 	if err != nil {
 		return basesession.Session{}, err
@@ -125,14 +125,7 @@ func (s *Store) ListBaseSessions(
 
 	items := make([]basesession.SessionListItem, 0, len(page.Items))
 	for _, indexed := range page.Items {
-		session, readErr := s.ReadBaseSession(indexed.ID)
-		if errors.Is(readErr, ErrSessionNotFound) {
-			continue
-		}
-		if readErr != nil {
-			return BaseSessionPage{}, readErr
-		}
-		items = append(items, basesession.BuildSessionListItem(session))
+		items = append(items, baseSessionListItemFromIndex(indexed))
 	}
 	return BaseSessionPage{
 		Items:         items,
@@ -151,19 +144,31 @@ func (s *Store) SearchBaseSessions(
 
 	items := make([]basesession.SessionListItem, 0, len(page.Items))
 	for _, indexed := range page.Items {
-		session, readErr := s.ReadBaseSession(indexed.ID)
-		if errors.Is(readErr, ErrSessionNotFound) {
-			continue
-		}
-		if readErr != nil {
-			return BaseSessionPage{}, readErr
-		}
-		items = append(items, basesession.BuildSessionListItem(session))
+		items = append(items, baseSessionListItemFromIndex(indexed))
 	}
 	return BaseSessionPage{
 		Items:         items,
 		NextPageToken: page.NextPageToken,
 	}, nil
+}
+
+func baseSessionListItemFromIndex(
+	value SessionListItem,
+) basesession.SessionListItem {
+	active := make([]basesession.TurnID, 0, len(value.ActiveTurnIDs))
+	for _, id := range value.ActiveTurnIDs {
+		active = append(active, basesession.TurnID(id))
+	}
+	return basesession.SessionListItem{
+		ID:          value.ID,
+		Revision:    value.Revision,
+		Title:       value.Title,
+		Owner:       basesession.NormalizeSessionOwner(value.Owner),
+		CreatedAt:   value.CreatedAt,
+		UpdatedAt:   value.UpdatedAt,
+		TurnCount:   value.TurnCount,
+		ActiveTurns: active,
+	}
 }
 
 func (s *Store) ExportBaseSession(

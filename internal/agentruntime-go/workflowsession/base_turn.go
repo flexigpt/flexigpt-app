@@ -1879,6 +1879,10 @@ func (r *Runtime) forwardBaseTurnCompletion(
 			value := *data.Error
 			completed.Error = &value
 		}
+		if data.Usage != nil {
+			value := *data.Usage
+			completed.Usage = &value
+		}
 
 		r.publishBaseTurnResponseEventLocked(
 			ctx,
