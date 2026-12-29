@@ -13,6 +13,8 @@ import {
 } from 'react';
 import { LuChevronDown, LuChevronUp, LuClock, LuMinimize2, LuSquarePen } from 'react-icons/lu';
 
+import type { ComposerScopeTarget } from '@/appsdk/sessions/lib/runtime_presentation';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
@@ -29,7 +31,23 @@ import { HoverTip } from '@/appsdk/app/components/hover_tip';
 import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
+import { useAttachmentsDropTarget } from '@/appsdk/contexts/components/use_attachment_drop_target';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+import { scopedRuntimeActions } from '@/appsdk/sessions/lib/runtime_action_scope';
+import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
+import { controlRuntimeResponse } from '@/appsdk/sessions/lib/runtime_commands';
+import {
+	foregroundOwnsInput,
+	getRuntimeResponseComposerState,
+	runtimeExecutionIsActive,
+	runtimeResponseActions,
+	runtimeResponseIsActive,
+	runtimeResponseTarget,
+	selectedRuntimeResponse,
+} from '@/appsdk/sessions/lib/runtime_presentation';
+import { useSessionRuntimeSnapshot } from '@/appsdk/sessions/lib/session_runtime_store';
+import { workflowAttachmentHandleKey } from '@/appsdk/sessions/lib/workflow_attachment_routing';
+import { SessionActionChanged } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { UIWorkflowSessionViewLifecycle as Life } from '@/appsdk/sessions/spec/ui_workflow';
 import {
@@ -45,12 +63,9 @@ import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
 import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_model';
-import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
-import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/chats/components/button_scroll_top_bottom';
 import { ComposerAggregateActions, ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
-import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { useComposerAttention } from '@/chats/conversation/composer_attention';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
@@ -58,7 +73,6 @@ import { disposeConversationDiffPathCaches } from '@/chats/conversation/conversa
 import { ConversationDiffSources, useConversationDiffSources } from '@/chats/conversation/conversation_diff_sources';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
 import { projectRuntimeConversationTimeline } from '@/chats/conversation/conversation_timeline';
-import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useScrollRestore } from '@/chats/conversation/use_conversation_scroll';
 import { WorkflowExecutionDetailsModal } from '@/chats/conversation/workflow_execution_details';
 import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/conversation/workflow_historical_settings_comparison';
@@ -83,26 +97,9 @@ import {
 	resolveComposerReview,
 	runManualPlan,
 } from '@/chats/workflowsession/run_response_batch';
-import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
-import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
-import { controlRuntimeResponse } from '@/chats/workflowsession/runtime_commands';
-import {
-	foregroundOwnsInput,
-	getRuntimeResponseComposerState,
-	runtimeExecutionIsActive,
-	runtimeResponseActions,
-	runtimeResponseIsActive,
-	runtimeResponseTarget,
-	selectedRuntimeResponse,
-} from '@/chats/workflowsession/runtime_presentation';
-import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';
 import { INSPECT_TOOL_ACTIONS, printToolActionInspection } from '@/chats/workflowsession/tool_action_inspection';
 import { useSendMessage } from '@/chats/workflowsession/use_session_submission';
-import {
-	ChatActionChanged,
-	isChatActionTransition,
-	reportChatFailure,
-} from '@/chats/workflowsession/workflow_commands';
+import { isChatActionTransition, reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 
 function closed(tab?: ChatTabState) {
 	return Boolean(
@@ -401,7 +398,7 @@ export const ConversationArea = memo(
 				store.getSnapshot().needsResync ||
 				closed(t)
 			) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			return store;
 		}, [selectedTabId, store, tabsRef]);
@@ -409,11 +406,11 @@ export const ConversationArea = memo(
 			const s = owner();
 			const ownerTab = tabsRef.current.find(t => t.tabId === selectedTabId);
 			if (pin !== pinRef.current || ownerTab?.editingMessageId || ownerTab?.pendingSubmission?.stage === 'sending') {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			const latest = pendingComposer(s.getSnapshot(), pin);
 			if (!latest.executionID || latest.executionID !== scope.executionID) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			return latest;
 		};
@@ -605,7 +602,7 @@ export const ConversationArea = memo(
 					(e.target instanceof HTMLElement &&
 						(e.target.isContentEditable ||
 							e.target.closest(
-								'input, textarea, select, [data-disable-chat-shortcuts="true"], [data-local-shortcuts="true"]'
+								'input, textarea, select, [data-disable-app-shortcuts="true"], [data-disable-chat-shortcuts="true"], [data-local-shortcuts="true"]'
 							)))
 				) {
 					return;
@@ -785,7 +782,7 @@ export const ConversationArea = memo(
 			const streaming = pending || waitingForInitialResponse || (store?.isResponseBusyForMessage(m.id) ?? false);
 
 			/*
-			 * ChatMessage owns the MessageStreamSource subscription. Keep an
+			 * ChatMessage owns the SessionResponseStreamSource subscription. Keep an
 			 * initially empty assistant row mounted until the durable message
 			 * projection receives its first content.
 			 */
@@ -860,7 +857,7 @@ export const ConversationArea = memo(
 			const s = owner();
 			const e = s.getExecution(id);
 			if (!e) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			return runRuntimeCommand(
 				s.sessionID,
@@ -876,7 +873,7 @@ export const ConversationArea = memo(
 		};
 		const selectScope = (target: ComposerScopeTarget) => {
 			if (owner().sessionID !== target.sessionID) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			setDetails(undefined);
 			setPins(p => ({ ...p, [selectedTabId]: target }));
@@ -892,7 +889,7 @@ export const ConversationArea = memo(
 			onToggleWorkflowPause: () => {
 				run(async () => {
 					if (!execution || !triggers) {
-						throw new ChatActionChanged();
+						throw new SessionActionChanged();
 					}
 					await execCommand(
 						execution.executionID,
@@ -910,7 +907,7 @@ export const ConversationArea = memo(
 			onToggleResponsePause: () => {
 				run(async () => {
 					if (!active) {
-						throw new ChatActionChanged();
+						throw new SessionActionChanged();
 					}
 					await controlRuntimeResponse(
 						owner(),
@@ -934,12 +931,12 @@ export const ConversationArea = memo(
 		function automation(enabled: boolean) {
 			run(async () => {
 				if (!active) {
-					throw new ChatActionChanged();
+					throw new SessionActionChanged();
 				}
 				const s = owner();
 				const r = s.getResponse(active.executionID, active.workItemID);
 				if (!(enabled ? r?.automation?.canHoldAutomaticFollowUp : r?.automation?.canResumeAutomaticFollowUp)) {
-					throw new ChatActionChanged();
+					throw new SessionActionChanged();
 				}
 				await controlRuntimeResponse(s, runtimeResponseTarget(s.sessionID, active), Control.SetAutomationHold, {
 					continuationHold: true,
@@ -967,12 +964,12 @@ export const ConversationArea = memo(
 		const useResult = async () => {
 			const s = owner();
 			if (!inspected?.result?.present || inspected.result.value === undefined) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			const entry = await api.getWorkflowEntryDescription({ sessionID: s.sessionID });
 			const w = entry.presentation.messageWorkflow;
 			if (owner() !== s || w.availability !== WorkflowOptionAvailability.Available) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			if (
 				await loadExternalMessageForTab(selectedTabId, {
@@ -991,7 +988,7 @@ export const ConversationArea = memo(
 			const s = owner();
 			const boundary = s.getCommandState().conversationBoundary;
 			if (!inspected?.result?.present || !boundary) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			await runRuntimeCommand(
 				s.sessionID,
@@ -1004,26 +1001,26 @@ export const ConversationArea = memo(
 		const prepareHistory = async () => {
 			const s = owner();
 			if (!inspected) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			const [draft, entry] = await Promise.all([
 				api.prepareExecutionReuseDraft(s.sessionID, inspected.executionID),
 				api.getWorkflowEntryDescription({ sessionID: s.sessionID }),
 			]);
 			if (owner() !== s || draft.sessionID !== s.sessionID || draft.executionID !== inspected.executionID) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			setDetails(undefined);
 			setHistory({ store: s, draft, entry });
 		};
 		const useHistory = async () => {
 			if (!history?.draft.available || owner() !== history.store) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			const { draft } = history;
 			const entry = await api.getWorkflowEntryDescription({ sessionID: draft.sessionID, selection: draft.workflow });
 			if (owner() !== history.store) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			const routed = (draft.workflowAttachments ?? []).flatMap(group =>
 				group.attachments.map(handle => ({ handle, destination: group.destination }))
@@ -1074,7 +1071,7 @@ export const ConversationArea = memo(
 						}
 						const latest = current();
 						if (latest.episode !== scope.episode) {
-							throw new ChatActionChanged();
+							throw new SessionActionChanged();
 						}
 						setReview({ store: s, episode: latest.episode, keys: error.keys });
 						setVisible(selectedTabId, true);
@@ -1122,7 +1119,7 @@ export const ConversationArea = memo(
 								r => r.executionID === target.executionID && r.workItemID === target.workItemID
 							);
 							if (!rFound || !getRuntimeResponseComposerState(s.getSnapshot(), rFound).hasStagedContinuation) {
-								throw new ChatActionChanged();
+								throw new SessionActionChanged();
 							}
 							await controlRuntimeResponse(
 								s,
@@ -1224,7 +1221,7 @@ export const ConversationArea = memo(
 									run(async () => {
 										const closing = store?.getSnapshot().closing;
 										if (!store || !closing?.retryable) {
-											throw new ChatActionChanged();
+											throw new SessionActionChanged();
 										}
 										await runRuntimeCommand(
 											store.sessionID,

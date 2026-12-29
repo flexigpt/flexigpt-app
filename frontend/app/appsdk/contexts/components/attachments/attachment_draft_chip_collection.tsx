@@ -3,8 +3,11 @@ import { LuChevronDown, LuChevronUp, LuFileText, LuImage, LuLink, LuPaperclip, L
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { AttachmentContentBlockMode, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import type {
+	AttachmentContentBlockMode,
+	AttachmentDraftItem,
+	AttachmentHandle,
+} from '@/appsdk/contexts/spec/attachment';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -18,20 +21,19 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
 import { SearchableMenuInput } from '@/appsdk/app/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
-
-import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
+import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
 import {
 	attachmentDisplayLabel,
 	attachmentHandleKey,
 	attachmentIdentityKey,
 	attachmentSourcePath,
-} from '@/chats/composer/attachments/attachment_presentation';
+} from '@/appsdk/contexts/lib/attachment_identity';
+import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 
 interface SourceAttachmentItem {
 	source: 'attachment';
 	key: string;
-	attachment: UIAttachment;
+	attachment: AttachmentDraftItem;
 }
 
 interface CapturedAttachmentItem {
@@ -43,20 +45,20 @@ interface CapturedAttachmentItem {
 type ComposerAttachmentItem = SourceAttachmentItem | CapturedAttachmentItem;
 
 interface ComposerAttachmentChipCollectionProps {
-	attachments: UIAttachment[];
-	removedAttachments: UIAttachment[];
+	attachments: AttachmentDraftItem[];
+	removedAttachments: AttachmentDraftItem[];
 	attachmentHandles: AttachmentHandle[];
 	removedAttachmentHandles: AttachmentHandle[];
-	onRemoveAttachment: (attachment: UIAttachment) => void;
+	onRemoveAttachment: (attachment: AttachmentDraftItem) => void;
 	onRemoveAttachmentHandle: (handle: AttachmentHandle) => void;
-	onRestoreAttachments: (attachments: UIAttachment[]) => void;
+	onRestoreAttachments: (attachments: AttachmentDraftItem[]) => void;
 	onRestoreAttachmentHandles: (handles: AttachmentHandle[]) => void;
 	onClearAttachmentChoices: () => void;
-	onChangeAttachmentContentBlockMode: (attachment: UIAttachment, mode: AttachmentContentBlockMode) => void;
+	onChangeAttachmentContentBlockMode: (attachment: AttachmentDraftItem, mode: AttachmentContentBlockMode) => void;
 	disabled?: boolean;
 }
 
-function sourceAttachmentItem(attachment: UIAttachment): SourceAttachmentItem {
+function sourceAttachmentItem(attachment: AttachmentDraftItem): SourceAttachmentItem {
 	return {
 		source: 'attachment',
 		key: `attachment:${attachmentIdentityKey(attachment)}`,

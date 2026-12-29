@@ -1,22 +1,20 @@
 import { LuFileText, LuImage, LuLink, LuX } from 'react-icons/lu';
 
-import type { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
-import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
-
-import { getAttachmentErrorMessage } from '@/chats/composer/attachments/attachment_editor_utils';
-import { AttachmentContentBlockModeMenu } from '@/chats/composer/attachments/attachment_mode_menu';
+import type { AttachmentContentBlockMode, AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
+import { AttachmentContentBlockModeMenu } from '@/appsdk/contexts/components/attachments/attachment_mode_menu';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,
 	getAttachmentContentBlockModeTooltip,
-} from '@/chats/composer/attachments/attachment_mode_menu_utils';
-import { attachmentDisplayLabel, attachmentSourcePath } from '@/chats/composer/attachments/attachment_presentation';
+} from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+import { getAttachmentErrorMessage } from '@/appsdk/contexts/lib/attachment_draft_utils';
+import { attachmentDisplayLabel, attachmentSourcePath } from '@/appsdk/contexts/lib/attachment_identity';
+import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 
 interface AttachmentChipProps {
-	attachment: UIAttachment;
-	onRemoveAttachment: (att: UIAttachment) => void;
-	onChangeAttachmentContentBlockMode: (att: UIAttachment, mode: AttachmentContentBlockMode) => void;
+	attachment: AttachmentDraftItem;
+	onRemoveAttachment: (att: AttachmentDraftItem) => void;
+	onChangeAttachmentContentBlockMode: (att: AttachmentDraftItem, mode: AttachmentContentBlockMode) => void;
 
 	/**
 	 * When true, the chip stretches to fill its container width and keeps

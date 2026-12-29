@@ -19,17 +19,17 @@ import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { OperationResolutionSummary } from '@/appsdk/sessions/spec/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import {
+	getAttachmentContentBlockModeLabel,
+	getAttachmentContentBlockModeTooltip,
+} from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+import { attachmentHandleKey } from '@/appsdk/contexts/lib/attachment_identity';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 import { MCPExecutionMode } from '@/appsdk/mcps/spec/mcp';
 import { SessionToolCallSource } from '@/appsdk/sessions/spec/base_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import type { MessageBarChipTone } from '@/chats/messages/message_bar_chip_utils';
-import {
-	getAttachmentContentBlockModeLabel,
-	getAttachmentContentBlockModeTooltip,
-} from '@/chats/composer/attachments/attachment_mode_menu_utils';
-import { attachmentHandleKey } from '@/chats/composer/attachments/attachment_presentation';
 import { getPrettyToolName } from '@/chats/composer/tools/lib/identity_utils';
 import { MCPMessageContextChip } from '@/chats/messages/mcp_message_context_chip';
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';

@@ -1,5 +1,17 @@
+import type { ComposerScopeTarget } from '@/appsdk/sessions/lib/runtime_presentation';
+import type { SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
 import type { WorkflowResponsePresentation, WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
 import type { UIToolCall, UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
+import { scopedRuntimeActions } from '@/appsdk/sessions/lib/runtime_action_scope';
+import {
+	foregroundOwner,
+	getRuntimeResponseComposerState,
+	projectRuntimeResponseToolActivity,
+	runtimeExecutionIsActive,
+	runtimeResponseIsActive,
+	runtimeResponseTarget,
+} from '@/appsdk/sessions/lib/runtime_presentation';
+import { isProviderCall, needsActionInput } from '@/appsdk/sessions/lib/tool_actions';
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import {
 	SessionToolCallState as Call,
@@ -21,23 +33,11 @@ import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/conversation/workflow_review_types';
-import type { ComposerScopeTarget } from '@/chats/workflowsession/runtime_presentation';
-import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { WorkflowSessionReviewOwner as Owner } from '@/chats/conversation/workflow_review_types';
 import {
 	collectWorkflowSessionReviewItems,
 	workflowReviewAllowedResolutions,
 } from '@/chats/conversation/workflow_review_utils';
-import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
-import {
-	foregroundOwner,
-	getRuntimeResponseComposerState,
-	projectRuntimeResponseToolActivity,
-	runtimeExecutionIsActive,
-	runtimeResponseIsActive,
-	runtimeResponseTarget,
-} from '@/chats/workflowsession/runtime_presentation';
-import { isProviderCall, needsActionInput } from '@/chats/workflowsession/tool_actions';
 
 function workflowToolApprovalKey(target: WorkflowResponseTarget, id: string) {
 	return uiSessionToolCallKey(target.sessionID, target.executionID, target.workItemID, id);

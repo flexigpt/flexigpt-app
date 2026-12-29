@@ -104,7 +104,7 @@ export function TemperatureDropdown({ temperature, setTemperature }: Temperature
 							<input
 								id="composer-temperature"
 								key={temperature ?? '__default__'}
-								data-disable-chat-shortcuts="true"
+								data-disable-app-shortcuts="true"
 								type="text"
 								name="temperature"
 								inputMode="decimal"

@@ -1,12 +1,10 @@
 import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/spec/workflow';
 import { ensureMakeID, getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
-
-import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
+import { sessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
 import {
-	reportChatFailure,
 	requireAcceptedWorkflowSessionCommand,
 	WorkflowSessionCommandError,
-} from '@/chats/workflowsession/workflow_commands';
+} from '@/appsdk/sessions/lib/workflow_session_commands';
 
 interface CommandWithID {
 	meta: { id: string };
@@ -35,11 +33,12 @@ function semanticFingerprint(command: CommandWithID): string {
 }
 
 function updateGauge(): void {
-	chatDiagnostics.setGauge('runtimePendingCommands', pendingCommands.size);
+	sessionRuntimeDiagnostics.setGauge('runtimePendingCommands', pendingCommands.size);
 }
 
 /**
- * Replays only the original command after an ambiguous outcome.
+ * Replays only the original command after an ambiguous transport outcome.
+ *
  * It performs no Session read and makes no optimistic runtime-state update.
  */
 export async function runRuntimeCommand<T extends CommandWithID>(
@@ -51,6 +50,7 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 ): Promise<WorkflowSessionCommandReceipt> {
 	const key = JSON.stringify([sessionID, subject]);
 	let pending = pendingCommands.get(key);
+
 	const proposed = makeCommand(pending?.command.meta.id ?? newCommandID());
 	const fingerprint = semanticFingerprint(proposed);
 
@@ -62,22 +62,25 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 		if (pendingCommands.size >= MAX_PENDING_COMMANDS) {
 			throw new Error('Too many commands have an unknown outcome. Resolve earlier attempts before starting more work.');
 		}
+
 		pending = {
 			fingerprint,
 			command: structuredClone(proposed),
 		};
+
 		pendingCommands.set(key, pending);
 		updateGauge();
 	}
 
 	if (pending.inFlight) {
-		chatDiagnostics.count('runtimeCommandCoalesced');
+		sessionRuntimeDiagnostics.count('runtimeCommandCoalesced');
 		return pending.inFlight;
 	}
 
 	const entry = pending;
-	chatDiagnostics.count('runtimeCommandAttempts');
-	chatDiagnostics.trace('runtime.command.requested', {
+
+	sessionRuntimeDiagnostics.count('runtimeCommandAttempts');
+	sessionRuntimeDiagnostics.trace('runtime.command.requested', {
 		sessionID,
 		commandID: entry.command.meta.id,
 		operation: label,
@@ -86,45 +89,53 @@ export async function runRuntimeCommand<T extends CommandWithID>(
 	const request = (async () => {
 		try {
 			const receipt = await execute(entry.command as T);
-			chatDiagnostics.count('runtimeCommandReceipts');
+
+			sessionRuntimeDiagnostics.count('runtimeCommandReceipts');
 
 			if (receipt.commandID !== entry.command.meta.id || (receipt.sessionID && receipt.sessionID !== sessionID)) {
-				throw new Error('The backend returned a command receipt for another command or conversation.');
+				throw new Error('The backend returned a command receipt for another session command.');
 			}
 
 			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
+
 			pendingCommands.delete(key);
 			updateGauge();
-			chatDiagnostics.trace('runtime.command.accepted', {
+
+			sessionRuntimeDiagnostics.trace('runtime.command.accepted', {
 				sessionID,
 				commandID: receipt.commandID,
 				accepted: receipt.accepted,
 				pending: receipt.pending,
 				committed: receipt.committed,
 			});
+
 			return accepted;
-		} catch (error) {
+		} catch (cause: unknown) {
+			const error = cause instanceof Error ? cause : new Error('Workflow session command failed.', { cause });
 			const rejected =
 				error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
 
 			if (rejected) {
 				pendingCommands.delete(key);
 				updateGauge();
-				chatDiagnostics.count('runtimeCommandRejected');
+				sessionRuntimeDiagnostics.count('runtimeCommandRejected');
 			} else {
-				chatDiagnostics.count('runtimeCommandUnknownOutcomes');
+				sessionRuntimeDiagnostics.count('runtimeCommandUnknownOutcomes');
 			}
 
-			throw reportChatFailure('runtime.command.failed', error, {
+			sessionRuntimeDiagnostics.reportError('runtime.command.failed', error, {
 				sessionID,
 				commandID: entry.command.meta.id,
 				operation: label,
 				definitiveRejection: rejected,
 			});
+
+			throw error;
 		}
 	})();
 
 	entry.inFlight = request;
+
 	try {
 		return await request;
 	} finally {

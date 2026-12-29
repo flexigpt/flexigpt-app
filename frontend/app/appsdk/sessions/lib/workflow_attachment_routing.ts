@@ -1,23 +1,21 @@
-import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import type { AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowEntryAttachmentDestination,
 } from '@/appsdk/sessions/spec/workflow_base';
+import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
+import { sessionAttachmentReferencesFromAttachments } from '@/appsdk/sessions/lib/session_attachment_input';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
-
-import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
-import { sessionAttachmentReferencesFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
 
 export type WorkflowAttachmentDestinationByAttachmentKey = Readonly<Record<string, string>>;
 
 export interface WorkflowAttachmentRoutingResult {
-	sharedSourceAttachments: UIAttachment[];
+	sharedSourceAttachments: AttachmentDraftItem[];
 	sharedAttachmentHandles: AttachmentHandle[];
 	workflowAttachments: WorkflowAttachmentSubmissionInput[];
 }
 
-export function workflowAttachmentSourceKey(attachment: UIAttachment): string {
+export function workflowAttachmentSourceKey(attachment: AttachmentDraftItem): string {
 	return `source:${attachmentIdentityKey(attachment)}`;
 }
 
@@ -49,7 +47,7 @@ function isSharedMessageDestination(
 function appendWorkflowAttachmentReferences(
 	grouped: Map<string, WorkflowAttachmentSubmissionInput>,
 	destination: string,
-	attachments: UIAttachment[]
+	attachments: AttachmentDraftItem[]
 ): void {
 	if (attachments.length === 0) {
 		return;
@@ -91,7 +89,7 @@ function appendWorkflowAttachmentHandles(
  * cardinality, mode, capture, and destination admission.
  */
 export function workflowAttachmentInputsFromComposer(args: {
-	sourceAttachments: UIAttachment[];
+	sourceAttachments: AttachmentDraftItem[];
 	attachmentHandles: AttachmentHandle[];
 	destinations?: readonly WorkflowEntryAttachmentDestination[];
 	destinationByAttachmentKey: WorkflowAttachmentDestinationByAttachmentKey;
@@ -99,7 +97,7 @@ export function workflowAttachmentInputsFromComposer(args: {
 	const destinations = args.destinations ?? [];
 
 	const defaultDestination = defaultWorkflowAttachmentDestination(destinations);
-	const sharedSourceAttachments: UIAttachment[] = [];
+	const sharedSourceAttachments: AttachmentDraftItem[] = [];
 	const sharedAttachmentHandles: AttachmentHandle[] = [];
 	const groupedWorkflowAttachments = new Map<string, WorkflowAttachmentSubmissionInput>();
 

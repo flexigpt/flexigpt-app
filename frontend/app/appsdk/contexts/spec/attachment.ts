@@ -237,6 +237,19 @@ export interface Attachment {
 	contentBlock?: ContentBlock;
 }
 
+/**
+ * Application-local presentation state for an attachment draft.
+ *
+ * Durable Session messages use AttachmentHandle or AttachmentReference.
+ * This type must never be treated as a durable Session payload.
+ */
+export interface AttachmentDraftItem extends Attachment {
+	mode: AttachmentContentBlockMode;
+	availableContentBlockModes: AttachmentContentBlockMode[];
+	isError?: boolean;
+	errorReason?: AttachmentErrorReason;
+}
+
 type AttachmentID = string;
 type AttachmentSnapshotID = string;
 

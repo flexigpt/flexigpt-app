@@ -1,51 +1,11 @@
-import type { Attachment, DirectoryOverflowInfo } from '@/appsdk/contexts/spec/attachment';
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import type { Attachment, AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
+import { attachmentDisplayLabel } from '@/appsdk/contexts/lib/attachment_identity';
 import {
 	AttachmentContentBlockMode,
 	AttachmentErrorReason,
 	AttachmentKind,
 	MAX_SINGLE_ATTACHMENT_BYTES,
 } from '@/appsdk/contexts/spec/attachment';
-
-import { attachmentDisplayLabel } from '@/chats/composer/attachments/attachment_presentation';
-
-// Directory grouping is UI-only.
-export interface DirectoryAttachmentGroup {
-	id: string;
-	dirPath: string;
-	label: string;
-	scannedFileCount: number;
-	hasMore: boolean;
-	/**
-	 * All attachment keys (uiAttachmentKey) that belong to this folder.
-	 * Includes both "owned" and "referenced" attachments.
-	 */
-	attachmentKeys: string[];
-	/**
-	 * Subset of attachmentKeys created specifically for this folder selection.
-	 * Used to decide which attachments to remove when the folder is removed.
-	 */
-	ownedAttachmentKeys: string[];
-	/**
-	 * Candidates that are not currently attached. This includes files removed
-	 * by the user and candidates beyond the active file limit.
-	 */
-	removedAttachments: UIAttachment[];
-	/**
-	 * Subdirectories that were not fully walked due to maxFiles limits, etc.
-	 */
-	overflowDirs: DirectoryOverflowInfo[];
-}
-
-/**
- * Frontend-only attachment presentation state. Directory provenance is not
- * part of the Session attachment contract and must never be submitted.
- */
-export interface ComposerAttachmentDraft {
-	attachments: UIAttachment[];
-	removedStandaloneAttachments: UIAttachment[];
-	directoryGroups: DirectoryAttachmentGroup[];
-}
 
 function getSafeAvailableModes(att: Partial<Attachment>): AttachmentContentBlockMode[] {
 	return att.availableContentBlockModes?.length
@@ -61,7 +21,7 @@ export function isAttachmentMissing(att: Pick<Attachment, 'kind' | 'fileRef' | '
 	return att.kind === AttachmentKind.image && att.imageRef?.exists === false;
 }
 
-function buildErrorAttachmentForLocalPath(att: Attachment, reason: AttachmentErrorReason): UIAttachment {
+function buildErrorAttachmentForLocalPath(att: Attachment, reason: AttachmentErrorReason): AttachmentDraftItem {
 	return {
 		kind: att.kind,
 		label: attachmentDisplayLabel(att),
@@ -77,10 +37,10 @@ function buildErrorAttachmentForLocalPath(att: Attachment, reason: AttachmentErr
 }
 
 /**
- * Classify a local file into an UIAttachment with smart default mode
- * and allowed modes based on extension.
+ * Converts a host-selected local file or image into application-neutral draft
+ * presentation state. It does not materialize content and does not persist.
  */
-export function buildUIAttachmentForLocalPath(att: Attachment): UIAttachment | undefined {
+export function buildAttachmentDraftItemForLocalPath(att: Attachment): AttachmentDraftItem | undefined {
 	if (!att.fileRef && !att.imageRef) {
 		return undefined;
 	}
@@ -88,6 +48,7 @@ export function buildUIAttachmentForLocalPath(att: Attachment): UIAttachment | u
 	if (isAttachmentMissing(att)) {
 		return buildErrorAttachmentForLocalPath(att, AttachmentErrorReason.Missing);
 	}
+
 	let sizeBytes = 0;
 	if (att.fileRef && att.fileRef.size !== undefined && att.fileRef.size > 0) {
 		sizeBytes = att.fileRef.size;
@@ -95,13 +56,14 @@ export function buildUIAttachmentForLocalPath(att: Attachment): UIAttachment | u
 		sizeBytes = att.imageRef.size;
 	}
 
-	if (typeof sizeBytes === 'number' && sizeBytes > MAX_SINGLE_ATTACHMENT_BYTES) {
+	if (sizeBytes > MAX_SINGLE_ATTACHMENT_BYTES) {
 		return buildErrorAttachmentForLocalPath(att, AttachmentErrorReason.TooLargeSingle);
 	}
 
-	if (att.mode && att.mode === AttachmentContentBlockMode.notReadable) {
+	if (att.mode === AttachmentContentBlockMode.notReadable) {
 		return buildErrorAttachmentForLocalPath(att, AttachmentErrorReason.Unreadable);
 	}
+
 	return {
 		kind: att.kind,
 		label: attachmentDisplayLabel(att),
@@ -116,9 +78,9 @@ export function buildUIAttachmentForLocalPath(att: Attachment): UIAttachment | u
 }
 
 /**
- * Build a URL-based attachment with smart default modes.
+ * Converts a host-approved URL attachment into draft presentation state.
  */
-export function buildUIAttachmentForURL(att: Attachment): UIAttachment {
+export function buildAttachmentDraftItemForURL(att: Attachment): AttachmentDraftItem {
 	return {
 		kind: att.kind,
 		label: attachmentDisplayLabel(att),
@@ -132,26 +94,26 @@ export function buildUIAttachmentForURL(att: Attachment): UIAttachment {
 	};
 }
 
-// Human-readable explanation for an error attachment, for tooltips.
-export function getAttachmentErrorMessage(att: UIAttachment): string | null {
+export function getAttachmentErrorMessage(att: AttachmentDraftItem): string | null {
 	if (!att.isError || !att.errorReason) {
 		return null;
 	}
+
 	const limit = formatBytes(MAX_SINGLE_ATTACHMENT_BYTES);
 	let size = 0;
-	if (att.fileRef && att.fileRef.size !== undefined && att.fileRef.size > 0) {
+
+	if (att.fileRef?.size && att.fileRef.size > 0) {
 		size = att.fileRef.size;
-	} else if (att.imageRef && att.imageRef.size !== undefined && att.imageRef.size > 0) {
+	} else if (att.imageRef?.size && att.imageRef.size > 0) {
 		size = att.imageRef.size;
 	}
 
 	switch (att.errorReason) {
-		case AttachmentErrorReason.TooLargeSingle: {
-			if (size > 0) {
-				return `Too large to attach (${formatBytes(size)}; limit is ${limit}).`;
-			}
-			return `Too large to attach (limit is ${limit}).`;
-		}
+		case AttachmentErrorReason.TooLargeSingle:
+			return size > 0
+				? `Too large to attach (${formatBytes(size)}; limit is ${limit}).`
+				: `Too large to attach (limit is ${limit}).`;
+
 		case AttachmentErrorReason.TooLargeTotal:
 			return 'Too many or too large files in this folder were skipped; only a subset was attached.';
 
@@ -167,12 +129,15 @@ function formatBytes(bytes: number): string {
 	if (!Number.isFinite(bytes) || bytes < 0) {
 		return `${bytes} B`;
 	}
+
 	const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-	let i = 0;
-	let v = bytes;
-	while (v >= 1024 && i < units.length - 1) {
-		v /= 1024;
-		i++;
+	let index = 0;
+	let value = bytes;
+
+	while (value >= 1024 && index < units.length - 1) {
+		value /= 1024;
+		index += 1;
 	}
-	return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
+
+	return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
 }

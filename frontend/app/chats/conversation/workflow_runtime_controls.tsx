@@ -7,10 +7,9 @@ import type {
 	WorkflowResponsePresentation,
 } from '@/appsdk/sessions/spec/workflow';
 import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/appsdk/sessions/lib/runtime_presentation';
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';
-
-import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/chats/workflowsession/runtime_presentation';
 
 export const conversationActionButtonClasses =
 	'btn btn-md btn-circle btn-neutral size-10 min-h-10 shrink-0 p-2 shadow-none disabled:cursor-not-allowed disabled:opacity-40';

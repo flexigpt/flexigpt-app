@@ -1,3 +1,4 @@
+import type { SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowActionDescriptor,
@@ -5,8 +6,6 @@ import type {
 } from '@/appsdk/sessions/spec/workflow';
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { WorkflowActionKind as Kind, WorkflowActionOwner as Owner } from '@/appsdk/sessions/spec/workflow';
-
-import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 
 interface Route {
 	executionID: string;

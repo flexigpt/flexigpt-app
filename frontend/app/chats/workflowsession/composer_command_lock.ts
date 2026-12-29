@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
-import { ChatActionChanged } from '@/chats/workflowsession/workflow_commands';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
+import { SessionActionChanged } from '@/appsdk/sessions/lib/workflow_session_commands';
 
 interface Lock {
 	busy: boolean;
@@ -29,7 +29,7 @@ function publish(lock: Lock, busy: boolean) {
 export async function withComposerCommand<T>(store: SessionRuntimeStore, action: () => Promise<T>): Promise<T> {
 	const lock = lockFor(store);
 	if (lock.busy) {
-		throw new ChatActionChanged();
+		throw new SessionActionChanged();
 	}
 	publish(lock, true);
 	try {

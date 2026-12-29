@@ -1,15 +1,11 @@
-import type {
-	UnifiedSessionSnapshot,
-	WorkflowActionDescriptor,
-	WorkflowResponseTarget,
-	WorkflowSessionCommandReceipt,
-} from '@/appsdk/sessions/spec/workflow';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
+import type { WorkflowActionDescriptor } from '@/appsdk/sessions/spec/workflow';
+import { getSessionRuntimeRead, getSessionRuntimeResponseCommands } from '@/appsdk/sessions/lib/runtime_inspection';
+import { getRuntimeResponseComposerState, runtimeResponseActions } from '@/appsdk/sessions/lib/runtime_presentation';
+import { needsActionInput } from '@/appsdk/sessions/lib/tool_actions';
 
 import type { PendingComposer } from '@/chats/workflowsession/manual_action_plan';
-import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { manualPlan } from '@/chats/workflowsession/manual_action_plan';
-import { getRuntimeResponseComposerState, runtimeResponseActions } from '@/chats/workflowsession/runtime_presentation';
-import { needsActionInput } from '@/chats/workflowsession/tool_actions';
 
 export const INSPECT_TOOL_ACTIONS = 'flexigpt:inspect-tool-actions';
 
@@ -41,60 +37,6 @@ function cut(actions: readonly WorkflowActionDescriptor[]) {
 	};
 }
 
-const reads = new WeakMap<SessionRuntimeStore, { sequence: number; actions: ReturnType<typeof cut> }>();
-
-export function noteToolActionRead(store: SessionRuntimeStore, snapshot: UnifiedSessionSnapshot) {
-	reads.set(store, { sequence: snapshot.eventSequence, actions: cut(snapshot.presentation.actions) });
-}
-
-interface CommandFact {
-	kind: string;
-	target: WorkflowResponseTarget;
-	callIDs?: readonly string[];
-	waitID?: string;
-	follow?: boolean;
-	phase: 'request' | 'receipt' | 'failed';
-	commandID?: string;
-	accepted?: boolean;
-	pending?: boolean;
-	committed?: boolean;
-	admitted?: string[];
-	alreadyActive?: string[];
-	waits?: string[];
-	rejection?: string;
-}
-
-const commands = new WeakMap<SessionRuntimeStore, CommandFact[]>();
-
-export function noteToolActionCommand(
-	store: SessionRuntimeStore,
-	phase: CommandFact['phase'],
-	kind: string,
-	target: WorkflowResponseTarget,
-	ids?: readonly string[],
-	waitID?: string,
-	follow?: boolean,
-	receipt?: WorkflowSessionCommandReceipt
-) {
-	const next: CommandFact = {
-		phase,
-		kind,
-		target,
-		callIDs: ids,
-		waitID,
-		follow,
-		commandID: receipt?.commandID,
-		accepted: receipt?.accepted,
-		pending: receipt?.pending,
-		committed: receipt?.committed,
-		admitted: receipt?.toolCallIDs,
-		alreadyActive: receipt?.alreadyActiveToolCallIDs,
-		waits: receipt?.waitIDs,
-		rejection: receipt?.rejection?.code,
-	};
-	commands.set(store, [...(commands.get(store) ?? []).slice(-15), next]);
-}
-
 export function printToolActionInspection(
 	store: SessionRuntimeStore,
 	scope: PendingComposer,
@@ -104,6 +46,7 @@ export function printToolActionInspection(
 	const execution = v.executions.find(e => e.executionID === scope.executionID);
 	const play = manualPlan(scope);
 	const forward = manualPlan(scope, undefined, true);
+	const lastRead = getSessionRuntimeRead(store);
 	const result = {
 		gates,
 		sessionID: v.sessionID,
@@ -115,7 +58,12 @@ export function printToolActionInspection(
 		hydrated: v.hydrated,
 		readState: v.readState,
 		needsRead: Boolean(v.needsResync),
-		lastRead: reads.get(store),
+		lastRead: lastRead
+			? {
+					sequence: lastRead.sequence,
+					actions: cut(lastRead.actions),
+				}
+			: undefined,
 		snapshotActionsNow: cut(v.actions),
 		execution: execution && {
 			state: execution.state,
@@ -190,7 +138,7 @@ export function printToolActionInspection(
 		replyGaps: scope.replyGaps,
 		play: play?.batches ?? null,
 		forward: forward?.batches ?? null,
-		lastResponseCommands: commands.get(store) ?? [],
+		lastResponseCommands: getSessionRuntimeResponseCommands(store),
 	};
 	console.info('chat.tool-actions.scope', JSON.stringify(result));
 }

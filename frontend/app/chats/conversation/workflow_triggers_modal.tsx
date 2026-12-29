@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import type {
 	WorkflowEntryDescription,
 	WorkflowEntryTrigger,
@@ -10,14 +11,13 @@ import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { useSessionRuntimeSnapshot } from '@/appsdk/sessions/lib/session_runtime_store';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
 import { WorkflowTriggerRegistrationState } from '@/appsdk/sessions/spec/workflow';
 
-import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
-import { useSessionRuntimeSnapshot } from '@/chats/workflowsession/session_event_store';
 
 interface WorkflowTriggersModalProps {
 	isOpen: boolean;

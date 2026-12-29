@@ -1,5 +1,11 @@
+import type { SessionRuntimeStore, SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
 import type { WorkflowResponseTarget, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/spec/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
+import { controlRuntimeResponse, waitForRuntimeValue } from '@/appsdk/sessions/lib/runtime_commands';
+import { getRuntimeResponseComposerState, runtimeResponseIsActive } from '@/appsdk/sessions/lib/runtime_presentation';
+import { isProviderCall } from '@/appsdk/sessions/lib/tool_actions';
+import { SessionActionChanged } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { SessionAutomationHoldScope, SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 import { SessionToolCallState as Call, SessionWaitKind, SessionWaitResolution } from '@/appsdk/sessions/spec/base_tool';
 import {
@@ -10,7 +16,6 @@ import {
 
 import type { WorkflowSessionReviewAction } from '@/chats/conversation/workflow_review_types';
 import type { ManualActionPlan, PendingComposer, PendingRow } from '@/chats/workflowsession/manual_action_plan';
-import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { WorkflowSessionReviewOwner as Owner } from '@/chats/conversation/workflow_review_types';
 import { workflowReviewAllowedResolutions } from '@/chats/conversation/workflow_review_utils';
 import {
@@ -19,22 +24,17 @@ import {
 	responseKey,
 	simpleDispatchBoundary,
 } from '@/chats/workflowsession/manual_action_plan';
-import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
-import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
-import { getRuntimeResponseComposerState, runtimeResponseIsActive } from '@/chats/workflowsession/runtime_presentation';
-import { isProviderCall } from '@/chats/workflowsession/tool_actions';
-import { ChatActionChanged } from '@/chats/workflowsession/workflow_commands';
 
 type Current = () => PendingComposer;
 type Batch = ManualActionPlan['batches'][number];
 const resultTimeout = 10 * 60_000;
 
 function changed(): never {
-	throw new ChatActionChanged();
+	throw new SessionActionChanged();
 }
 
 // Waiting for the next user decision is not a failed command.
-export class ComposerReviewNeeded extends ChatActionChanged {
+export class ComposerReviewNeeded extends SessionActionChanged {
 	constructor(readonly keys: string[]) {
 		super();
 	}
@@ -312,7 +312,7 @@ async function executeCalls(store: SessionRuntimeStore, current: Current, batch:
 	} catch (error) {
 		// Optional receipt lists are not a substitute for per-call state.
 		// If observation fails, retain the specific partial-batch diagnostic.
-		if (!(error instanceof ChatActionChanged)) {
+		if (!(error instanceof SessionActionChanged)) {
 			checkCoverage(ids, receipt.toolCallIDs, receipt.alreadyActiveToolCallIDs);
 		}
 		throw error;

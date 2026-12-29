@@ -1,6 +1,7 @@
 import type { DiagnosticsConfig, IDiagnostics, IDiagnosticsControls } from '@/appsdk/app/lib/diagnostics';
 import { createDiagnostics } from '@/appsdk/app/lib/diagnostics';
 import { appLogger } from '@/appsdk/app/spec/appapi';
+import { initializeSessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
 
 /**
  * Chat-specific counters.
@@ -171,4 +172,5 @@ declare global {
 export function initializeChatDiagnostics(options: ChatDiagnosticsInitializationOptions): void {
 	chatDiagnosticsInstance.configureRuntimeOptions(options);
 	chatDiagnosticsInstance.setBackendLogger(appLogger);
+	initializeSessionRuntimeDiagnostics(options);
 }

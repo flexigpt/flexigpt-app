@@ -114,7 +114,7 @@ function PreviousMessagesDropdownContent({ value, setValue }: PreviousMessagesDr
 					</label>
 					<input
 						id="previous-message-history"
-						data-disable-chat-shortcuts="true"
+						data-disable-app-shortcuts="true"
 						type="text"
 						inputMode="numeric"
 						autoComplete="off"

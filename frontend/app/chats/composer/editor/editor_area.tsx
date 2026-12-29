@@ -31,6 +31,17 @@ import type {
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
 import { HoverTip } from '@/appsdk/app/components/hover_tip';
 import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { ComposerAttachmentChipCollection } from '@/appsdk/contexts/components/attachments/attachment_draft_chip_collection';
+import { DirectoryChip } from '@/appsdk/contexts/components/attachments/directory_attachment_chip';
+import { useComposerAttachments } from '@/appsdk/contexts/components/attachments/use_attachment_draft';
+import { isAttachmentMissing } from '@/appsdk/contexts/lib/attachment_draft_utils';
+import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
+import {
+	sessionActiveSkillSelectionsFromOverrides,
+	sessionArtifactSelectionsFromOverrides,
+} from '@/appsdk/sessions/lib/session_configuration';
+import { workflowAttachmentInputsFromComposer } from '@/appsdk/sessions/lib/workflow_attachment_routing';
+import { SessionDeliveryUnconfirmed } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
@@ -42,11 +53,6 @@ import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
-import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
-import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
-import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
-import { ComposerAttachmentChipCollection } from '@/chats/composer/attachments/composer_attachment_chip_collection';
-import { useComposerAttachments } from '@/chats/composer/attachments/use_composer_attachments';
 import { buildEditorValueFromPlainText, insertPlainTextAsSingleBlock } from '@/chats/composer/document/document_utils';
 import {
 	getAttachedTools,
@@ -77,20 +83,11 @@ import { useComposerToolConfig } from '@/chats/composer/tools/use_composer_tool_
 import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
 import { useTools } from '@/chats/composer/tools/use_tool';
 import { buildWebSearchChoicesForSubmit, getWebSearchConfiguration } from '@/chats/composer/tools/websearch_utils';
-import { workflowAttachmentInputsFromComposer } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import {
-	sessionActiveSkillSelectionsFromOverrides,
-	sessionArtifactSelectionsFromOverrides,
-} from '@/chats/workflowsession/session_configuration';
 import { INSPECT_TOOL_ACTIONS } from '@/chats/workflowsession/tool_action_inspection';
-import {
-	ChatDeliveryUnconfirmed,
-	isChatActionTransition,
-	reportChatFailure,
-} from '@/chats/workflowsession/workflow_commands';
+import { isChatActionTransition, reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 
 export interface EditorAreaHandle {
 	focus: () => void;
@@ -1340,7 +1337,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			setSubmitError(undefined);
 			didSend = true;
 		} catch (error: unknown) {
-			if (!(error instanceof ChatDeliveryUnconfirmed) && !isChatActionTransition(error)) {
+			if (!(error instanceof SessionDeliveryUnconfirmed) && !isChatActionTransition(error)) {
 				reportChatFailure('editor.submit.failed', error, { submissionMode });
 				setSubmitError('The message could not be sent.');
 			}
@@ -2305,7 +2302,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						onAttachFiles={handleAttachFiles}
 						onAttachDirectory={handleAttachDirectory}
 						onAttachURL={handleAttachURL}
-						onOpenAttachmentUrlModal={() => {
+						onOpenUrlAttachmentModal={() => {
 							suppressNextAttachmentMenuFocusRestoreRef.current = true;
 						}}
 						onUrlAttachmentModalClose={() => {

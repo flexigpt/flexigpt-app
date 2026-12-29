@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type {
 	WorkflowApplySessionPreferencesAndSubmitCommand,
@@ -12,6 +13,26 @@ import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { ReasoningType, RoleEnum } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { controlRuntimeResponse, waitForRuntimeValue } from '@/appsdk/sessions/lib/runtime_commands';
+import {
+	foregroundOwnsInput,
+	getRuntimeResponseComposerState,
+	runtimeResponseConfiguration,
+	runtimeResponseIsActive,
+	selectedRuntimeResponse,
+} from '@/appsdk/sessions/lib/runtime_presentation';
+import {
+	continuationInputForTurn,
+	sessionUserInputFromAttachments,
+} from '@/appsdk/sessions/lib/session_attachment_input';
+import { workflowAttachmentHandleKey } from '@/appsdk/sessions/lib/workflow_attachment_routing';
+import {
+	requireAcceptedWorkflowSessionCommand,
+	SessionActionChanged,
+	SessionDeliveryUnconfirmed,
+	WorkflowSessionCommandError,
+	workflowSessionCommandMeta,
+} from '@/appsdk/sessions/lib/workflow_session_commands';
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import {
 	UIWorkflowInputOrigin,
@@ -27,12 +48,6 @@ import type {
 	PendingInitialResponse,
 	RetainedChatSubmissionAttempt,
 } from '@/chats/tabs/tabs_model';
-import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
-import {
-	continuationInputForTurn,
-	sessionUserInputFromAttachments,
-} from '@/chats/composer/workflows/session_attachment_input';
-import { workflowAttachmentHandleKey } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { workflowInputJSON, workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { generateTitle } from '@/chats/lib/title_utils';
@@ -42,23 +57,7 @@ import {
 } from '@/chats/tabs/tabs_model';
 import { withComposerCommand } from '@/chats/workflowsession/composer_command_lock';
 import { continueWithResults } from '@/chats/workflowsession/run_response_batch';
-import { controlRuntimeResponse, waitForRuntimeValue } from '@/chats/workflowsession/runtime_commands';
-import {
-	foregroundOwnsInput,
-	getRuntimeResponseComposerState,
-	runtimeResponseConfiguration,
-	runtimeResponseIsActive,
-	selectedRuntimeResponse,
-} from '@/chats/workflowsession/runtime_presentation';
-import {
-	ChatActionChanged,
-	ChatDeliveryUnconfirmed,
-	isChatActionTransition,
-	reportChatFailure,
-	requireAcceptedWorkflowSessionCommand,
-	WorkflowSessionCommandError,
-	workflowSessionCommandMeta,
-} from '@/chats/workflowsession/workflow_commands';
+import { isChatActionTransition, reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
 
 interface UseSendMessageArgs {
@@ -348,7 +347,7 @@ export function useSendMessage({
 					tab.pendingExecutionID ||
 					tab.pendingSubmission)
 			) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			if (tab.isHydrating || !tab.isLoaded || !tab.composerConfigurationRestored) {
 				throw new Error('Conversation settings are still loading. Your draft has been kept.');
@@ -416,11 +415,11 @@ export function useSendMessage({
 					currentOwner.sessionID !== tab.sessionID ||
 					currentOwner.editingMessageId !== tab.editingMessageId
 				) {
-					throw new ChatActionChanged();
+					throw new SessionActionChanged();
 				}
 				const latest = currentOwner.runtimeStore?.getSnapshot();
 				if (currentOwner.sessionID && (!latest?.hydrated || latest.needsResync || foregroundOwnsInput(latest))) {
-					throw new ChatActionChanged();
+					throw new SessionActionChanged();
 				}
 				const sessionID = tab.sessionID ?? getUUIDv7();
 				preparedSessionID = sessionID;
@@ -553,7 +552,7 @@ export function useSendMessage({
 					discardPreparedSessionRuntimeForTab(tabID, preparedSessionID);
 				}
 				if (commandSubmitted && !definitive && tabsRef.current.find(t => t.tabId === tabID)?.retainedSubmission) {
-					throw new ChatDeliveryUnconfirmed('Delivery not confirmed.', { cause: failure });
+					throw new SessionDeliveryUnconfirmed('Delivery not confirmed.', { cause: failure });
 				}
 				throw failure;
 			} finally {
@@ -669,7 +668,7 @@ export function useSendMessage({
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			const store = tab?.runtimeStore;
 			if (!tab?.sessionID || !store || !preferred || !inputKey || buildingRef.current.has(tabID)) {
-				throw new ChatActionChanged();
+				throw new SessionActionChanged();
 			}
 			const target = preferred;
 			const live = () => {
@@ -686,14 +685,14 @@ export function useSendMessage({
 					view.needsResync ||
 					!response
 				) {
-					throw new ChatActionChanged();
+					throw new SessionActionChanged();
 				}
 				return { response, state: getRuntimeResponseComposerState(view, response), view };
 			};
 			return withComposerCommand(store, async () => {
 				const { response, state, view } = live();
 				if (state.inputKey !== inputKey || !state.canContinueWithoutDraft) {
-					throw new ChatActionChanged();
+					throw new SessionActionChanged();
 				}
 				// A carried chip is never a source of result contents or authorization.
 				for (const output of payload.toolOutputs) {
@@ -711,7 +710,7 @@ export function useSendMessage({
 								c.selectedResultID === output.id
 						)
 					) {
-						throw new ChatActionChanged();
+						throw new SessionActionChanged();
 					}
 				}
 				const defaults = runtimeResponseConfiguration(view, response);
@@ -771,7 +770,7 @@ export function useSendMessage({
 										.toSorted(([a], [b]) => (a ?? '').localeCompare(b ?? ''))
 								)
 						) {
-							throw new ChatActionChanged();
+							throw new SessionActionChanged();
 						}
 						return latest.state.canContinueWithoutDraft ? 'continue' : undefined;
 					};

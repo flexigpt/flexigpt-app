@@ -3,15 +3,16 @@ import { memo, useCallback, useLayoutEffect, useMemo, useState, useSyncExternalS
 import { LuCpu, LuTriangleAlert, LuUser, LuWrench } from 'react-icons/lu';
 
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
+import type { SessionResponseStreamSource } from '@/appsdk/sessions/spec/response_stream';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { MessageDiffScope } from '@/appsdk/app/components/markdown/features/diff/diff_scope';
 import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/lib/use_response_stream_snapshot';
 
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
-import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
@@ -27,7 +28,6 @@ import { MessageCitationsBar } from '@/chats/messages/message_citations_bar';
 import { MessageFooterArea } from '@/chats/messages/message_footer';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromOutputUnions, mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
-import { useMessageStreamSnapshot } from '@/chats/messages/message_stream_snapshot';
 import { MessageThinkingSection } from '@/chats/messages/message_thinking_section';
 
 interface ChatMessageProps {
@@ -36,7 +36,7 @@ interface ChatMessageProps {
 	isEditing: boolean;
 	deferRichRendering: boolean;
 	onEdit?: () => void;
-	streamSource?: MessageStreamSource;
+	streamSource?: SessionResponseStreamSource;
 	showStreamingState?: boolean;
 	hideStreamingFooterUntilActivity?: boolean;
 	onStreamingActivity?: () => void;
@@ -342,7 +342,7 @@ export const ChatMessage = memo(function ChatMessage({
 	const isToolResult = message.role === RoleEnum.Tool;
 	const isUser = message.role === RoleEnum.User || isToolResult;
 	const InputIcon = isToolResult ? LuWrench : LuUser;
-	const streamSnapshot = useMessageStreamSnapshot(streamSource, isBusy);
+	const streamSnapshot = useSessionResponseStreamSnapshot(streamSource, isBusy);
 	const diffSource = useMessageDiffSource(message.id, !isUser);
 	const align = 'items-start text-left';
 	const sideColSpan = 'col-span-1';

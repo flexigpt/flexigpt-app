@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionClosing } from '@/appsdk/sessions/spec/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
+import { runtimeClosingMessage } from '@/appsdk/sessions/lib/runtime_presentation';
+import { workflowSessionCommandMeta } from '@/appsdk/sessions/lib/workflow_session_commands';
 
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import type { DeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
@@ -17,9 +20,6 @@ import {
 } from '@/chats/search/conversation_search_utils';
 import { createDeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
 import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
-import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
-import { runtimeClosingMessage } from '@/chats/workflowsession/runtime_presentation';
-import { workflowSessionCommandMeta } from '@/chats/workflowsession/workflow_commands';
 
 interface SearchState {
 	query: string;

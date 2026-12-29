@@ -1,3 +1,4 @@
+import type { SessionRuntimeStore, SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
 import type {
 	WorkflowResponseControlCommand,
 	WorkflowResponseControlKind,
@@ -5,13 +6,11 @@ import type {
 	WorkflowSessionCommandReceipt,
 } from '@/appsdk/sessions/spec/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
+import { noteSessionRuntimeResponseCommand } from '@/appsdk/sessions/lib/runtime_inspection';
+import { sessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
+import { SessionActionChanged, WorkflowSessionCommandError } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
-
-import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
-import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
-import { noteToolActionCommand } from '@/chats/workflowsession/tool_action_inspection';
-import { ChatActionChanged, WorkflowSessionCommandError } from '@/chats/workflowsession/workflow_commands';
 
 type ResponseControlFields = Omit<WorkflowResponseControlCommand, 'meta' | 'target' | 'kind'>;
 
@@ -23,10 +22,11 @@ export async function controlRuntimeResponse(
 	label = 'Control response'
 ): Promise<WorkflowSessionCommandReceipt> {
 	if (store.sessionID !== target.sessionID) {
-		throw new Error('The response belongs to another conversation.');
+		throw new Error('The response belongs to another session.');
 	}
 
 	const view = store.getSnapshot();
+
 	if (
 		!view.hydrated ||
 		view.needsResync ||
@@ -35,16 +35,16 @@ export async function controlRuntimeResponse(
 		view.readState === UnifiedSessionReadState.Deleted ||
 		view.readState === UnifiedSessionReadState.Unavailable
 	) {
-		throw new ChatActionChanged();
+		throw new SessionActionChanged();
 	}
 
 	const response = store.getResponse(target.executionID, target.workItemID);
 	if (!response) {
-		throw new ChatActionChanged();
+		throw new SessionActionChanged();
 	}
 
-	chatDiagnostics.count('runtimeResponseCommands');
-	chatDiagnostics.trace('runtime.response-command.requested', {
+	sessionRuntimeDiagnostics.count('runtimeResponseCommands');
+	sessionRuntimeDiagnostics.trace('runtime.response-command.requested', {
 		sessionID: target.sessionID,
 		executionID: target.executionID,
 		workItemID: target.workItemID,
@@ -55,7 +55,9 @@ export async function controlRuntimeResponse(
 	});
 
 	const ids = fields.callIDs ?? (fields.callID ? [fields.callID] : undefined);
-	noteToolActionCommand(store, 'request', kind, target, ids, fields.waitID, fields.continue);
+
+	noteSessionRuntimeResponseCommand(store, 'request', kind, target, ids, fields.waitID, fields.continue);
+
 	const receipt = await runRuntimeCommand(
 		target.sessionID,
 		JSON.stringify(['response', target.executionID, target.workItemID, kind, fields]),
@@ -71,7 +73,7 @@ export async function controlRuntimeResponse(
 		command => workflowSessionAppAPI.controlResponse(command),
 		label
 	).catch((cause: unknown) => {
-		noteToolActionCommand(
+		noteSessionRuntimeResponseCommand(
 			store,
 			'failed',
 			kind,
@@ -81,11 +83,13 @@ export async function controlRuntimeResponse(
 			fields.continue,
 			cause instanceof WorkflowSessionCommandError ? cause.receipt : undefined
 		);
+
 		throw cause;
 	});
-	noteToolActionCommand(store, 'receipt', kind, target, ids, fields.waitID, fields.continue, receipt);
 
-	chatDiagnostics.trace('runtime.response-command.accepted', {
+	noteSessionRuntimeResponseCommand(store, 'receipt', kind, target, ids, fields.waitID, fields.continue, receipt);
+
+	sessionRuntimeDiagnostics.trace('runtime.response-command.accepted', {
 		sessionID: target.sessionID,
 		executionID: target.executionID,
 		workItemID: target.workItemID,
@@ -97,8 +101,8 @@ export async function controlRuntimeResponse(
 }
 
 /**
- * Waits for authoritative event-reduced state. This function performs no read,
- * polling, command replay, or optimistic runtime-state mutation.
+ * Waits for event-reduced state only. It performs no read, polling, command
+ * replay, or optimistic state mutation.
  */
 export function waitForRuntimeValue<T>(
 	store: SessionRuntimeStore,
@@ -111,26 +115,29 @@ export function waitForRuntimeValue<T>(
 		// oxlint-disable-next-line unicorn/consistent-function-scoping
 		let unsubscribe = () => {};
 
-		const timer = setTimeout(() => {
-			finish();
-			reject(new Error(`Timed out waiting for ${label}.`));
-		}, timeoutMS);
-
 		const finish = () => {
 			if (settled) {
 				return;
 			}
+
 			settled = true;
 			clearTimeout(timer);
 			unsubscribe();
 		};
 
+		const timer = setTimeout(() => {
+			finish();
+			reject(new Error(`Timed out waiting for ${label}.`));
+		}, timeoutMS);
+
 		const check = () => {
 			if (settled) {
 				return;
 			}
+
 			try {
 				const view = store.getSnapshot();
+
 				if (
 					!view.hydrated ||
 					view.needsResync ||
@@ -139,9 +146,11 @@ export function waitForRuntimeValue<T>(
 					view.readState === UnifiedSessionReadState.Deleted ||
 					view.readState === UnifiedSessionReadState.Unavailable
 				) {
-					throw new ChatActionChanged();
+					throw new SessionActionChanged();
 				}
+
 				const value = select(view);
+
 				if (value !== undefined) {
 					finish();
 					resolve(value);

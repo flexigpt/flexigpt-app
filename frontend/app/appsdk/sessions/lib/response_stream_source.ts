@@ -1,9 +1,9 @@
-import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
-import type { UTF8DeltaResult } from '@/chats/workflowsession/utf8_delta_buffer';
-import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { UTF8DeltaBuffer } from '@/chats/workflowsession/utf8_delta_buffer';
+import type { UTF8DeltaResult } from '@/appsdk/sessions/lib/utf8_delta_buffer';
+import type { SessionResponseStreamSource } from '@/appsdk/sessions/spec/response_stream';
+import { sessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
+import { UTF8DeltaBuffer } from '@/appsdk/sessions/lib/utf8_delta_buffer';
 
-export class ResponseStreamSource implements MessageStreamSource {
+export class ResponseStreamSource implements SessionResponseStreamSource {
 	private version = 0;
 	private readonly text = new UTF8DeltaBuffer();
 	private readonly thinking = new UTF8DeltaBuffer();
@@ -100,14 +100,14 @@ export class ResponseStreamSource implements MessageStreamSource {
 				return;
 			}
 			this.version += 1;
-			chatDiagnostics.count('runtimeResponseStreamPublishes');
+			sessionRuntimeDiagnostics.count('runtimeResponseStreamPublishes');
 
 			for (const listener of this.listeners) {
 				try {
 					listener();
 				} catch (error) {
-					chatDiagnostics.count('runtimeResponseStreamListenerFailures');
-					chatDiagnostics.reportError('runtime.response-stream.listener.failed', error);
+					sessionRuntimeDiagnostics.count('runtimeResponseStreamListenerFailures');
+					sessionRuntimeDiagnostics.reportError('runtime.response-stream.listener.failed', error);
 				}
 			}
 		};

@@ -1,33 +1,28 @@
 import { useSyncExternalStore } from 'react';
 
-export interface MessageStreamSource {
-	subscribe: (callback: () => void) => () => void;
-	getVersionSnapshot: () => number;
-	getText: () => string;
-	getThinking: () => string;
-}
-
-export interface MessageStreamSnapshot {
-	version: number;
-	text: string;
-	thinking: string;
-}
+import type {
+	SessionResponseStreamSnapshot,
+	SessionResponseStreamSource,
+} from '@/appsdk/sessions/spec/response_stream';
 
 const EMPTY_STREAM_SUBSCRIBE =
 	(_callback: () => void): (() => void) =>
 	() => {};
+
 const EMPTY_STREAM_VERSION = () => 0;
-const EMPTY_STREAM_SNAPSHOT: MessageStreamSnapshot = {
+
+const EMPTY_STREAM_SNAPSHOT: SessionResponseStreamSnapshot = {
 	version: 0,
 	text: '',
 	thinking: '',
 };
 
-export function useMessageStreamSnapshot(
-	source: MessageStreamSource | undefined,
+export function useSessionResponseStreamSnapshot(
+	source: SessionResponseStreamSource | undefined,
 	enabled: boolean
-): MessageStreamSnapshot {
+): SessionResponseStreamSnapshot {
 	const activeSource = enabled ? source : undefined;
+
 	const version = useSyncExternalStore(
 		activeSource?.subscribe ?? EMPTY_STREAM_SUBSCRIBE,
 		activeSource?.getVersionSnapshot ?? EMPTY_STREAM_VERSION,

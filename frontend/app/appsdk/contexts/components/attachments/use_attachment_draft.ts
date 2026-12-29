@@ -4,30 +4,26 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
+	AttachmentDraftItem,
 	AttachmentsDroppedPayload,
 	DirectoryAttachmentsResult,
 	DirectoryOverflowInfo,
 	PathAttachmentsResult,
 } from '@/appsdk/contexts/spec/attachment';
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import type { AttachmentDraft, DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
+import { resolveStateUpdate } from '@/appsdk/app/lib/hook_utils';
 import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
+import {
+	buildAttachmentDraftItemForLocalPath,
+	buildAttachmentDraftItemForURL,
+	isAttachmentMissing,
+} from '@/appsdk/contexts/lib/attachment_draft_utils';
+import { attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
 import {
 	AttachmentKind,
 	MAX_DIRECTORY_FILES_TO_SCAN,
 	MAX_FILES_PER_DIRECTORY,
 } from '@/appsdk/contexts/spec/attachment';
-
-import type {
-	ComposerAttachmentDraft,
-	DirectoryAttachmentGroup,
-} from '@/chats/composer/attachments/attachment_editor_utils';
-import {
-	buildUIAttachmentForLocalPath,
-	buildUIAttachmentForURL,
-	isAttachmentMissing,
-} from '@/chats/composer/attachments/attachment_editor_utils';
-import { attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
-import { resolveStateUpdate } from '@/chats/lib/hook_utils';
 
 function mergeUniqueStrings(existing: string[], incoming: string[]): string[] {
 	if (incoming.length === 0) {
@@ -50,7 +46,10 @@ function mergeUniqueStrings(existing: string[], incoming: string[]): string[] {
 	return changed ? next : existing;
 }
 
-function mergeUniqueAttachments(existing: UIAttachment[], incoming: UIAttachment[]): UIAttachment[] {
+function mergeUniqueAttachments(
+	existing: AttachmentDraftItem[],
+	incoming: AttachmentDraftItem[]
+): AttachmentDraftItem[] {
 	if (incoming.length === 0) {
 		return existing;
 	}
@@ -128,7 +127,7 @@ function releaseOwnedKeysFromDirectoryGroups(
 
 function moveAttachmentsToDirectoryRemoved(
 	groups: DirectoryAttachmentGroup[],
-	attachmentsByKey: ReadonlyMap<string, UIAttachment>
+	attachmentsByKey: ReadonlyMap<string, AttachmentDraftItem>
 ): DirectoryAttachmentGroup[] {
 	let changed = false;
 
@@ -178,8 +177,8 @@ function assertPathAttachmentApplicationAllowed(options: AttachPathsAsAttachment
 }
 
 interface UseComposerAttachmentsResult {
-	attachments: UIAttachment[];
-	removedStandaloneAttachments: UIAttachment[];
+	attachments: AttachmentDraftItem[];
+	removedStandaloneAttachments: AttachmentDraftItem[];
 	directoryGroups: DirectoryAttachmentGroup[];
 	attachFiles: () => Promise<void>;
 	attachDirectory: () => Promise<void>;
@@ -189,17 +188,17 @@ interface UseComposerAttachmentsResult {
 		maxFilesPerDir?: number,
 		options?: AttachPathsAsAttachmentsOptions
 	) => Promise<PathAttachmentsResult | undefined>;
-	changeAttachmentMode: (att: UIAttachment, mode: AttachmentContentBlockMode) => void;
-	removeAttachment: (att: UIAttachment) => void;
+	changeAttachmentMode: (att: AttachmentDraftItem, mode: AttachmentContentBlockMode) => void;
+	removeAttachment: (att: AttachmentDraftItem) => void;
 	removeDirectoryGroup: (groupId: string) => void;
-	removeDirectoryAttachments: (groupId: string, attachments: UIAttachment[]) => void;
-	restoreStandaloneAttachments: (attachments: UIAttachment[]) => void;
-	restoreDirectoryAttachments: (groupId: string, attachments: UIAttachment[]) => void;
+	removeDirectoryAttachments: (groupId: string, attachments: AttachmentDraftItem[]) => void;
+	restoreStandaloneAttachments: (attachments: AttachmentDraftItem[]) => void;
+	restoreDirectoryAttachments: (groupId: string, attachments: AttachmentDraftItem[]) => void;
 	removeOverflowDir: (groupId: string, dirPath: string) => void;
 	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => boolean;
 	clearAttachments: () => void;
-	captureAttachmentDraft: () => ComposerAttachmentDraft;
-	restoreAttachmentDraft: (draft: ComposerAttachmentDraft) => void;
+	captureAttachmentDraft: () => AttachmentDraft;
+	restoreAttachmentDraft: (draft: AttachmentDraft) => void;
 	ignoreMissingAttachments: () => void;
 	clearStandaloneAttachments: () => void;
 	loadAttachmentsFromMessage: (incomingAttachments: Attachment[] | null | undefined) => void;
@@ -210,11 +209,11 @@ export function useComposerAttachments({
 	isInputLocked = false,
 	focusEditorAtEnd,
 }: UseComposerAttachmentsArgs): UseComposerAttachmentsResult {
-	const [attachments, setAttachmentsState] = useState<UIAttachment[]>([]);
-	const [removedStandaloneAttachments, setRemovedStandaloneAttachmentsState] = useState<UIAttachment[]>([]);
+	const [attachments, setAttachmentsState] = useState<AttachmentDraftItem[]>([]);
+	const [removedStandaloneAttachments, setRemovedStandaloneAttachmentsState] = useState<AttachmentDraftItem[]>([]);
 	const [directoryGroups, setDirectoryGroupsState] = useState<DirectoryAttachmentGroup[]>([]);
-	const attachmentsRef = useRef<UIAttachment[]>([]);
-	const removedStandaloneAttachmentsRef = useRef<UIAttachment[]>([]);
+	const attachmentsRef = useRef<AttachmentDraftItem[]>([]);
+	const removedStandaloneAttachmentsRef = useRef<AttachmentDraftItem[]>([]);
 	const directoryGroupsRef = useRef<DirectoryAttachmentGroup[]>([]);
 	const draftVersionRef = useRef(0);
 	const inputLockedRef = useRef(isInputLocked);
@@ -233,13 +232,13 @@ export function useComposerAttachments({
 		return () => !inputLockedRef.current && draftVersionRef.current === version;
 	}, []);
 
-	const setAttachments = useCallback((update: SetStateAction<UIAttachment[]>) => {
+	const setAttachments = useCallback((update: SetStateAction<AttachmentDraftItem[]>) => {
 		const next = resolveStateUpdate(update, attachmentsRef.current);
 		attachmentsRef.current = next;
 		setAttachmentsState(prev => (prev === next ? prev : next));
 	}, []);
 
-	const setRemovedStandaloneAttachments = useCallback((update: SetStateAction<UIAttachment[]>) => {
+	const setRemovedStandaloneAttachments = useCallback((update: SetStateAction<AttachmentDraftItem[]>) => {
 		const next = resolveStateUpdate(update, removedStandaloneAttachmentsRef.current);
 		removedStandaloneAttachmentsRef.current = next;
 		setRemovedStandaloneAttachmentsState(prev => (prev === next ? prev : next));
@@ -259,7 +258,7 @@ export function useComposerAttachments({
 	}, [setAttachments, setDirectoryGroups, setRemovedStandaloneAttachments]);
 
 	const captureAttachmentDraft = useCallback(
-		(): ComposerAttachmentDraft => ({
+		(): AttachmentDraft => ({
 			attachments: structuredClone(attachmentsRef.current),
 			removedStandaloneAttachments: structuredClone(removedStandaloneAttachmentsRef.current),
 			directoryGroups: structuredClone(directoryGroupsRef.current),
@@ -268,7 +267,7 @@ export function useComposerAttachments({
 	);
 
 	const restoreAttachmentDraft = useCallback(
-		(draft: ComposerAttachmentDraft) => {
+		(draft: AttachmentDraft) => {
 			draftVersionRef.current += 1;
 			const restored = structuredClone(draft);
 
@@ -287,20 +286,20 @@ export function useComposerAttachments({
 				if (!incomingAttachments || incomingAttachments.length === 0) {
 					return [];
 				}
-				const next: UIAttachment[] = [];
+				const next: AttachmentDraftItem[] = [];
 				const seen = new Set<string>();
 
 				for (const att of incomingAttachments) {
-					let ui: UIAttachment | undefined = undefined;
+					let ui: AttachmentDraftItem | undefined = undefined;
 
 					if (att.kind === AttachmentKind.url) {
 						if (att.urlRef) {
-							ui = buildUIAttachmentForURL(att);
+							ui = buildAttachmentDraftItemForURL(att);
 						} else {
 							continue;
 						}
 					} else if (att.kind === AttachmentKind.file || att.kind === AttachmentKind.image) {
-						ui = buildUIAttachmentForLocalPath(att);
+						ui = buildAttachmentDraftItemForLocalPath(att);
 					}
 
 					if (!ui) {
@@ -338,10 +337,10 @@ export function useComposerAttachments({
 						return attachmentIdentityKey(m);
 					})
 				);
-				const next: UIAttachment[] = [...prev];
+				const next: AttachmentDraftItem[] = [...prev];
 
 				for (const r of results) {
-					const att = buildUIAttachmentForLocalPath(r);
+					const att = buildAttachmentDraftItemForLocalPath(r);
 					if (!att) {
 						continue;
 					}
@@ -398,10 +397,10 @@ export function useComposerAttachments({
 				knownKeys.add(attachmentIdentityKey(attachment));
 			}
 
-			const candidates: UIAttachment[] = [];
+			const candidates: AttachmentDraftItem[] = [];
 			const candidateKeys = new Set<string>();
 			for (const resultAttachment of dirAttachments ?? []) {
-				const attachment = buildUIAttachmentForLocalPath(resultAttachment);
+				const attachment = buildAttachmentDraftItemForLocalPath(resultAttachment);
 				if (!attachment) {
 					continue;
 				}
@@ -427,12 +426,12 @@ export function useComposerAttachments({
 			const ownedAttachmentKeysForGroup: string[] = [];
 
 			setAttachments(prev => {
-				const existing = new Map<string, UIAttachment>();
+				const existing = new Map<string, AttachmentDraftItem>();
 				for (const att of prev) {
 					existing.set(attachmentIdentityKey(att), att);
 				}
 
-				const added: UIAttachment[] = [];
+				const added: AttachmentDraftItem[] = [];
 
 				for (const att of activeCandidates) {
 					const key = attachmentIdentityKey(att);
@@ -563,7 +562,7 @@ export function useComposerAttachments({
 			if (!bAtt || !canApply()) {
 				return;
 			}
-			const att = buildUIAttachmentForURL(bAtt);
+			const att = buildAttachmentDraftItemForURL(bAtt);
 			const key = attachmentIdentityKey(att);
 
 			setAttachments(prev => {
@@ -622,7 +621,7 @@ export function useComposerAttachments({
 	);
 
 	const changeAttachmentMode = useCallback(
-		(att: UIAttachment, newMode: AttachmentContentBlockMode) => {
+		(att: AttachmentDraftItem, newMode: AttachmentContentBlockMode) => {
 			const targetKey = attachmentIdentityKey(att);
 			setAttachments(prev => prev.map(a => (attachmentIdentityKey(a) === targetKey ? { ...a, mode: newMode } : a)));
 			focusEditorAtEnd();
@@ -631,7 +630,7 @@ export function useComposerAttachments({
 	);
 
 	const removeAttachment = useCallback(
-		(att: UIAttachment) => {
+		(att: AttachmentDraftItem) => {
 			const targetKey = attachmentIdentityKey(att);
 			const isStandaloneAttachment = !directoryGroupsRef.current.some(group =>
 				group.ownedAttachmentKeys.includes(targetKey)
@@ -686,7 +685,7 @@ export function useComposerAttachments({
 			attachment => !directoryOwnedKeys.has(attachmentIdentityKey(attachment))
 		);
 		if (activeStandaloneAttachments.length > 0) {
-			const attachmentsByKey = new Map<string, UIAttachment>();
+			const attachmentsByKey = new Map<string, AttachmentDraftItem>();
 			for (const attachment of activeStandaloneAttachments) {
 				attachmentsByKey.set(attachmentIdentityKey(attachment), attachment);
 			}
@@ -699,7 +698,7 @@ export function useComposerAttachments({
 	}, [setAttachments, setDirectoryGroups, setRemovedStandaloneAttachments]);
 
 	const restoreStandaloneAttachments = useCallback(
-		(attachmentsToRestore: UIAttachment[]) => {
+		(attachmentsToRestore: AttachmentDraftItem[]) => {
 			const requestedKeys = new Set(attachmentsToRestore.map(attachment => attachmentIdentityKey(attachment)));
 			if (requestedKeys.size === 0) {
 				return;
@@ -722,7 +721,7 @@ export function useComposerAttachments({
 	);
 
 	const removeDirectoryAttachments = useCallback(
-		(groupId: string, attachmentsToRemove: UIAttachment[]) => {
+		(groupId: string, attachmentsToRemove: AttachmentDraftItem[]) => {
 			const requestedByKey = new Map(attachmentsToRemove.map(att => [attachmentIdentityKey(att), att]));
 			if (requestedByKey.size === 0) {
 				return;
@@ -788,7 +787,7 @@ export function useComposerAttachments({
 	);
 
 	const restoreDirectoryAttachments = useCallback(
-		(groupId: string, attachmentsToRestore: UIAttachment[]) => {
+		(groupId: string, attachmentsToRestore: AttachmentDraftItem[]) => {
 			const requestedKeys = new Set(
 				attachmentsToRestore.map(a => {
 					return attachmentIdentityKey(a);

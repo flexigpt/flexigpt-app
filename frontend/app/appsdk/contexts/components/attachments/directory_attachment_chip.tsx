@@ -12,7 +12,8 @@ import {
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
+import type { AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
+import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -24,16 +25,14 @@ import {
 } from '@/appsdk/app/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
 import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { AttachmentContentBlockMode, MAX_FILES_PER_DIRECTORY } from '@/appsdk/contexts/spec/attachment';
-
-import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
-import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
-import { getAttachmentContentBlockModePillClasses } from '@/chats/composer/attachments/attachment_mode_menu_utils';
+import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
+import { getAttachmentContentBlockModePillClasses } from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
 import {
 	attachmentDisplayLabel,
 	attachmentIdentityKey,
 	attachmentSourcePath,
-} from '@/chats/composer/attachments/attachment_presentation';
+} from '@/appsdk/contexts/lib/attachment_identity';
+import { AttachmentContentBlockMode, MAX_FILES_PER_DIRECTORY } from '@/appsdk/contexts/spec/attachment';
 
 interface DirectoryFilter {
 	error?: string;
@@ -42,10 +41,10 @@ interface DirectoryFilter {
 
 interface DirectoryChipProps {
 	group: DirectoryAttachmentGroup;
-	attachments: UIAttachment[];
-	onRemoveDirectoryAttachments: (groupId: string, attachments: UIAttachment[]) => void;
-	onRestoreDirectoryAttachments: (groupId: string, attachments: UIAttachment[]) => void;
-	onChangeAttachmentContentBlockMode: (att: UIAttachment, mode: AttachmentContentBlockMode) => void;
+	attachments: AttachmentDraftItem[];
+	onRemoveDirectoryAttachments: (groupId: string, attachments: AttachmentDraftItem[]) => void;
+	onRestoreDirectoryAttachments: (groupId: string, attachments: AttachmentDraftItem[]) => void;
+	onChangeAttachmentContentBlockMode: (att: AttachmentDraftItem, mode: AttachmentContentBlockMode) => void;
 	onRemoveDirectoryGroup: (groupId: string) => void;
 	onRemoveOverflowDir?: (groupId: string, dirPath: string) => void;
 	disabled?: boolean;
@@ -127,7 +126,7 @@ function buildDirectoryFilter(rawQuery: string): DirectoryFilter {
 	};
 }
 
-function getRelativeAttachmentPath(group: DirectoryAttachmentGroup, attachment: UIAttachment): string {
+function getRelativeAttachmentPath(group: DirectoryAttachmentGroup, attachment: AttachmentDraftItem): string {
 	const fullPath = attachmentSourcePath(attachment).replaceAll('\\', '/');
 	const directoryPath = group.dirPath.replaceAll('\\', '/').replace(/\/+$/, '');
 
@@ -177,7 +176,7 @@ export function DirectoryChip({
 		};
 	}, [menuOpen]);
 
-	const attachmentByKey = new Map<string, UIAttachment>();
+	const attachmentByKey = new Map<string, AttachmentDraftItem>();
 	for (const attachment of attachments) {
 		attachmentByKey.set(attachmentIdentityKey(attachment), attachment);
 	}
@@ -238,14 +237,14 @@ export function DirectoryChip({
 
 	const title = tooltipLines.join('\n');
 
-	const removeFromDirectory = (files: UIAttachment[]) => {
+	const removeFromDirectory = (files: AttachmentDraftItem[]) => {
 		if (files.length === 0) {
 			return;
 		}
 		onRemoveDirectoryAttachments(group.id, files);
 	};
 
-	const restoreToDirectory = (files: UIAttachment[]) => {
+	const restoreToDirectory = (files: AttachmentDraftItem[]) => {
 		if (files.length === 0) {
 			return;
 		}

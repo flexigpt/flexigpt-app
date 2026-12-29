@@ -4,7 +4,7 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import type { SessionModelPreferencesSnapshot } from '@/appsdk/sessions/components/use_session_model_preferences';
+import type { SessionModelPreferencesSnapshot } from '@/appsdk/sessions/lib/use_session_model_preferences';
 import type {
 	Continuation,
 	SessionConfiguration,
@@ -20,7 +20,11 @@ import type {
 import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { AdvancedParamsModal } from '@/appsdk/models/components/advanced_params_modal';
-import { useSessionModelPreferencesState } from '@/appsdk/sessions/components/use_session_model_preferences';
+import {
+	sessionConfigurationFromInvocationDefaults,
+	workflowDestinationConfigurationFromSessionConfiguration,
+} from '@/appsdk/sessions/lib/session_configuration';
+import { useSessionModelPreferencesState } from '@/appsdk/sessions/lib/use_session_model_preferences';
 import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	workflowDestinationKey,
@@ -45,10 +49,6 @@ import { WorkflowAdvancedSettingsModal } from '@/chats/composer/workflows/workfl
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
-import {
-	sessionConfigurationFromInvocationDefaults,
-	workflowDestinationConfigurationFromSessionConfiguration,
-} from '@/chats/workflowsession/session_configuration';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
 
 function hasUnsubmittedComposerDraft(

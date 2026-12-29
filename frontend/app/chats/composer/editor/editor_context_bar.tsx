@@ -2,7 +2,7 @@ import { LuSettings, LuSlidersHorizontal } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
-import type { SessionModelPreferencesController } from '@/appsdk/sessions/components/use_session_model_preferences';
+import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/appsdk/app/components/action_trigger_chip';
 import { HoverTip } from '@/appsdk/app/components/hover_tip';

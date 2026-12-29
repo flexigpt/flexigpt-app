@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { resolveStateUpdate } from '@/appsdk/app/lib/hook_utils';
 import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
@@ -16,7 +17,6 @@ import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { normalizeWebSearchChoiceTemplates, webSearchTemplateFromChoice } from '@/chats/composer/tools/websearch_utils';
 import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
-import { resolveStateUpdate } from '@/chats/lib/hook_utils';
 
 interface UseComposerToolConfigArgs {
 	getAttachedToolEntries: (uniqueByIdentity?: boolean) => AttachedToolEntry[];

@@ -1,10 +1,5 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type {
-	Attachment,
-	AttachmentContentBlockMode,
-	AttachmentErrorReason,
-	AttachmentHandle,
-} from '@/appsdk/contexts/spec/attachment';
+import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/appsdk/mcps/spec/ui_mcp';
 import type {
 	InferenceError,
@@ -28,17 +23,6 @@ import type {
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/appsdk/workspaces/spec/workspace';
-
-/**
- * UIAttachment is the composer-side shape; it extends the backend
- * Attachment with required mode/availableContentBlockModes and error flags.
- */
-export interface UIAttachment extends Attachment {
-	mode: AttachmentContentBlockMode;
-	availableContentBlockModes: AttachmentContentBlockMode[];
-	isError?: boolean;
-	errorReason?: AttachmentErrorReason;
-}
 
 /**
  * Session-derived frontend rendering projection.

@@ -6,7 +6,7 @@ import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_c
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import type { SessionModelPreferencesController } from '@/appsdk/sessions/components/use_session_model_preferences';
+import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
 import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';

@@ -156,7 +156,7 @@ export function HybridReasoningDropdown({
 							<input
 								id="hybrid-reasoning-token-budget"
 								key={tokens ?? '__default__'}
-								data-disable-chat-shortcuts="true"
+								data-disable-app-shortcuts="true"
 								type="text"
 								inputMode="numeric"
 								autoComplete="off"

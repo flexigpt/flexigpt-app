@@ -1,11 +1,14 @@
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { SessionRuntimeStore, SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import { useWorkspaceTabs } from '@/appsdk/app/components/tabs/use_workspace_tabs';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
+import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
+import { SessionRuntimeConnection } from '@/appsdk/sessions/lib/session_runtime_connection';
 import { SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
@@ -15,7 +18,6 @@ import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
 import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_model';
-import type { SessionRuntimeStore, SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { defaultShortcutConfig, useChatShortcuts } from '@/chats/lib/keyboard_shortcuts';
 import {
 	chatTabsPolicy,
@@ -27,8 +29,6 @@ import {
 } from '@/chats/tabs/tabs_model';
 import { chatTabsPersistence, removeRetiredChatTabStorage } from '@/chats/tabs/tabs_persistence';
 import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
-import { runRuntimeCommand } from '@/chats/workflowsession/runtime_command_retry';
-import { SessionRuntimeConnection } from '@/chats/workflowsession/session_runtime_connection';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;

@@ -2,14 +2,13 @@ import { LuChevronDown, LuChevronUp } from 'react-icons/lu';
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
-import { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
-
+import type { AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,
 	getAttachmentContentBlockModeTooltip,
-} from '@/chats/composer/attachments/attachment_mode_menu_utils';
+} from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+import { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
 
 /**
  * Shared styles for the small "mode" menu on each attachment chip.
@@ -26,8 +25,8 @@ const modeMenuItemClasses =
 	'hover:bg-base-200 data-[active-item]:bg-base-300 whitespace-nowrap';
 
 interface AttachmentContentBlockModeMenuProps {
-	attachment: UIAttachment;
-	onChangeAttachmentContentBlockMode: (att: UIAttachment, mode: AttachmentContentBlockMode) => void;
+	attachment: AttachmentDraftItem;
+	onChangeAttachmentContentBlockMode: (att: AttachmentDraftItem, mode: AttachmentContentBlockMode) => void;
 	disabled?: boolean;
 }
 

@@ -8,9 +8,9 @@ import {
 	jsonPointerValue,
 	withJSONPointerValue,
 } from '@/appsdk/app/lib/jsonschema_utils';
+import { decodeWorkflowSessionOpaqueJSON } from '@/appsdk/sessions/lib/opaque_json';
 
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
-import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 
 interface ReviewResponseField {
 	path: string;

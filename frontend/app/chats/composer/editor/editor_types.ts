@@ -1,13 +1,13 @@
 import type { Value } from 'platejs';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import type { Attachment, AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import type { AttachmentDraft } from '@/appsdk/contexts/spec/attachment_draft';
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
 import type { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/spec/base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/spec/base_core';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
-import type { UIAttachment } from '@/appsdk/sessions/spec/ui_conversation';
 import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/spec/ui_workflow';
 import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/appsdk/sessions/spec/workflow';
 import type {
@@ -23,7 +23,6 @@ import type {
 } from '@/appsdk/tools/spec/ui_tool';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/spec/workspace';
 
-import type { ComposerAttachmentDraft } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { ComposerSkillSelectionSnapshot } from '@/chats/composer/skills/use_composer_skills';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
@@ -57,7 +56,7 @@ export interface EditorExternalMessage {
 	 * Retained local attachment presentation state. This is intentionally
 	 * frontend-only and is never converted into Session input.
 	 */
-	attachmentDraft?: ComposerAttachmentDraft;
+	attachmentDraft?: AttachmentDraft;
 	/**
 	 * Durable handles removed from the active edit draft but retained in the
 	 * composer aggregate menu until restored, cleared, or submitted.
@@ -104,7 +103,7 @@ export interface EditorSubmitPayload {
 	modelSelectionSource?: UIModelSelectionSource;
 	historySelection?: SessionHistorySelection;
 	attachedTools: UISelectedToolStoreChoice[];
-	attachments: UIAttachment[];
+	attachments: AttachmentDraftItem[];
 	/**
 	 * Existing immutable handles to preserve during edit-and-resend.
 	 * New picker attachments remain in `attachments`.

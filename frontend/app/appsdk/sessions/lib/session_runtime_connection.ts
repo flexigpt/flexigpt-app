@@ -5,11 +5,10 @@ import type {
 	WorkflowResponseOperationFactsRequest,
 } from '@/appsdk/sessions/spec/workflow';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { sessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
+import { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 import { workflowResponseOperationFactsKey } from '@/appsdk/sessions/spec/workflow';
-
-import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 
 const MAX_READS_PER_RECOVERY = 8;
 const MAX_DEFERRED_OPERATION_FACTS = 256;
@@ -77,7 +76,7 @@ export class SessionRuntimeConnection {
 							this.deferCompletedResponseOperationFacts(event);
 						}
 					} catch (error) {
-						chatDiagnostics.reportError('runtime.reducer.failed', error, {
+						sessionRuntimeDiagnostics.reportError('runtime.reducer.failed', error, {
 							sessionID,
 							kind: event.kind,
 							eventSequence: event.eventSequence,
@@ -245,7 +244,7 @@ export class SessionRuntimeConnection {
 					response?.responseID !== request.operationID;
 
 				if (!stale) {
-					chatDiagnostics.reportError('runtime.operation-facts.live-read.failed', error, {
+					sessionRuntimeDiagnostics.reportError('runtime.operation-facts.live-read.failed', error, {
 						sessionID: request.target.sessionID,
 						executionID: request.target.executionID,
 						workItemID: request.target.workItemID,
@@ -321,7 +320,7 @@ export class SessionRuntimeConnection {
 		}
 		this.flushDeferredOperationFacts();
 		this.recoveryBlocked = false;
-		chatDiagnostics.count('runtimeSessionReplayRecoveries');
+		sessionRuntimeDiagnostics.count('runtimeSessionReplayRecoveries');
 		return true;
 	}
 
@@ -335,11 +334,11 @@ export class SessionRuntimeConnection {
 			try {
 				replayed = await this.replayPendingEvents();
 			} catch (error) {
-				chatDiagnostics.reportError('runtime.event-replay.failed', error, { sessionID: this.sessionID });
+				sessionRuntimeDiagnostics.reportError('runtime.event-replay.failed', error, { sessionID: this.sessionID });
 			}
 
 			if (!replayed) {
-				chatDiagnostics.count('runtimeSessionReplayFallbackReads');
+				sessionRuntimeDiagnostics.count('runtimeSessionReplayFallbackReads');
 				await this.startRead(true);
 			}
 		})().finally(() => {
@@ -366,7 +365,7 @@ export class SessionRuntimeConnection {
 			return Promise.reject(new Error('The conversation runtime was disposed.'));
 		}
 		if (this.hydration) {
-			chatDiagnostics.count('runtimeSessionHydrationReadCoalesced');
+			sessionRuntimeDiagnostics.count('runtimeSessionHydrationReadCoalesced');
 			return this.hydration;
 		}
 		if (!force && this.lastRead) {
@@ -379,9 +378,9 @@ export class SessionRuntimeConnection {
 					this.recoveryBlocked = true;
 					this.store.failRead();
 				}
-				chatDiagnostics.count('runtimeSessionReadFailures');
-				chatDiagnostics.count('runtimeSessionRecoveryFailures');
-				chatDiagnostics.reportError('runtime.read.failed', error, { sessionID: this.sessionID });
+				sessionRuntimeDiagnostics.count('runtimeSessionReadFailures');
+				sessionRuntimeDiagnostics.count('runtimeSessionRecoveryFailures');
+				sessionRuntimeDiagnostics.reportError('runtime.read.failed', error, { sessionID: this.sessionID });
 				throw error;
 			})
 			.finally(() => {
@@ -407,11 +406,11 @@ export class SessionRuntimeConnection {
 			const fence = this.store.beginRead();
 			const signalsAtStart = this.initializationSignals;
 
-			chatDiagnostics.count('runtimeSessionHydrationReads');
+			sessionRuntimeDiagnostics.count('runtimeSessionHydrationReads');
 			if (recovery) {
-				chatDiagnostics.count('runtimeSessionResyncReads');
+				sessionRuntimeDiagnostics.count('runtimeSessionResyncReads');
 			}
-			chatDiagnostics.trace('runtime.read.requested', {
+			sessionRuntimeDiagnostics.trace('runtime.read.requested', {
 				sessionID: this.sessionID,
 				recovery,
 				attempt: attempt + 1,
@@ -454,7 +453,7 @@ export class SessionRuntimeConnection {
 				read.state !== UnifiedSessionReadState.Deleted &&
 				this.initializationSignals > signalsAtStart
 			) {
-				chatDiagnostics.count('runtimeSessionInitializationsRetried');
+				sessionRuntimeDiagnostics.count('runtimeSessionInitializationsRetried');
 				continue;
 			}
 
@@ -473,7 +472,7 @@ export class SessionRuntimeConnection {
 		try {
 			this.onError(error);
 		} catch (listenerError) {
-			chatDiagnostics.reportError('runtime.connection.error-listener.failed', listenerError, {
+			sessionRuntimeDiagnostics.reportError('runtime.connection.error-listener.failed', listenerError, {
 				sessionID: this.sessionID,
 			});
 		}

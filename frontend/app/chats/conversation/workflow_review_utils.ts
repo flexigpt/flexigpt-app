@@ -1,13 +1,13 @@
+import type { SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
+import { scopedRuntimeActions } from '@/appsdk/sessions/lib/runtime_action_scope';
+import { runtimeResponseActions, runtimeResponseTarget } from '@/appsdk/sessions/lib/runtime_presentation';
+import { linksCall, needsActionInput } from '@/appsdk/sessions/lib/tool_actions';
 import { SessionWaitStatus } from '@/appsdk/sessions/spec/base_tool';
 import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowActionKind, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/sessions/spec/workflow';
 
 import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
-import type { SessionRuntimeView } from '@/chats/workflowsession/session_event_store';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
-import { scopedRuntimeActions } from '@/chats/workflowsession/runtime_action_scope';
-import { runtimeResponseActions, runtimeResponseTarget } from '@/chats/workflowsession/runtime_presentation';
-import { linksCall, needsActionInput } from '@/chats/workflowsession/tool_actions';
 
 function title(value: string): string {
 	if (value === 'recovery') {

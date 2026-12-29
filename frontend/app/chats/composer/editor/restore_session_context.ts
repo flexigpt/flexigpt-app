@@ -12,12 +12,12 @@ import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spe
 import { ensureMakeID, getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { mcpAppAPI, toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/spec/artifact';
-
-import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
 import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
-} from '@/chats/workflowsession/session_configuration';
+} from '@/appsdk/sessions/lib/session_configuration';
+
+import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	return {

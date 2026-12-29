@@ -1,4 +1,5 @@
 import type { TabPolicy } from '@/appsdk/app/components/tabs/tabs_runtime';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
@@ -11,7 +12,6 @@ import { ensureMakeID, getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { RoleEnum } from '@/appsdk/models/spec/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 
-import type { SessionRuntimeStore } from '@/chats/workflowsession/session_event_store';
 import { generateTitle } from '@/chats/lib/title_utils';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 

@@ -21,6 +21,13 @@ import type {
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
 import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
+import { sessionUserInputFromAttachments } from '@/appsdk/sessions/lib/session_attachment_input';
+import {
+	sessionActiveSkillSelectionsFromOverrides,
+	sessionArtifactSelectionsFromOverrides,
+	sessionMCPSelectionsFromOverrides,
+	sessionToolOverridesFromOverrides,
+} from '@/appsdk/sessions/lib/session_configuration';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
@@ -31,14 +38,7 @@ import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import { sessionUserInputFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
 import { areComparableValuesEqual } from '@/chats/lib/compare_utils';
-import {
-	sessionActiveSkillSelectionsFromOverrides,
-	sessionArtifactSelectionsFromOverrides,
-	sessionMCPSelectionsFromOverrides,
-	sessionToolOverridesFromOverrides,
-} from '@/chats/workflowsession/session_configuration';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;
