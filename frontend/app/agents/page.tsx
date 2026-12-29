@@ -13,10 +13,22 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
+import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
@@ -25,22 +37,10 @@ import type {
 	AgentManagementPageData,
 	AgentPluginData,
 } from '@/managementsdk/agents/spec/agent_management_page_interface';
-import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
-import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
-import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
-import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
-import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
-import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
-import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
-import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
-import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
-import { ManagementPluginCreateModal } from '@/managementsdk/app/components/plugins/plugin_create_modal';
-import { ManagementPluginSource } from '@/managementsdk/app/components/plugins/plugin_source';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { agentManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
+import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
+import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
@@ -630,7 +630,7 @@ function AgentPluginDetailsModal({ state, onClose }: { state: PluginDetailsState
 					<span className="whitespace-pre-wrap">{plugin.description || '—'}</span>
 				</ManagementInfoRow>
 			</ManagementInfoGrid>
-			<ManagementPluginSource
+			<PluginSource
 				label="agent plugin YAML"
 				pluginName={plugin.name}
 				load={() => agentManagementAPI.getAgentPlugin(state.plugin.ref)}

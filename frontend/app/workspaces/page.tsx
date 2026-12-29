@@ -7,6 +7,10 @@ import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_mo
 import { Loader } from '@/appsdk/app/components/loader';
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
+import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
@@ -15,12 +19,8 @@ import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
 
-import { DefaultArtifactControl } from '@/managementsdk/app/components/artifacts/default_control';
-import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
-import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
-import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { DefaultArtifactControl } from '@/managementsdk/artifacts/components/artifact_default_control';
 
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';

@@ -23,20 +23,20 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
+import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
+import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
-import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
-import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
-import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
-import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
-import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
-import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';

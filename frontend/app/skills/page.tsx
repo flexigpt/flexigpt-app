@@ -14,6 +14,9 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
@@ -24,12 +27,9 @@ import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
-import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
-import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
-import { ManagementPluginCreateModal } from '@/managementsdk/app/components/plugins/plugin_create_modal';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
+import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

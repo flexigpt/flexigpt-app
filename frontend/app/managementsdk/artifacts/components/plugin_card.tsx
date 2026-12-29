@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
+import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 
 interface ManagementPluginCardProps {
 	title: ReactNode;

@@ -5,13 +5,13 @@ import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { Loader } from '@/appsdk/app/components/loader';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
+import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
-import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
-import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
-import { ManagementPluginSource } from '@/managementsdk/app/components/plugins/plugin_source';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
@@ -78,7 +78,7 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 				</ManagementInfoGrid>
 			</ModalSection>
 
-			<ManagementPluginSource
+			<PluginSource
 				label="skill plugin YAML"
 				pluginName={plugin.name}
 				load={() => skillManagementAPI.getSkillPlugin(plugin.ref)}

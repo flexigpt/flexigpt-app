@@ -6,12 +6,12 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
-import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';

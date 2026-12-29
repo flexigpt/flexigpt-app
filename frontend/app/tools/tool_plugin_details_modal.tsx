@@ -1,9 +1,9 @@
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
-import { ManagementPluginSource } from '@/managementsdk/app/components/plugins/plugin_source';
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 interface ToolPluginDetailsModalProps {
@@ -33,7 +33,7 @@ export function ToolPluginDetailsModal({ isOpen, plugin, onClose }: ToolPluginDe
 				</ManagementInfoRow>
 			</ManagementInfoGrid>
 
-			<ManagementPluginSource
+			<PluginSource
 				label="tool plugin YAML"
 				pluginName={plugin.name}
 				load={() => toolManagementAPI.getToolPlugin(plugin.ref)}

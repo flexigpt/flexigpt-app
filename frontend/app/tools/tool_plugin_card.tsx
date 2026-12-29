@@ -4,15 +4,15 @@ import { LuChevronDown, LuChevronUp, LuEye, LuRefreshCw } from 'react-icons/lu';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
+import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
+import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
+import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 
-import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
-import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
-import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
-import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
-import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
-import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
+import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
 import { toolDetailsSubjectFromListItem } from '@/tools/tool_details_subject';

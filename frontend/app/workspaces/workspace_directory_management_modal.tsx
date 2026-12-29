@@ -13,6 +13,8 @@ import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
@@ -20,8 +22,6 @@ import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
-import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
-import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';

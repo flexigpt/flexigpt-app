@@ -13,6 +13,12 @@ import type {
 	MCPToolCapability,
 } from '@/appsdk/mcps/spec/mcp';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
@@ -32,12 +38,6 @@ import {
 import { getAuthMode, getEffectiveMCPServerStatus } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPServerType, MCPToolRisk } from '@/appsdk/mcps/spec/mcp';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
-import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
-import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';

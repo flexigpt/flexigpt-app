@@ -6,13 +6,13 @@ import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { Loader } from '@/appsdk/app/components/loader';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 
-import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
-import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { toolManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 

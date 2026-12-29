@@ -10,11 +10,11 @@ import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { MCPInputKind } from '@/appsdk/mcps/spec/mcp';
 
-import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 interface MCPInstallationSetupModalProps {

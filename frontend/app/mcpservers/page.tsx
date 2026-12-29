@@ -15,6 +15,9 @@ import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_mo
 import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
 import { Loader } from '@/appsdk/app/components/loader';
 import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
@@ -23,11 +26,8 @@ import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_a
 import { getAuthMode, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
-import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
-import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
-import { ManagementPluginCreateModal } from '@/managementsdk/app/components/plugins/plugin_create_modal';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';
 import { MCPSettingsModal } from '@/mcpservers/mcp_settings_modal';
