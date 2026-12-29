@@ -71,7 +71,7 @@ export const TabInputPane = memo(function TabInputPane({
 	);
 
 	return (
-		<div className={active && visible ? 'block' : 'hidden'}>
+		<div className={active ? 'block' : 'hidden'}>
 			<ComposerBox
 				{...composer}
 				ref={composerRef}

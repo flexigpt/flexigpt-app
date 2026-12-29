@@ -20,12 +20,12 @@ interface ConversationDetailsMenuProps {
 }
 
 export function ConversationDetailsMenu({ executions, onInspectExecution }: ConversationDetailsMenuProps) {
-	const menu = useMenuStore({ placement: 'bottom-end', focusLoop: true });
+	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const hasActions = executions.length > 0;
 
 	return (
 		<>
-			<HoverTip content="Conversation details and actions" placement="left">
+			<HoverTip content="Conversation details and actions" placement="top">
 				<MenuButton
 					store={menu}
 					className={conversationUtilityActionButtonClasses}

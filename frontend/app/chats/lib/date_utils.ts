@@ -1,5 +1,6 @@
 const norm = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
+/** @public */
 export function groupByDateBuckets<T>(
 	items: T[],
 	getDate: (item: T) => Date

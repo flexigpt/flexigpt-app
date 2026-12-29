@@ -11,7 +11,7 @@ import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/appsdk/sess
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';
 
-export const conversationActionButtonClasses =
+const conversationActionButtonClasses =
 	'btn btn-md btn-circle btn-neutral size-10 min-h-10 shrink-0 p-2 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
 export const conversationUtilityActionButtonClasses =
 	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 shrink-0 p-1 shadow-none hover:bg-base-100/80 disabled:cursor-not-allowed';
@@ -29,7 +29,7 @@ export function ConversationActionButton({
 	...props
 }: ConversationActionButtonProps) {
 	return (
-		<HoverTip content={tooltip} placement="left" wrapperElement="div" wrapperClassName="inline-flex shrink-0">
+		<HoverTip content={tooltip} placement="top" wrapperElement="div" wrapperClassName="inline-flex shrink-0">
 			<button
 				{...props}
 				type="button"
@@ -131,7 +131,7 @@ export function WorkflowRuntimeControls({
 	}
 
 	return (
-		<div className="flex flex-col items-center gap-1">
+		<>
 			{canStop ? (
 				<ConversationActionButton
 					label={executionActive ? 'Stop workflow execution' : 'Stop response'}
@@ -159,6 +159,6 @@ export function WorkflowRuntimeControls({
 					<LuZap size={20} />
 				</ConversationActionButton>
 			) : null}
-		</div>
+		</>
 	);
 }

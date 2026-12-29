@@ -1,223 +1,71 @@
-import type { ChangeEvent, KeyboardEvent } from 'react';
-import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { LuSearch } from 'react-icons/lu';
+import { forwardRef } from 'react';
 
-import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
-
-import type { SessionListItem } from '@/appsdk/sessions/spec/base';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import type {
+	SessionSearchConfig,
+	SessionSearchHandle,
+	SessionSearchProps,
+} from '@/appsdk/sessions/components/search/session_search_types';
+import { SessionSearch as SDKSessionSearch } from '@/appsdk/sessions/components/search/session_search';
+import { DEFAULT_SESSION_OWNER } from '@/appsdk/sessions/spec/base_core';
 
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { SessionSearchDropdown } from '@/chats/search/session_search_dropdown';
-import { useSessionSearch } from '@/chats/search/use_session_search';
-import { workflowSessionDeleteMessage, workflowSessionLabels } from '@/chats/workflowsession/session_labels';
+import { formatDateAsString } from '@/chats/lib/date_utils';
+import { cleanSearchQuery } from '@/chats/lib/title_utils';
+import {
+	workflowSessionDeleteMessage,
+	workflowSessionLabels,
+	workflowSessionTitle,
+} from '@/chats/workflowsession/session_labels';
 
-export interface SessionSearchHandle {
-	focusInput: () => void;
-}
+export type { SessionSearchHandle } from '@/appsdk/sessions/components/search/session_search_types';
 
-interface SessionSearchProps {
-	onSelectSession: (item: SessionListItem) => Promise<void>;
-	refreshKey: number;
-	openSessionIds: string[];
-	compact: boolean;
-}
+type ChatSessionSearchProps = Omit<SessionSearchProps, 'config'>;
 
-export const SessionSearch = forwardRef<SessionSearchHandle, SessionSearchProps>(function SessionSearch(
-	{ onSelectSession, refreshKey, openSessionIds, compact },
-	ref
-) {
-	const inputRef = useRef<HTMLInputElement>(null);
-	const [focusedIndex, setFocusedIndex] = useState(-1);
+const chatSearchConfig: SessionSearchConfig = {
+	owner: DEFAULT_SESSION_OWNER,
 
-	const popover = usePopoverStore({
-		placement: 'bottom-start',
-	});
+	labels: {
+		search: workflowSessionLabels.search,
+		searchPlaceholder: workflowSessionLabels.searchPlaceholder,
+		empty: workflowSessionLabels.empty,
+		matches: 'Conversation matches',
+		searched: 'Searched conversations',
 
-	const isOpen = useStoreState(popover, 'open');
-	const openSessionIdSet = useMemo(() => new Set(openSessionIds.filter(Boolean)), [openSessionIds]);
+		delete: workflowSessionLabels.delete,
+		deleteTitle: 'Delete conversation?',
+		deleteMessage: workflowSessionDeleteMessage,
 
-	const {
-		query,
-		results,
-		loading,
-		stateError,
-		hasMore,
-		showSearchAllHintShortQuery,
-		setQuery,
-		openSearch,
-		searchNow,
-		loadMore,
-		retryCurrentMode,
-		pickSession,
-		deleteTarget,
-		deleteLoading,
-		deleteError,
-		deleteClosingMessage,
-		askDeleteSession,
-		cancelDeleteConversation,
-		confirmDeleteConversation,
-	} = useSessionSearch({
-		onSelectSession,
-		refreshKey,
-	});
+		loadFailed: 'Conversations could not be loaded.',
+		searchFailed: 'Conversation search failed. Please try again.',
+		openFailed: 'The conversation could not be opened.',
+		ownerMismatch: 'This conversation belongs to another application.',
+	},
 
-	const setAnchorElement = useCallback(
-		(el: HTMLDivElement | null) => {
-			popover.setAnchorElement(el);
-		},
-		[popover]
-	);
+	getTitle: workflowSessionTitle,
 
-	const handleFocus = useCallback(() => {
-		popover.setOpen(true);
-		void openSearch();
-	}, [openSearch, popover]);
+	normalizeQuery: value => cleanSearchQuery(value),
 
-	const handleInputChange = useCallback(
-		(event: ChangeEvent<HTMLInputElement>) => {
-			const value = event.target.value;
+	formatDate: date => formatDateAsString(date),
 
-			if (!isOpen && value.trim()) {
-				popover.setOpen(true);
-			}
+	onDeleteAttempt: () => {
+		chatDiagnostics.count('runtimeSearchDeletions');
+	},
 
-			setFocusedIndex(-1);
-			setQuery(value);
-		},
-		[isOpen, popover, setQuery]
-	);
+	onError: (operation, error, sessionID) => {
+		chatDiagnostics.reportError(
+			operation === 'open' ? 'runtime.search-open.failed' : 'runtime.search-delete.failed',
+			error,
+			{ sessionID }
+		);
+	},
+};
 
-	const handlePick = useCallback(
-		(session: SessionListItem) => {
-			popover.setOpen(false);
-			setFocusedIndex(-1);
-			inputRef.current?.blur();
-			void pickSession(session).catch((error: unknown) => {
-				chatDiagnostics.reportError('runtime.search-open.failed', error, { sessionID: session.id });
-			});
-		},
-		[pickSession, popover]
-	);
-
-	const handleKeyDown = useCallback(
-		(event: KeyboardEvent<HTMLInputElement>) => {
-			if (!isOpen) {
-				return;
-			}
-
-			switch (event.key) {
-				case 'ArrowDown':
-					event.preventDefault();
-					if (results.length > 0) {
-						setFocusedIndex(index => (index + 1) % results.length);
-					}
-					break;
-
-				case 'ArrowUp':
-					event.preventDefault();
-					if (results.length > 0) {
-						setFocusedIndex(index => (index - 1 + results.length) % results.length);
-					}
-					break;
-
-				case 'Enter':
-					event.preventDefault();
-					if (focusedIndex >= 0 && focusedIndex < results.length) {
-						handlePick(results[focusedIndex].searchSession);
-					} else if (!loading && query.trim()) {
-						searchNow();
-					}
-					break;
-
-				case 'Escape':
-					popover.setOpen(false);
-					setFocusedIndex(-1);
-					if (query) {
-						setQuery('');
-					}
-					break;
-				default:
-				// Not handled.
-			}
-		},
-		[focusedIndex, handlePick, isOpen, loading, popover, query, results, searchNow, setQuery]
-	);
-
-	useImperativeHandle(ref, () => ({
-		focusInput: () => {
-			inputRef.current?.focus();
-		},
-	}));
-
-	return (
-		<div className="size-full p-0">
-			<div
-				ref={setAnchorElement}
-				className="bg-base-100 border-base-300 focus-within:border-base-300 m-0 flex h-8 items-center rounded-xl border px-2 py-0 shadow-none transition-colors"
-			>
-				<LuSearch size={14} className="app-text-neutral mx-2 shrink-0" />
-
-				<input
-					ref={inputRef}
-					type="text"
-					value={query}
-					onChange={handleInputChange}
-					onFocus={handleFocus}
-					onKeyDown={handleKeyDown}
-					placeholder={workflowSessionLabels.searchPlaceholder}
-					className="placeholder:app-text-neutral w-full bg-transparent text-sm outline-none"
-					spellCheck={false}
-				/>
-
-				{loading && <span className="loading loading-dots loading-sm" />}
-			</div>
-
-			<Popover
-				store={popover}
-				portal
-				sameWidth
-				className="app-no-drag z-999"
-				gutter={compact ? 8 : 12}
-				autoFocusOnShow={false}
-				autoFocusOnHide={false}
-			>
-				<SessionSearchDropdown
-					results={results}
-					loading={loading}
-					error={stateError}
-					hasMore={hasMore}
-					onLoadMore={loadMore}
-					onRetry={retryCurrentMode}
-					focusedIndex={focusedIndex}
-					onPick={handlePick}
-					onAskDelete={askDeleteSession}
-					query={query}
-					showSearchAllHintShortQuery={showSearchAllHintShortQuery}
-					openSessionIdSet={openSessionIdSet}
-				/>
-			</Popover>
-
-			<DeleteConfirmationModal
-				isOpen={!!deleteTarget}
-				onClose={cancelDeleteConversation}
-				onConfirm={confirmDeleteConversation}
-				title={
-					deleteError
-						? 'Deletion failed. Retry?'
-						: deleteClosingMessage
-							? 'Deletion in progress'
-							: 'Delete conversation?'
-				}
-				message={
-					deleteError
-						? `${deleteError}\n\nThe conversation remains available. Retry deletion when ready.`
-						: deleteClosingMessage
-							? deleteClosingMessage
-							: workflowSessionDeleteMessage(deleteTarget?.title)
-				}
-				confirmButtonText={deleteLoading ? 'Deleting…' : deleteError ? 'Retry deletion' : 'Delete'}
-			/>
-		</div>
-	);
-});
+/**
+ * Chat supplies terminology, owner scope and diagnostics.
+ * The Session SDK owns the complete search interaction.
+ */
+export const SessionSearch = forwardRef<SessionSearchHandle, ChatSessionSearchProps>(
+	function SessionSearch(props, ref) {
+		return <SDKSessionSearch {...props} config={chatSearchConfig} ref={ref} />;
+	}
+);

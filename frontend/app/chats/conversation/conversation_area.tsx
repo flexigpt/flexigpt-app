@@ -11,7 +11,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { LuChevronDown, LuChevronUp, LuClock, LuMinimize2, LuSquarePen } from 'react-icons/lu';
+import { LuChevronDown, LuChevronUp, LuClock, LuSquarePen } from 'react-icons/lu';
 
 import type { ComposerScopeTarget } from '@/appsdk/sessions/lib/runtime_presentation';
 import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
@@ -25,6 +25,7 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/spec/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
+import { EdgePanel } from '@/appsdk/app/components/edgepanel/edge_panel';
 import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
@@ -79,7 +80,6 @@ import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/conversation/
 import { WorkflowActivityCard } from '@/chats/conversation/workflow_milestone';
 import {
 	ConversationActionButton,
-	conversationActionButtonClasses,
 	conversationUtilityActionButtonClasses,
 	WorkflowRuntimeControls,
 } from '@/chats/conversation/workflow_runtime_controls';
@@ -499,10 +499,10 @@ export const ConversationArea = memo(
 			});
 		}, [checkDelivery, selectedTabId, unknown]);
 
+		const forceVisible = Boolean(tab?.runtimeError || tab?.preparationFailure || closed(tab) || unknown);
 		const visible =
-			Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0))) ||
-			Boolean(tab?.runtimeError || tab?.preparationFailure || closed(tab) || unknown);
-		const [element, setElement] = useState<HTMLDivElement | null>(null);
+			forceVisible || Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0)));
+		const panelRef = useRef<HTMLDivElement>(null);
 
 		const pendingInitialResponse = tab?.pendingInitialResponse;
 		const initialResponseID = pendingInitialResponse?.localMessageID ?? pendingInitialResponse?.expectedExecutionID;
@@ -523,20 +523,31 @@ export const ConversationArea = memo(
 					pendingInitialResponse.reasoningLabel,
 				].filter((value): value is string => Boolean(value))
 			: [];
-		const [height, setHeight] = useState(0);
-		const toggle = useRef<HTMLButtonElement>(null);
+
+		// The overlay rail is always present. Reserve its actual extent,
+		// including the body when expanded. The existing scroll controller
+		// observes the resulting viewport resize and retains bottom-follow.
 		useLayoutEffect(() => {
-			if (!element || typeof ResizeObserver === 'undefined') {
+			const panel = panelRef.current;
+			const host = panel?.parentElement;
+			if (!panel || !host) {
 				return;
 			}
-			const observer = new ResizeObserver(() => {
-				setHeight(Math.ceil(element.getBoundingClientRect().height));
-			});
-			observer.observe(element);
+
+			const reservePanelSpace = () => {
+				host.style.setProperty('--chat-panel-inset', `${Math.ceil(panel.getBoundingClientRect().height)}px`);
+			};
+
+			reservePanelSpace();
+			if (typeof ResizeObserver === 'undefined') {
+				return;
+			}
+			const observer = new ResizeObserver(reservePanelSpace);
+			observer.observe(panel);
 			return () => {
 				observer.disconnect();
 			};
-		}, [element]);
+		}, [visible]);
 
 		const { loadExternalMessageForTab } = inputs;
 		useEffect(() => {
@@ -1245,11 +1256,14 @@ export const ConversationArea = memo(
 		);
 		return (
 			<>
-				<div className="relative col-start-1 row-start-1 mt-2 min-h-0 min-w-0">
+				<div
+					className="relative col-start-1 row-start-1 mt-2 grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden"
+					style={{ gridTemplateRows: 'minmax(0, 1fr) var(--chat-panel-inset, 3rem)' }}
+				>
 					<div
 						ref={scroll.setScrollContainerRef}
 						onScroll={scroll.handleScroll}
-						className="size-full overflow-y-auto overscroll-contain pt-4 pb-1"
+						className="col-start-1 row-start-1 size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain pt-4 pb-1"
 						style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none' }}
 					>
 						<div className="mx-auto w-19/20 pb-4">
@@ -1269,32 +1283,10 @@ export const ConversationArea = memo(
 									/>
 								)}
 							</div>
-							{visible && height > 0 && <div aria-hidden="true" style={{ height: height + 24 }} />}
 							<div ref={scroll.setScrollFooterRef} className="h-px" aria-hidden="true" />
 						</div>
 					</div>
-					<div className="bg-base-200 absolute top-3 right-3 z-30 flex flex-col items-center rounded-2xl p-1">
-						<HoverTip content="Export conversation" placement="left">
-							<DownloadButton
-								language="json"
-								size={18}
-								valueFetcher={getConversationForExport}
-								fileprefix="conversation"
-								className={conversationUtilityActionButtonClasses}
-								disabled={!tab?.sessionID || !view.hydrated}
-								aria-label="Export conversation"
-							/>
-						</HoverTip>
-						<ConversationDetailsMenu
-							executions={[...view.executions]}
-							onInspectExecution={id => {
-								if (store) {
-									setDetails({ store, id });
-								}
-							}}
-						/>
-					</div>
-					<div className="bg-base-200 absolute right-3 bottom-3 z-30 flex max-h-full flex-col items-center gap-1 overflow-y-auto rounded-2xl p-1">
+					<div className="bg-base-200/95 z-30 col-start-1 row-start-1 mr-3 mb-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 place-self-end overflow-y-auto rounded-2xl p-1">
 						<nav className="flex flex-col" aria-label={workflowSessionLabels.navigation}>
 							<ButtonScrollToTop
 								show
@@ -1329,41 +1321,10 @@ export const ConversationArea = memo(
 								className={conversationUtilityActionButtonClasses}
 							/>
 						</nav>
-						{triggers && tab?.sessionID && (
-							<ConversationActionButton
-								label="Manage Workflow triggers"
-								disabled={locked}
-								onClick={() => {
-									setTriggerSession(tab.sessionID);
-								}}
-							>
-								<LuClock size={20} />
-							</ConversationActionButton>
-						)}
-						{triggers && <WorkflowRuntimeControls {...controls} group="workflow" disabled={locked} />}
-						<WorkflowRuntimeControls {...controls} disabled={locked} />
-						<button
-							ref={toggle}
-							type="button"
-							className={conversationActionButtonClasses}
-							disabled={!tab || closed(tab)}
-							aria-label={visible ? 'Hide composer' : 'Open composer'}
-							aria-pressed={visible}
-							onClick={() => {
-								if (!visible) {
-									focus(selectedTabId);
-								} else {
-									setVisible(selectedTabId, false);
-									requestAnimationFrame(() => toggle.current?.focus({ preventScroll: true }));
-								}
-							}}
-						>
-							{visible ? <LuMinimize2 size={22} /> : <LuSquarePen size={22} />}
-						</button>
 					</div>
 					{!visible && pendingInitialResponse ? (
 						<output
-							className="bg-base-100/95 border-base-300 pointer-events-none absolute right-16 bottom-5 z-30 flex max-w-120 items-center gap-1.5 rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
+							className="bg-base-100/95 border-base-300 pointer-events-none z-30 col-start-1 row-start-1 mr-16 mb-5 flex max-w-[min(30rem,calc(100%-5rem))] min-w-0 items-center gap-1.5 place-self-end overflow-hidden rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
 							aria-live="polite"
 							aria-label={collapsedRequestDetails.join(', ')}
 							title={collapsedRequestDetails.join('\n')}
@@ -1376,16 +1337,64 @@ export const ConversationArea = memo(
 							) : null}
 						</output>
 					) : null}
-					<div className="pointer-events-none absolute inset-y-3 right-8 left-0 z-20 flex items-end justify-center">
-						<div
-							ref={setElement}
-							role={visible ? 'region' : undefined}
-							aria-label={visible ? 'Message composer' : undefined}
-							aria-hidden={!visible}
-							className={`pointer-events-auto max-h-full w-11/12 min-w-0 xl:w-5/6 ${
-								visible ? 'border-base-content/20 bg-base-100 overflow-y-auto rounded-2xl border' : 'overflow-hidden'
-							}`}
-						>
+					<EdgePanel
+						ref={panelRef}
+						edge="bottom"
+						label="Message composer"
+						open={visible}
+						openLabel="Open composer"
+						closeLabel="Hide composer"
+						openIcon={<LuSquarePen size={22} />}
+						toggleDisabled={!tab || forceVisible}
+						onOpenChange={next => {
+							if (next) {
+								focus(selectedTabId);
+							} else {
+								setVisible(selectedTabId, false);
+							}
+						}}
+						startActions={
+							<>
+								<ConversationDetailsMenu
+									executions={[...view.executions]}
+									onInspectExecution={id => {
+										if (store) {
+											setDetails({ store, id });
+										}
+									}}
+								/>
+								<HoverTip content="Export conversation" placement="top">
+									<DownloadButton
+										language="json"
+										size={18}
+										valueFetcher={getConversationForExport}
+										fileprefix="conversation"
+										className={conversationUtilityActionButtonClasses}
+										disabled={!tab?.sessionID || !view.hydrated}
+										aria-label="Export conversation"
+									/>
+								</HoverTip>
+							</>
+						}
+						endActions={
+							<>
+								{triggers && tab?.sessionID && (
+									<ConversationActionButton
+										label="Manage Workflow triggers"
+										disabled={locked}
+										onClick={() => {
+											setTriggerSession(tab.sessionID);
+										}}
+									>
+										<LuClock size={20} />
+									</ConversationActionButton>
+								)}
+								{triggers && <WorkflowRuntimeControls {...controls} group="workflow" disabled={locked} />}
+								<WorkflowRuntimeControls {...controls} disabled={locked} />
+							</>
+						}
+					>
+						<div className="mx-auto w-full min-w-0 pb-1 md:w-11/12 xl:w-5/6">
 							{tabs
 								.filter(t => t.tabId === selectedTabId || t.isBusy || mountedInputTabIds.has(t.tabId))
 								.map(t => {
@@ -1463,7 +1472,7 @@ export const ConversationArea = memo(
 									);
 								})}
 						</div>
-					</div>
+					</EdgePanel>
 				</div>
 				<DeleteConfirmationModal
 					isOpen={Boolean(activeStop)}

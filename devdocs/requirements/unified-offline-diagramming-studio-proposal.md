@@ -8,6 +8,21 @@ The studio mirrors our existing Chat UI's muscle memory while using reusable pri
 
 ## 1. Shared Component Strategy & Reuse
 
+- **Owner-scoped Session Search (`appsdk/sessions/components/search`):**
+  - Chat and Diagrammer share the Session search input, recent results, local title matching, backend content search, pagination, keyboard navigation, confirmation and coordinated deletion lifecycle.
+  - Each application supplies its explicit Session owner, product labels, title fallback, selection callback and open Session IDs.
+  - Search caches and asynchronous request generations are isolated by mounted search scope.
+  - Diagrammer must validate the owner again when it hydrates a selected Session. Search filtering does not replace authoritative ownership validation.
+  - Diagrammer can provide application-specific result metadata and additional deletion restrictions without importing Chat components.
+
+- **Collapsible Edge Panels (`appsdk/app/components/edgepanel`):**
+  - Chat and Diagrammer share a controlled `EdgePanel` frame with bottom, left and right placement, docked and overlay modes, custom toggle icons and two independently oriented action groups.
+  - The frame preserves mounted editor and composer state during collapse. The application owns visibility, focus requests, automatic collapse and dirty-state policy.
+  - The Version Timeline uses a left panel with default directional chevrons.
+  - The Code Panel uses a right panel with an edit opener and a directional close chevron.
+  - The AI Composer uses a bottom panel with the default directional chevrons.
+  - Desktop side panels can participate in normal workspace layout. Narrow-screen panels can overlay the canvas without replacing their editor instances.
+
 - **Generic Workspace Tabs (`appsdk/app/components/tabs`):** Chat and Diagrammer use the same headless tab runtime, React integration hook, tab bar, and workspace layout. Each application owns its tab model and session integration. **The diagram's title lives exclusively in the tab title** (no redundant headers inside the workspace).
   - Chat maintains one reusable scratch tab and its existing 16-tab LRU policy.
   - Diagrammer creates independent diagram tabs without automatic eviction of unsaved work. It owns dirty-state confirmation, session hydration, and editor lifecycle.
