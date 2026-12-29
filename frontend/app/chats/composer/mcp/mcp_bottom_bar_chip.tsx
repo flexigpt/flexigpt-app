@@ -37,9 +37,9 @@ import {
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/appsdk/app/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import {
 	searchableMenuEmptyStateClasses,
 	SearchableMenuInput,

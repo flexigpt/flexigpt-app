@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LuChevronDown, LuCircleAlert } from 'react-icons/lu';
 
-import { CopyButton } from '@/appsdk/app/components/copy_button';
-import { DownloadButton } from '@/appsdk/app/components/download_button';
+import { CopyButton } from '@/appsdk/app/components/patterns/copy_button';
+import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 export interface ViewArtifactSourceValue<T> {

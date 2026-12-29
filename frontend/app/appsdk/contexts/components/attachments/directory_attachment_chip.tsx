@@ -22,8 +22,8 @@ import {
 	ActionTriggerMenuBody,
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
-} from '@/appsdk/app/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
 import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
 import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
 import { getAttachmentContentBlockModePillClasses } from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';

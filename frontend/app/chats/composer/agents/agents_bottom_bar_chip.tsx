@@ -18,9 +18,9 @@ import {
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
-} from '@/appsdk/app/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';

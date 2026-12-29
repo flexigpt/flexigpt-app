@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 
-import { Dropdown } from '@/appsdk/app/components/dropdown';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import {
 	getJSONObject,
 	getPropertiesFromJSONSchema,

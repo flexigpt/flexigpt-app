@@ -1,7 +1,7 @@
 import { LuTrash2 } from 'react-icons/lu';
 
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { formatDateAsString } from '@/chats/lib/date_utils';

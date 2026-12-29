@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { LuCircleAlert, LuTriangleAlert } from 'react-icons/lu';
 
-import { Dropdown } from '@/appsdk/app/components/dropdown';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';

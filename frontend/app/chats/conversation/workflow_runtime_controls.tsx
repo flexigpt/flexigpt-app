@@ -6,7 +6,7 @@ import type {
 	WorkflowExecutionPresentation,
 	WorkflowResponsePresentation,
 } from '@/appsdk/sessions/spec/workflow';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/appsdk/sessions/lib/runtime_presentation';
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';

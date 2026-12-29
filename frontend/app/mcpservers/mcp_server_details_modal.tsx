@@ -14,8 +14,8 @@ import type {
 } from '@/appsdk/mcps/spec/mcp';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';

@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { LuChevronDown, LuChevronUp, LuEye, LuKey, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
 
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
-import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
-import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -18,6 +16,8 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
+import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import { ModelCard } from '@/models/model_card';

@@ -4,9 +4,9 @@ import { LuMoon, LuSun } from 'react-icons/lu';
 
 import type { MermaidConfig } from 'mermaid';
 
-import { DownloadButton } from '@/appsdk/app/components/download_button';
 import { MermaidZoomModal } from '@/appsdk/app/components/markdown/features/mermaid/mermaid_zoom_modal';
 import { renderMermaidQueued } from '@/appsdk/app/components/markdown/features/mermaid/use_mermaid';
+import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
 import { useIsDarkTheme } from '@/appsdk/app/hooks/use_host_theme';
 import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 

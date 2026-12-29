@@ -5,7 +5,7 @@ import { LuPencil, LuPlus, LuX } from 'react-icons/lu';
 import type { TabStore } from '@ariakit/react/tab';
 import { Tab, TabList, useTabStore } from '@ariakit/react/tab';
 
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 interface TabBarItem {
 	tabId: string;

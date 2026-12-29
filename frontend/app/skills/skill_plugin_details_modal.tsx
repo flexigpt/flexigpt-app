@@ -3,12 +3,12 @@ import { LuEye } from 'react-icons/lu';
 
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
-import { Loader } from '@/appsdk/app/components/loader';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
 

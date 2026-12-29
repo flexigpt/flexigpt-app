@@ -18,6 +18,10 @@ import { Link } from 'react-router';
 import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import type { SkillArgument } from '@/appsdk/skills/spec/skill';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -27,14 +31,10 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/appsdk/app/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
-import { GroupedMenuSection } from '@/appsdk/app/components/grouped_menu_sections';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
+import { GroupedMenuSection } from '@/appsdk/app/components/patterns/grouped_menu_sections';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import {
 	searchableMenuEmptyStateClasses,
 	SearchableMenuInput,

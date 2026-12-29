@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import type { ManagementWidth } from '@/appsdk/app/components/patterns/page/layout';
-import { MANAGEMENT_WIDTH_CLASSES } from '@/appsdk/app/components/patterns/page/layout';
+import type { ManagementWidth } from '@/managementsdk/app/components/page/page_layout';
+import { MANAGEMENT_WIDTH_CLASSES } from '@/managementsdk/app/components/page/page_layout';
 
 interface ManagementPageHeaderProps {
 	title: string;

@@ -2,7 +2,7 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { LuCircleAlert, LuFileText } from 'react-icons/lu';
 
-import type { DropdownItem } from '@/appsdk/app/components/dropdown';
+import type { DropdownItem } from '@/appsdk/app/components/patterns/dropdown';
 import type { Artifact, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type {
@@ -12,13 +12,13 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/spec/skill';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
-import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 

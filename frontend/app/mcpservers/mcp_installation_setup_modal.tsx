@@ -4,12 +4,12 @@ import { LuCircleAlert } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/spec/mcp';
-import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';

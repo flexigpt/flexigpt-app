@@ -2,13 +2,13 @@ import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 
 import type { ModelProviderManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 

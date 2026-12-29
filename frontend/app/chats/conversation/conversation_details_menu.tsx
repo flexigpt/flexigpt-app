@@ -8,8 +8,8 @@ import {
 	ActionTriggerMenuBody,
 	ActionTriggerMenuHeader,
 	actionTriggerMenuItemClasses,
-} from '@/appsdk/app/components/action_trigger_chip';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import { conversationUtilityActionButtonClasses } from '@/chats/conversation/workflow_runtime_controls';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';

@@ -4,8 +4,11 @@ import { Link } from 'react-router';
 
 import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
-import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/appsdk/app/components/action_trigger_chip';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import {
+	actionTriggerChipButtonClasses,
+	ActionTriggerChipContent,
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { HybridReasoningDropdown } from '@/appsdk/models/components/hybrid_reasoning_dropdown';
 import { ModelDropdown } from '@/appsdk/models/components/model_dropdown';
 import { SingleReasoningDropdown } from '@/appsdk/models/components/reasoning_levels_dropdown';

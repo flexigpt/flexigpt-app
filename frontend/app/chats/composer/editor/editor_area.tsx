@@ -29,7 +29,7 @@ import type {
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ComposerAttachmentChipCollection } from '@/appsdk/contexts/components/attachments/attachment_draft_chip_collection';
 import { DirectoryChip } from '@/appsdk/contexts/components/attachments/directory_attachment_chip';

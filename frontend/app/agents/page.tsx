@@ -4,24 +4,20 @@ import { LuChevronDown, LuChevronUp, LuEye, LuPencil, LuPlus, LuRefreshCw, LuTra
 import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
-import { Loader } from '@/appsdk/app/components/loader';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
-import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
-import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
+import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
@@ -37,6 +33,10 @@ import type {
 	AgentManagementPageData,
 	AgentPluginData,
 } from '@/managementsdk/agents/spec/agent_management_page_interface';
+import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
+import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { agentManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';

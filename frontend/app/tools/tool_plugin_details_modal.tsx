@@ -1,7 +1,7 @@
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info/grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info/row';
+import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
 
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';

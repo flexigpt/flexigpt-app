@@ -22,11 +22,9 @@ import type {
 	MCPServerView,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/mcps/spec/mcp';
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
-import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
-import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
@@ -43,6 +41,8 @@ import { getMCPServerSetupStatus } from '@/appsdk/mcps/lib/mcp_server_setup';
 import { getEffectiveMCPServerStatus, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
+import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';

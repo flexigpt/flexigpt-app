@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LuChevronRight } from 'react-icons/lu';
 
-import type { DropdownItem } from '@/appsdk/app/components/dropdown';
 import type {
 	DiffApplyController,
 	DiffApplyFileView,
@@ -11,7 +10,7 @@ import type {
 	DiffApplyOutcome,
 	DiffApplyOutcomeStatus,
 } from '@/appsdk/app/components/markdown/features/diff/diff_apply_model';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
+import type { DropdownItem } from '@/appsdk/app/components/patterns/dropdown';
 import {
 	getDiffControllerOutcomeSummary,
 	getDiffOutcomeSummaryLabel,
@@ -34,6 +33,7 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 
 interface DiffApplyModalProps {
 	isOpen: boolean;

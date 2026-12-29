@@ -3,14 +3,14 @@ import { useMemo, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
 import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/spec/model';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+import { ReadOnlyValue } from '@/appsdk/app/components/patterns/read_only_value';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { mergeModelCapabilities } from '@/appsdk/models/lib/model_capability_helpers';

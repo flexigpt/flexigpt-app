@@ -2,11 +2,11 @@ import { useId, useMemo, useState } from 'react';
 import { LuCheck, LuCode, LuRotateCcw } from 'react-icons/lu';
 
 import type { WorkflowEntryInput } from '@/appsdk/sessions/spec/workflow_base';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import {
 	buildExampleFromDraft7Schema,
 	getJSONObject,

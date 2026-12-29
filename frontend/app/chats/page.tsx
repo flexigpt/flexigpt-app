@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { useSearchParams } from 'react-router';
 
-import { PageFrame } from '@/appsdk/app/components/page_frame';
+import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { TabsWorkspace } from '@/appsdk/app/components/tabs/tabs_bar';
 import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 

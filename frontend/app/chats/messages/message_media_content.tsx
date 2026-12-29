@@ -1,6 +1,6 @@
 import { LuExternalLink, LuFile, LuImage } from 'react-icons/lu';
 
-import { DownloadButton } from '@/appsdk/app/components/download_button';
+import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';

@@ -25,10 +25,10 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/spec/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
-import { DownloadButton } from '@/appsdk/app/components/download_button';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
 import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { useAttachmentsDropTarget } from '@/appsdk/contexts/components/use_attachment_drop_target';

@@ -14,7 +14,7 @@ import {
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
 import type { UIToolCall } from '@/appsdk/tools/spec/ui_tool';
-import { actionTriggerChipButtonClasses } from '@/appsdk/app/components/action_trigger_chip';
+import { actionTriggerChipButtonClasses } from '@/appsdk/app/components/patterns/action_trigger_chip';
 
 import type { PendingRow } from '@/chats/workflowsession/manual_action_plan';
 

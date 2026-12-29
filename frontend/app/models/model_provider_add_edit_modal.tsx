@@ -8,14 +8,14 @@ import type {
 	ModelHeaderPatch,
 	ModelProviderDocument,
 } from '@/appsdk/models/spec/model';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+import { ReadOnlyValue } from '@/appsdk/app/components/patterns/read_only_value';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { formatJSON } from '@/appsdk/app/lib/jsonschema_utils';
 import {

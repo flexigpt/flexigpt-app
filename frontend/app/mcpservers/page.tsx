@@ -11,12 +11,10 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/mcps/spec/mcp';
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
-import { Loader } from '@/appsdk/app/components/loader';
-import { PageFrame } from '@/appsdk/app/components/page_frame';
-import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
+import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
@@ -26,6 +24,8 @@ import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_a
 import { getAuthMode, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
+import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 

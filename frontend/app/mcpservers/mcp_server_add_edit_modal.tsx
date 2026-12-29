@@ -2,15 +2,15 @@ import type { ChangeEvent, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LuCircleAlert, LuPlus, LuTrash2 } from 'react-icons/lu';
 
-import type { DropdownItem } from '@/appsdk/app/components/dropdown';
+import type { DropdownItem } from '@/appsdk/app/components/patterns/dropdown';
 import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/spec/mcp';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { validateHTTPURLSecurity } from '@/appsdk/app/lib/url_utils';
 import {
 	getMCPApprovalRuleLabel,

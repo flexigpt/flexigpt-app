@@ -5,7 +5,7 @@ import { LuSearch } from 'react-icons/lu';
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { ConversationSearchDropdown } from '@/chats/search/conversation_search_dropdown';

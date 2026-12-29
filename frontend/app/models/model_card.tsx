@@ -1,7 +1,6 @@
 import { LuCheck, LuEye, LuPencil, LuTrash2 } from 'react-icons/lu';
 
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
-import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
 import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
@@ -13,6 +12,7 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 
 interface ModelCardProps {
 	model: ModelManagementItem;

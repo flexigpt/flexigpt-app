@@ -7,11 +7,11 @@ import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/spec/inf
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/spec/model';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { focusTextInputAtEnd } from '@/appsdk/app/lib/focus_input';
 import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
 import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';

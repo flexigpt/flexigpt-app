@@ -11,8 +11,8 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/appsdk/app/components/action_trigger_chip';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { buildShortcutDisplay } from '@/chats/lib/keyboard_shortcuts';

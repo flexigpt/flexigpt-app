@@ -14,18 +14,16 @@ import {
 	LuX,
 } from 'react-icons/lu';
 
-import type { DropdownItem } from '@/appsdk/app/components/dropdown';
+import type { DropdownItem } from '@/appsdk/app/components/patterns/dropdown';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
-import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
-import { EnabledControl } from '@/appsdk/app/components/patterns/enabled_control';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
@@ -35,6 +33,8 @@ import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
+import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 

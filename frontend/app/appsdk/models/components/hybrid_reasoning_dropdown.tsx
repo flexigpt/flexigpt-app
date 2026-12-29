@@ -14,9 +14,9 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 	actionTriggerMenuMetaClasses,
-} from '@/appsdk/app/components/action_trigger_chip';
-import { ComposerCurrentSettingPanel } from '@/appsdk/app/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/appsdk/app/components/hover_tip';
+} from '@/appsdk/app/components/patterns/action_trigger_chip';
+import { ComposerCurrentSettingPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
 import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
 

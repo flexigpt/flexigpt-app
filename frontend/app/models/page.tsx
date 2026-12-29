@@ -2,12 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuPlus, LuRefreshCw } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/delete_confirmation_modal';
-import { Loader } from '@/appsdk/app/components/loader';
-import { PageFrame } from '@/appsdk/app/components/page_frame';
-import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
+import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
@@ -16,6 +14,8 @@ import type {
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
 import type { ModelManagementSnapshot } from '@/managementsdk/models/spec/model_management_page_interface';
+import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
 import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { modelManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 

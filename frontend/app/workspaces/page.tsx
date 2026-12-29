@@ -3,13 +3,10 @@ import { LuFolderPlus, LuSearch, LuX } from 'react-icons/lu';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
-import { Loader } from '@/appsdk/app/components/loader';
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
-import { PageFrame } from '@/appsdk/app/components/page_frame';
-import { ManagementEmptyState } from '@/appsdk/app/components/patterns/empty_state';
-import { ManagementPageContent } from '@/appsdk/app/components/patterns/page/content';
-import { ManagementPageHeader } from '@/appsdk/app/components/patterns/page/header';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
+import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -19,6 +16,9 @@ import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
 
+import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
+import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { DefaultArtifactControl } from '@/managementsdk/artifacts/components/artifact_default_control';
 

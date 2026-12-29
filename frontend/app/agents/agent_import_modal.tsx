@@ -3,12 +3,12 @@ import { LuCheck, LuCircleAlert, LuFileText, LuUpload } from 'react-icons/lu';
 
 import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/agents/spec/agent';
 import { AgentImportIssueSeverity } from '@/appsdk/agents/spec/agent';
-import { Dropdown } from '@/appsdk/app/components/dropdown';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
