@@ -3,7 +3,7 @@ import { textAppAPI } from '@/appsdk/app/spec/appapi';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';

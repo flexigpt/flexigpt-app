@@ -12,13 +12,13 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
-import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
-import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
+import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
+import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
 
 import { ModelCard } from '@/models/model_card';
 import { isProviderDefaultModel } from '@/models/model_utils';

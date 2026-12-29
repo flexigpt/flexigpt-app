@@ -672,9 +672,11 @@ type Session struct {
 	ID             SessionID                    `json:"id"`
 	Revision       Revision                     `json:"revision"`
 	Title          string                       `json:"title,omitempty"`
+	Owner          SessionOwner                 `json:"owner,omitempty"`
 	CreatedAt      time.Time                    `json:"createdAt"`
 	UpdatedAt      time.Time                    `json:"updatedAt"`
 	Defaults       SessionConfiguration         `json:"defaults"`
+	PendingInput   *PendingUserInput            `json:"pendingInput,omitempty"`
 	Conversation   Conversation                 `json:"conversation"`
 	Turns          []Turn                       `json:"turns"`
 	EventSequence  uint64                       `json:"eventSequence"`
@@ -697,13 +699,14 @@ type TurnSnapshot struct {
 }
 
 type SessionListItem struct {
-	ID          SessionID `json:"id"`
-	Revision    Revision  `json:"revision"`
-	Title       string    `json:"title,omitempty"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
-	TurnCount   int       `json:"turnCount"`
-	ActiveTurns []TurnID  `json:"activeTurns,omitempty"`
+	ID          SessionID    `json:"id"`
+	Revision    Revision     `json:"revision"`
+	Title       string       `json:"title,omitempty"`
+	Owner       SessionOwner `json:"owner,omitempty"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	UpdatedAt   time.Time    `json:"updatedAt"`
+	TurnCount   int          `json:"turnCount"`
+	ActiveTurns []TurnID     `json:"activeTurns,omitempty"`
 }
 
 type TurnListItem struct {
@@ -773,6 +776,7 @@ type CreateSessionCommand struct {
 	Meta           CommandMeta                  `json:"meta"`
 	SessionID      SessionID                    `json:"sessionID,omitempty"`
 	Title          string                       `json:"title,omitempty"`
+	Owner          SessionOwner                 `json:"owner,omitempty"`
 	Defaults       SessionConfiguration         `json:"defaults,omitzero"`
 	Initialization *SessionInitializationIntent `json:"initialization,omitempty"`
 }

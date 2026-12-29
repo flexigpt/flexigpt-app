@@ -37,13 +37,13 @@ import { getMCPServerSetupStatus } from '@/appsdk/mcps/lib/mcp_server_setup';
 import { getEffectiveMCPServerStatus, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPAuthHealthState, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
-import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
-import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
+import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
+import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
+import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
 
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';

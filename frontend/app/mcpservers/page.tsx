@@ -23,10 +23,10 @@ import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_a
 import { getAuthMode, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 
-import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
-import { ManagementPluginCreateModal } from '@/managementsdk/app/components/managementui/management_plugin_create_modal';
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
+import { ManagementPluginCreateModal } from '@/managementsdk/app/components/plugins/plugin_create_modal';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';

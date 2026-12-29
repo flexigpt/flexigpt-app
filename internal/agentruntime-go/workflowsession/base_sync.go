@@ -41,6 +41,8 @@ func (r *Runtime) SynchronizeBaseSession(
 	current := r.sessions[base.ID]
 	composerConfigurationChanged := current == nil ||
 		!reflect.DeepEqual(current.Defaults, base.Defaults)
+	pendingInputChanged := current != nil &&
+		!reflect.DeepEqual(current.PendingInput, base.PendingInput)
 	if current != nil {
 		switch {
 		case current.Revision > base.Revision:
@@ -94,12 +96,16 @@ func (r *Runtime) SynchronizeBaseSession(
 	}
 	r.sessions[base.ID] = &next
 
-	event := r.workflowEventLocked(&next, "", RuntimeEventSessionChanged)
+	eventKind := RuntimeEventSessionChanged
+	if pendingInputChanged {
+		eventKind = RuntimeEventPendingInputChanged
+	}
+	event := r.workflowEventLocked(&next, "", eventKind)
 	if composerConfigurationChanged {
 		event = r.workflowEventWithComposerConfigurationLocked(
 			&next,
 			"",
-			RuntimeEventSessionChanged,
+			eventKind,
 		)
 	}
 	event.SessionSequence = base.EventSequence

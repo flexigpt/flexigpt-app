@@ -1,9 +1,9 @@
 import type { MCPPluginView } from '@/appsdk/mcps/spec/mcp';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 interface MCPPluginDetailsModalProps {

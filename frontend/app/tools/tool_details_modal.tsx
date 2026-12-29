@@ -5,10 +5,10 @@ import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { ToolDetailsSubject } from '@/tools/tool_details_subject';

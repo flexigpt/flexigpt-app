@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
 
-import type { StatusTone } from '@/managementsdk/app/components/managementui/management_class_consts';
-import { STATUS_TONE_CLASSES } from '@/managementsdk/app/components/managementui/management_class_consts';
+type StatusTone = 'neutral' | 'success' | 'warning' | 'error' | 'info';
+
+const STATUS_TONE_CLASSES: Record<StatusTone, string> = {
+	neutral: 'badge-neutral',
+	success: 'badge-success',
+	warning: 'badge-warning',
+	error: 'badge-error',
+	info: 'badge-info',
+};
 
 interface StatusBadgeProps {
 	children: ReactNode;

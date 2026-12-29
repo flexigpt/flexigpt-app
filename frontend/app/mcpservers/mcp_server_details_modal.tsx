@@ -32,12 +32,12 @@ import {
 import { getAuthMode, getEffectiveMCPServerStatus } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPServerType, MCPToolRisk } from '@/appsdk/mcps/spec/mcp';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
+import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';

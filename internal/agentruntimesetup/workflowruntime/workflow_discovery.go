@@ -639,6 +639,29 @@ func (s *SessionService) PrepareWorkflowSubmission(
 			return WorkflowPreparationSummary{}, err
 		}
 	}
+	previewInput := request.Input
+	if request.Input.UsePendingInput {
+		if request.Input.Message != nil {
+			return WorkflowPreparationSummary{}, errors.New(
+				"saved next-turn input cannot be combined with a submitted message",
+			)
+		}
+		if request.SessionID == "" {
+			return WorkflowPreparationSummary{}, errors.New(
+				"saved next-turn input requires a session",
+			)
+		}
+		base, readErr := s.base.GetSession(ctx, request.SessionID)
+		if readErr != nil {
+			return WorkflowPreparationSummary{}, readErr
+		}
+		if base.PendingInput == nil {
+			return WorkflowPreparationSummary{}, errors.New(
+				"saved next-turn input is unavailable",
+			)
+		}
+		previewInput.Message = &base.PendingInput.Input
+	}
 
 	selection, err := s.workflowSelectionForRequest(
 		ctx,
@@ -717,7 +740,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 
 	attachments, attachmentDiagnostics := workflowPreparationAttachmentEligibility(
 		entry.AttachmentDestinations,
-		request.Input,
+		previewInput,
 	)
 	summary.Attachments = attachments
 	summary.Diagnostics = append(
@@ -729,7 +752,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	}
 
 	attachmentInputs, attachmentErr := workflowAttachmentPreviewInputs(
-		request.Input.Attachments,
+		previewInput.Attachments,
 	)
 	if attachmentErr != nil {
 		summary.Diagnostics = append(

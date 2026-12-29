@@ -195,9 +195,18 @@ func (r *Runtime) MaterializeBlocks(
 		return nil, errors.New("attachment runtime is unavailable")
 	}
 
+	snapshots, err := r.loadSnapshots(ctx, handles)
+	if err != nil {
+		return nil, err
+	}
+
 	output := make([]ContentBlock, 0, len(handles))
-	for _, handle := range handles {
-		values, err := r.materializeHandle(ctx, handle, options)
+	for index, handle := range handles {
+		values, err := r.materializeSnapshot(
+			handle,
+			snapshots[index],
+			options,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -295,19 +304,33 @@ func (r *Runtime) InspectOriginalSource(
 	return AttachmentSourceStateOriginal, nil
 }
 
-func (r *Runtime) materializeHandle(
+func (r *Runtime) loadSnapshots(
 	ctx context.Context,
+	handles []AttachmentHandle,
+) ([]AttachmentSnapshot, error) {
+	if batch, supported := r.snapshots.(SnapshotBatchStore); supported {
+		return batch.LoadSnapshots(ctx, handles)
+	}
+
+	output := make([]AttachmentSnapshot, 0, len(handles))
+	for _, handle := range handles {
+		value, err := r.snapshots.LoadSnapshot(ctx, handle)
+		if err != nil {
+			return nil, err
+		}
+		output = append(output, value)
+	}
+	return output, nil
+}
+
+func (r *Runtime) materializeSnapshot(
 	handle AttachmentHandle,
+	snapshot AttachmentSnapshot,
 	options MaterializeOptions,
 ) ([]ContentBlock, error) {
 	if err := handle.Validate(); err != nil {
 		return nil, err
 	}
-	snapshot, err := r.snapshots.LoadSnapshot(ctx, handle)
-	if err != nil {
-		return nil, err
-	}
-
 	mode := options.Mode
 	if mode == "" {
 		mode = handle.Mode

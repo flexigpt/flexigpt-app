@@ -50,6 +50,7 @@ type CreateSessionCommand struct {
 	Meta      SessionCommandMeta               `json:"meta"`
 	SessionID basesession.SessionID            `json:"sessionID,omitempty"`
 	Title     string                           `json:"title,omitempty"`
+	Owner     basesession.SessionOwner         `json:"owner,omitempty"`
 	Defaults  basesession.SessionConfiguration `json:"defaults,omitzero"`
 	Workflow  *WorkflowSelectionRequest        `json:"workflow,omitempty"`
 }
@@ -70,9 +71,10 @@ type WorkflowAttachmentSubmissionInput struct {
 }
 
 type SubmitInput struct {
-	Message     *basesession.UserInput              `json:"message,omitempty"`
-	Data        jsonutil.CanonicalValue             `json:"data,omitempty"`
-	Attachments []WorkflowAttachmentSubmissionInput `json:"attachments,omitempty"`
+	Message         *basesession.UserInput              `json:"message,omitempty"`
+	Data            jsonutil.CanonicalValue             `json:"data,omitempty"`
+	Attachments     []WorkflowAttachmentSubmissionInput `json:"attachments,omitempty"`
+	UsePendingInput bool                                `json:"usePendingInput,omitempty"`
 }
 
 // SubmitLimits has separate Base Turn and graph scopes. The graph scope can
@@ -359,6 +361,7 @@ type UnifiedSessionSnapshot struct {
 	Title                  string                                                          `json:"title,omitempty"`
 	CreatedAt              time.Time                                                       `json:"createdAt"`
 	UpdatedAt              time.Time                                                       `json:"updatedAt"`
+	Owner                  basesession.SessionOwner                                        `json:"owner,omitempty"`
 	Conversation           basesession.ConversationProjection                              `json:"conversation"`
 	ConversationBoundary   basesession.ConversationBoundary                                `json:"conversationBoundary"`
 	ComposerConfiguration  workflowsessionRuntime.SessionComposerConfigurationPresentation `json:"composerConfiguration"`
@@ -371,6 +374,7 @@ type UnifiedSessionSnapshot struct {
 	WorkflowEventSequence  uint64                                                          `json:"workflowEventSequence"`
 	EventStreamID          string                                                          `json:"eventStreamID"`
 	EventSequence          uint64                                                          `json:"eventSequence"`
+	PendingInput           *basesession.PendingUserInput                                   `json:"pendingInput,omitempty"`
 	DestinationPreferences []workflowsessionRuntime.WorkflowDestinationPreferenceSet       `json:"destinationPreferences,omitempty"`
 	Triggers               []workflowsessionRuntime.TriggerRegistrationPresentation        `json:"triggers,omitempty"`
 	StepOutcomes           []workflowsessionRuntime.WorkflowStepOutcomeProjection          `json:"stepOutcomes,omitempty"`
@@ -512,6 +516,7 @@ func (s *SessionService) CreateSession(
 	if err := command.Meta.Validate(); err != nil {
 		return nil, err
 	}
+	command.Owner = basesession.NormalizeSessionOwner(command.Owner)
 	selection, err := s.requestedSelection(ctx, command.Workflow)
 	if err != nil {
 		return nil, err
@@ -534,6 +539,7 @@ func (s *SessionService) CreateSession(
 		SessionID: command.SessionID,
 		Title:     command.Title,
 		Defaults:  command.Defaults,
+		Owner:     command.Owner,
 		Initialization: &basesession.SessionInitializationIntent{
 			CommandID: initializationCommandID,
 			Kind:      workflowsessionRuntime.WorkflowInitializationIntentKind,
@@ -1232,6 +1238,8 @@ func (s *SessionService) GetSessionSnapshot(
 		Title:                baseSnapshot.Session.Title,
 		CreatedAt:            baseSnapshot.Session.CreatedAt,
 		UpdatedAt:            baseSnapshot.Session.UpdatedAt,
+		Owner:                baseSnapshot.Session.Owner,
+		PendingInput:         basesession.ClonePendingUserInput(baseSnapshot.Session.PendingInput),
 		Conversation:         conversation,
 		ConversationBoundary: basesession.ConversationBoundaryForSession(baseSnapshot.Session),
 		ComposerConfiguration: workflowsessionRuntime.
@@ -2034,6 +2042,15 @@ func (s *SessionService) submit(
 		return nil, errors.New("submission session id is required")
 	}
 
+	if command.Input.UsePendingInput && command.ResultSource != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerConversation,
+			errors.New("saved next-turn input cannot be combined with a result-derived source"),
+		), nil
+	}
+
 	chattrace.Log(
 		"session-service.submit.requested",
 		"sessionID", command.SessionID,
@@ -2147,6 +2164,19 @@ func (s *SessionService) submit(
 	}
 	baseRevisionBeforePreparation := baseSession.Revision
 
+	pendingInputCommandID, pendingInputErr := pendingInputCommandIDForSubmit(
+		baseSession,
+		command.Input,
+	)
+	if pendingInputErr != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerConversation,
+			pendingInputErr,
+		), nil
+	}
+
 	invocationConfiguration := command.Configuration
 	if invocationConfiguration == nil && options.sessionDefaults != nil {
 		// Saving defaults without an execution override means this Execution
@@ -2154,8 +2184,12 @@ func (s *SessionService) submit(
 		invocationConfiguration = options.sessionDefaults
 	}
 
+	messageForSplit := command.Input.Message
+	if pendingInputCommandID != "" {
+		messageForSplit = nil
+	}
 	messageInput, workflowAttachmentSubmissions, attachmentInputErr := splitWorkflowAttachmentSubmissionInputs(
-		command.Input.Message,
+		messageForSplit,
 		command.Input.Attachments,
 	)
 	if attachmentInputErr != nil {
@@ -2165,6 +2199,21 @@ func (s *SessionService) submit(
 			SessionCommandRejectionOwnerWorkflow,
 			attachmentInputErr,
 		), nil
+	}
+
+	if pendingInputCommandID != "" {
+		if messageInput != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerConversation,
+				errors.New(
+					"saved next-turn input cannot be combined with shared-message attachments",
+				),
+			), nil
+		}
+		// BaseSession loads and verifies the durable saved input by command ID.
+		messageInput = &basesession.UserInput{}
 	}
 
 	if command.ReplaceMessageID != "" && messageInput == nil {
@@ -2257,6 +2306,7 @@ func (s *SessionService) submit(
 				InvocationConfiguration: invocationConfiguration,
 				Boundary:                &boundary,
 				ReplaceMessageID:        command.ReplaceMessageID,
+				ConsumePendingInputID:   pendingInputCommandID,
 			},
 		)
 		if prepareErr != nil {

@@ -14,7 +14,7 @@ import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { MCPInputKind } from '@/appsdk/mcps/spec/mcp';
 
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 interface MCPInstallationSetupModalProps {

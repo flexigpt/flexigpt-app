@@ -29,13 +29,13 @@ import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
-import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
-import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
+import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
+import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
+import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';

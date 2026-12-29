@@ -8,11 +8,11 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
-import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
-import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
+import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
+import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
 
 interface ModelCardProps {
 	model: ModelManagementItem;

@@ -50,6 +50,9 @@ func snapshotSession(value Session) Session {
 			output.Conversation.Messages[index],
 		)
 	}
+	if output.PendingInput != nil {
+		output.PendingInput.Input.AttachmentReferences = nil
+	}
 	for index := range output.Turns {
 		output.Turns[index] = snapshotTurn(output.Turns[index])
 	}
@@ -211,6 +214,7 @@ func BuildSessionListItem(value Session) SessionListItem {
 		ID:          value.ID,
 		Revision:    value.Revision,
 		Title:       value.Title,
+		Owner:       NormalizeSessionOwner(value.Owner),
 		CreatedAt:   value.CreatedAt,
 		UpdatedAt:   value.UpdatedAt,
 		TurnCount:   len(value.Turns),

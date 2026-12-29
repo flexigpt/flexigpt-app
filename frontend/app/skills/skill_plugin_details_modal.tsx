@@ -6,12 +6,12 @@ import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { Loader } from '@/appsdk/app/components/loader';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { ManagementPluginSource } from '@/managementsdk/app/components/managementui/management_plugin_source';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
+import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
+import { ManagementPluginSource } from '@/managementsdk/app/components/plugins/plugin_source';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 

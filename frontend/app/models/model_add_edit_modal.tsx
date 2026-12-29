@@ -21,11 +21,10 @@ import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
-import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/app/components/managementui/management_class_consts';
 import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
-import { displayModelName, makeUniqueLogicalName } from '@/models/model_form_utils';
+import { displayModelName, makeUniqueLogicalName, MANAGEMENT_MODAL_FORM_CLASS } from '@/models/model_form_utils';
 import {
 	buildModelDefaultsFromRuntimeForm,
 	createFallbackModelRuntimeDefaultsForm,

@@ -33,12 +33,13 @@ const (
 	defaultPageSize          = 24
 	maxPageSize              = 256
 	maximumDocumentBytes     = 64 << 20
-	sessionFTSDatabaseFile   = "workflowsessions_v1.fts.sqlite"
-	sessionFTSTable          = "workflowsessions_v1"
+	sessionFTSDatabaseFile   = "workflowsessions_v2.fts.sqlite"
+	sessionFTSTable          = "workflowsessions_v2"
 	sessionFTSFieldTitle     = "title"
 	sessionFTSFieldUser      = "user"
 	sessionFTSFieldAssistant = "assistant"
 	sessionFTSFieldAction    = "action"
+	sessionFTSFieldOwner     = "owner"
 	sessionFTSFieldMTime     = "mtime"
 )
 
@@ -92,6 +93,7 @@ func New(baseDir string) (*Store, error) {
 				{Name: sessionFTSFieldUser, Weight: 3},
 				{Name: sessionFTSFieldAssistant, Weight: 3},
 				{Name: sessionFTSFieldAction, Weight: 2},
+				{Name: sessionFTSFieldOwner, Weight: 1},
 				{Name: sessionFTSFieldMTime, Unindexed: true},
 			},
 		},
@@ -152,6 +154,10 @@ func New(baseDir string) (*Store, error) {
 	s.index = indexStore
 
 	if err := s.RebuildDerived(context.Background()); err != nil {
+		_ = s.Close()
+		return nil, err
+	}
+	if err := s.reconcileFTS(context.Background()); err != nil {
 		_ = s.Close()
 		return nil, err
 	}
@@ -433,6 +439,12 @@ func (s *Store) ListSessions(request ListSessionsRequest) (SessionPage, error) {
 		return SessionPage{}, err
 	}
 	defer s.mu.Unlock()
+	if request.Owner != "" {
+		return s.listSessionsForOwnerLocked(
+			request,
+			basesession.NormalizeSessionOwner(request.Owner),
+		)
+	}
 	entries, next, err := s.index.ListFiles(
 		mapstore.ListingConfig{SortOrder: mapstore.SortOrderDescending, PageSize: normalizePageSize(request.PageSize)},
 		request.PageToken,
@@ -466,9 +478,13 @@ func (s *Store) SearchSessions(ctx context.Context, request SearchSessionsReques
 
 	s.ftsMu.RLock()
 	engine := s.fts
+	query := sessionFTSQuery(
+		request.Query,
+		request.Owner,
+	)
 	hits, next, err := engine.Search(
 		ctx,
-		request.Query,
+		query,
 		request.PageToken,
 		normalizePageSize(request.PageSize),
 	)

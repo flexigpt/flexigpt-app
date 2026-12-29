@@ -14,8 +14,8 @@ import type {
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
 import type { ModelManagementSnapshot } from '@/managementsdk/models/spec/model_management_page_interface';
-import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
+import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
 import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { modelManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 

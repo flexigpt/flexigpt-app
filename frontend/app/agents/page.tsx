@@ -25,20 +25,20 @@ import type {
 	AgentManagementPageData,
 	AgentPluginData,
 } from '@/managementsdk/agents/spec/agent_management_page_interface';
-import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
-import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
-import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
-import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
-import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
-import { ManagementPluginCreateModal } from '@/managementsdk/app/components/managementui/management_plugin_create_modal';
-import { ManagementPluginSource } from '@/managementsdk/app/components/managementui/management_plugin_source';
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
+import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
+import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
+import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
+import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
+import { ManagementPluginCreateModal } from '@/managementsdk/app/components/plugins/plugin_create_modal';
+import { ManagementPluginSource } from '@/managementsdk/app/components/plugins/plugin_source';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { agentManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 

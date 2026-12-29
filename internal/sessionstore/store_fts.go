@@ -2,6 +2,8 @@ package sessionstore
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -54,6 +56,7 @@ func workflowStateFTSValues(
 		sessionFTSFieldUser:      "",
 		sessionFTSFieldAssistant: "",
 		sessionFTSFieldAction:    action.String(),
+		sessionFTSFieldOwner:     "",
 		sessionFTSFieldMTime:     mtime,
 	}
 }
@@ -92,6 +95,7 @@ func baseSessionFTSValues(session basesession.Session, mtime string) map[string]
 		sessionFTSFieldUser:      user.String(),
 		sessionFTSFieldAssistant: assistant.String(),
 		sessionFTSFieldAction:    action.String(),
+		sessionFTSFieldOwner:     sessionOwnerFTSToken(session.Owner),
 		sessionFTSFieldMTime:     mtime,
 	}
 }
@@ -102,6 +106,7 @@ func documentFTSValues(document sessionDocument, mtime string) map[string]string
 		sessionFTSFieldUser:      "",
 		sessionFTSFieldAssistant: "",
 		sessionFTSFieldAction:    "",
+		sessionFTSFieldOwner:     "",
 		sessionFTSFieldMTime:     mtime,
 	}
 	appendValues := func(values map[string]string) {
@@ -114,6 +119,9 @@ func documentFTSValues(document sessionDocument, mtime string) map[string]string
 			sessionFTSFieldAction,
 		} {
 			output[field] += values[field]
+		}
+		if output[sessionFTSFieldOwner] == "" {
+			output[sessionFTSFieldOwner] = values[sessionFTSFieldOwner]
 		}
 	}
 	if document.Base != nil {
@@ -128,6 +136,32 @@ func documentFTSValues(document sessionDocument, mtime string) map[string]string
 		))
 	}
 	return output
+}
+
+// sessionOwnerFTSToken is an exact-token representation of the opaque Session
+// owner. A digest prevents FTS tokenization rules from changing owner equality
+// semantics for values such as "generic/base".
+func sessionOwnerFTSToken(owner basesession.SessionOwner) string {
+	owner = basesession.NormalizeSessionOwner(owner)
+	sum := sha256.Sum256([]byte(owner))
+	return "owner" + hex.EncodeToString(sum[:])
+}
+
+// sessionFTSQuery scopes a normal FTS query to the owner field. This is the
+// search boundary. Chronological owner listing remains an index operation.
+func sessionFTSQuery(
+	query string,
+	owner basesession.SessionOwner,
+) string {
+	if owner == "" {
+		return query
+	}
+	ownerTerm := sessionFTSFieldOwner + ":" +
+		sessionOwnerFTSToken(owner)
+	if strings.TrimSpace(query) == "" {
+		return ownerTerm
+	}
+	return ownerTerm + " AND (" + query + ")"
 }
 
 func isSessionDocumentFile(path string) bool {

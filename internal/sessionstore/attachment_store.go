@@ -333,6 +333,89 @@ func (s *Store) LoadSnapshot(
 	return record.Snapshot, nil
 }
 
+// LoadSnapshots loads all requested immutable attachment snapshots while
+// holding one Store lock and enumerating attachment records once. This avoids
+// the previous O(handles × attachment-directory-listing) preparation path.
+func (s *Store) LoadSnapshots(
+	ctx context.Context,
+	handles []attachmentRuntime.AttachmentHandle,
+) ([]attachmentRuntime.AttachmentSnapshot, error) {
+	if len(handles) == 0 {
+		return nil, nil
+	}
+	for _, handle := range handles {
+		if err := handle.Validate(); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.lock(); err != nil {
+		return nil, err
+	}
+	defer s.mu.Unlock()
+
+	if s.attachments == nil {
+		return nil, ErrStoreClosed
+	}
+
+	filenames, err := listAllStoreFiles(
+		s.attachments,
+		attachmentExtension,
+	)
+	if err != nil {
+		return nil, err
+	}
+	available := make(map[string]struct{}, len(filenames))
+	for _, filename := range filenames {
+		available[filename] = struct{}{}
+	}
+
+	records := make(
+		map[string]attachmentSnapshotRecord,
+		len(handles),
+	)
+	output := make(
+		[]attachmentRuntime.AttachmentSnapshot,
+		0,
+		len(handles),
+	)
+	for _, handle := range handles {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+
+		key := string(handle.AttachmentID) + "\x00" +
+			string(handle.SnapshotID)
+		record, found := records[key]
+		if !found {
+			filename, filenameErr := attachmentHandleFileName(handle)
+			if filenameErr != nil {
+				return nil, filenameErr
+			}
+			if _, exists := available[filename]; !exists {
+				return nil, attachmentRuntime.ErrAttachmentSnapshotNotFound
+			}
+
+			data, readErr := s.attachments.GetFileData(
+				mapstore.FileKey{FileName: filename},
+				false,
+			)
+			if readErr != nil {
+				return nil, readErr
+			}
+			record, readErr = decodeAttachmentSnapshotRecord(handle, data)
+			if readErr != nil {
+				return nil, readErr
+			}
+			records[key] = record
+		}
+		output = append(
+			output,
+			jsonutil.CloneJSONInValue(record.Snapshot),
+		)
+	}
+	return output, nil
+}
+
 func (s *Store) HasSnapshot(
 	_ context.Context,
 	handle attachmentRuntime.AttachmentHandle,
@@ -420,6 +503,16 @@ func (s *Store) readAttachmentRecord(
 	if err != nil {
 		return attachmentSnapshotRecord{}, err
 	}
+	return decodeAttachmentSnapshotRecord(handle, data)
+}
+
+func decodeAttachmentSnapshotRecord(
+	handle attachmentRuntime.AttachmentHandle,
+	data map[string]any,
+) (attachmentSnapshotRecord, error) {
+	if err := handle.Validate(); err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
 	raw, err := jsonutil.EncodeCanonical(data)
 	if err != nil {
 		return attachmentSnapshotRecord{}, err
@@ -438,6 +531,7 @@ func (s *Store) readAttachmentRecord(
 			ErrInvalidDocument,
 		)
 	}
+
 	if err := record.Owner.Validate(); err != nil {
 		return attachmentSnapshotRecord{}, err
 	}

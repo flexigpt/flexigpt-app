@@ -1538,6 +1538,7 @@ const (
 	RuntimeEventSessionCreated           RuntimeEventKind = "sessionCreated"
 	RuntimeEventSessionChanged           RuntimeEventKind = "sessionChanged"
 	RuntimeEventSessionDeleted           RuntimeEventKind = "sessionDeleted"
+	RuntimeEventPendingInputChanged      RuntimeEventKind = "pendingInputChanged"
 	RuntimeEventConversationReplaced     RuntimeEventKind = "conversationReplaced"
 	RuntimeEventConversationMessageAdded RuntimeEventKind = "conversationMessageAdded"
 	RuntimeEventExecutionChanged         RuntimeEventKind = "executionChanged"
@@ -1594,6 +1595,10 @@ type WorkflowSessionEventState struct {
 	ConversationEpoch     basesession.Revision                      `json:"conversationEpoch"`
 	ConversationBoundary  basesession.ConversationBoundary          `json:"conversationBoundary"`
 	Title                 string                                    `json:"title,omitempty"`
+	Owner                 basesession.SessionOwner                  `json:"owner,omitempty"`
+	HasPendingInput       bool                                      `json:"hasPendingInput"`
+	PendingInputCommandID basesession.CommandID                     `json:"pendingInputCommandID,omitempty"`
+	PendingInputUpdatedAt time.Time                                 `json:"pendingInputUpdatedAt,omitzero"`
 	Selection             *WorkflowSelection                        `json:"selection,omitempty"`
 	Initialization        *SessionInitialization                    `json:"initialization,omitempty"`
 	Closing               *SessionClosing                           `json:"closing,omitempty"`

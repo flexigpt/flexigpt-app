@@ -10,9 +10,9 @@ import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 
-import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { toolManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 

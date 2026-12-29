@@ -193,7 +193,8 @@ func (r *Runtime) handleBaseTurnEvent(
 		switch event.Kind {
 		case basesession.RuntimeEventSessionCreated,
 			basesession.RuntimeEventSessionRenamed,
-			basesession.RuntimeEventSessionConfigurationChanged:
+			basesession.RuntimeEventSessionConfigurationChanged,
+			basesession.RuntimeEventSessionPendingInputChanged:
 			r.forwardBaseSessionState(ctx, event)
 		default:
 		}
@@ -2007,16 +2008,20 @@ func (r *Runtime) forwardBaseSessionState(
 		return
 	}
 
+	kind := RuntimeEventSessionChanged
+	if event.Kind == basesession.RuntimeEventSessionPendingInputChanged {
+		kind = RuntimeEventPendingInputChanged
+	}
 	output := r.workflowEventLocked(
 		&composed,
 		"",
-		RuntimeEventSessionChanged,
+		kind,
 	)
 	if event.Kind == basesession.RuntimeEventSessionConfigurationChanged {
 		output = r.workflowEventWithComposerConfigurationLocked(
 			&composed,
 			"",
-			RuntimeEventSessionChanged,
+			kind,
 		)
 	}
 	output.At = event.At

@@ -211,7 +211,11 @@ func (r *Runtime) discardTurnRuntimeStateLocked(
 	)
 
 	for _, operation := range turn.ModelOperations {
-		delete(r.streamCheckpointAt, operation.ID)
+		r.dropModelStreamEventsLocked(
+			turn.SessionID,
+			turn.ID,
+			operation.ID,
+		)
 	}
 	for key, cancel := range r.cancels {
 		if !isTurnDispatchCancelKey(key, turn.ID) {

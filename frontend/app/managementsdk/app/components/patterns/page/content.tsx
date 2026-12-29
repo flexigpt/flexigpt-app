@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import type { ManagementWidth } from '@/managementsdk/app/components/managementui/management_class_consts';
-import { MANAGEMENT_WIDTH_CLASSES } from '@/managementsdk/app/components/managementui/management_class_consts';
+import type { ManagementWidth } from '@/managementsdk/app/components/patterns/page/layout';
+import { MANAGEMENT_WIDTH_CLASSES } from '@/managementsdk/app/components/patterns/page/layout';
 
 interface ManagementPageContentProps {
 	children: ReactNode;

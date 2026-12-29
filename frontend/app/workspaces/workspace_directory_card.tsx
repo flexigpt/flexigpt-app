@@ -2,8 +2,8 @@ import { LuEye, LuTrash2 } from 'react-icons/lu';
 
 import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
 
-import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
+import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
 
 interface WorkspaceDirectoryCardProps {
 	directory: WorkspaceDirectoryListItem;

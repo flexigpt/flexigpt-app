@@ -20,8 +20,8 @@ import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';

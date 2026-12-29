@@ -23,7 +23,6 @@ const (
 	maxTurnMaxModelOperations     = 256
 	maxTurnMaxToolAttempts        = 512
 	skillSessionCloseTimeout      = 5 * time.Second
-	streamCheckpointMinInterval   = time.Second
 )
 
 var (
@@ -111,7 +110,7 @@ type Runtime struct {
 	directToolPending     map[DirectToolInvocationID]directToolPending
 	waitExpirySequence    uint64
 	cancels               map[string]context.CancelFunc
-	streamCheckpointAt    map[ModelOperationID]time.Time
+	streamEvents          map[modelStreamEventKey]pendingModelStreamEvent
 
 	subscribers      map[uint64]chan RuntimeEvent
 	nextSubscriberID uint64
@@ -168,7 +167,7 @@ func NewRuntime(
 		waitExpiryGenerations: make(map[WaitID]uint64),
 		directToolPending:     make(map[DirectToolInvocationID]directToolPending),
 		cancels:               make(map[string]context.CancelFunc),
-		streamCheckpointAt:    make(map[ModelOperationID]time.Time),
+		streamEvents:          make(map[modelStreamEventKey]pendingModelStreamEvent),
 		subscribers:           make(map[uint64]chan RuntimeEvent),
 		lifecycleCtx:          lifecycleCtx,
 		lifecycleCancel:       lifecycleCancel,
@@ -369,7 +368,7 @@ func (r *Runtime) Close() {
 		}
 	}
 	clear(r.directToolPending)
-	clear(r.streamCheckpointAt)
+	clear(r.streamEvents)
 
 	skillClosures := make([]runtimeWork, 0)
 	for _, sessionValue := range r.sessions {
@@ -900,19 +899,6 @@ func (r *Runtime) markCommandCommitComplete(
 	}
 }
 
-func (r *Runtime) shouldCheckpointStreamLocked(operationID ModelOperationID) bool {
-	if r.deps.Checkpoints == nil || operationID == "" {
-		return false
-	}
-	now := r.now()
-	last := r.streamCheckpointAt[operationID]
-	if !last.IsZero() && now.Sub(last) < streamCheckpointMinInterval {
-		return false
-	}
-	r.streamCheckpointAt[operationID] = now
-	return true
-}
-
 func (r *Runtime) launchEffect(fn func()) {
 	r.launchEffectWithFailure(
 		"basesession runtime effect",
@@ -1388,50 +1374,18 @@ func (r *Runtime) prepareSubmission(
 	operationID ModelOperationID,
 	persistConfiguration bool,
 ) (PreparedSubmission, error) {
-	// Wails supplies detached request values. This runtime owns the value
-	// after admission, so copying request-owned slices and maps here only
-	// creates redundant allocations.
-	if len(input.Attachments) != 0 {
-		for index := range input.Attachments {
-			if err := input.Attachments[index].Validate(); err != nil {
-				return PreparedSubmission{}, fmt.Errorf(
-					"validate attachment handle %d: %w",
-					index,
-					err,
-				)
-			}
-		}
+	input, err := r.prepareUserInputAttachments(
+		ctx,
+		attachmentStorageOwner(
+			sessionID,
+			input.MessageID,
+			input.MessageCreatedAt,
+		),
+		input,
+	)
+	if err != nil {
+		return PreparedSubmission{}, err
 	}
-
-	if len(input.AttachmentReferences) != 0 {
-		normalizedRefs, err := r.prepareAttachments(
-			ctx,
-			attachmentStorageOwner(sessionID, input.MessageID, input.MessageCreatedAt),
-			input.AttachmentReferences,
-		)
-		if err != nil {
-			return PreparedSubmission{}, err
-		}
-		for index, ref := range normalizedRefs {
-			if ref.Handle == nil {
-				return PreparedSubmission{}, fmt.Errorf(
-					"prepared attachment reference %d has no handle",
-					index,
-				)
-			}
-			if err := ref.Handle.Validate(); err != nil {
-				return PreparedSubmission{}, fmt.Errorf(
-					"validate prepared attachment handle %d: %w",
-					index,
-					err,
-				)
-			}
-			input.Attachments = append(input.Attachments, *ref.Handle)
-		}
-	}
-	// Source references are command-only. Durable Session state retains only
-	// immutable snapshot handles and never stores mutable local paths or URLs.
-	input.AttachmentReferences = nil
 
 	prepared, err := r.deps.Preparation.PrepareSubmission(
 		ctx,
@@ -1449,6 +1403,56 @@ func (r *Runtime) prepareSubmission(
 
 	prepared.PersistConfiguration = persistConfiguration
 	return prepared, nil
+}
+
+func (r *Runtime) prepareUserInputAttachments(
+	ctx context.Context,
+	owner attachmentRuntime.AttachmentStorageOwner,
+	input UserInput,
+) (UserInput, error) {
+	if len(input.Attachments) != 0 {
+		for index := range input.Attachments {
+			if err := input.Attachments[index].Validate(); err != nil {
+				return UserInput{}, fmt.Errorf(
+					"validate attachment handle %d: %w",
+					index,
+					err,
+				)
+			}
+		}
+	}
+
+	if len(input.AttachmentReferences) != 0 {
+		normalizedRefs, err := r.prepareAttachments(
+			ctx,
+			owner,
+			input.AttachmentReferences,
+		)
+		if err != nil {
+			return UserInput{}, err
+		}
+		for index, ref := range normalizedRefs {
+			if ref.Handle == nil {
+				return UserInput{}, fmt.Errorf(
+					"prepared attachment reference %d has no handle",
+					index,
+				)
+			}
+			if err := ref.Handle.Validate(); err != nil {
+				return UserInput{}, fmt.Errorf(
+					"validate prepared attachment handle %d: %w",
+					index,
+					err,
+				)
+			}
+			input.Attachments = append(input.Attachments, *ref.Handle)
+		}
+	}
+	// Source references are command-only. Durable Session state retains only
+	// immutable snapshot handles and never stores mutable local paths or URLs.
+	input.AttachmentReferences = nil
+
+	return input, nil
 }
 
 func (r *Runtime) prepareAttachments(

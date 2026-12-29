@@ -29,10 +29,13 @@ import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 
 import type { ModelProviderManagementItem } from '@/managementsdk/models/spec/model_management_interface';
-import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/app/components/managementui/management_class_consts';
 import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
+import {
+	makeUniqueLogicalName,
+	MANAGEMENT_MODAL_FORM_CLASS,
+	providerSDKDropdownItems,
+} from '@/models/model_form_utils';
 import { parseProviderAuthentication, parseProviderConnection } from '@/models/model_provider_connection_utils';
 import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_utils';
 

@@ -253,6 +253,7 @@ const (
 	RuntimeEventSessionRenamed              RuntimeEventKind = "sessionRenamed"
 	RuntimeEventSessionDeleted              RuntimeEventKind = "sessionDeleted"
 	RuntimeEventSessionConfigurationChanged RuntimeEventKind = "sessionConfigurationChanged"
+	RuntimeEventSessionPendingInputChanged  RuntimeEventKind = "sessionPendingInputChanged"
 	RuntimeEventTurnAccepted                RuntimeEventKind = "turnAccepted"
 	RuntimeEventTurnStateChanged            RuntimeEventKind = "turnStateChanged"
 	RuntimeEventModelOperationQueued        RuntimeEventKind = "modelOperationQueued"
@@ -398,6 +399,12 @@ type AppContextEventData struct {
 	Revision      Revision      `json:"revision"`
 }
 
+type PendingInputChangedEventData struct {
+	Present   bool      `json:"present"`
+	CommandID CommandID `json:"commandID,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt,omitzero"`
+}
+
 type RecoveryWaitSummary struct {
 	Message string `json:"message"`
 }
@@ -421,6 +428,7 @@ func (ModelOperationPreparedEventData) runtimeEventData()      {}
 func (AppInstanceEventData) runtimeEventData()                 {}
 func (AppViewEventData) runtimeEventData()                     {}
 func (AppContextEventData) runtimeEventData()                  {}
+func (PendingInputChangedEventData) runtimeEventData()         {}
 func (ToolCall) runtimeEventData()                             {}
 func (ToolAttempt) runtimeEventData()                          {}
 func (ToolResult) runtimeEventData()                           {}

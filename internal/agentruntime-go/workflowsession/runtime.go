@@ -3320,6 +3320,14 @@ func (r *Runtime) workflowEventLocked(
 	executionID ExecutionID,
 	kind RuntimeEventKind,
 ) RuntimeEvent {
+	hasPendingInput := session.PendingInput != nil
+	pendingInputCommandID := basesession.CommandID("")
+	pendingInputUpdatedAt := time.Time{}
+	if session.PendingInput != nil {
+		pendingInputCommandID = session.PendingInput.CommandID
+		pendingInputUpdatedAt = session.PendingInput.UpdatedAt
+	}
+
 	event := RuntimeEvent{
 		SessionID:   session.ID,
 		ExecutionID: executionID,
@@ -3333,6 +3341,10 @@ func (r *Runtime) workflowEventLocked(
 			ConversationEpoch:     session.Conversation.Epoch,
 			ConversationBoundary:  basesession.ConversationBoundaryForSession(session.Session),
 			Title:                 session.Title,
+			Owner:                 session.Owner,
+			HasPendingInput:       hasPendingInput,
+			PendingInputCommandID: pendingInputCommandID,
+			PendingInputUpdatedAt: pendingInputUpdatedAt,
 			Selection:             cloneWorkflowSelection(session.WorkflowSelection),
 			Initialization:        cloneSessionInitialization(session.WorkflowInitialization),
 			Closing:               jsonutil.CloneJSONInValue(session.Closing),

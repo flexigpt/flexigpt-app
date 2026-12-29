@@ -24,10 +24,10 @@ import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
-import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
-import { ManagementPluginCreateModal } from '@/managementsdk/app/components/managementui/management_plugin_create_modal';
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
+import { ManagementPluginCreateModal } from '@/managementsdk/app/components/plugins/plugin_create_modal';
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 

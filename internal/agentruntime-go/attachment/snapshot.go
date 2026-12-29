@@ -200,6 +200,16 @@ type SnapshotStore interface {
 	) (bool, error)
 }
 
+// SnapshotBatchStore is an optional optimized read capability. Attachment
+// Runtime uses it when available to avoid one storage enumeration per handle.
+// SnapshotStore implementations remain compatible without it.
+type SnapshotBatchStore interface {
+	LoadSnapshots(
+		ctx context.Context,
+		handles []AttachmentHandle,
+	) ([]AttachmentSnapshot, error)
+}
+
 type AttachmentSourceState string
 
 const (

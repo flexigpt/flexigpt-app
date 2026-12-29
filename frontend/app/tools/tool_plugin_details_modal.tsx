@@ -1,9 +1,9 @@
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 
-import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
-import { ManagementPluginSource } from '@/managementsdk/app/components/managementui/management_plugin_source';
+import { ManagementDetailsModal } from '@/managementsdk/app/components/patterns/details_modal';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
+import { ManagementPluginSource } from '@/managementsdk/app/components/plugins/plugin_source';
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 interface ToolPluginDetailsModalProps {

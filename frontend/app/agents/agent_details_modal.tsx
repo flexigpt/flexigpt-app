@@ -10,8 +10,8 @@ import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
-import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
-import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
+import { ManagementInfoGrid } from '@/managementsdk/app/components/patterns/info/grid';
+import { ManagementInfoRow } from '@/managementsdk/app/components/patterns/info/row';
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';

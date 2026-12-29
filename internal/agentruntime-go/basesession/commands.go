@@ -23,6 +23,8 @@ func (r *Runtime) CreateSession(
 	ctx context.Context,
 	command CreateSessionCommand,
 ) (*CommandReceipt, error) {
+	command.Owner = NormalizeSessionOwner(command.Owner)
+
 	if command.Initialization != nil {
 		if err := command.Initialization.Validate(); err != nil {
 			return nil, err
@@ -109,6 +111,7 @@ func (r *Runtime) CreateSession(
 		ID:             sessionID,
 		Revision:       1,
 		Title:          strings.TrimSpace(command.Title),
+		Owner:          command.Owner,
 		CreatedAt:      now,
 		UpdatedAt:      now,
 		Defaults:       preparedDefaults,

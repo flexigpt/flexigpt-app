@@ -209,6 +209,11 @@ func (s Session) Validate() error {
 	if err := ValidateID("session id", string(s.ID)); err != nil {
 		return err
 	}
+	if s.PendingInput != nil {
+		if err := s.PendingInput.Validate(); err != nil {
+			return err
+		}
+	}
 	if s.Initialization != nil {
 		if err := s.Initialization.Validate(); err != nil {
 			return err
@@ -295,6 +300,8 @@ func (t Turn) Validate(sessionID SessionID) error {
 
 func CloneSession(value Session) Session {
 	cloned := jsonutil.CloneJSONInValue(value)
+	cloned.Owner = NormalizeSessionOwner(cloned.Owner)
+	cloned.PendingInput = ClonePendingUserInput(cloned.PendingInput)
 	for index := range cloned.Turns {
 		// Continuation shares its request wire shape with UserInput, but
 		// source references are command-only and never belong in a snapshot.

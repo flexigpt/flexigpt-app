@@ -450,7 +450,11 @@ func (r *Runtime) finishModelExecution(
 		return
 	}
 
-	delete(r.streamCheckpointAt, operation.ID)
+	r.dropModelStreamEventsLocked(
+		sessionValue.ID,
+		turn.ID,
+		operation.ID,
+	)
 	delete(r.cancels, modelCancelKey(turn.ID, operation.ID))
 	operation.FinishedAt = r.now()
 	turn.ActiveModelOperationID = ""
@@ -704,30 +708,15 @@ func (r *Runtime) appendModelStream(
 		offset = uint64(len(operation.StreamedText))
 		operation.StreamedText += value
 	}
-	r.touchTurnLocked(sessionValue, turn)
-
-	effects := runtimeEffects{}
-	r.recordTurnEventLocked(
-		&effects,
+	r.queueModelStreamEventLocked(
 		sessionValue,
 		turn,
-		"",
-		RuntimeEventModelOutputAppended,
 		operationID,
-		"",
-		"",
-		"",
-		ModelOutputAppendedEventData{
-			Thinking:   thinking,
-			Text:       value,
-			ByteOffset: offset,
-		},
+		value,
+		thinking,
+		offset,
 	)
-	if r.shouldCheckpointStreamLocked(operationID) {
-		r.checkpointLocked(&effects, RuntimeEventModelOutputAppended, sessionValue, turn)
-	}
 	r.mu.Unlock()
-	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) registerToolCallLocked(

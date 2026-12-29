@@ -136,6 +136,7 @@ func sessionListItemForDocument(
 			ID:            base.ID,
 			Revision:      base.Revision,
 			Title:         base.Title,
+			Owner:         basesession.NormalizeSessionOwner(base.Owner),
 			CreatedAt:     base.CreatedAt,
 			UpdatedAt:     base.UpdatedAt,
 			TurnCount:     len(base.Turns),

@@ -6,13 +6,13 @@ import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/action_denied_modal';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 
-import { ActionRow } from '@/managementsdk/app/components/managementui/action_row';
-import { EnabledControl } from '@/managementsdk/app/components/managementui/enabled_control';
-import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
-import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { ManagementPluginCard } from '@/managementsdk/app/components/managementui/management_plugin_card';
-import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ActionRow } from '@/managementsdk/app/components/patterns/action_row';
+import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
+import { EnabledControl } from '@/managementsdk/app/components/patterns/enabled_control';
+import { ManagementItemCard } from '@/managementsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/managementsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
+import { ManagementPluginCard } from '@/managementsdk/app/components/plugins/plugin_card';
 
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
 import { toolDetailsSubjectFromListItem } from '@/tools/tool_details_subject';

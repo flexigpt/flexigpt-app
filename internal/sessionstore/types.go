@@ -23,27 +23,31 @@ func (*DerivedIndexError) CheckpointCommitted() bool { return true }
 func (*DerivedIndexError) DerivedIndexPending() bool { return true }
 
 type ListSessionsRequest struct {
-	PageSize  int    `json:"pageSize,omitempty"`
-	PageToken string `json:"pageToken,omitempty"`
+	Owner     basesession.SessionOwner `json:"owner,omitempty"`
+	PageSize  int                      `json:"pageSize,omitempty"`
+	PageToken string                   `json:"pageToken,omitempty"`
 }
 
 type SearchSessionsRequest struct {
-	Query     string `json:"query"`
-	PageSize  int    `json:"pageSize,omitempty"`
-	PageToken string `json:"pageToken,omitempty"`
+	Owner     basesession.SessionOwner `json:"owner,omitempty"`
+	Query     string                   `json:"query"`
+	PageSize  int                      `json:"pageSize,omitempty"`
+	PageToken string                   `json:"pageToken,omitempty"`
 }
 
 // BaseListSessionsRequest reads canonical BaseSession aggregates. Workflow
 // execution projections use ListSessionsRequest instead.
 type BaseListSessionsRequest struct {
-	PageSize  int    `json:"pageSize,omitempty"`
-	PageToken string `json:"pageToken,omitempty"`
+	Owner     basesession.SessionOwner `json:"owner,omitempty"`
+	PageSize  int                      `json:"pageSize,omitempty"`
+	PageToken string                   `json:"pageToken,omitempty"`
 }
 
 type BaseSearchSessionsRequest struct {
-	Query     string `json:"query"`
-	PageSize  int    `json:"pageSize,omitempty"`
-	PageToken string `json:"pageToken,omitempty"`
+	Owner     basesession.SessionOwner `json:"owner,omitempty"`
+	Query     string                   `json:"query"`
+	PageSize  int                      `json:"pageSize,omitempty"`
+	PageToken string                   `json:"pageToken,omitempty"`
 }
 
 type BaseSessionPage struct {
@@ -62,6 +66,7 @@ type SessionListItem struct {
 	Revision           basesession.Revision                 `json:"revision"`
 	WorkflowRevision   basesession.Revision                 `json:"workflowRevision,omitempty"`
 	Title              string                               `json:"title,omitempty"`
+	Owner              basesession.SessionOwner             `json:"owner,omitempty"`
 	CreatedAt          time.Time                            `json:"createdAt"`
 	UpdatedAt          time.Time                            `json:"updatedAt"`
 	WorkflowUpdatedAt  time.Time                            `json:"workflowUpdatedAt"`

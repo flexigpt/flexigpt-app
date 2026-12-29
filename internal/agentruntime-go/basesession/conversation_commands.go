@@ -39,19 +39,21 @@ type PrepareConversationInputRequest struct {
 	InvocationConfiguration *SessionConfiguration `json:"invocationConfiguration,omitempty"`
 	Boundary                *ConversationBoundary `json:"boundary,omitempty"`
 	ReplaceMessageID        MessageID             `json:"replaceMessageID,omitempty"`
+	ConsumePendingInputID   CommandID             `json:"consumePendingInputID,omitempty"`
 }
 
 // PreparedConversationInput contains no mutable attachment source references.
 // An orchestrator can retain it while durable Base admission is pending.
 type PreparedConversationInput struct {
-	SessionID            SessionID            `json:"sessionID"`
-	Owner                TurnOwner            `json:"owner"`
-	Boundary             ConversationBoundary `json:"boundary"`
-	ResultBoundary       ConversationBoundary `json:"resultBoundary"`
-	Current              ConversationMessage  `json:"current"`
-	Defaults             SessionConfiguration `json:"defaults"`
-	PersistConfiguration bool                 `json:"persistConfiguration"`
-	ReplaceMessageID     MessageID            `json:"replaceMessageID,omitempty"`
+	SessionID              SessionID            `json:"sessionID"`
+	Owner                  TurnOwner            `json:"owner"`
+	Boundary               ConversationBoundary `json:"boundary"`
+	ResultBoundary         ConversationBoundary `json:"resultBoundary"`
+	Current                ConversationMessage  `json:"current"`
+	Defaults               SessionConfiguration `json:"defaults"`
+	PersistConfiguration   bool                 `json:"persistConfiguration"`
+	ReplaceMessageID       MessageID            `json:"replaceMessageID,omitempty"`
+	ConsumedPendingInputID CommandID            `json:"consumedPendingInputID,omitempty"`
 }
 
 type AdmitConversationInputCommand struct {
@@ -251,6 +253,23 @@ func (r *Runtime) PrepareConversationInput(
 		}
 	}
 
+	var pendingInput *PendingUserInput
+	if request.ConsumePendingInputID != "" {
+		if session.PendingInput == nil {
+			r.mu.RUnlock()
+			return PreparedConversationInput{}, errors.New(
+				"saved next-turn input is unavailable",
+			)
+		}
+		if session.PendingInput.CommandID != request.ConsumePendingInputID {
+			r.mu.RUnlock()
+			return PreparedConversationInput{}, errors.New(
+				"saved next-turn input changed before submission",
+			)
+		}
+		pendingInput = ClonePendingUserInput(session.PendingInput)
+	}
+
 	boundary := ConversationBoundaryForSession(*session)
 	defaults := jsonutil.CloneJSONInValue(session.Defaults)
 	persistConfiguration := request.Defaults != nil
@@ -280,6 +299,9 @@ func (r *Runtime) PrepareConversationInput(
 	r.mu.RUnlock()
 
 	input := request.Input
+	if pendingInput != nil {
+		input = jsonutil.CloneJSONInValue(pendingInput.Input)
+	}
 	input.MessageID = request.MessageID
 	input.MessageCreatedAt = createdAt
 	if !hasUserInput(input) {
@@ -309,13 +331,14 @@ func (r *Runtime) PrepareConversationInput(
 	}
 
 	output := PreparedConversationInput{
-		SessionID:            request.SessionID,
-		Owner:                owner,
-		Boundary:             boundary,
-		Current:              current,
-		Defaults:             prepared.Defaults,
-		PersistConfiguration: prepared.PersistConfiguration,
-		ReplaceMessageID:     request.ReplaceMessageID,
+		SessionID:              request.SessionID,
+		Owner:                  owner,
+		Boundary:               boundary,
+		Current:                current,
+		Defaults:               prepared.Defaults,
+		PersistConfiguration:   prepared.PersistConfiguration,
+		ReplaceMessageID:       request.ReplaceMessageID,
+		ConsumedPendingInputID: request.ConsumePendingInputID,
 	}
 	output.ResultBoundary = preparedConversationInputResultBoundary(output)
 	return output, nil
@@ -384,6 +407,16 @@ func (r *Runtime) AdmitConversationInput(
 				)
 			}
 
+			consumesPendingInput := prepared.ConsumedPendingInputID != ""
+			if consumesPendingInput &&
+				(session.PendingInput == nil ||
+					session.PendingInput.CommandID !=
+						prepared.ConsumedPendingInputID) {
+				return CommandReceipt{}, errors.New(
+					"saved next-turn input changed before admission",
+				)
+			}
+
 			replaceIndex := -1
 			if prepared.ReplaceMessageID != "" {
 				replaceIndex = conversationMessageIndex(
@@ -433,6 +466,9 @@ func (r *Runtime) AdmitConversationInput(
 			if prepared.PersistConfiguration {
 				session.Defaults = prepared.Defaults
 			}
+			if consumesPendingInput {
+				session.PendingInput = nil
+			}
 			appendTurnConversationMessage(session, nil, current)
 			r.touchSessionLocked(session)
 
@@ -452,6 +488,18 @@ func (r *Runtime) AdmitConversationInput(
 				eventKind,
 				eventData,
 			)
+			if consumesPendingInput {
+				r.recordSessionEventLocked(
+					effects,
+					session,
+					command.Meta.ID,
+					RuntimeEventSessionPendingInputChanged,
+					PendingInputChangedEventData{
+						Present:   false,
+						CommandID: prepared.ConsumedPendingInputID,
+					},
+				)
+			}
 			return CommandReceipt{
 				MessageIDs: []MessageID{current.ID},
 			}, nil

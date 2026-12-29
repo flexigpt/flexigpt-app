@@ -15,11 +15,11 @@ import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
 
-import { DefaultArtifactControl } from '@/managementsdk/app/components/managementui/default_artifact_control';
-import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
-import { ManagementPageContent } from '@/managementsdk/app/components/managementui/management_page_content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/managementui/management_page_header';
-import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
+import { DefaultArtifactControl } from '@/managementsdk/app/components/artifacts/default_control';
+import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
+import { ManagementPageContent } from '@/managementsdk/app/components/patterns/page/content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/patterns/page/header';
+import { ManagementResourceError } from '@/managementsdk/app/components/patterns/resource_error';
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';

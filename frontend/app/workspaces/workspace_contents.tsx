@@ -12,8 +12,8 @@ import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
-import { ManagementEmptyState } from '@/managementsdk/app/components/managementui/management_empty_state';
-import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
+import { ManagementEmptyState } from '@/managementsdk/app/components/patterns/empty_state';
+import { StatusBadge } from '@/managementsdk/app/components/patterns/status_badge';
 
 import type { WorkspaceContentSelectionState } from '@/workspaces/workspace_contents_utils';
 import {
