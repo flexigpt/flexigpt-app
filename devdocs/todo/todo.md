@@ -15,6 +15,9 @@
   - [ ] how to get detaisl component for apps is a question mark still.
   - [ ] integrate session owner thing in chats
 
+- [ ] backend
+  - [ ] when my workspace was unavailable due to fs full issue, skills hydration errored saying fs was aunavialble and then keep erroring. i had to manually create the said dir and tehn the refresh worked. and still the dir was popualted again. see how to make it more robust.
+
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.

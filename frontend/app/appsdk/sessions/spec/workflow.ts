@@ -1,6 +1,6 @@
 import type { AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { MCPContent, MCPRuntimeServerID } from '@/appsdk/mcps/spec/mcp';
-import type { ToolOutputItemUnion } from '@/appsdk/models/spec/inference';
+import type { InferenceUsage, ToolOutputItemUnion } from '@/appsdk/models/spec/inference';
 import type {
 	CapturedInvocation,
 	Continuation,
@@ -10,6 +10,7 @@ import type {
 	InteractionScope,
 	OperationError,
 	OperationResolutionSummary,
+	PendingUserInput,
 	SessionAutomationHoldScope,
 	SessionConfiguration,
 	SessionModelOperationFacts,
@@ -32,6 +33,7 @@ import type {
 	SessionArtifactSelection,
 	SessionID,
 	SessionOpaqueJSON,
+	SessionOwner,
 	SessionRevision,
 	ToolAttemptID,
 	ToolCallID,
@@ -400,6 +402,7 @@ interface WorkflowResponseCompletedEventData {
 	usable: boolean;
 	error?: OperationError;
 	toolCallIDs?: string[];
+	usage?: InferenceUsage;
 }
 
 /**
@@ -1781,6 +1784,7 @@ export interface WorkflowResponsePresentation {
 	text?: string;
 	thinking?: string;
 	error?: OperationError;
+	usage?: InferenceUsage;
 	automation?: WorkflowResponseAutomationPresentation;
 	continuation: WorkflowResponseContinuationPresentation;
 	toolCalls?: SessionToolCall[];
@@ -1815,6 +1819,16 @@ export interface WorkflowMessageOrigin {
 	responseID?: string;
 }
 
+/**
+ * Safe provider usage for one visible assistant message.
+ */
+/** @public */
+export interface UnifiedMessageUsage {
+	messageID: MessageID;
+	operationID: ModelOperationID;
+	usage?: InferenceUsage;
+}
+
 interface UnifiedSessionPresentation {
 	authorityBoundary: WorkflowActionAuthority;
 	timeline: UnifiedTimelineItem[];
@@ -1823,6 +1837,7 @@ interface UnifiedSessionPresentation {
 	apps: WorkflowResponseAppPresentation[];
 	actions: WorkflowActionDescriptor[];
 	messageOrigins: WorkflowMessageOrigin[];
+	messageUsages: UnifiedMessageUsage[];
 	waitRelations: UnifiedWaitRelation[];
 }
 
@@ -1841,6 +1856,10 @@ interface WorkflowSessionEventState {
 	 */
 	conversationBoundary: ConversationBoundary;
 	title?: string;
+	owner?: SessionOwner;
+	hasPendingInput: boolean;
+	pendingInputCommandID?: CommandID;
+	pendingInputUpdatedAt?: string;
 	selection?: WorkflowSelection;
 	initialization?: SessionInitialization;
 	closing?: SessionClosing;
@@ -1858,6 +1877,7 @@ export interface WorkflowMessageEditDraft {
 	messageID: MessageID;
 	executionID: WorkflowExecutionID;
 	executionRevision: SessionRevision;
+	invocationCaptured: boolean;
 	message: UserInput;
 	data: SessionOpaqueJSON;
 
@@ -1979,6 +1999,7 @@ export interface UnifiedSessionSnapshot {
 	title?: string;
 	createdAt: string;
 	updatedAt: string;
+	owner?: SessionOwner;
 	conversation: ConversationProjection;
 	conversationBoundary: ConversationBoundary;
 	composerConfiguration: SessionComposerConfigurationPresentation;
@@ -1991,6 +2012,7 @@ export interface UnifiedSessionSnapshot {
 	workflowEventSequence: number;
 	eventStreamID: string;
 	eventSequence: number;
+	pendingInput?: PendingUserInput;
 	destinationPreferences?: WorkflowDestinationPreferenceSet[];
 	triggers?: WorkflowTriggerRegistrationPresentation[];
 	stepOutcomes?: WorkflowStepOutcomeProjection[];
@@ -2080,6 +2102,7 @@ export interface WorkflowSessionCreateCommand {
 	meta: WorkflowSessionCommandMeta;
 	sessionID?: SessionID;
 	title?: string;
+	owner?: SessionOwner;
 	defaults?: SessionConfiguration;
 	workflow?: WorkflowSelectionRequest;
 }
@@ -2094,6 +2117,7 @@ export interface WorkflowSubmissionInput {
 	message?: UserInput;
 	data?: SessionOpaqueJSON;
 	attachments?: WorkflowAttachmentSubmissionInput[];
+	usePendingInput?: boolean;
 }
 
 export interface WorkflowSubmissionLimits {

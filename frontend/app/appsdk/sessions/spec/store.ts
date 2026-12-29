@@ -1,4 +1,4 @@
-import type { SessionID, SessionRevision, TurnID } from '@/appsdk/sessions/spec/base_core';
+import type { SessionID, SessionOwner, SessionRevision, TurnID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowExecutionID,
 	WorkflowExecutionOutcome,
@@ -10,6 +10,7 @@ export interface WorkflowSessionListItem {
 	revision: SessionRevision;
 	workflowRevision?: SessionRevision;
 	title?: string;
+	owner?: SessionOwner;
 	createdAt: string;
 	updatedAt: string;
 	workflowUpdatedAt: string;
@@ -35,11 +36,13 @@ export interface WorkflowExecutionListItem {
 }
 
 export interface ListWorkflowSessionsRequest {
+	owner?: SessionOwner;
 	pageSize?: number;
 	pageToken?: string;
 }
 
 export interface SearchWorkflowSessionsRequest {
+	owner?: SessionOwner;
 	query: string;
 	pageSize?: number;
 	pageToken?: string;

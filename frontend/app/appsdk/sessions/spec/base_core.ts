@@ -1,5 +1,6 @@
 import type { ArtifactID, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 
+export type SessionOwner = string;
 export type SessionID = string;
 export type TurnID = string;
 export type MessageID = string;
@@ -12,7 +13,6 @@ export type WaitID = string;
 export type AppInstanceID = string;
 export type AppViewID = string;
 export type SessionRevision = number;
-
 export type SessionOpaqueJSON = unknown;
 
 /**

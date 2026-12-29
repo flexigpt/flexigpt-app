@@ -2088,6 +2088,15 @@ func (s *SessionService) ExecuteWorkItems(
 	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
+func (s *SessionService) SaveNextTurnInput(
+	ctx context.Context,
+	command basesession.SaveNextTurnInputCommand,
+) (*SessionCommandReceipt, error) {
+	receipt, err := s.base.SaveNextTurnInput(ctx, command)
+	receipt, err = s.baseCommandResult(ctx, receipt, err)
+	return receiptFromBase(receipt), err
+}
+
 type sessionSubmitOptions struct {
 	identity                     any
 	destinationPreferenceChanges []workflowsessionRuntime.WorkflowDestinationOverride

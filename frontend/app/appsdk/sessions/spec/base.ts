@@ -14,6 +14,7 @@ import type {
 } from '@/appsdk/models/spec/inference';
 import type { ModelDefaultField } from '@/appsdk/models/spec/model';
 import type {
+	CommandID,
 	MessageID,
 	ModelOperationID,
 	SessionActivityOverrideMode,
@@ -23,6 +24,7 @@ import type {
 	SessionCommandMeta,
 	SessionID,
 	SessionOpaqueJSON,
+	SessionOwner,
 	SessionRevision,
 	TurnID,
 } from '@/appsdk/sessions/spec/base_core';
@@ -640,6 +642,7 @@ export interface SessionListItem {
 	id: SessionID;
 	revision: SessionRevision;
 	title?: string;
+	owner?: SessionOwner;
 	createdAt: string;
 	updatedAt: string;
 	turnCount: number;
@@ -668,6 +671,7 @@ export enum SessionRuntimeEventKind {
 	SessionCreated = 'sessionCreated',
 	SessionChanged = 'sessionChanged',
 	SessionDeleted = 'sessionDeleted',
+	PendingInputChanged = 'pendingInputChanged',
 	ConversationReplaced = 'conversationReplaced',
 	ConversationMessageAdded = 'conversationMessageAdded',
 	ExecutionChanged = 'executionChanged',
@@ -681,4 +685,24 @@ export enum SessionRuntimeEventKind {
 	ResponseAppsChanged = 'responseAppsChanged',
 	ResponseAppToolResult = 'responseAppToolResult',
 	ResyncRequired = 'resyncRequired',
+}
+
+/**
+ * PendingUserInput is one saved next-turn input. It has normal user-input
+ * meaning but has not yet been admitted as a conversation message or used for
+ * model execution.
+ *
+ * It is intentionally not a generic application document or UI-state store.
+ */
+export interface PendingUserInput {
+	commandID: CommandID;
+	input: UserInput;
+	updatedAt: string;
+}
+
+export interface SaveNextTurnInputCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	input: UserInput;
+	clear?: boolean;
 }

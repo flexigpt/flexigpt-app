@@ -13,6 +13,7 @@ import * as workflowsession$0 from "../agentruntime-go/workflowsession/models.js
  * execution projections use ListSessionsRequest instead.
  */
 export interface BaseListSessionsRequest {
+    "owner"?: basesession$0.SessionOwner;
     "pageSize"?: number;
     "pageToken"?: string;
 }
@@ -24,6 +25,7 @@ export interface BaseListTurnsRequest {
 }
 
 export interface BaseSearchSessionsRequest {
+    "owner"?: basesession$0.SessionOwner;
     "query": string;
     "pageSize"?: number;
     "pageToken"?: string;
@@ -51,11 +53,13 @@ export interface ListExecutionsRequest {
 }
 
 export interface ListSessionsRequest {
+    "owner"?: basesession$0.SessionOwner;
     "pageSize"?: number;
     "pageToken"?: string;
 }
 
 export interface SearchSessionsRequest {
+    "owner"?: basesession$0.SessionOwner;
     "query": string;
     "pageSize"?: number;
     "pageToken"?: string;
@@ -66,6 +70,7 @@ export interface SessionListItem {
     "revision": basesession$0.Revision;
     "workflowRevision"?: basesession$0.Revision;
     "title"?: string;
+    "owner"?: basesession$0.SessionOwner;
     "createdAt": string;
     "updatedAt": string;
     "workflowUpdatedAt": string;

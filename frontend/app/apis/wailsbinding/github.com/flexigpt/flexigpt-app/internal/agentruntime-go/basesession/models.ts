@@ -836,6 +836,19 @@ export interface PauseTurnCommand {
     "turnID": TurnID;
 }
 
+/**
+ * PendingUserInput is one saved next-turn input. It has normal user-input
+ * meaning but has not yet been admitted as a conversation message or used for
+ * model execution.
+ * 
+ * It is intentionally not a generic application document or UI-state store.
+ */
+export interface PendingUserInput {
+    "commandID": CommandID;
+    "input": UserInput;
+    "updatedAt": string;
+}
+
 export enum PreparationState {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -906,6 +919,7 @@ export interface PreparedConversationInput {
     "defaults": SessionConfiguration;
     "persistConfiguration": boolean;
     "replaceMessageID"?: MessageID;
+    "consumedPendingInputID"?: CommandID;
 }
 
 export interface PreparedDirectTool {
@@ -1109,6 +1123,13 @@ export interface RetryCallCommand {
 
 export type Revision = number;
 
+export interface SaveNextTurnInputCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "input": UserInput;
+    "clear"?: boolean;
+}
+
 /**
  * Session is the canonical durable normal-session aggregate.
  */
@@ -1116,9 +1137,11 @@ export interface Session {
     "id": SessionID;
     "revision": Revision;
     "title"?: string;
+    "owner"?: SessionOwner;
     "createdAt": string;
     "updatedAt": string;
     "defaults": SessionConfiguration;
+    "pendingInput"?: PendingUserInput | null;
     "conversation": Conversation;
     "turns": Turn[] | null;
     "eventSequence": number;
@@ -1166,11 +1189,30 @@ export interface SessionListItem {
     "id": SessionID;
     "revision": Revision;
     "title"?: string;
+    "owner"?: SessionOwner;
     "createdAt": string;
     "updatedAt": string;
     "turnCount": number;
     "activeTurns"?: TurnID[] | null;
 }
+
+/**
+ * SessionOwner identifies the controller that creates and presents a Session.
+ * It is not a user identity, authorization principal, workflow target, or
+ * metadata namespace.
+ */
+export enum SessionOwner {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * DefaultSessionOwner identifies ordinary Sessions that have no more specific
+     * controller owner. It is intentionally generic and is not Chat-specific.
+     */
+    DefaultSessionOwner = "genericsession",
+};
 
 export interface SetAutomationHoldCommand {
     "meta": CommandMeta;

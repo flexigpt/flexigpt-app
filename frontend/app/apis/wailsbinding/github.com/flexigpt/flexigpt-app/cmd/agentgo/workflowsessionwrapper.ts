@@ -266,6 +266,10 @@ export function RetryWorkItem(command: workflowsession$0.RetryWorkItemCommand): 
     return $Call.ByName("main.WorkflowSessionWrapper.RetryWorkItem", command);
 }
 
+export function SaveNextTurnInput(command: basesession$0.SaveNextTurnInputCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.SaveNextTurnInput", command);
+}
+
 export function SelectWorkflow(meta: workflowruntime$0.SessionCommandMeta, sessionID: basesession$0.SessionID, selection: workflowruntime$0.WorkflowSelectionRequest): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.SelectWorkflow", meta, sessionID, selection);
 }

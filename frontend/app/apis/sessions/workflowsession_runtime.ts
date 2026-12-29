@@ -2,6 +2,7 @@ import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
 	RenameSessionCommand,
+	SaveNextTurnInputCommand,
 	UpdateSessionConfigurationCommand,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
@@ -136,6 +137,7 @@ import {
 	ResolveWorkflowWait,
 	ResumeExecution,
 	RetryWorkItem,
+	SaveNextTurnInput,
 	SelectWorkflow,
 	SetTriggerRegistrationState,
 	SetWorkflowDestinationPreferences,
@@ -158,6 +160,7 @@ type WailsWorkflowSessionCreateCommand = Parameters<typeof CreateSession>[0];
 type WailsSetWorkflowDestinationPreferencesCommand = Parameters<typeof SetWorkflowDestinationPreferences>[0];
 type WailsWorkflowDestinationOptionRequest = Parameters<typeof ListWorkflowDestinationOptions>[0];
 type WailsApplySessionPreferencesAndSubmitCommand = Parameters<typeof ApplySessionPreferencesAndSubmit>[0];
+type WailsSaveNextTurnInputCommand = Parameters<typeof SaveNextTurnInput>[0];
 
 function workflowMetaToWails(meta: WorkflowCommandMeta) {
 	return {
@@ -270,12 +273,22 @@ function workflowEntryDescriptionRequestToWails(
 }
 
 function createSessionCommandToWails(command: WorkflowSessionCreateCommand): WailsWorkflowSessionCreateCommand {
-	const { workflow, ...rest } = command;
+	const { workflow, owner, ...rest } = command;
 
 	return toWails<WailsWorkflowSessionCreateCommand>({
 		...rest,
 		meta: sessionMetaToWails(command.meta),
+		...(owner === undefined ? {} : { owner: owner as WailsWorkflowSessionCreateCommand['owner'] }),
 		...(workflow === undefined ? {} : { workflow: workflowSelectionToWails(workflow) }),
+	});
+}
+
+function saveNextTurnInputCommandToWails(command: SaveNextTurnInputCommand): WailsSaveNextTurnInputCommand {
+	const { input, ...rest } = command;
+
+	return toWails<WailsSaveNextTurnInputCommand>({
+		...rest,
+		input: withWailsAppContext(input, 'SaveNextTurnInput.input'),
 	});
 }
 
@@ -712,6 +725,13 @@ export async function createSession(command: WorkflowSessionCreateCommand): Prom
 	return workflowSessionRuntimeCommandReceiptFromWails(
 		await CreateSession(createSessionCommandToWails(command) as Parameters<typeof CreateSession>[0]),
 		'CreateSession'
+	);
+}
+
+export async function saveNextTurnInput(command: SaveNextTurnInputCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await SaveNextTurnInput(saveNextTurnInputCommandToWails(command)),
+		'SaveNextTurnInput'
 	);
 }
 

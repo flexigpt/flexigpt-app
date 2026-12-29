@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react';
 
-import type { ReasoningContent } from '@/appsdk/models/spec/inference';
+import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/inference';
 import type {
 	ConversationBoundary,
 	ConversationMessage,
 	OperationError,
+	PendingUserInput,
 	SessionConfiguration,
 } from '@/appsdk/sessions/spec/base';
-import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import type { CommandID, SessionID, SessionOwner } from '@/appsdk/sessions/spec/base_core';
 import type { SessionResponseStreamSource } from '@/appsdk/sessions/spec/response_stream';
 import type { UIConversation, UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
@@ -79,6 +80,11 @@ export interface SessionRuntimeResponseTiming {
 	finishedAt?: string;
 }
 
+interface VisibleMessageUsage {
+	operationID: string;
+	usage?: InferenceUsage;
+}
+
 export interface SessionRuntimeCommandState {
 	sessionRevision: number;
 	workflowRevision: number;
@@ -94,6 +100,11 @@ export interface SessionRuntimeView {
 	hydrated: boolean;
 	readState: UnifiedSessionReadState;
 	title: string;
+	owner?: SessionOwner;
+	pendingInput?: PendingUserInput;
+	hasPendingInput: boolean;
+	pendingInputCommandID?: CommandID;
+	pendingInputUpdatedAt?: string;
 	conversation: UIConversation;
 	composerConfiguration: SessionConfiguration;
 	composerConfigurationVersion: number;
@@ -155,6 +166,7 @@ function emptyView(sessionID = ''): SessionRuntimeView {
 		hydrated: false,
 		readState: UnifiedSessionReadState.Initializing,
 		title: '',
+		hasPendingInput: false,
 		conversation: {
 			schemaVersion: 'session-runtime-v1',
 			id: sessionID,
@@ -286,6 +298,7 @@ export class SessionRuntimeStore {
 	private readonly apps = new Map<string, WorkflowResponseAppPresentation>();
 	private readonly appResults = new Map<string, WorkflowResponseAppToolResult>();
 	private readonly responseOperationFacts = new Map<string, WorkflowResponseOperationFacts>();
+	private readonly messageUsages = new Map<string, VisibleMessageUsage>();
 	private readonly timeline = new Map<string, UnifiedTimelineItem>();
 	private readonly rawMessages = new Map<string, ConversationMessage>();
 	private readonly uiMessages = new Map<string, UIConversationMessage>();
@@ -318,6 +331,11 @@ export class SessionRuntimeStore {
 	private conversationRevision: number | undefined;
 	private conversationEpoch: number | undefined;
 	private conversationBoundary: ConversationBoundary | undefined;
+	private owner: SessionOwner | undefined;
+	private pendingInput: PendingUserInput | undefined;
+	private hasPendingInput = false;
+	private pendingInputCommandID: CommandID | undefined;
+	private pendingInputUpdatedAt: string | undefined;
 	private title = '';
 	private conversation: UIConversation;
 	private composerConfiguration: SessionConfiguration = {};
@@ -736,6 +754,11 @@ export class SessionRuntimeStore {
 			this.conversationRevision = snapshot.conversationBoundary.revision;
 			this.conversationEpoch = snapshot.conversationBoundary.epoch;
 			this.title = snapshot.title ?? snapshot.conversation.title ?? '';
+			this.owner = snapshot.owner;
+			this.pendingInput = snapshot.pendingInput;
+			this.hasPendingInput = snapshot.pendingInput !== undefined;
+			this.pendingInputCommandID = snapshot.pendingInput?.commandID;
+			this.pendingInputUpdatedAt = snapshot.pendingInput?.updatedAt;
 			this.selection = snapshot.selection;
 			this.foregroundExecutionID = snapshot.foregroundExecutionID;
 			this.closing = snapshot.closing;
@@ -758,12 +781,27 @@ export class SessionRuntimeStore {
 			this.triggers = snapshot.triggers ?? [];
 			this.destinationPreferences = snapshot.destinationPreferences ?? [];
 
+			this.messageUsages.clear();
 			this.responses.clear();
 			this.responseKeyByOperationID.clear();
 			for (const response of snapshot.presentation.responses) {
 				this.responses.set(this.responseKey(response.executionID, response.workItemID), response);
 				this.indexResponseOperations(response);
+
+				if (response.messageID && response.responseID) {
+					this.messageUsages.set(response.messageID, {
+						operationID: response.responseID,
+						usage: response.usage,
+					});
+				}
 			}
+			for (const usage of snapshot.presentation.messageUsages) {
+				this.messageUsages.set(usage.messageID, {
+					operationID: usage.operationID,
+					usage: usage.usage,
+				});
+			}
+
 			this.messageOrigins.clear();
 			this.executionByMessage.clear();
 			for (const origin of snapshot.presentation.messageOrigins) {
@@ -957,6 +995,7 @@ export class SessionRuntimeStore {
 		this.needsResync = undefined;
 		this.clearOperations();
 		this.responseOperationFacts.clear();
+		this.messageUsages.clear();
 		sessionRuntimeDiagnostics.changeGauge('runtimeSessionBufferedEvents', -this.bufferedEvents.length);
 		this.bufferedEvents.length = 0;
 		this.publish();
@@ -1407,6 +1446,11 @@ export class SessionRuntimeStore {
 		operation.error = completed.error;
 		operation.finishedAt = event.at;
 		this.bindMessage(operation, id);
+		const operationID = event.responseID ?? operation.responseID;
+		if (operationID) {
+			this.setMessageUsage(id, operationID, completed.usage);
+		}
+
 		if (
 			this.currentOperation.get(operation.targetKey) === operation ||
 			!this.currentOperation.has(operation.targetKey)
@@ -1446,6 +1490,9 @@ export class SessionRuntimeStore {
 		this.responses.set(key, response);
 		this.indexResponseOperations(response);
 		sessionRuntimeDiagnostics.count('runtimeResponseStateUpdates');
+		if (response.messageID && response.responseID) {
+			this.setMessageUsage(response.messageID, response.responseID, response.usage);
+		}
 
 		let operation = response.messageID ? this.operationByMessage.get(response.messageID) : undefined;
 		const current = this.currentOperation.get(key);
@@ -1656,6 +1703,7 @@ export class SessionRuntimeStore {
 			this.executionByMessage.delete(message.id);
 			this.messageOrigins.delete(message.id);
 			this.responseTiming.delete(message.id);
+			this.messageUsages.delete(message.id);
 		}
 
 		this.discardExecutionState(discardedExecutionIDs);
@@ -1671,6 +1719,40 @@ export class SessionRuntimeStore {
 
 		// Admission fences can invalidate controls without changing any text.
 		let changed = false;
+
+		if (state.revision >= this.sessionRevision) {
+			if (state.owner !== undefined && state.owner !== this.owner) {
+				this.owner = state.owner;
+				changed = true;
+			}
+
+			const retainedPendingInput =
+				state.hasPendingInput &&
+				this.pendingInput !== undefined &&
+				(state.pendingInputCommandID === undefined || this.pendingInput.commandID === state.pendingInputCommandID) &&
+				(state.pendingInputUpdatedAt === undefined || this.pendingInput.updatedAt === state.pendingInputUpdatedAt)
+					? this.pendingInput
+					: undefined;
+			const pendingInputCommandID = state.hasPendingInput
+				? (state.pendingInputCommandID ?? retainedPendingInput?.commandID)
+				: undefined;
+			const pendingInputUpdatedAt = state.hasPendingInput
+				? (state.pendingInputUpdatedAt ?? retainedPendingInput?.updatedAt)
+				: undefined;
+
+			if (
+				this.hasPendingInput !== state.hasPendingInput ||
+				this.pendingInput !== retainedPendingInput ||
+				this.pendingInputCommandID !== pendingInputCommandID ||
+				this.pendingInputUpdatedAt !== pendingInputUpdatedAt
+			) {
+				this.hasPendingInput = state.hasPendingInput;
+				this.pendingInput = retainedPendingInput;
+				this.pendingInputCommandID = pendingInputCommandID;
+				this.pendingInputUpdatedAt = pendingInputUpdatedAt;
+				changed = true;
+			}
+		}
 
 		if (state.revision >= this.sessionRevision) {
 			this.sessionRevision = state.revision;
@@ -1729,6 +1811,20 @@ export class SessionRuntimeStore {
 		return changed;
 	}
 
+	private setMessageUsage(messageID: string, operationID: string, usage: InferenceUsage | undefined): void {
+		const previous = this.messageUsages.get(messageID);
+		if (previous?.operationID === operationID && sameValue(previous.usage, usage)) {
+			return;
+		}
+
+		this.messageUsages.set(messageID, { operationID, usage });
+
+		const message = this.rawMessages.get(messageID);
+		if (message) {
+			this.upsertUIMessage(this.projectMessage(message, this.uiMessages.get(messageID)));
+		}
+	}
+
 	private applyMessageOrigin(origin: WorkflowMessageOrigin): void {
 		this.messageOrigins.set(origin.messageID, origin);
 		this.executionByMessage.set(origin.messageID, origin.executionID);
@@ -1758,8 +1854,12 @@ export class SessionRuntimeStore {
 		response = this.getResponseForMessage(message.id)
 	): UIConversationMessage {
 		const operation = this.operationByMessage.get(message.id);
+		const responseOperationID = response?.messageID === message.id ? response.responseID : undefined;
 		const operationID =
-			operation?.responseID ?? message.modelOperationID ?? this.messageOrigins.get(message.id)?.responseID;
+			operation?.responseID ??
+			message.modelOperationID ??
+			this.messageOrigins.get(message.id)?.responseID ??
+			responseOperationID;
 		const operationFacts = this.responseOperationFactsForMessage(message.id);
 		const previousFacts = previous?.operationFacts;
 		const preservePreviousFacts = previousFacts?.operationID === operationID;
@@ -1776,14 +1876,19 @@ export class SessionRuntimeStore {
 		}
 
 		const recordedOperation = operationFacts ?? (preservePreviousFacts ? previousFacts : undefined);
+		const messageUsage = this.messageUsages.get(message.id);
+		const usage =
+			messageUsage && messageUsage?.operationID === operationID ? messageUsage.usage : recordedOperation?.usage;
 		const useStream = operation !== undefined && (operation.completed || response?.state === SessionTurnState.Paused);
 		const toolOutputs = (message.toolResults ?? []).map(result => {
 			const call = response?.toolCalls?.find(candidate => candidate.id === result.callID);
 			return projectRuntimeToolResult(result, call);
 		});
 
+		const { usage: _previousUsage, ...previousWithoutUsage } = previousForMessage ?? {};
+
 		return {
-			...previousForMessage,
+			...previousWithoutUsage,
 			id: message.id,
 			createdAt: message.createdAt,
 			role: messageRole(message.role),
@@ -1801,9 +1906,9 @@ export class SessionRuntimeStore {
 				? {
 						operationFacts: recordedOperation,
 						operationResolution: recordedOperation.resolution,
-						usage: recordedOperation.usage,
 					}
 				: {}),
+			...(usage === undefined ? {} : { usage }),
 			error: recordedOperation?.error ?? operation?.error ?? message.error,
 			uiContent: useStream ? operation.source.getText() : (message.text ?? previous?.uiContent ?? ''),
 			uiReasoningContents: useStream
@@ -2138,6 +2243,11 @@ export class SessionRuntimeStore {
 			hydrated: this.hydrated,
 			readState: this.readState,
 			title: this.title,
+			...(this.owner === undefined ? {} : { owner: this.owner }),
+			...(this.pendingInput === undefined ? {} : { pendingInput: this.pendingInput }),
+			hasPendingInput: this.hasPendingInput,
+			...(this.pendingInputCommandID === undefined ? {} : { pendingInputCommandID: this.pendingInputCommandID }),
+			...(this.pendingInputUpdatedAt === undefined ? {} : { pendingInputUpdatedAt: this.pendingInputUpdatedAt }),
 			conversation: this.conversation,
 			composerConfiguration: this.composerConfiguration,
 			composerConfigurationVersion: this.composerConfigurationVersion,

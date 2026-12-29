@@ -1,3 +1,4 @@
+import type { SaveNextTurnInputCommand } from '@/appsdk/sessions/spec/base';
 import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/spec/base_core';
 import type { ListWorkflowExecutionsRequest, WorkflowExecutionListItem } from '@/appsdk/sessions/spec/store';
 import type {
@@ -102,6 +103,8 @@ export interface IWorkflowAppAPI {
 	registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt>;
 
 	removeTriggerRegistration(command: WorkflowRemoveTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt>;
+
+	saveNextTurnInput(command: SaveNextTurnInputCommand): Promise<WorkflowSessionCommandReceipt>;
 
 	setTriggerRegistrationState(
 		command: WorkflowSetTriggerRegistrationStateCommand

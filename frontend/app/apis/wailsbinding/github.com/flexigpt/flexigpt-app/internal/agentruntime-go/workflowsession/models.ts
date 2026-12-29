@@ -1204,6 +1204,7 @@ export enum RuntimeEventKind {
     RuntimeEventSessionCreated = "sessionCreated",
     RuntimeEventSessionChanged = "sessionChanged",
     RuntimeEventSessionDeleted = "sessionDeleted",
+    RuntimeEventPendingInputChanged = "pendingInputChanged",
     RuntimeEventConversationReplaced = "conversationReplaced",
     RuntimeEventConversationMessageAdded = "conversationMessageAdded",
     RuntimeEventExecutionChanged = "executionChanged",
@@ -2641,6 +2642,7 @@ export interface WorkflowResponseCompletedEventData {
     "thinking"?: string;
     "usable": boolean;
     "error"?: basesession$0.OperationError | null;
+    "usage"?: spec$0.Usage | null;
     "toolCallIDs"?: basesession$0.ToolCallID[] | null;
 }
 
@@ -2694,6 +2696,7 @@ export interface WorkflowResponsePresentation {
     "text"?: string;
     "thinking"?: string;
     "error"?: basesession$0.OperationError | null;
+    "usage"?: spec$0.Usage | null;
     "automation"?: WorkflowResponseAutomationPresentation | null;
     "continuation": WorkflowResponseContinuationPresentation;
     "toolCalls"?: basesession$0.ToolCall[] | null;
@@ -2798,6 +2801,10 @@ export interface WorkflowSessionEventState {
     "conversationEpoch": basesession$0.Revision;
     "conversationBoundary": basesession$0.ConversationBoundary;
     "title"?: string;
+    "owner"?: basesession$0.SessionOwner;
+    "hasPendingInput": boolean;
+    "pendingInputCommandID"?: basesession$0.CommandID;
+    "pendingInputUpdatedAt"?: string;
     "selection"?: WorkflowSelection | null;
     "initialization"?: SessionInitialization | null;
     "closing"?: SessionClosing | null;

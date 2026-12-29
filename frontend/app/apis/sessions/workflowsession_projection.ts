@@ -257,6 +257,11 @@ function projectRuntimeUserInput(value: unknown, operation: string): void {
 	projectSessionRuntimeUserInputEnums(input, operation);
 }
 
+function projectPendingUserInput(value: unknown, operation: string): void {
+	const pending = requireRuntimeRecord(value, operation);
+	projectRuntimeUserInput(pending.input, `${operation}.input`);
+}
+
 function normalizeRuntimeRecords(parent: Record<string, unknown>, key: string, operation: string): void {
 	const values = compactNullableRecords(parent[key]);
 	if (values === undefined) {
@@ -465,7 +470,15 @@ function projectRuntimeResponse(value: unknown, operation: string): void {
 function normalizeRuntimeSnapshot(value: Record<string, unknown>): void {
 	const presentation = record(value.presentation);
 
-	for (const key of ['timeline', 'executions', 'responses', 'apps', 'actions', 'messageOrigins'] as const) {
+	for (const key of [
+		'timeline',
+		'executions',
+		'responses',
+		'apps',
+		'actions',
+		'messageOrigins',
+		'messageUsages',
+	] as const) {
 		normalizeRuntimeRecords(presentation, key, 'RuntimeSnapshot.presentation');
 	}
 
@@ -489,6 +502,12 @@ function workflowSessionRuntimeSnapshotFromWails(value: unknown, operation: stri
 	requireRuntimeIdentity(snapshot.eventStreamID, `${operation}.eventStreamID`);
 	requireRuntimeCursor(snapshot.eventSequence, `${operation}.eventSequence`);
 	projectConversationBoundary(snapshot.conversationBoundary, `${operation}.conversationBoundary`);
+
+	if (snapshot.pendingInput === null) {
+		delete snapshot.pendingInput;
+	} else if (snapshot.pendingInput !== undefined) {
+		projectPendingUserInput(snapshot.pendingInput, `${operation}.pendingInput`);
+	}
 	const composer = requireRuntimeRecord(snapshot.composerConfiguration, `${operation}.composerConfiguration`);
 	requireRuntimeRecord(composer.configuration, `${operation}.composerConfiguration.configuration`);
 

@@ -1025,22 +1025,6 @@ func (w *WorkflowSessionWrapper) SaveNextTurnInput(
 	)
 }
 
-func (w *WorkflowSessionWrapper) GetOwnedSessionReadResult(
-	request workflowruntime.SessionOwnerReadRequest,
-) (workflowruntime.UnifiedSessionReadResult, error) {
-	return withUnifiedSessionService(
-		w,
-		func(
-			service *workflowruntime.SessionService,
-		) (workflowruntime.UnifiedSessionReadResult, error) {
-			return service.GetOwnedSessionReadResult(
-				context.Background(),
-				request,
-			)
-		},
-	)
-}
-
 func withUnifiedSessionService[T any](
 	wrapper *WorkflowSessionWrapper,
 	callback func(*workflowruntime.SessionService) (T, error),

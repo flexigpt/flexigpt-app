@@ -13,6 +13,9 @@ import * as workflowsession$0 from "../../agentruntime-go/workflowsession/models
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as jsonutil$0 from "../../jsonutil/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as spec$0 from "../../../../inference-go/spec/models.js";
 
 /**
  * ApplySessionPreferencesAndSubmitCommand is the public durable command for
@@ -33,6 +36,7 @@ export interface CreateSessionCommand {
     "meta": SessionCommandMeta;
     "sessionID"?: basesession$0.SessionID;
     "title"?: string;
+    "owner"?: basesession$0.SessionOwner;
     "defaults"?: basesession$0.SessionConfiguration;
     "workflow"?: WorkflowSelectionRequest | null;
 }
@@ -241,6 +245,12 @@ export interface SubmitInput {
     "message"?: basesession$0.UserInput | null;
     "data"?: jsonutil$0.CanonicalValue;
     "attachments"?: WorkflowAttachmentSubmissionInput[] | null;
+
+    /**
+     * UsePendingInput is explicit. When false, Submit uses only Message and
+     * does not read, merge, consume, or clear a saved next-turn input.
+     */
+    "usePendingInput"?: boolean;
 }
 
 /**
@@ -263,6 +273,17 @@ export interface TriggerRegistrationCommand {
     "replaceTriggerIDs"?: workflowsession$0.TriggerID[] | null;
 }
 
+/**
+ * UnifiedMessageUsage is the safe provider usage projection for one visible
+ * assistant message. It is derived from the durable ModelOperation and does
+ * not expose provider protocol payloads or runtime configuration.
+ */
+export interface UnifiedMessageUsage {
+    "messageID": basesession$0.MessageID;
+    "operationID": basesession$0.ModelOperationID;
+    "usage"?: spec$0.Usage | null;
+}
+
 export interface UnifiedSessionPresentation {
     "authorityBoundary": workflowsession$0.WorkflowActionAuthority;
     "timeline": UnifiedTimelineItem[] | null;
@@ -270,6 +291,7 @@ export interface UnifiedSessionPresentation {
     "responses": workflowsession$0.WorkflowResponsePresentation[] | null;
     "apps": workflowsession$0.WorkflowResponseAppPresentation[] | null;
     "messageOrigins": workflowsession$0.WorkflowMessageOrigin[] | null;
+    "messageUsages": UnifiedMessageUsage[] | null;
     "actions": workflowsession$0.WorkflowActionDescriptor[] | null;
     "waitRelations": UnifiedWaitRelation[] | null;
 }
@@ -301,6 +323,7 @@ export interface UnifiedSessionSnapshot {
     "title"?: string;
     "createdAt": string;
     "updatedAt": string;
+    "owner"?: basesession$0.SessionOwner;
     "conversation": basesession$0.ConversationProjection;
     "conversationBoundary": basesession$0.ConversationBoundary;
     "composerConfiguration": workflowsession$0.SessionComposerConfigurationPresentation;
@@ -313,6 +336,7 @@ export interface UnifiedSessionSnapshot {
     "workflowEventSequence": number;
     "eventStreamID": string;
     "eventSequence": number;
+    "pendingInput"?: basesession$0.PendingUserInput | null;
     "destinationPreferences"?: workflowsession$0.WorkflowDestinationPreferenceSet[] | null;
     "triggers"?: workflowsession$0.TriggerRegistrationPresentation[] | null;
     "stepOutcomes"?: workflowsession$0.WorkflowStepOutcomeProjection[] | null;
@@ -656,6 +680,14 @@ export interface WorkflowMessageEditDraft {
     "messageID": basesession$0.MessageID;
     "executionID": workflowsession$0.ExecutionID;
     "executionRevision": basesession$0.Revision;
+
+    /**
+     * InvocationCaptured reports whether this draft reuses invocation facts
+     * captured by an execution or a pending or failed submission. False means
+     * the message is durable but its original Workflow never reached a
+     * durable invocation boundary, so the draft uses current Session choices.
+     */
+    "invocationCaptured": boolean;
     "message": basesession$0.UserInput;
     "data": jsonutil$0.CanonicalValue;
 
