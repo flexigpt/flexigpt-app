@@ -24,12 +24,12 @@ import {
 	parseHTTPHeadersJSON,
 	validateHTTPHeaderName,
 } from '@/appsdk/app/lib/url_utils';
+import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 
 import type { ModelProviderManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/app/components/managementui/management_class_consts';
-import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
 import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
@@ -479,7 +479,7 @@ function ModelProviderAddEditModalContent({
 					) : null}
 
 					{provider ? (
-						<ManagementJSONSource
+						<JSONArtifactSource
 							label="provider JSON"
 							fileName={`${provider.view.document.name}.json`}
 							load={async () =>

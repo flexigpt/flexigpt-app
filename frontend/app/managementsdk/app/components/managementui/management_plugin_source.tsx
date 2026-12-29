@@ -1,7 +1,6 @@
 import type { PluginView } from '@/appsdk/artifacts/spec/plugin';
-
-import { ManagementYAMLSource } from '@/managementsdk/app/components/managementui/management_yaml_source';
-import { pluginShareableSourceDocument, portableSourceFileName } from '@/managementsdk/app/lib/shareable_source';
+import { YAMLArtifactSource } from '@/appsdk/artifacts/components/yaml_artifact_source';
+import { portableSourceFileName, shareableSourceDocument } from '@/appsdk/artifacts/lib/shareable_source';
 
 interface ManagementPluginSourceProps {
 	label: string;
@@ -21,10 +20,10 @@ export function ManagementPluginSource({
 	note = 'This portable Plugin declaration excludes local state, source metadata, revisions, and resolved targets.',
 }: ManagementPluginSourceProps) {
 	return (
-		<ManagementYAMLSource
+		<YAMLArtifactSource
 			label={label}
 			fileName={portableSourceFileName(pluginName, 'yaml', 'plugin')}
-			load={async () => pluginShareableSourceDocument(await load())}
+			load={async () => shareableSourceDocument(await load())}
 			note={note}
 		/>
 	);

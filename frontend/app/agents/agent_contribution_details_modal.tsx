@@ -1,11 +1,11 @@
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
+import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
-import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
@@ -91,7 +91,7 @@ function SourceDetails({
 			) : null}
 
 			{occurrence.type === 'model' ? (
-				<ManagementJSONSource
+				<JSONArtifactSource
 					label="model JSON"
 					fileName="model.json"
 					load={async () => (await modelManagementAPI.getModel(artifact)).document}

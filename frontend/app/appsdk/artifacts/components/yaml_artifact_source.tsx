@@ -1,19 +1,14 @@
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+import { createPortableYAMLSource } from '@/appsdk/artifacts/lib/shareable_source';
 
-import { createPortableYAMLSource } from '@/managementsdk/app/lib/shareable_source';
-
-interface ManagementYAMLSourceProps<T> {
+interface YAMLArtifactSourceProps<T> {
 	label: string;
 	fileName: string;
 	load: () => Promise<T>;
 	note?: string;
 }
 
-/**
- * Displays a portable YAML source document through the common lazy
- * show/copy/export interaction.
- */
-export function ManagementYAMLSource<T>({ label, fileName, load, note }: ManagementYAMLSourceProps<T>) {
+export function YAMLArtifactSource<T>({ label, fileName, load, note }: YAMLArtifactSourceProps<T>) {
 	return (
 		<ViewArtifactSource
 			label={label}

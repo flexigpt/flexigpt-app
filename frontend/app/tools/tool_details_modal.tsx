@@ -3,11 +3,11 @@ import { useCallback } from 'react';
 import type { ToolView } from '@/appsdk/tools/spec/tool';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 
 import { ManagementDetailsModal } from '@/managementsdk/app/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
-import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
 import { ManagementResourceError } from '@/managementsdk/app/components/managementui/management_resource_error';
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
@@ -33,7 +33,7 @@ function ToolSchemaSection({ tool, kind }: { tool: ToolView; kind: ToolSchemaKin
 		);
 	}
 	return (
-		<ManagementJSONSource
+		<JSONArtifactSource
 			label={label}
 			fileName={toolSchemaFileName(tool, kind)}
 			load={async () => schema}

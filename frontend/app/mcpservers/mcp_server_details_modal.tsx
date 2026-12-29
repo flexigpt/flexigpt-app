@@ -16,6 +16,7 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
+import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import {
 	getMCPApprovalRuleLabel,
@@ -35,7 +36,6 @@ import { ManagementDetailsModal } from '@/managementsdk/app/components/managemen
 import { ManagementInfoGrid } from '@/managementsdk/app/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/managementsdk/app/components/managementui/management_info_row';
 import { ManagementItemCard } from '@/managementsdk/app/components/managementui/management_item_card';
-import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
 import { MetadataPill } from '@/managementsdk/app/components/managementui/metadata_pill';
 import { StatusBadge } from '@/managementsdk/app/components/managementui/status_badge';
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
@@ -87,7 +87,7 @@ function MCPToolSchemaSource({ tool, kind }: { tool: MCPToolCapability; kind: MC
 	return schema === undefined ? (
 		<p className="text-base-content/60 text-xs">No {kind} schema is declared.</p>
 	) : (
-		<ManagementJSONSource
+		<JSONArtifactSource
 			label={label}
 			fileName={mcpToolSchemaFileName(tool.toolName, kind)}
 			load={async () => schema}

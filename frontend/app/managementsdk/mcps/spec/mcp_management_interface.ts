@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget, PortableSource } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -21,7 +21,6 @@ import type {
 	MCPServerView,
 	MCPSettings,
 	MCPSetupSubmissionValue,
-	PortableSource,
 } from '@/appsdk/mcps/spec/mcp';
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 

@@ -1,11 +1,8 @@
-import type { PortableSource } from '@/appsdk/mcps/spec/mcp';
-
-type PortableScalar = string | number | boolean | null;
-type PortableValue = PortableScalar | PortableValue[] | { [key: string]: PortableValue };
+import type { PortableScalar, PortableSource, PortableValue } from '@/appsdk/artifacts/spec/artifact';
 
 const OMIT = Symbol('omit');
 
-const PLUGIN_MANAGEMENT_FIELDS = new Set([
+const STRIP_FIELDS = new Set([
 	'artifact',
 	'artifactid',
 	'artifactref',
@@ -175,57 +172,53 @@ function formatPortableYAML(value: unknown): string {
 	return `${renderPortableYAML(normalized, 0)}\n`;
 }
 
-function stripPluginManagementFields(value: unknown): unknown {
+function stripInternalFields(value: unknown): unknown {
 	if (value === null || typeof value !== 'object') {
 		return value;
 	}
 
 	if (Array.isArray(value)) {
 		return value.map(v => {
-			return stripPluginManagementFields(v);
+			return stripInternalFields(v);
 		});
 	}
 
 	const output: Record<string, unknown> = {};
 
 	for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-		if (PLUGIN_MANAGEMENT_FIELDS.has(key.toLowerCase())) {
+		if (STRIP_FIELDS.has(key.toLowerCase())) {
 			continue;
 		}
 
-		output[key] = stripPluginManagementFields(item);
+		output[key] = stripInternalFields(item);
 	}
 
 	return output;
 }
 
-function projectPluginMember(value: unknown): unknown {
+function projectMember(value: unknown): unknown {
 	const member = asRecord(value);
 	const entry = member ? asRecord(member.entry) : undefined;
 
-	return stripPluginManagementFields(entry ?? value);
+	return stripInternalFields(entry ?? value);
 }
 
-/**
- * Plugin views include runtime resolution and store metadata. A portable
- * Plugin source contains only declaration fields that can be shared.
- */
-export function pluginShareableSourceDocument(plugin: {
+export function shareableSourceDocument(doc: {
 	name: string;
 	displayName?: string;
 	description?: string;
 	members?: readonly unknown[];
 }): Record<string, unknown> {
-	const name = plugin.name.trim();
+	const name = doc.name.trim();
 
 	if (!name) {
-		throw new Error('Plugin source requires a name.');
+		throw new Error('doc source requires a name.');
 	}
 
-	const displayName = plugin.displayName?.trim();
-	const description = plugin.description?.trim();
-	const members = (plugin.members ?? []).map(m => {
-		return projectPluginMember(m);
+	const displayName = doc.displayName?.trim();
+	const description = doc.description?.trim();
+	const members = (doc.members ?? []).map(m => {
+		return projectMember(m);
 	});
 
 	return {

@@ -191,3 +191,13 @@ export interface CapabilityPlan {
 	occurrences: CapabilityOccurrence[];
 	complete: boolean;
 }
+
+export type PortableScalar = string | number | boolean | null;
+export type PortableValue = PortableScalar | PortableValue[] | { [key: string]: PortableValue };
+
+export interface PortableSource<T> {
+	data: T;
+	text: string;
+	fileName: string;
+	extension: string;
+}

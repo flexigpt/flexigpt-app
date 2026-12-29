@@ -12,6 +12,7 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { ReadOnlyValue } from '@/appsdk/app/components/read_only_value';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { mergeModelCapabilities } from '@/appsdk/models/lib/model_capability_helpers';
 import { ModelArtifactType, ModelLookupScope } from '@/appsdk/models/spec/model';
 import { getProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
@@ -21,7 +22,6 @@ import type {
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
 import { MANAGEMENT_MODAL_FORM_CLASS } from '@/managementsdk/app/components/managementui/management_class_consts';
-import { ManagementJSONSource } from '@/managementsdk/app/components/managementui/management_json_source';
 import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
@@ -358,7 +358,7 @@ function ModelAddEditModalContent({ mode, model, provider, allModels, onSubmit }
 					) : null}
 
 					{model ? (
-						<ManagementJSONSource
+						<JSONArtifactSource
 							label="model JSON"
 							fileName={`${model.view.document.name}.json`}
 							load={async () => (await modelManagementAPI.getModel(model.list.ref)).document}

@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget, PortableSource } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -36,7 +36,6 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 	MCPToolCapability,
-	PortableSource,
 } from '@/appsdk/mcps/spec/mcp';
 import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/mcps/spec/mcp_app_interface';
 import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/spec/ui_mcp';
@@ -45,6 +44,11 @@ import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import {
+	createPortableYAMLSource,
+	portableSourceFileName,
+	shareableSourceDocument,
+} from '@/appsdk/artifacts/lib/shareable_source';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import { serverDisplayName } from '@/appsdk/mcps/lib/mcp_label';
 import { findSecretTargets, sameSecretSlot, setupInputsFor } from '@/appsdk/mcps/lib/mcp_server_setup';
@@ -60,11 +64,6 @@ import {
 import type { IMCPManagementAPI } from '@/managementsdk/mcps/spec/mcp_management_interface';
 import type { IMCPManagementPageAPI } from '@/managementsdk/mcps/spec/mcp_management_page_interface';
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';
-import {
-	createPortableYAMLSource,
-	pluginShareableSourceDocument,
-	portableSourceFileName,
-} from '@/managementsdk/app/lib/shareable_source';
 
 import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';
 import * as mcpAggregate from '@/apis/mcps/mcp_aggregate';
@@ -446,7 +445,7 @@ export class MCPManagementAPI implements IMCPAppAPI, IMCPManagementAPI, IMCPMana
 
 	async exportMCPPluginSource(plugin: ArtifactRef): Promise<PortableSource<Record<string, unknown>>> {
 		const view = await mcpStore.getMCPPlugin(plugin);
-		const source = pluginShareableSourceDocument(view);
+		const source = shareableSourceDocument(view);
 
 		return createPortableYAMLSource(source, portableSourceFileName(view.name, 'yaml', 'mcp-plugin'));
 	}
