@@ -39,6 +39,9 @@ export async function buildWorkflowSessionSubmissionIntent(
 		configuration: base.configuration,
 		sessionDefaultsConfiguration: base.sessionDefaultsConfiguration,
 		input: {
+			// Chat never restores a saved next-turn input as an ordinary
+			// message send. Durable drafts are not a Chat-surface feature.
+			usePendingInput: false,
 			...(hasSharedMessage ? { message } : {}),
 			...(payload.workflowData === undefined ? {} : { data: payload.workflowData }),
 			...(payload.workflowAttachments?.length ? { attachments: payload.workflowAttachments } : {}),

@@ -850,12 +850,36 @@ export function useSendMessage({
 			});
 
 			const draft = await workflowSessionAppAPI.prepareMessageEditDraft(tab.sessionID, messageID);
+			// A fallback draft can legitimately have an empty executionID.
+			// InvocationCaptured, not executionID text, determines how the
+			// editor restores workflow-owned historical inputs.
 			if (draft.sessionID !== tab.sessionID || draft.messageID !== messageID) {
 				throw new Error('The edit draft belongs to another message.');
 			}
 			if (!isCurrent()) {
 				return false;
 			}
+
+			const currentSessionView = tabsRef.current
+				.find(candidate => candidate.tabId === tabID)
+				?.runtimeStore?.getSnapshot();
+			if (!draft.invocationCaptured && (!currentSessionView?.hydrated || currentSessionView.needsResync)) {
+				throw new SessionActionChanged();
+			}
+
+			const configuration = draft.invocationCaptured ? draft.configuration : currentSessionView?.composerConfiguration;
+			if (!configuration) {
+				throw new SessionActionChanged();
+			}
+
+			const currentWorkflow = currentSessionView?.selection
+				? {
+						workflow: structuredClone(currentSessionView.selection.workflow),
+						...(currentSessionView.selection.bindings
+							? { bindings: structuredClone(currentSessionView.selection.bindings) }
+							: {}),
+					}
+				: undefined;
 
 			let text = draft.message.text ?? '';
 			let textSource: 'message' | 'workflow-data' | 'conversation-projection' | 'empty' = text.trim()
@@ -866,7 +890,7 @@ export function useSendMessage({
 			// business input. In that case the durable shared message text can
 			// correctly be empty. Read the selected entry and restore the text
 			// from its declared primary-text destination.
-			if (!text.trim() && draft.data !== undefined) {
+			if (draft.invocationCaptured && !text.trim() && draft.data !== undefined) {
 				try {
 					const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
 						sessionID: tab.sessionID,
@@ -895,7 +919,7 @@ export function useSendMessage({
 				textSource = 'conversation-projection';
 			}
 
-			const workflowAttachments = draft.workflowAttachments ?? [];
+			const workflowAttachments = draft.invocationCaptured ? (draft.workflowAttachments ?? []) : [];
 			const attachmentHandles = [
 				...(draft.message.attachments ?? []),
 				...workflowAttachments.flatMap(attachment => attachment.attachments ?? []),
@@ -907,11 +931,31 @@ export function useSendMessage({
 					)
 				)
 			);
+			const workflowDraft = draft.invocationCaptured
+				? {
+						selectionExplicit: true,
+						selection: structuredClone(draft.workflow),
+						selectionChanged: true,
+						data: structuredClone(draft.data),
+						rawData: workflowInputJSON(draft.data),
+						origin: UIWorkflowInputOrigin.Edited,
+						destinationOverrides: structuredClone(draft.destinationOverrides ?? []),
+						limits: draft.limits,
+					}
+				: {
+						selectionExplicit: true,
+						...(currentWorkflow ? { selection: currentWorkflow } : {}),
+						selectionChanged: false,
+						rawData: '',
+						origin: UIWorkflowInputOrigin.Omitted,
+						destinationOverrides: [],
+					};
 
 			chatDiagnostics.trace('edit.draft.prepared', {
 				tabID,
 				sessionID: tab.sessionID,
 				messageID,
+				invocationCaptured: draft.invocationCaptured,
 				textSource,
 				textLength: text.length,
 				sharedAttachmentCount: draft.message.attachments?.length ?? 0,
@@ -927,21 +971,12 @@ export function useSendMessage({
 			const loaded = await loadExternalMessageForTab(tabID, {
 				text,
 				isEditing: true,
-				sessionConfiguration: draft.configuration,
+				sessionConfiguration: structuredClone(configuration),
 				attachmentHandles: structuredClone(attachmentHandles),
 				appContext: draft.message.appContext,
 				workflowAttachmentRoutes,
-				workflowResultSource: draft.resultSource,
-				workflowDraft: {
-					selectionExplicit: true,
-					selection: draft.workflow,
-					selectionChanged: true,
-					data: structuredClone(draft.data),
-					rawData: workflowInputJSON(draft.data),
-					origin: UIWorkflowInputOrigin.Edited,
-					destinationOverrides: structuredClone(draft.destinationOverrides ?? []),
-					limits: draft.limits,
-				},
+				...(draft.invocationCaptured && draft.resultSource ? { workflowResultSource: draft.resultSource } : {}),
+				workflowDraft,
 			});
 
 			chatDiagnostics.trace('edit.draft.composer-load.completed', {

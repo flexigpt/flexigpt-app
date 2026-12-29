@@ -55,6 +55,7 @@ export function workflowSessionToSearchItem(value: WorkflowSessionListItem): Sea
 		id: value.id,
 		revision: value.revision,
 		title: value.title,
+		owner: value.owner,
 		createdAt: value.createdAt,
 		updatedAt:
 			Number.isFinite(workflowTime) && (!Number.isFinite(baseTime) || workflowTime > baseTime)

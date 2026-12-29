@@ -189,14 +189,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	const hasContent = !!cardCopyContent;
 	const hasCopyContent = /\S/.test(copyContent);
 	const isIdleAssistant = !isUser && !isBusy;
-	const hasUsage = Boolean(
-		usage &&
-		(usage.inputTokensTotal > 0 ||
-			usage.inputTokensCached > 0 ||
-			usage.inputTokensUncached > 0 ||
-			usage.outputTokens > 0 ||
-			usage.reasoningTokens > 0)
-	);
+	const hasUsage = usage !== undefined;
 
 	const renderedMessageDetails = useMemo(() => {
 		return isDetailsOpen ? (getDebugDetailsMarkdown(debugDetails, errorDetails, debugDetailsError) ?? '') : '';
@@ -214,18 +207,14 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 			? (() => {
 					const parts: string[] = [];
 
-					if (usage.inputTokensTotal > 0) {
-						parts.push(`Total input tokens: ${usage.inputTokensTotal}`);
-					}
+					parts.push(`Total input tokens: ${usage.inputTokensTotal}`);
 					if (usage.inputTokensCached > 0) {
 						parts.push(`Input cached tokens: ${usage.inputTokensCached}`);
-						if (usage.inputTokensUncached > 0) {
-							parts.push(`Input uncached tokens: ${usage.inputTokensUncached}`);
-						}
 					}
-					if (usage.outputTokens > 0) {
-						parts.push(`Total output tokens: ${usage.outputTokens}`);
+					if (usage.inputTokensUncached > 0) {
+						parts.push(`Input uncached tokens: ${usage.inputTokensUncached}`);
 					}
+					parts.push(`Total output tokens: ${usage.outputTokens}`);
 					if (usage.reasoningTokens > 0) {
 						parts.push(`Reasoning tokens: ${usage.reasoningTokens}`);
 					}

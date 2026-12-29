@@ -32,6 +32,7 @@ export function WorkflowTurnActivity({ store, runtime, response }: WorkflowTurnA
 			? [{ id: 'response-details-thinking', role: RoleEnum.Assistant, thinking: [response.thinking] }]
 			: undefined,
 		error: response.error,
+		usage: response.usage,
 	};
 	const busy = recorded ? store.isResponseBusyForMessage(recorded.id) : false;
 	const operationFactsRequest = recorded ? store.getResponseOperationFactsRequestForMessage(message.id) : undefined;

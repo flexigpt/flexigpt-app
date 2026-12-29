@@ -10,6 +10,7 @@ import { RoleEnum } from '@/appsdk/models/spec/inference';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
 import { SessionRuntimeConnection } from '@/appsdk/sessions/lib/session_runtime_connection';
 import { SessionTurnState, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
+import { DEFAULT_SESSION_OWNER } from '@/appsdk/sessions/spec/base_core';
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
 
@@ -48,6 +49,12 @@ function lifecycle(view: SessionRuntimeView): UIWorkflowSessionViewLifecycle {
 		default:
 			return view.closing ? UIWorkflowSessionViewLifecycle.Closing : UIWorkflowSessionViewLifecycle.Ready;
 	}
+}
+
+const CHAT_OWNER_MISMATCH_MESSAGE = 'This conversation belongs to another application.';
+
+function isChatSessionOwner(owner: SessionRuntimeView['owner']): boolean {
+	return owner === DEFAULT_SESSION_OWNER;
 }
 
 async function afterPaint(): Promise<void> {
@@ -157,6 +164,35 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		onRemove: disposeTabRuntime,
 	});
 
+	const rejectNonChatSession = useCallback(
+		(tabId: string, sessionID: string) => {
+			updateTab(tabId, tab => {
+				if (tab.sessionID !== sessionID) {
+					return tab;
+				}
+
+				return {
+					...tab,
+					runtimeStore: undefined,
+					conversation: { ...tab.conversation, messages: [] },
+					activeExecutionID: undefined,
+					pendingExecutionID: undefined,
+					pendingSubmission: undefined,
+					pendingInitialResponse: undefined,
+					retainedSubmission: undefined,
+					submissionRecovery: undefined,
+					isLoaded: true,
+					isHydrating: false,
+					isBusy: false,
+					composerConfigurationRestored: false,
+					sessionLifecycle: UIWorkflowSessionViewLifecycle.Unavailable,
+					runtimeError: CHAT_OWNER_MISMATCH_MESSAGE,
+				};
+			});
+		},
+		[updateTab]
+	);
+
 	const prepareSessionRuntimeForTab = useCallback(
 		(tabId: string, sessionID: string): SessionRuntimeStore => {
 			const existing = connectionsRef.current.get(tabId);
@@ -172,6 +208,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						return;
 					}
 					const view = store.getSnapshot();
+					if (view.hydrated && !isChatSessionOwner(view.owner)) {
+						rejectNonChatSession(tabId, sessionID);
+						return;
+					}
+
 					const previous = tabsRef.current.find(tab => tab.tabId === tabId);
 					if (previous?.sessionID !== sessionID) {
 						return;
@@ -278,7 +319,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			updateTab(tabId, tab => (tab.sessionID === sessionID ? { ...tab, runtimeStore: connection.store } : tab));
 			return connection.store;
 		},
-		[scheduleSearchRefresh, tabsRef, updateTab]
+		[rejectNonChatSession, scheduleSearchRefresh, tabsRef, updateTab]
 	);
 
 	const discardPreparedSessionRuntimeForTab = useCallback(
@@ -357,6 +398,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						return;
 					}
 
+					if (!isChatSessionOwner(store.getSnapshot().owner)) {
+						rejectNonChatSession(tabId, sessionID);
+						connection.dispose();
+						if (connectionsRef.current.get(tabId) === connection) {
+							connectionsRef.current.delete(tabId);
+						}
+						return;
+					}
+
 					await afterPaint();
 					if (!current()) {
 						return;
@@ -407,7 +457,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			loadsRef.current.set(tabId, { sessionID, promise });
 			return promise;
 		},
-		[conversationAreaRef, prepareSessionRuntimeForTab, tabsRef, updateTab]
+		[conversationAreaRef, prepareSessionRuntimeForTab, rejectNonChatSession, tabsRef, updateTab]
 	);
 
 	useEffect(() => {
@@ -484,6 +534,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 	const loadConversationIntoTab = useCallback(
 		async (tabId: string, item: SessionListItem) => {
+			if (item.owner !== undefined && !isChatSessionOwner(item.owner)) {
+				throw new Error(CHAT_OWNER_MISMATCH_MESSAGE);
+			}
+
 			connectionsRef.current.get(tabId)?.dispose();
 			connectionsRef.current.delete(tabId);
 			loadsRef.current.delete(tabId);

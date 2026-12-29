@@ -1,6 +1,13 @@
 import type { ArtifactID, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 
 export type SessionOwner = string;
+
+/**
+ * Backend-normalized owner for ordinary generic Sessions.
+ *
+ */
+export const DEFAULT_SESSION_OWNER: SessionOwner = 'genericsession';
+
 export type SessionID = string;
 export type TurnID = string;
 export type MessageID = string;

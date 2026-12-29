@@ -6,6 +6,7 @@ import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
 import { runtimeClosingMessage } from '@/appsdk/sessions/lib/runtime_presentation';
 import { workflowSessionCommandMeta } from '@/appsdk/sessions/lib/workflow_session_commands';
+import { DEFAULT_SESSION_OWNER } from '@/appsdk/sessions/spec/base_core';
 
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import type { DeletionLifecycleObserver } from '@/chats/search/deletion_lifecycle_observer';
@@ -155,17 +156,21 @@ export function useConversationSearch({
 	}, []);
 
 	const loadRecents = useCallback(async (token?: string, append = false) => {
-		const key = `recent:${token ?? ''}`;
+		const key = `recent:${DEFAULT_SESSION_OWNER}:${token ?? ''}`;
 		if (inFlight.current.has(key)) {
 			return;
 		}
 		inFlight.current.add(key);
 		setState(previous => ({ ...previous, loading: true, error: undefined }));
 		try {
-			const page = await workflowSessionAppAPI.listSessions({ pageToken: token, pageSize: 20 });
+			const page = await workflowSessionAppAPI.listSessions({
+				owner: DEFAULT_SESSION_OWNER,
+				pageToken: token,
+				pageSize: 20,
+			});
 			const sessions = page.items
 				.map(workflowSessionToSearchItem)
-				.filter(session => !deletedIDs.current.has(session.id));
+				.filter(session => session.owner === DEFAULT_SESSION_OWNER && !deletedIDs.current.has(session.id));
 			recentRef.current = append ? mergeUniqBy(recentRef.current, sessions, session => session.id) : sessions;
 			recentsTokenRef.current = page.nextPageToken?.trim() || undefined;
 			setState(previous => {
@@ -199,19 +204,26 @@ export function useConversationSearch({
 			return;
 		}
 		const sequence = append ? requestSequence.current : ++requestSequence.current;
-		const key = `search:${sequence}:${query}:${token ?? ''}`;
+		const key = `search:${DEFAULT_SESSION_OWNER}:${sequence}:${query}:${token ?? ''}`;
 		if (inFlight.current.has(key)) {
 			return;
 		}
 		inFlight.current.add(key);
 		setState(previous => ({ ...previous, loading: true, error: undefined }));
 		try {
-			const page = await workflowSessionAppAPI.searchSessions({ query, pageToken: token, pageSize: 20 });
+			const page = await workflowSessionAppAPI.searchSessions({
+				owner: DEFAULT_SESSION_OWNER,
+				query,
+				pageToken: token,
+				pageSize: 20,
+			});
 			if (sequence !== requestSequence.current) {
 				return;
 			}
 			const results = sessionsToSearchResults(
-				page.items.map(workflowSessionToSearchItem).filter(session => !deletedIDs.current.has(session.id))
+				page.items
+					.map(workflowSessionToSearchItem)
+					.filter(session => session.owner === DEFAULT_SESSION_OWNER && !deletedIDs.current.has(session.id))
 			);
 			const nextToken = page.nextPageToken?.trim() || undefined;
 			setState(previous => ({
@@ -224,7 +236,7 @@ export function useConversationSearch({
 				searchedMessages: true,
 			}));
 			if (!append) {
-				searchCache.set(query, { results, nextToken, timestamp: Date.now() });
+				searchCache.set(`${DEFAULT_SESSION_OWNER}:${query}`, { results, nextToken, timestamp: Date.now() });
 				while (searchCache.size > 5) {
 					const oldest = [...searchCache].toSorted((left, right) => left[1].timestamp - right[1].timestamp)[0];
 					searchCache.delete(oldest[0]);
@@ -260,7 +272,7 @@ export function useConversationSearch({
 				});
 				return;
 			}
-			const cached = searchCache.get(cleanSearchQuery(query));
+			const cached = searchCache.get(`${DEFAULT_SESSION_OWNER}:${cleanSearchQuery(query)}`);
 			if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY_TIME) {
 				setState({
 					query,
@@ -290,6 +302,10 @@ export function useConversationSearch({
 	}, [performSearch]);
 	const pickSession = useCallback(
 		async (session: SessionListItem) => {
+			if (session.owner !== DEFAULT_SESSION_OWNER) {
+				throw new Error('This conversation belongs to another application.');
+			}
+
 			await onSelectSession(session);
 			setQuery('');
 		},
