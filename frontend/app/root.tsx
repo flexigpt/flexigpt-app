@@ -15,7 +15,7 @@ import {
 import { ErrorRecoveryScreen } from '@/hostenv/apperror/error_recovery_screen';
 import { recordFrontendCrash, reportFrontendError } from '@/hostenv/apperror/frontend_error_reporter';
 import { CustomThemeProvider, initHostTheme } from '@/hostenv/settings/theme_provider';
-import { Sidebar } from '@/hostenv/sidebar/sidebar';
+import { TitleBar } from '@/hostenv/titlebar/title_bar';
 import { TitleBarProvider } from '@/hostenv/titlebar/title_bar_slots';
 
 // oxlint-disable-next-line import/no-unassigned-import
@@ -203,9 +203,12 @@ export default function Root() {
 	return (
 		<CustomThemeProvider>
 			<TitleBarProvider>
-				<Sidebar>
-					<Outlet />
-				</Sidebar>
+				<div className="flex h-screen min-h-0 flex-col overflow-hidden">
+					<TitleBar />
+					<div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+						<Outlet />
+					</div>
+				</div>
 			</TitleBarProvider>
 		</CustomThemeProvider>
 	);

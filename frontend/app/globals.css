@@ -46,7 +46,7 @@
 	name: 'monokai';
 	color-scheme: dark;
 	--color-base-100: #272822; /* editor.background */
-	--color-base-200: #1e1f1c; /* sideBar.background & menu.background */
+	--color-base-200: #1e1f1c; /* menu.background */
 	--color-base-300: #34352f; /* editorGroup.border & tab.inactiveBackground (subtle, not bright) */
 	--color-base-content: #f8f8f2; /* editor.foreground */
 	--color-primary: #a6e22e; /* entity.name.function / brightGreen */
@@ -80,7 +80,7 @@
 	name: 'vscode';
 	color-scheme: dark;
 	--color-base-100: #1e1e1e; /* Chat / message surface (editor.background) */
-	--color-base-200: #252526; /* Main app background (sideBar.background) */
+	--color-base-200: #252526; /* Main app background */
 	--color-base-300: #333333; /* Borders & code blocks (activityBar.background / borders) */
 	--color-base-content: #d4d4d4; /* Primary text (editor.foreground) */
 	--color-primary: #0078d4; /* Primary actions (menu.selectionBackground) */

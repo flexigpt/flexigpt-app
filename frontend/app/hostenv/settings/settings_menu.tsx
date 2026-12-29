@@ -1,4 +1,5 @@
-import { LuArrowRight, LuBookOpen, LuCircleAlert, LuSettings } from 'react-icons/lu';
+import { useEffect, useState } from 'react';
+import { LuArrowRight, LuCircleAlert, LuSettings } from 'react-icons/lu';
 
 import { Popover, PopoverDisclosure, PopoverHeading, usePopoverStore } from '@ariakit/react';
 import { NavLink } from 'react-router';
@@ -7,6 +8,7 @@ import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
+import { backendAPI } from '@/apis/backendapi';
 import { settingstoreAPI } from '@/apis/setting_store_api';
 
 import type { SettingsSchema } from '@/hostenv/settings/setting';
@@ -19,8 +21,40 @@ async function loadSettings(signal: AbortSignal): Promise<SettingsSchema> {
 	return settings;
 }
 
+function formatAppVersion(version: string): string {
+	const trimmedVersion = version.trim();
+	if (!trimmedVersion) {
+		return '';
+	}
+
+	return trimmedVersion.startsWith('v') ? trimmedVersion : `v${trimmedVersion}`;
+}
+
 export function SettingsMenu() {
 	const popover = usePopoverStore({ placement: 'bottom-end' });
+
+	const [version, setVersion] = useState('');
+
+	useEffect(() => {
+		let cancelled = false;
+
+		void (async () => {
+			try {
+				const nextVersion = await backendAPI.getAppVersion();
+				if (!cancelled) {
+					setVersion(nextVersion ?? '');
+				}
+			} catch {
+				// Version metadata is optional in the settings footer.
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	const displayVersion = formatAppVersion(version);
 
 	const {
 		data: settings,
@@ -95,12 +129,23 @@ export function SettingsMenu() {
 							<span>Loading settings...</span>
 						</output>
 					)}
-					<div className="border-base-300 border-t pt-4">
-						<NavLink to="/docs/" className="hover:bg-base-200 flex w-full items-center justify-center gap-2 rounded-lg">
-							<LuBookOpen size={18} aria-hidden="true" className="shrink-0" />
-							<span className="text-sm">Documentation</span>
-							<LuArrowRight size={18} aria-hidden="true" className="shrink-0" />
-						</NavLink>
+					<div className="border-base-300 mt-4 border-t pt-3">
+						<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+							<img src="/icon.png" alt="" className="size-5 shrink-0" />
+							<span className="text-sm font-medium">FlexiGPT</span>
+							{displayVersion ? <span className="text-base-content/60 text-xs">{displayVersion}</span> : null}
+							<NavLink
+								to="/docs/"
+								className="hover:bg-base-200 ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm"
+								onClick={() => {
+									popover.hide();
+								}}
+								title="Open documentation"
+							>
+								<span>Documentation</span>
+								<LuArrowRight size={14} aria-hidden="true" className="shrink-0" />
+							</NavLink>
+						</div>
 					</div>
 				</div>
 			</Popover>

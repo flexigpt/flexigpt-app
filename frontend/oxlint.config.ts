@@ -48,9 +48,9 @@ const rootApiImportPattern = {
 };
 
 const settingsApiImportPattern = {
-	group: ['@/apis/**', '!@/apis/setting_store_api'],
+	group: ['@/apis/**', '!@/apis/setting_store_api', '!@/apis/backendapi'],
 	message:
-		'Only files under @/apis can import API modules. Files under @/hostenv/settings can also import @/apis/setting_store_api.',
+		'Only files under @/apis can import API modules. Files under @/hostenv/settings can also import @/apis/setting_store_api and @/apis/backendapi.',
 };
 
 const titleBarApiImportPattern = {

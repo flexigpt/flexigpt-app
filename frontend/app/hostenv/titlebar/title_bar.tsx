@@ -1,25 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LuCopy, LuMaximize2, LuMenu, LuMinus, LuX } from 'react-icons/lu';
+import { LuChevronRight, LuCopy, LuMaximize2, LuMinus, LuX } from 'react-icons/lu';
 
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { backendAPI } from '@/apis/backendapi';
 
 import { SettingsMenu } from '@/hostenv/settings/settings_menu';
+import { getNavigationPage } from '@/hostenv/titlebar/navigation';
+import { NavigationMenu } from '@/hostenv/titlebar/navigation_menu';
 import { useTitleBarSlots } from '@/hostenv/titlebar/title_bar_slots';
 
-export const HAMBURGER_WIDTH = 'w-20';
-
-interface TitleBarProps {
-	onToggleDrawer?: () => void;
-	drawerOpen?: boolean;
-	drawerId?: string;
-}
-
-export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps) {
+export function TitleBar() {
 	const slots = useTitleBarSlots();
+	const location = useLocation();
+	const activePage = getNavigationPage(location.pathname);
+	const ActivePageIcon = activePage?.icon;
 
-	const [version, setVersion] = useState('');
 	const [isMax, setIsMax] = useState(false);
 	const [isTogglingMax, setIsTogglingMax] = useState(false);
 	const [centerWidth, setCenterWidth] = useState(0);
@@ -63,17 +59,6 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 
 	useEffect(() => {
 		let cancelled = false;
-
-		void (async () => {
-			try {
-				const v = await backendAPI.getAppVersion();
-				if (!cancelled) {
-					setVersion(v ?? '');
-				}
-			} catch {
-				// ignore
-			}
-		})();
 
 		void (async () => {
 			try {
@@ -129,41 +114,27 @@ export function TitleBar({ onToggleDrawer, drawerOpen, drawerId }: TitleBarProps
 			}}
 		>
 			{/* LEFT */}
-			<div ref={leftRef} className={`app-drag flex h-full min-w-0 items-center gap-2 ${onToggleDrawer ? '' : 'pl-2'}`}>
-				{onToggleDrawer && (
-					<button
-						type="button"
-						className={`${HAMBURGER_WIDTH} app-no-drag group focus-visible:outline-primary flex h-full shrink-0 items-center justify-center rounded-none border-0 p-0 focus-visible:outline focus-visible:-outline-offset-2 ${
-							drawerOpen
-								? 'bg-base-300 text-primary'
-								: 'text-base-content hover:bg-base-content/10 hover:text-primary bg-transparent'
-						}`}
-						onClick={onToggleDrawer}
-						aria-expanded={drawerOpen}
-						aria-controls={drawerId}
-						aria-label={drawerOpen ? 'Hide navigation' : 'Show navigation'}
-						title={drawerOpen ? 'Hide navigation' : 'Show navigation'}
-					>
-						<LuMenu
-							size={20}
-							aria-hidden="true"
-							className="opacity-80 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-						/>
-					</button>
-				)}
-
+			<div ref={leftRef} className="app-drag flex h-full min-w-0 items-center gap-0">
+				<NavigationMenu />
 				<Link
 					to="/"
-					className="app-no-drag text-base-content hover:bg-base-content/10 hover:text-primary focus-visible:text-primary focus-visible:outline-primary flex h-7 min-w-0 items-center gap-2 rounded-md px-2 transition-colors focus-visible:outline focus-visible:-outline-offset-2"
+					className="app-no-drag focus-visible:outline-primary text-base-content hover:bg-base-content/10 flex shrink-0 items-center gap-1 rounded-md px-1 transition-colors focus-visible:outline focus-visible:-outline-offset-2"
 					aria-label="Go to FlexiGPT home"
 					title="Go to home"
 				>
-					<img src="/icon.png" alt="" className="size-5 shrink-0" />
-					<div className="min-w-0 truncate text-xs">
-						<span className="opacity-70">FlexiGPT</span>
-						{version ? <span className="ml-2 opacity-70">{version}</span> : null}
-					</div>
+					<img src="/icon.png" alt="" className="size-4 shrink-0" />
+					<span className="text-xs">Home</span>
 				</Link>
+
+				{activePage && ActivePageIcon ? (
+					<>
+						<LuChevronRight size={14} aria-hidden="true" className="text-base-content/50 shrink-0 p-0" />
+						<div className="app-no-drag flex min-w-0 items-center gap-1 px-1 text-xs" title={activePage.label}>
+							<ActivePageIcon size={14} aria-hidden="true" className="shrink-0 opacity-80" />
+							<span className="truncate">{activePage.label}</span>
+						</div>
+					</>
+				) : null}
 
 				{slots.left ? <div className="app-no-drag min-w-0">{slots.left}</div> : null}
 			</div>
