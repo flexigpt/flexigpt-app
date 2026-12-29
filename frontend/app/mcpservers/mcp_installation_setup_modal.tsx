@@ -10,7 +10,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
-import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { MCPInputKind } from '@/appsdk/mcps/spec/mcp';
@@ -267,7 +267,7 @@ function MCPInstallationSetupContent({
 			<ModalHeader title={`Configure ${displayName}`} onClose={onClose} />
 			<ModalBodyLayout>
 				{error ? (
-					<ManagementResourceError
+					<ResourceError
 						title="MCP setup could not be loaded"
 						error={error}
 						isRetrying={isRefreshing}

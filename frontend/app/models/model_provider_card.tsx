@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { LuChevronDown, LuChevronUp, LuEye, LuKey, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
 
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
+import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -202,18 +202,12 @@ export function ModelProviderCard({
 			>
 				{expanded ? (
 					<div className="mt-4 space-y-5">
-						<ManagementInfoGrid>
-							<ManagementInfoRow label="SDK">
-								{sdkOption?.displayName ?? 'Unsupported compatibility mode'}
-							</ManagementInfoRow>
-							<ManagementInfoRow label="Origin">{provider.view.document.connection?.origin ?? '—'}</ManagementInfoRow>
-							<ManagementInfoRow label="Chat path">
-								{provider.view.document.connection?.path ?? 'Adapter default'}
-							</ManagementInfoRow>
-							<ManagementInfoRow label="Default model">
-								{defaultModelDisplayName ?? 'No default model'}
-							</ManagementInfoRow>
-						</ManagementInfoGrid>
+						<InfoGrid>
+							<InfoRow label="SDK">{sdkOption?.displayName ?? 'Unsupported compatibility mode'}</InfoRow>
+							<InfoRow label="Origin">{provider.view.document.connection?.origin ?? '—'}</InfoRow>
+							<InfoRow label="Chat path">{provider.view.document.connection?.path ?? 'Adapter default'}</InfoRow>
+							<InfoRow label="Default model">{defaultModelDisplayName ?? 'No default model'}</InfoRow>
+						</InfoGrid>
 
 						<div className="border-base-content/10 border-t" />
 

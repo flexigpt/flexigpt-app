@@ -4,10 +4,10 @@ import { LuEye } from 'react-icons/lu';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
-import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
+import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
@@ -58,7 +58,7 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 	}, [plugin]);
 
 	return (
-		<ManagementDetailsModal
+		<DetailsModal
 			isOpen
 			onClose={onClose}
 			title="Skill Plugin Details"
@@ -68,14 +68,14 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 			{error ? <div className="alert alert-warning rounded-2xl text-sm">{error}</div> : null}
 
 			<ModalSection title="Plugin">
-				<ManagementInfoGrid>
-					<ManagementInfoRow label="Display name">{plugin.displayName || plugin.name}</ManagementInfoRow>
-					<ManagementInfoRow label="State">{plugin.state}</ManagementInfoRow>
-					<ManagementInfoRow label="Enabled">{plugin.enabled ? 'Yes' : 'No'}</ManagementInfoRow>
-					<ManagementInfoRow label="Built-in">{plugin.builtIn ? 'Yes' : 'No'}</ManagementInfoRow>
-					<ManagementInfoRow label="Baseline">{plugin.baseline ? 'Yes' : 'No'}</ManagementInfoRow>
-					<ManagementInfoRow label="Description">{plugin.description || '—'}</ManagementInfoRow>
-				</ManagementInfoGrid>
+				<InfoGrid>
+					<InfoRow label="Display name">{plugin.displayName || plugin.name}</InfoRow>
+					<InfoRow label="State">{plugin.state}</InfoRow>
+					<InfoRow label="Enabled">{plugin.enabled ? 'Yes' : 'No'}</InfoRow>
+					<InfoRow label="Built-in">{plugin.builtIn ? 'Yes' : 'No'}</InfoRow>
+					<InfoRow label="Baseline">{plugin.baseline ? 'Yes' : 'No'}</InfoRow>
+					<InfoRow label="Description">{plugin.description || '—'}</InfoRow>
+				</InfoGrid>
 			</ModalSection>
 
 			<PluginSource
@@ -91,7 +91,7 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 
 				<div className="space-y-2">
 					{resolvedSkills.map(skill => (
-						<ManagementItemCard
+						<ItemCard
 							key={`${skill.ref.rootID}:${skill.ref.artifactID}`}
 							title={skill.displayName || skill.name}
 							description={skill.description}
@@ -141,7 +141,7 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 				}}
 				showPreview
 			/>
-		</ManagementDetailsModal>
+		</DetailsModal>
 	);
 }
 

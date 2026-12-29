@@ -13,10 +13,10 @@ import type {
 	MCPToolCapability,
 } from '@/appsdk/mcps/spec/mcp';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
-import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
+import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
@@ -97,7 +97,7 @@ function MCPToolSchemaSource({ tool, kind }: { tool: MCPToolCapability; kind: MC
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-	return <ManagementInfoRow label={label}>{children}</ManagementInfoRow>;
+	return <InfoRow label={label}>{children}</InfoRow>;
 }
 
 function ArgumentSummary({
@@ -213,7 +213,7 @@ function MCPServerDetailsModalContent({
 			].filter(Boolean)
 		: [];
 	return (
-		<ManagementDetailsModal
+		<DetailsModal
 			isOpen={true}
 			onClose={onClose}
 			title={server.displayName}
@@ -230,7 +230,7 @@ function MCPServerDetailsModalContent({
 			) : null}
 
 			<ModalSection title="Server overview">
-				<ManagementInfoGrid>
+				<InfoGrid>
 					<Field label="Display Name">{server.displayName}</Field>
 					<Field label="Plugin">{plugin.displayName}</Field>
 					<Field label="Transport">{transport}</Field>
@@ -271,11 +271,11 @@ function MCPServerDetailsModalContent({
 					<Field label="Instructions">
 						<div className="whitespace-pre-wrap">{runtime?.instructions || 'No server instructions'}</div>
 					</Field>
-				</ManagementInfoGrid>
+				</InfoGrid>
 			</ModalSection>
 			{policy ? (
 				<ModalSection title="Tool policy">
-					<ManagementInfoGrid>
+					<InfoGrid>
 						<Field label="Trust">{getMCPTrustLevelLabel(policy.trustLevel)}</Field>
 						<Field label="Default approval">{getMCPApprovalRuleLabel(policy.defaultPolicy.defaultApprovalRule)}</Field>
 						<Field label="Default execution">
@@ -286,7 +286,7 @@ function MCPServerDetailsModalContent({
 						</Field>
 						<Field label="Tool overrides">{Object.keys(policy.toolPolicies ?? {}).length}</Field>
 						<Field label="MCP Apps">{policy.appsPolicy.enabled ? 'Enabled' : 'Disabled'}</Field>
-					</ManagementInfoGrid>
+					</InfoGrid>
 				</ModalSection>
 			) : null}
 
@@ -311,7 +311,7 @@ function MCPServerDetailsModalContent({
 						<h4 className="mb-2 text-sm font-semibold">Tools ({data.tools.length})</h4>
 						<div className="space-y-3">
 							{data.tools.map(tool => (
-								<ManagementItemCard
+								<ItemCard
 									key={`${tool.server}:${tool.toolName}:${tool.digest}`}
 									title={tool.displayName || tool.title || tool.toolName}
 									subtitle={tool.toolName}
@@ -346,7 +346,7 @@ function MCPServerDetailsModalContent({
 										<MCPToolSchemaSource tool={tool} kind="input" />
 										<MCPToolSchemaSource tool={tool} kind="output" />
 									</div>
-								</ManagementItemCard>
+								</ItemCard>
 							))}
 							{data.tools.length === 0 ? (
 								<div className="border-base-content/10 rounded-2xl border py-6 text-center text-sm">
@@ -361,7 +361,7 @@ function MCPServerDetailsModalContent({
 						<div className="space-y-3">
 							{data.resources.map(resource => (
 								<>
-									<ManagementItemCard
+									<ItemCard
 										key={`${resource.server}:${resource.uri}:${resource.digest ?? ''}`}
 										title={resource.displayName || resource.name || resource.uri}
 										subtitle={resource.uri}
@@ -388,7 +388,7 @@ function MCPServerDetailsModalContent({
 						<h4 className="mb-2 text-sm font-semibold">Resource Templates ({data.resourceTemplates.length})</h4>
 						<div className="space-y-3">
 							{data.resourceTemplates.map(template => (
-								<ManagementItemCard
+								<ItemCard
 									key={`${template.server}:${template.uriTemplate}:${template.digest ?? ''}`}
 									title={template.displayName || template.name || template.uriTemplate}
 									subtitle={template.uriTemplate}
@@ -413,7 +413,7 @@ function MCPServerDetailsModalContent({
 						<h4 className="mb-2 text-sm font-semibold">Prompts ({data.prompts.length})</h4>
 						<div className="space-y-3">
 							{data.prompts.map(prompt => (
-								<ManagementItemCard
+								<ItemCard
 									key={`${prompt.server}:${prompt.promptName}:${prompt.digest ?? ''}`}
 									title={prompt.displayName || prompt.promptName}
 									subtitle={prompt.promptName}
@@ -430,7 +430,7 @@ function MCPServerDetailsModalContent({
 					</div>
 				</div>
 			</ModalSection>
-		</ManagementDetailsModal>
+		</DetailsModal>
 	);
 }
 

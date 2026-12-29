@@ -5,7 +5,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 
-interface ManagementDetailsModalProps {
+interface DetailsModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	title: ReactNode;
@@ -18,14 +18,14 @@ interface ManagementDetailsModalProps {
 	allowBackdropClose?: boolean;
 }
 
-function ManagementDetailsModalContent({
+function DetailsModalContent({
 	title,
 	description,
 	children,
 	width = 'standard',
 	height = 'standard',
 	closeLabel = 'Close',
-}: Omit<ManagementDetailsModalProps, 'isOpen' | 'modalKey' | 'onClose' | 'allowBackdropClose'>) {
+}: Omit<DetailsModalProps, 'isOpen' | 'modalKey' | 'onClose' | 'allowBackdropClose'>) {
 	const { requestClose } = useModalDialogController();
 
 	return (
@@ -55,7 +55,7 @@ function ManagementDetailsModalContent({
 	);
 }
 
-export function ManagementDetailsModal({
+export function DetailsModal({
 	isOpen,
 	onClose,
 	title,
@@ -66,14 +66,14 @@ export function ManagementDetailsModal({
 	height,
 	closeLabel,
 	allowBackdropClose,
-}: ManagementDetailsModalProps) {
+}: DetailsModalProps) {
 	if (!isOpen) {
 		return null;
 	}
 
 	return (
 		<ModalDialogLayout isOpen={isOpen} onClose={onClose} allowBackdropClose={allowBackdropClose}>
-			<ManagementDetailsModalContent
+			<DetailsModalContent
 				key={modalKey}
 				title={title}
 				description={description}
@@ -82,7 +82,7 @@ export function ManagementDetailsModal({
 				closeLabel={closeLabel}
 			>
 				{children}
-			</ManagementDetailsModalContent>
+			</DetailsModalContent>
 		</ModalDialogLayout>
 	);
 }

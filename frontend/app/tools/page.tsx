@@ -6,7 +6,7 @@ import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
-import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
@@ -166,7 +166,7 @@ export default function ToolsPage() {
 
 				<ManagementPageContent>
 					{pageLoadError ? (
-						<ManagementResourceError
+						<ResourceError
 							title="Built-in tools could not be loaded"
 							error={pageLoadError}
 							isRetrying={isRefreshing}

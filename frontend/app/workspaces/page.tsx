@@ -7,7 +7,7 @@ import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
-import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
@@ -332,7 +332,7 @@ export default function WorkspaceDirectoryManagement() {
 
 				<ManagementPageContent width="wide">
 					{error ? (
-						<ManagementResourceError
+						<ResourceError
 							title="Workspace directories could not be loaded"
 							error={error}
 							isRetrying={isRefreshing}
@@ -358,7 +358,7 @@ export default function WorkspaceDirectoryManagement() {
 					/>
 
 					{workspaceDefaultsError ? (
-						<ManagementResourceError
+						<ResourceError
 							title="Workspace defaults could not be loaded"
 							error={workspaceDefaultsError}
 							isRetrying={isRefreshingWorkspaceDefaults}

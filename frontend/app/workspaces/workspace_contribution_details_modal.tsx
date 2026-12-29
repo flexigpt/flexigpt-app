@@ -1,5 +1,5 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
@@ -65,13 +65,7 @@ function WorkspaceSourceDetails({
 	}
 
 	return (
-		<ManagementDetailsModal
-			isOpen
-			onClose={onClose}
-			title={subject.title}
-			description={subject.description}
-			modalKey={modalKey}
-		>
+		<DetailsModal isOpen onClose={onClose} title={subject.title} description={subject.description} modalKey={modalKey}>
 			{subject.kind === 'text' ? (
 				<ViewArtifactSource
 					label="repository text"
@@ -118,7 +112,7 @@ function WorkspaceSourceDetails({
 					A portable source is not exposed for this Workspace item by the current Workspace API.
 				</p>
 			) : null}
-		</ManagementDetailsModal>
+		</DetailsModal>
 	);
 }
 

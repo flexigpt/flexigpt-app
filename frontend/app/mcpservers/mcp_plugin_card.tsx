@@ -25,7 +25,7 @@ import type {
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
-import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -302,7 +302,7 @@ export function MCPPluginCard({
 								const title = serverDisplayName(server);
 
 								return (
-									<ManagementItemCard
+									<ItemCard
 										key={`${server.ref.rootID}:${artifactID}`}
 										title={title}
 										status={
@@ -495,7 +495,7 @@ export function MCPPluginCard({
 												</button>
 											) : null}
 										</ActionRow>
-									</ManagementItemCard>
+									</ItemCard>
 								);
 							})
 						) : null}

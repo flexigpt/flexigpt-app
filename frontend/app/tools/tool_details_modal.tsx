@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 
 import type { ToolView } from '@/appsdk/tools/spec/tool';
-import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
-import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
@@ -63,7 +63,7 @@ function ToolDetailsModalContent({ subject, onClose }: { subject: ToolDetailsSub
 	});
 
 	return (
-		<ManagementDetailsModal
+		<DetailsModal
 			isOpen={true}
 			onClose={onClose}
 			title={tool?.displayName || subject.displayName || subject.name || 'Tool'}
@@ -71,7 +71,7 @@ function ToolDetailsModalContent({ subject, onClose }: { subject: ToolDetailsSub
 			modalKey={`tool:${subject.ref.rootID}:${subject.ref.artifactID}:${subject.revision ?? 'current'}`}
 		>
 			{error ? (
-				<ManagementResourceError
+				<ResourceError
 					title="Tool source could not be loaded"
 					error={error}
 					isRetrying={isRefreshing}
@@ -83,16 +83,16 @@ function ToolDetailsModalContent({ subject, onClose }: { subject: ToolDetailsSub
 
 			{tool ? (
 				<>
-					<ManagementInfoGrid>
-						<ManagementInfoRow label="Tool name">{tool.name}</ManagementInfoRow>
-						<ManagementInfoRow label="Description">{tool.description || ''}</ManagementInfoRow>
-					</ManagementInfoGrid>
+					<InfoGrid>
+						<InfoRow label="Tool name">{tool.name}</InfoRow>
+						<InfoRow label="Description">{tool.description || ''}</InfoRow>
+					</InfoGrid>
 
 					<ToolSchemaSection tool={tool} kind="input" />
 					<ToolSchemaSection tool={tool} kind="output" />
 				</>
 			) : null}
-		</ManagementDetailsModal>
+		</DetailsModal>
 	);
 }
 

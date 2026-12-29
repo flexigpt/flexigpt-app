@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 
-interface ManagementItemCardProps {
+interface ItemCardProps {
 	title: ReactNode;
 	subtitle?: ReactNode;
 	status?: ReactNode;
@@ -13,7 +13,7 @@ interface ManagementItemCardProps {
 	className?: string;
 }
 
-export function ManagementItemCard({
+export function ItemCard({
 	title,
 	subtitle,
 	status,
@@ -22,7 +22,7 @@ export function ManagementItemCard({
 	actions,
 	children,
 	className = '',
-}: ManagementItemCardProps) {
+}: ItemCardProps) {
 	return (
 		<article
 			className={`bg-base-100 border-base-content/10 hover:border-base-content/20 min-w-0 rounded-2xl border p-4 transition-colors ${className}`}

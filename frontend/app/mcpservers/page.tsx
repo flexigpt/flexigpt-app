@@ -15,7 +15,7 @@ import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
-import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
@@ -725,7 +725,7 @@ export default function MCPServersPage() {
 					{isInitialLoading ? <Loader text="Loading MCP Plugins..." /> : null}
 
 					{pageLoadError ? (
-						<ManagementResourceError
+						<ResourceError
 							title="MCP servers could not be loaded"
 							error={pageLoadError}
 							isRetrying={isRefreshing}

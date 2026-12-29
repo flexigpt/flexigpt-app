@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 
-interface ManagementInfoRowProps {
+interface InfoRowProps {
 	label: ReactNode;
 	children: ReactNode;
 	mono?: boolean;
 	className?: string;
 }
 
-export function ManagementInfoRow({ label, children, mono = false, className = '' }: ManagementInfoRowProps) {
+export function InfoRow({ label, children, mono = false, className = '' }: InfoRowProps) {
 	return (
 		<div
 			className={`border-base-content/10 grid grid-cols-1 gap-1 border-b pb-3 text-sm last:border-b-0 last:pb-0 sm:grid-cols-12 sm:gap-3 ${className}`}

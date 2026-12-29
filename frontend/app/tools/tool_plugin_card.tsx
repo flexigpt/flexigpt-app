@@ -5,7 +5,7 @@ import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
-import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -160,7 +160,7 @@ export function ToolPluginCard({
 							const effectiveEnabled = plugin.enabled && tool.enabled;
 
 							return (
-								<ManagementItemCard
+								<ItemCard
 									key={`${tool.ref.rootID}:${tool.ref.artifactID}`}
 									title={toolDisplayName(tool)}
 									description={tool.description}
@@ -207,7 +207,7 @@ export function ToolPluginCard({
 											<span>View</span>
 										</button>
 									</ActionRow>
-								</ManagementItemCard>
+								</ItemCard>
 							);
 						})}
 

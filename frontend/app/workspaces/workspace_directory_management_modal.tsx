@@ -13,7 +13,7 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
-import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
@@ -211,7 +211,7 @@ function WorkspaceRuntimeContents({
 				</div>
 
 				{error ? (
-					<ManagementResourceError
+					<ResourceError
 						title="Workspace contents could not be resolved"
 						error={error}
 						isRetrying={isRefreshing}
@@ -393,7 +393,7 @@ function WorkspaceDirectoryManagementModalContent({
 						</div>
 					) : null}
 					{artifactLoadError ? (
-						<ManagementResourceError
+						<ResourceError
 							title="Workspace item controls could not be loaded"
 							error={artifactLoadError}
 							isRetrying={isRefreshingArtifacts}

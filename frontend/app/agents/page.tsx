@@ -12,13 +12,13 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
-import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
-import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
+import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
-import { ManagementResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -379,7 +379,7 @@ function AgentPluginCard({
 								const isDefaultAgent = artifactRefsEqual(defaultAgent, agent.ref);
 
 								return (
-									<ManagementItemCard
+									<ItemCard
 										key={agentRefKey(agent)}
 										title={agentDisplayName(agent)}
 										status={
@@ -451,7 +451,7 @@ function AgentPluginCard({
 												</button>
 											) : null}
 										</ActionRow>
-									</ManagementItemCard>
+									</ItemCard>
 								);
 							})
 						: null}
@@ -599,11 +599,11 @@ function AgentPluginDetailsModal({ state, onClose }: { state: PluginDetailsState
 	const isBuiltIn = 'builtIn' in plugin ? plugin.builtIn : !plugin.deletable && !plugin.editable;
 
 	return (
-		<ManagementDetailsModal isOpen={true} onClose={onClose} title="Agent Plugin Details" modalKey={modalKey}>
+		<DetailsModal isOpen={true} onClose={onClose} title="Agent Plugin Details" modalKey={modalKey}>
 			{state.loading ? <Loader text="Loading Agent Plugin details..." /> : null}
 
 			{state.error ? (
-				<ManagementResourceError
+				<ResourceError
 					title="Agent Plugin details could not be loaded"
 					error={state.error}
 					isRetrying={false}
@@ -611,31 +611,29 @@ function AgentPluginDetailsModal({ state, onClose }: { state: PluginDetailsState
 				/>
 			) : null}
 
-			<ManagementInfoGrid>
-				<ManagementInfoRow label="Display Name">{pluginDisplayName(plugin)}</ManagementInfoRow>
-				<ManagementInfoRow label="Built-in">{isBuiltIn ? 'Yes' : 'No'}</ManagementInfoRow>
-				<ManagementInfoRow label="Baseline">{plugin.baseline ? 'Yes' : 'No'}</ManagementInfoRow>
-				<ManagementInfoRow label="Enabled">
+			<InfoGrid>
+				<InfoRow label="Display Name">{pluginDisplayName(plugin)}</InfoRow>
+				<InfoRow label="Built-in">{isBuiltIn ? 'Yes' : 'No'}</InfoRow>
+				<InfoRow label="Baseline">{plugin.baseline ? 'Yes' : 'No'}</InfoRow>
+				<InfoRow label="Enabled">
 					{'artifact' in plugin ? (plugin.artifact.enabled ? 'Yes' : 'No') : plugin.enabled ? 'Yes' : 'No'}
-				</ManagementInfoRow>
-				<ManagementInfoRow label="State">
-					{'artifact' in plugin ? plugin.artifact.state : plugin.state}
-				</ManagementInfoRow>
+				</InfoRow>
+				<InfoRow label="State">{'artifact' in plugin ? plugin.artifact.state : plugin.state}</InfoRow>
 				{'artifact' in plugin ? (
-					<ManagementInfoRow label="Declared members">{plugin.members.length}</ManagementInfoRow>
+					<InfoRow label="Declared members">{plugin.members.length}</InfoRow>
 				) : (
-					<ManagementInfoRow label="Declared members">{plugin.memberCount}</ManagementInfoRow>
+					<InfoRow label="Declared members">{plugin.memberCount}</InfoRow>
 				)}
-				<ManagementInfoRow label="Description">
+				<InfoRow label="Description">
 					<span className="whitespace-pre-wrap">{plugin.description || '—'}</span>
-				</ManagementInfoRow>
-			</ManagementInfoGrid>
+				</InfoRow>
+			</InfoGrid>
 			<PluginSource
 				label="agent plugin YAML"
 				pluginName={plugin.name}
 				load={() => agentManagementAPI.getAgentPlugin(state.plugin.ref)}
 			/>
-		</ManagementDetailsModal>
+		</DetailsModal>
 	);
 }
 
@@ -1050,7 +1048,7 @@ export default function AgentsPage() {
 
 				<ManagementPageContent>
 					{pageLoadError ? (
-						<ManagementResourceError
+						<ResourceError
 							title="Agent Plugins could not be loaded"
 							error={pageLoadError}
 							isRetrying={isRefreshing}

@@ -1,6 +1,6 @@
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import { ManagementDetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
@@ -73,7 +73,7 @@ function SourceDetails({
 	}
 
 	return (
-		<ManagementDetailsModal isOpen onClose={onClose} title={title} description={occurrence.message} modalKey={modalKey}>
+		<DetailsModal isOpen onClose={onClose} title={title} description={occurrence.message} modalKey={modalKey}>
 			{occurrence.type === 'text' ? (
 				<ViewArtifactSource
 					label="text source"
@@ -118,7 +118,7 @@ function SourceDetails({
 			{!['text', 'model', 'mcp', 'agent'].includes(occurrence.type) ? (
 				<p className="text-base-content/60 text-sm">A portable source is not available for this contribution type.</p>
 			) : null}
-		</ManagementDetailsModal>
+		</DetailsModal>
 	);
 }
 

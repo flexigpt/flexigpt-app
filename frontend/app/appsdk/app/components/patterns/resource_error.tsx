@@ -1,6 +1,6 @@
 import { LuCircleAlert, LuRefreshCw } from 'react-icons/lu';
 
-interface ManagementResourceErrorProps {
+interface ResourceErrorProps {
 	title: string;
 	error: unknown;
 	onRetry: () => Promise<unknown>;
@@ -8,13 +8,7 @@ interface ManagementResourceErrorProps {
 	className?: string;
 }
 
-export function ManagementResourceError({
-	title,
-	error,
-	onRetry,
-	isRetrying = false,
-	className = '',
-}: ManagementResourceErrorProps) {
+export function ResourceError({ title, error, onRetry, isRetrying = false, className = '' }: ResourceErrorProps) {
 	const message =
 		error instanceof Error && error.message.trim().length > 0
 			? error.message

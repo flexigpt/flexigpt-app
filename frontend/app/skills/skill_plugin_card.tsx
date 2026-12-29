@@ -24,7 +24,7 @@ import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
-import { ManagementItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
@@ -558,7 +558,7 @@ export function SkillPluginCard({
 							const editDisabled = !canWrite || !summary || summary.HasResources;
 
 							return (
-								<ManagementItemCard
+								<ItemCard
 									key={refKey(skill)}
 									title={skill.displayName || skill.name}
 									description={skill.description}
@@ -701,7 +701,7 @@ export function SkillPluginCard({
 											</button>
 										) : null}
 									</ActionRow>
-								</ManagementItemCard>
+								</ItemCard>
 							);
 						})}
 

@@ -24,7 +24,7 @@ export interface SkillArgument {
 /**
  * Exact frontend projection of generated `consumerapi.SkillListItem`.
  *
- * Management listing paths must use this lightweight object. A full
+ *  listing paths must use this lightweight object. A full
  * `Artifact` is fetched only by direct edit, delete, and source flows.
  */
 export interface StoreSkillListItem {

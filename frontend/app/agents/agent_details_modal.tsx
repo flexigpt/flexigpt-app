@@ -6,8 +6,8 @@ import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { ManagementInfoGrid } from '@/appsdk/app/components/patterns/info_grid';
-import { ManagementInfoRow } from '@/appsdk/app/components/patterns/info_row';
+import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
@@ -77,15 +77,15 @@ function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentPr
 				<ModalBodyLayout>
 					<div className="space-y-5 pb-1">
 						<ModalSection title="Agent metadata">
-							<ManagementInfoGrid>
-								<ManagementInfoRow label="Managed">{agent.managed ? 'Yes' : 'No'}</ManagementInfoRow>
-								<ManagementInfoRow label="Built-in">{agent.builtIn ? 'Yes' : 'No'}</ManagementInfoRow>
-								<ManagementInfoRow label="Enabled">{agent.enabled ? 'Yes' : 'No'}</ManagementInfoRow>
-								<ManagementInfoRow label="State">{agent.state}</ManagementInfoRow>
-								<ManagementInfoRow label="Description">
+							<InfoGrid>
+								<InfoRow label="Managed">{agent.managed ? 'Yes' : 'No'}</InfoRow>
+								<InfoRow label="Built-in">{agent.builtIn ? 'Yes' : 'No'}</InfoRow>
+								<InfoRow label="Enabled">{agent.enabled ? 'Yes' : 'No'}</InfoRow>
+								<InfoRow label="State">{agent.state}</InfoRow>
+								<InfoRow label="Description">
 									<span className="whitespace-pre-wrap">{agent.description || '—'}</span>
-								</ManagementInfoRow>
-							</ManagementInfoGrid>
+								</InfoRow>
+							</InfoGrid>
 						</ModalSection>
 						<AgentSourceDisclosure agentRef={agentRef} />
 						<ModalSection
