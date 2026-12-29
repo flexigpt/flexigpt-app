@@ -1,5 +1,6 @@
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';
+@import './edge_panel.css';
 
 @theme {
 	--font-sans:

@@ -12,7 +12,7 @@ import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';
 
 const conversationActionButtonClasses =
-	'btn btn-md btn-circle btn-neutral size-10 min-h-10 shrink-0 p-2 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
+	'btn btn-sm btn-circle btn-neutral size-9 min-h-9 shrink-0 p-1 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
 export const conversationUtilityActionButtonClasses =
 	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 shrink-0 p-1 shadow-none hover:bg-base-100/80 disabled:cursor-not-allowed';
 

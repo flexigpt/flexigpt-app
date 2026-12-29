@@ -18,17 +18,13 @@ export interface EdgePanelProps {
 
 	/**
 	 * Overlay panels anchor to a positioned workspace.
-	 * Docked panels participate in the parent's flex or grid layout.
+	 * Docked panels participate in their parent's normal layout.
 	 */
 	mode?: EdgePanelMode;
 
 	open: boolean;
-
 	onOpenChange: (open: boolean) => void;
 
-	/**
-	 * Accessible name of the expandable content.
-	 */
 	label: string;
 
 	openLabel?: string;
@@ -40,8 +36,8 @@ export interface EdgePanelProps {
 	toggleDisabled?: boolean;
 
 	/**
-	 * Bottom: left and right.
-	 * Sides: top and bottom.
+	 * Bottom panels: left and right projecting action tabs.
+	 * Side panels: top and bottom projecting action tabs.
 	 */
 	startActions?: ReactNode;
 	endActions?: ReactNode;
@@ -53,65 +49,77 @@ export interface EdgePanelProps {
 	endActionsLabel?: string;
 
 	/**
-	 * Width of the expanded body, excluding the action rail.
-	 * Used only for left and right panels.
+	 * Complete bottom sleeve width, including its projecting tabs.
+	 *
+	 * The default responsive width is 11/12 and 5/6 at XL.
+	 */
+	bottomWidth?: CSSProperties['width'];
+
+	/**
+	 * Complete height of a left or right sleeve.
+	 *
+	 * The sleeve is vertically centered on the workspace edge.
+	 */
+	sideHeight?: CSSProperties['height'];
+
+	/**
+	 * Expanded side body width, excluding the projecting tabs.
 	 */
 	sideWidth?: CSSProperties['width'];
 
 	/**
-	 * Maximum total height for bottom panels.
-	 * Maximum total width for side panels.
+	 * Maximum total height for a bottom sleeve.
+	 * Maximum total width for a side sleeve.
 	 */
 	maxExtent?: CSSProperties['maxWidth'];
 
 	children: ReactNode;
 
 	className?: string;
+
+	/**
+	 * Optional positioning-layer classes.
+	 *
+	 * The positioning layer is transparent by default.
+	 */
 	railClassName?: string;
+
+	/**
+	 * Content surface classes, including application-selected padding.
+	 * Defaults to p-1.
+	 */
 	bodyClassName?: string;
+
 	toggleClassName?: string;
 }
 
-interface EdgePanelActionSlotProps {
-	children?: ReactNode;
+interface EdgePanelActionMarkerProps {
+	position: 'start' | 'end';
 	orientation: EdgePanelActionOrientation;
-	edge: EdgePanelEdge;
-	end?: boolean;
 	label?: string;
+	children?: ReactNode;
 }
 
-function EdgePanelActionSlot({ children, orientation, edge, end = false, label }: EdgePanelActionSlotProps) {
-	const bottom = edge === 'bottom';
-	const horizontal = orientation === 'horizontal';
-
-	const alignment = bottom
-		? end
-			? 'my-auto ml-auto'
-			: 'my-auto mr-auto'
-		: end
-			? 'mx-auto mt-auto'
-			: 'mx-auto mb-auto';
-
+function EdgePanelActionMarker({ position, orientation, label, children }: EdgePanelActionMarkerProps) {
 	return (
 		<div
+			role={label ? 'group' : undefined}
+			aria-label={label}
+			data-edge-panel-actions={position}
+			data-orientation={orientation}
 			className={[
-				'app-scrollbar-thin flex min-h-0 min-w-0 overflow-auto overscroll-contain',
-				bottom ? 'max-h-32' : 'max-w-40',
+				'sdk-edge-panel__marker',
+				`sdk-edge-panel__marker--${position}`,
+				'app-scrollbar-thin bg-base-200 border-base-content/15',
 			].join(' ')}
 		>
-			<div
-				role={label ? 'group' : undefined}
-				aria-label={label}
-				className={['flex shrink-0 items-center gap-1', horizontal ? 'flex-row' : 'flex-col', alignment].join(' ')}
-			>
-				{children}
-			</div>
+			{children}
 		</div>
 	);
 }
 
 function DefaultPanelIcon({ edge, open }: { edge: EdgePanelEdge; open: boolean }) {
-	const size = 22;
+	const size = 20;
 
 	switch (edge) {
 		case 'bottom':
@@ -133,24 +141,6 @@ function DefaultPanelIcon({ edge, open }: { edge: EdgePanelEdge; open: boolean }
 	}
 }
 
-const overlayClasses: Record<EdgePanelEdge, string> = {
-	bottom: 'absolute inset-x-0 bottom-0',
-	left: 'absolute inset-y-0 left-0',
-	right: 'absolute inset-y-0 right-0',
-};
-
-const surfaceClasses: Record<EdgePanelEdge, string> = {
-	bottom: 'w-full flex-col rounded-t-2xl border-x border-t',
-	left: 'h-full flex-row-reverse rounded-r-2xl border-y border-r',
-	right: 'h-full flex-row rounded-l-2xl border-y border-l',
-};
-
-const railClasses: Record<EdgePanelEdge, string> = {
-	bottom: 'min-h-12 min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch',
-	left: 'min-h-0 min-w-12 grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)] justify-items-stretch',
-	right: 'min-h-0 min-w-12 grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)] justify-items-stretch',
-};
-
 const tipPlacements = {
 	bottom: 'top',
 	left: 'right',
@@ -158,12 +148,12 @@ const tipPlacements = {
 } as const;
 
 /**
- * Controlled, non-modal workspace surface.
+ * A controlled edge-attached workspace sleeve.
  *
- * Collapse preserves component identity and authored state. The application
- * owns activation, focus policy, submission policy and persistence.
+ * The marker positioning layer is transparent. Only the individual
+ * projecting tabs and the expanded surface intercept pointer events.
  *
- * Overlay mode requires a positioned, bounded workspace parent.
+ * Neither collapse nor expansion replaces the content subtree.
  */
 export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function EdgePanel(
 	{
@@ -183,17 +173,20 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 		endOrientation,
 		startActionsLabel,
 		endActionsLabel,
+		bottomWidth,
+		sideHeight = 'calc(100% - 2rem)',
 		sideWidth = '24rem',
 		maxExtent,
 		children,
 		className = '',
 		railClassName = '',
-		bodyClassName = '',
+		bodyClassName = 'p-1',
 		toggleClassName = '',
 	},
 	ref
 ) {
 	const contentID = useId();
+
 	const toggleRef = useRef<HTMLButtonElement>(null);
 	const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -203,14 +196,20 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 
 	const toggleLabel = open ? (closeLabel ?? `Collapse ${label}`) : (openLabel ?? `Open ${label}`);
 
-	const icon = open ? closeIcon : openIcon;
+	const toggleIcon = open ? closeIcon : openIcon;
 
-	const frameStyle: CSSProperties = bottom ? { maxHeight: maxExtent ?? '75%' } : { maxWidth: maxExtent ?? '90%' };
-
-	const expansionStyle: CSSProperties = bottom
+	const frameStyle: CSSProperties = bottom
 		? {
-				gridTemplateRows: open ? 'minmax(0, 1fr)' : 'minmax(0, 0fr)',
+				width: bottomWidth,
+				maxHeight: maxExtent ?? '75%',
 			}
+		: {
+				height: sideHeight,
+				maxWidth: maxExtent ?? '90%',
+			};
+
+	const revealStyle: CSSProperties | undefined = bottom
+		? undefined
 		: {
 				width: open ? sideWidth : 0,
 			};
@@ -222,24 +221,37 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 			return;
 		}
 
-		// A programmatic collapse must not leave focus inside content
-		// which has just become inaccessible.
 		if (body.contains(body.ownerDocument.activeElement)) {
 			toggleRef.current?.focus({ preventScroll: true });
 		}
 	}, [open]);
 
 	const toggle = (
-		<div className="flex shrink-0 items-center justify-center">
-			<HoverTip content={toggleLabel} placement={tipPlacements[edge]}>
+		<div
+			className={['sdk-edge-panel__marker sdk-edge-panel__marker--toggle', 'bg-base-200 border-base-content/15'].join(
+				' '
+			)}
+		>
+			<HoverTip
+				content={toggleLabel}
+				placement={tipPlacements[edge]}
+				wrapperClassName="inline-flex size-full items-center justify-center"
+			>
 				<button
 					ref={toggleRef}
 					type="button"
+					data-edge-panel-toggle
 					disabled={toggleDisabled}
 					aria-label={toggleLabel}
-					aria-expanded={open}
 					aria-controls={contentID}
-					data-edge-panel-toggle
+					aria-expanded={open}
+					className={[
+						'sdk-edge-panel__toggle-button',
+						'text-base-content/75 hover:text-base-content hover:bg-base-100/80',
+						'focus-visible:outline-primary focus-visible:outline focus-visible:-outline-offset-2',
+						'transition-colors motion-reduce:transition-none',
+						toggleClassName,
+					].join(' ')}
 					onClick={() => {
 						if (toggleDisabled) {
 							return;
@@ -248,16 +260,9 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 						toggleRef.current?.focus({ preventScroll: true });
 						onOpenChange(!open);
 					}}
-					className={[
-						'btn btn-ghost btn-sm focus-visible:outline-primary',
-						'bg-base-100/70 hover:bg-base-100 min-h-0 shrink-0 rounded-xl p-0 shadow-none',
-						'disabled:cursor-not-allowed disabled:opacity-40',
-						bottom ? 'h-9 w-14' : 'size-9',
-						toggleClassName,
-					].join(' ')}
 				>
 					<span aria-hidden="true" className="inline-flex items-center justify-center">
-						{icon ?? <DefaultPanelIcon edge={edge} open={open} />}
+						{toggleIcon ?? <DefaultPanelIcon edge={edge} open={open} />}
 					</span>
 				</button>
 			</HoverTip>
@@ -265,65 +270,62 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 	);
 
 	const start = (
-		<EdgePanelActionSlot edge={edge} orientation={startOrientation ?? defaultOrientation} label={startActionsLabel}>
+		<EdgePanelActionMarker
+			position="start"
+			orientation={startOrientation ?? defaultOrientation}
+			label={startActionsLabel}
+		>
 			{startActions}
-		</EdgePanelActionSlot>
+		</EdgePanelActionMarker>
 	);
 
 	const end = (
-		<EdgePanelActionSlot edge={edge} orientation={endOrientation ?? defaultOrientation} label={endActionsLabel} end>
+		<EdgePanelActionMarker position="end" orientation={endOrientation ?? defaultOrientation} label={endActionsLabel}>
 			{endActions}
-		</EdgePanelActionSlot>
+		</EdgePanelActionMarker>
 	);
 
 	return (
 		<div
 			ref={ref}
+			style={frameStyle}
 			data-edge-panel={edge}
 			data-edge-panel-mode={mode}
 			data-state={open ? 'open' : 'closed'}
-			style={frameStyle}
 			className={[
-				'app-no-drag bg-base-200 border-base-content/15 z-20 flex min-h-0 min-w-0 shrink-0 overflow-hidden',
-				mode === 'overlay' ? `${overlayClasses[edge]} shadow-lg` : 'relative',
-				surfaceClasses[edge],
+				'sdk-edge-panel app-no-drag z-20 shrink-0',
+				bottom && bottomWidth === undefined ? 'w-11/12 xl:w-5/6' : '',
 				className,
 			].join(' ')}
 		>
-			<div
-				data-edge-panel-rail
-				className={['bg-base-200 grid shrink-0 gap-1 p-1', railClasses[edge], railClassName].join(' ')}
-			>
+			<div data-edge-panel-rail className={['sdk-edge-panel__markers', railClassName].join(' ')}>
 				{bottom ? start : toggle}
 				{bottom ? toggle : start}
 				{end}
 			</div>
 
-			<div
-				style={expansionStyle}
-				className={[
-					'grid min-h-0 min-w-0 overflow-hidden',
-					'motion-safe:duration-150 motion-safe:ease-out motion-reduce:transition-none',
-					bottom
-						? 'grid-cols-[minmax(0,1fr)] motion-safe:transition-[grid-template-rows]'
-						: 'grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] motion-safe:transition-[width]',
-				].join(' ')}
-			>
-				<section
+			<div data-edge-panel-reveal className="sdk-edge-panel__reveal" style={revealStyle}>
+				<div
 					ref={bodyRef}
 					id={contentID}
+					// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+					role="region"
 					aria-label={label}
 					aria-hidden={!open}
 					inert={!open}
 					data-edge-panel-body
-					className={[
-						'app-scrollbar-thin min-h-0 min-w-0 overflow-auto overscroll-contain',
-						open ? '' : 'pointer-events-none',
-						bodyClassName,
-					].join(' ')}
+					className="sdk-edge-panel__viewport"
 				>
-					{children}
-				</section>
+					<div
+						className={[
+							'sdk-edge-panel__surface',
+							'app-scrollbar-thin bg-base-200 border-base-content/15',
+							bodyClassName,
+						].join(' ')}
+					>
+						{children}
+					</div>
+				</div>
 			</div>
 		</div>
 	);

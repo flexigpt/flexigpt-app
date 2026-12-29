@@ -31,20 +31,43 @@ export function TitleBar() {
 			return;
 		}
 
+		let frame: number | undefined;
+
 		const measureCenter = () => {
 			const gap = Number(window.getComputedStyle(titleBar).columnGap) || 0;
 			const sideWidth = Math.max(left.getBoundingClientRect().width, right.getBoundingClientRect().width);
-			setCenterWidth(Math.max(0, titleBar.clientWidth - 2 * (sideWidth + gap)));
+			const nextWidth = Math.max(0, Math.floor(titleBar.clientWidth - 2 * (sideWidth + gap)));
+
+			setCenterWidth(previous => (previous === nextWidth ? previous : nextWidth));
+		};
+
+		const scheduleMeasurement = () => {
+			if (frame !== undefined) {
+				return;
+			}
+
+			frame = window.requestAnimationFrame(() => {
+				frame = undefined;
+				measureCenter();
+			});
 		};
 
 		measureCenter();
-		const observer = new ResizeObserver(measureCenter);
+
+		if (typeof ResizeObserver === 'undefined') {
+			return;
+		}
+
+		const observer = new ResizeObserver(scheduleMeasurement);
 		observer.observe(titleBar);
 		observer.observe(left);
 		observer.observe(right);
 
 		return () => {
 			observer.disconnect();
+			if (frame !== undefined) {
+				window.cancelAnimationFrame(frame);
+			}
 		};
 	}, []);
 

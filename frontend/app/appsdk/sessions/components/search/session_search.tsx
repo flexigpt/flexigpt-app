@@ -189,20 +189,7 @@ const OwnerSessionSearch = forwardRef<SessionSearchHandle, SessionSearchProps>(f
 	);
 
 	const dialog = deletion.dialog;
-	const blocked = Boolean(dialog && !dialog.checkOnly && !deletion.canDelete(dialog.item));
-
-	const deleteTitle = dialog?.error
-		? 'Deletion needs attention'
-		: dialog?.checkOnly
-			? 'Deletion in progress'
-			: config.labels.deleteTitle;
-
-	const confirmLabel = dialog?.checkOnly
-		? 'Check status'
-		: dialog?.retry || dialog?.error
-			? 'Retry deletion'
-			: 'Delete';
-
+	const blocked = Boolean(dialog && !deletion.canDelete(dialog.item));
 	return (
 		<div className="size-full min-w-0 p-0">
 			<div
@@ -269,6 +256,26 @@ const OwnerSessionSearch = forwardRef<SessionSearchHandle, SessionSearchProps>(f
 				aria-label={config.labels.search}
 				className="app-no-drag z-999 max-w-[calc(100vw-1rem)] outline-none"
 			>
+				{deletion.notice ? (
+					<div
+						// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+						role="status"
+						className={`bg-base-200 border-base-content/10 mb-1 flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
+							deletion.notice.error ? 'text-warning' : 'text-base-content/70'
+						}`}
+					>
+						<span className="min-w-0 flex-1 wrap-break-word">{deletion.notice.message}</span>
+						<button
+							type="button"
+							className="btn btn-ghost btn-xs btn-circle shrink-0"
+							onClick={deletion.dismissNotice}
+							aria-label="Dismiss deletion status"
+						>
+							<LuX size={13} aria-hidden="true" />
+						</button>
+					</div>
+				) : null}
+
 				{openError ? (
 					<div role="alert" className="alert alert-error mb-1 rounded-xl p-2 text-xs">
 						{openError}
@@ -305,16 +312,11 @@ const OwnerSessionSearch = forwardRef<SessionSearchHandle, SessionSearchProps>(f
 				onConfirm={deletion.confirm}
 				closeOnConfirm={false}
 				confirmDisabled={blocked}
-				isBusy={dialog?.busy}
-				blockCancel={dialog?.busy}
-				allowBackdropClose={!dialog?.busy}
-				title={deleteTitle}
-				confirmTone={dialog?.checkOnly ? 'primary' : 'error'}
-				confirmLabel={confirmLabel}
-				busyLabel={dialog?.checkOnly ? 'Checking…' : 'Deleting…'}
-				cancelLabel={dialog?.checkOnly ? 'Close' : 'Cancel'}
-				error={blocked ? 'Close the open Session before deleting it.' : dialog?.error}
-				message={dialog?.message ?? (dialog ? config.labels.deleteMessage(dialog.item.title) : undefined)}
+				title={config.labels.deleteTitle}
+				confirmTone="error"
+				confirmLabel={dialog?.retry ? 'Retry deletion' : 'Delete'}
+				error={blocked ? 'Close the open Session before deleting it.' : undefined}
+				message={dialog ? config.labels.deleteMessage(dialog.item.title) : undefined}
 			/>
 		</div>
 	);

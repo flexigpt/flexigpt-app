@@ -502,7 +502,6 @@ export const ConversationArea = memo(
 		const forceVisible = Boolean(tab?.runtimeError || tab?.preparationFailure || closed(tab) || unknown);
 		const visible =
 			forceVisible || Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0)));
-		const panelRef = useRef<HTMLDivElement>(null);
 
 		const pendingInitialResponse = tab?.pendingInitialResponse;
 		const initialResponseID = pendingInitialResponse?.localMessageID ?? pendingInitialResponse?.expectedExecutionID;
@@ -523,31 +522,6 @@ export const ConversationArea = memo(
 					pendingInitialResponse.reasoningLabel,
 				].filter((value): value is string => Boolean(value))
 			: [];
-
-		// The overlay rail is always present. Reserve its actual extent,
-		// including the body when expanded. The existing scroll controller
-		// observes the resulting viewport resize and retains bottom-follow.
-		useLayoutEffect(() => {
-			const panel = panelRef.current;
-			const host = panel?.parentElement;
-			if (!panel || !host) {
-				return;
-			}
-
-			const reservePanelSpace = () => {
-				host.style.setProperty('--chat-panel-inset', `${Math.ceil(panel.getBoundingClientRect().height)}px`);
-			};
-
-			reservePanelSpace();
-			if (typeof ResizeObserver === 'undefined') {
-				return;
-			}
-			const observer = new ResizeObserver(reservePanelSpace);
-			observer.observe(panel);
-			return () => {
-				observer.disconnect();
-			};
-		}, [visible]);
 
 		const { loadExternalMessageForTab } = inputs;
 		useEffect(() => {
@@ -1258,7 +1232,7 @@ export const ConversationArea = memo(
 			<>
 				<div
 					className="relative col-start-1 row-start-1 mt-2 grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden"
-					style={{ gridTemplateRows: 'minmax(0, 1fr) var(--chat-panel-inset, 3rem)' }}
+					style={{ gridTemplateRows: 'minmax(0, 1fr) fit-content(75%)' }}
 				>
 					<div
 						ref={scroll.setScrollContainerRef}
@@ -1338,8 +1312,11 @@ export const ConversationArea = memo(
 						</output>
 					) : null}
 					<EdgePanel
-						ref={panelRef}
 						edge="bottom"
+						mode="docked"
+						maxExtent="100%"
+						className="col-start-1 row-start-2"
+						bodyClassName="pt-1"
 						label="Message composer"
 						open={visible}
 						openLabel="Open composer"
@@ -1394,7 +1371,7 @@ export const ConversationArea = memo(
 							</>
 						}
 					>
-						<div className="mx-auto w-full min-w-0 pb-1 md:w-11/12 xl:w-5/6">
+						<div className="min-w-0">
 							{tabs
 								.filter(t => t.tabId === selectedTabId || t.isBusy || mountedInputTabIds.has(t.tabId))
 								.map(t => {

@@ -5,32 +5,19 @@ import type { SessionSearchSource } from '@/appsdk/sessions/components/search/se
 import type { SessionSearchConfig } from '@/appsdk/sessions/components/search/session_search_types';
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
-import type { SessionClosing } from '@/appsdk/sessions/spec/workflow';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { createDeletionLifecycleObserver } from '@/appsdk/sessions/components/search/deletion_lifecycle_observer';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
-import { runtimeClosingMessage } from '@/appsdk/sessions/lib/runtime_presentation';
 import { WorkflowSessionCommandError } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 
-interface DeletionJob {
-	item: SessionListItem;
-	observer?: DeletionLifecycleObserver;
-	closing?: SessionClosing;
-	busy: boolean;
-	accepted: boolean;
-	error?: string;
-}
-
-interface DeletionDialogState {
-	item: SessionListItem;
-	busy: boolean;
-	error?: string;
-	message?: string;
-	checkOnly: boolean;
-	retry: boolean;
-}
+/**
+ * This is a lifetime limit for local observation, not a command timeout.
+ *
+ * The backend command can continue after this interval.
+ */
+const DELETION_OBSERVATION_MS = 15_000;
 
 interface UseSessionDeletionArgs {
 	config: SessionSearchConfig;
@@ -39,26 +26,54 @@ interface UseSessionDeletionArgs {
 	onDeleted?: (sessionID: SessionID) => void;
 }
 
-function projectDialog(job: DeletionJob): DeletionDialogState {
-	const error = job.error ?? job.closing?.failure?.message;
-	const retry = job.closing?.retryable === true;
-
-	return {
-		item: job.item,
-		busy: job.busy,
-		error,
-		retry,
-		checkOnly: !retry && (job.accepted || job.closing !== undefined),
-		message:
-			runtimeClosingMessage(job.closing) ??
-			(job.accepted ? 'Deletion was accepted. Waiting for cleanup to finish.' : undefined),
-	};
+interface DeletionTarget {
+	item: SessionListItem;
+	retry: boolean;
 }
 
+interface BackgroundDeletion {
+	token: symbol;
+	sessionID: SessionID;
+	title: string;
+	observer?: DeletionLifecycleObserver;
+	timer?: ReturnType<typeof setTimeout>;
+	uncertainMessage?: string;
+}
+
+interface DeletionNotice {
+	token: symbol;
+	message: string;
+	error: boolean;
+}
+
+function releaseDeletion(job: BackgroundDeletion): void {
+	if (job.timer !== undefined) {
+		clearTimeout(job.timer);
+		job.timer = undefined;
+	}
+
+	job.observer?.dispose();
+	job.observer = undefined;
+}
+
+/**
+ * Confirmation is a foreground interaction.
+ * The deletion command and its bounded lifecycle observation are not.
+ *
+ * No UI dismissal cancels or replays a backend command.
+ */
 export function useSessionDeletion({ config, source, openSessionIds, onDeleted }: UseSessionDeletionArgs) {
-	const jobs = useRef(new Map<SessionID, DeletionJob>());
-	const selected = useRef<SessionID | undefined>(undefined);
-	const [dialog, setDialog] = useState<DeletionDialogState>();
+	const jobs = useRef(new Map<SessionID, BackgroundDeletion>());
+
+	const retryIDs = useRef(new Map<SessionID, string>());
+
+	const selected = useRef<DeletionTarget | undefined>(undefined);
+
+	const [dialog, setDialog] = useState<DeletionTarget>();
+
+	const [notice, setNotice] = useState<DeletionNotice>();
+
+	const [pendingIDs, setPendingIDs] = useState<ReadonlySet<SessionID>>(() => new Set());
 
 	const callbacks = useRef({ config, onDeleted });
 
@@ -68,15 +83,17 @@ export function useSessionDeletion({ config, source, openSessionIds, onDeleted }
 
 	useEffect(() => {
 		const currentJobs = jobs.current;
+		const currentRetryIDs = retryIDs.current;
 
 		return () => {
 			selected.current = undefined;
 
 			for (const job of currentJobs.values()) {
-				job.observer?.dispose();
+				releaseDeletion(job);
 			}
 
 			currentJobs.clear();
+			currentRetryIDs.clear();
 		};
 	}, []);
 
@@ -84,178 +101,199 @@ export function useSessionDeletion({ config, source, openSessionIds, onDeleted }
 		(item: SessionListItem) =>
 			item.owner === config.owner &&
 			!openSessionIds.has(item.id) &&
+			!pendingIDs.has(item.id) &&
 			!source.isDeleted(item.id) &&
 			(config.canDelete?.(item) ?? true),
-		[config, openSessionIds, source]
+		[config, openSessionIds, pendingIDs, source]
 	);
-
-	const publish = useCallback((job: DeletionJob) => {
-		if (selected.current === job.item.id && jobs.current.get(job.item.id) === job) {
-			setDialog(projectDialog(job));
-		}
-	}, []);
 
 	const askDelete = useCallback(
 		(item: SessionListItem) => {
-			if (!canDelete(item)) {
+			if (!canDelete(item) || jobs.current.has(item.id)) {
 				return;
 			}
 
-			let job = jobs.current.get(item.id);
+			const target: DeletionTarget = {
+				item,
+				retry: retryIDs.current.has(item.id),
+			};
 
-			if (!job) {
-				job = {
-					item,
-					busy: false,
-					accepted: false,
-				};
-
-				jobs.current.set(item.id, job);
-			} else {
-				job.item = item;
-			}
-
-			selected.current = item.id;
-			setDialog(projectDialog(job));
+			selected.current = target;
+			setDialog(target);
 		},
 		[canDelete]
 	);
 
 	const dismiss = useCallback(() => {
-		const id = selected.current;
-		const job = id ? jobs.current.get(id) : undefined;
-
-		if (job?.busy) {
-			return;
-		}
-
-		if (id && job && !job.observer) {
-			jobs.current.delete(id);
-		}
-
+		// This is strictly a local dismissal.
+		// It must never wait for a request or lifecycle observer.
 		selected.current = undefined;
 		setDialog(undefined);
 	}, []);
 
-	const observe = useCallback(
-		(job: DeletionJob) => {
-			if (job.observer) {
-				return job.observer;
+	const dismissNotice = useCallback(() => {
+		// Forget the visual status. An already attached observer may
+		// still process a terminal event within its bounded lifetime.
+		// It cannot recreate a dismissed notice.
+		setNotice(undefined);
+	}, []);
+
+	const isCurrent = useCallback((job: BackgroundDeletion) => jobs.current.get(job.sessionID) === job, []);
+
+	const finish = useCallback(
+		(job: BackgroundDeletion, error?: string) => {
+			if (!isCurrent(job)) {
+				return;
 			}
 
-			const sessionID = job.item.id;
+			jobs.current.delete(job.sessionID);
+			releaseDeletion(job);
 
-			const current = () => jobs.current.get(sessionID) === job;
+			setPendingIDs(previous => {
+				if (!previous.has(job.sessionID)) {
+					return previous;
+				}
 
-			const observer = createDeletionLifecycleObserver({
-				sessionID,
-
-				onState: lifecycle => {
-					if (!current()) {
-						return;
-					}
-
-					if (lifecycle.state === UnifiedSessionReadState.Closing) {
-						job.closing = lifecycle.closing;
-						job.accepted = true;
-						job.error = lifecycle.closing?.failure?.message;
-					} else if (lifecycle.state === UnifiedSessionReadState.Available) {
-						job.closing = undefined;
-
-						if (job.accepted) {
-							job.error = undefined;
-						}
-					} else if (lifecycle.state === UnifiedSessionReadState.Unavailable) {
-						job.error = lifecycle.message || 'Deletion status is unavailable.';
-					}
-
-					publish(job);
-				},
-
-				onDeleted: () => {
-					if (!current()) {
-						return;
-					}
-
-					source.removeSession(sessionID);
-
-					job.observer?.dispose();
-					jobs.current.delete(sessionID);
-
-					if (selected.current === sessionID) {
-						selected.current = undefined;
-						setDialog(undefined);
-					}
-
-					callbacks.current.onDeleted?.(sessionID);
-				},
-
-				onUncertain: message => {
-					if (current()) {
-						job.error = message;
-						publish(job);
-					}
-				},
+				const next = new Set(previous);
+				next.delete(job.sessionID);
+				return next;
 			});
 
-			if (!current()) {
-				observer.dispose();
-				return undefined;
-			}
+			setNotice(previous => {
+				if (previous?.token !== job.token) {
+					return previous;
+				}
 
-			job.observer = observer;
-			return observer;
+				return error
+					? {
+							token: job.token,
+							message: error,
+							error: true,
+						}
+					: undefined;
+			});
 		},
-		[publish, source]
+		[isCurrent]
 	);
 
-	const confirm = useCallback(async () => {
-		const sessionID = selected.current;
-		const job = sessionID ? jobs.current.get(sessionID) : undefined;
-
-		if (!sessionID || !job || job.busy || source.isDeleted(sessionID)) {
-			return;
-		}
-
-		const current = () => jobs.current.get(sessionID) === job;
-
-		const checkOnly = projectDialog(job).checkOnly;
-
-		if (!checkOnly && !canDelete(job.item)) {
-			job.error = 'Close the open Session before deleting it.';
-			publish(job);
-			return;
-		}
-
-		job.busy = true;
-		job.error = undefined;
-		publish(job);
-
-		try {
-			// The observer must be attached first. SessionDeleted may arrive
-			// before the backend returns the command receipt.
-			const observer = observe(job);
-
-			if (!observer || !current()) {
+	const startDeletion = useCallback(
+		(item: SessionListItem) => {
+			if (jobs.current.has(item.id) || !canDelete(item)) {
 				return;
 			}
 
-			if (checkOnly) {
-				await observer.recover('Checking deletion status');
+			const sessionID = item.id;
+
+			const job: BackgroundDeletion = {
+				token: Symbol(sessionID),
+				sessionID,
+				title: config.getTitle(item.title),
+			};
+
+			jobs.current.set(sessionID, job);
+
+			setPendingIDs(previous => new Set([...previous, sessionID]));
+
+			setNotice({
+				token: job.token,
+				message: `Deleting "${job.title}"…`,
+				error: false,
+			});
+
+			const uncertainMessage = `Deletion of "${job.title}" could not be confirmed.`;
+
+			job.timer = setTimeout(() => {
+				if (!isCurrent(job)) {
+					return;
+				}
+
+				// Stop local observation. Do not infer success, issue
+				// another command, or start a polling loop.
+				finish(job, job.uncertainMessage ?? uncertainMessage);
+			}, DELETION_OBSERVATION_MS);
+
+			try {
+				const observer = createDeletionLifecycleObserver({
+					sessionID,
+
+					onState: lifecycle => {
+						if (!isCurrent(job)) {
+							return;
+						}
+
+						const closing = lifecycle.closing;
+
+						if (lifecycle.state === UnifiedSessionReadState.Closing && closing?.retryable) {
+							const retryID = closing.retryCommandID ?? closing.commandID;
+
+							retryIDs.current.set(sessionID, retryID);
+
+							finish(job, closing.failure?.message || `Deletion of "${job.title}" needs another attempt.`);
+
+							return;
+						}
+
+						if (lifecycle.state === UnifiedSessionReadState.Closing && closing?.failure) {
+							job.uncertainMessage = closing.failure.message;
+							return;
+						}
+
+						if (lifecycle.state === UnifiedSessionReadState.Unavailable) {
+							job.uncertainMessage = lifecycle.message || uncertainMessage;
+						}
+					},
+
+					onDeleted: () => {
+						if (!isCurrent(job)) {
+							return;
+						}
+
+						retryIDs.current.delete(sessionID);
+
+						// Terminal lifecycle evidence, not a command
+						// receipt, is the authority for removing a result.
+						source.removeSession(sessionID);
+
+						finish(job);
+
+						try {
+							callbacks.current.onDeleted?.(sessionID);
+						} catch (error: unknown) {
+							callbacks.current.config.onError?.('delete', error, sessionID);
+						}
+					},
+
+					onUncertain: message => {
+						if (isCurrent(job)) {
+							job.uncertainMessage = message;
+						}
+					},
+				});
+
+				// A synchronous terminal callback during registration
+				// must not leave an observer attached.
+				if (!isCurrent(job)) {
+					observer.dispose();
+					return;
+				}
+
+				job.observer = observer;
+			} catch (error: unknown) {
+				finish(job, getErrorMessage(error, 'Deletion could not be started.'));
+
+				callbacks.current.config.onError?.('delete', error, sessionID);
 				return;
 			}
 
-			const closing = job.closing;
-
-			if (closing && !closing.retryable) {
-				return;
-			}
-
-			const retryID = closing?.retryCommandID ?? closing?.commandID;
+			const retryID = retryIDs.current.get(sessionID);
 
 			callbacks.current.config.onDeleteAttempt?.(sessionID);
 
-			await runRuntimeCommand(
+			// Fire and forget from the UI's perspective.
+			//
+			// runRuntimeCommand retains the original command identity if
+			// the transport outcome is ambiguous.
+			void runRuntimeCommand(
 				sessionID,
 				retryID ? `delete:${retryID}` : 'delete',
 				id => ({
@@ -264,48 +302,61 @@ export function useSessionDeletion({ config, source, openSessionIds, onDeleted }
 				}),
 				command => workflowSessionAppAPI.deleteSession(command),
 				config.labels.delete
-			);
+			)
+				.then(() => {
+					if (!isCurrent(job)) {
+						return;
+					}
 
-			if (!current()) {
-				return;
-			}
+					// One narrow reconciliation read. No polling and
+					// no complete Session hydration.
+					return job.observer?.recover('Deletion command receipt was received');
+				})
+				.catch((error: unknown) => {
+					if (!isCurrent(job)) {
+						return;
+					}
 
-			job.accepted = true;
+					const rejected =
+						error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
 
-			// A receipt confirms admission, not terminal deletion.
-			await observer.recover('Deletion command receipt was received');
-		} catch (error: unknown) {
-			if (!current()) {
-				return;
-			}
+					if (rejected) {
+						finish(job, getErrorMessage(error, `"${job.title}" could not be deleted.`));
+					} else {
+						// A transport failure does not prove that the
+						// backend failed to delete the Session.
+						job.uncertainMessage = uncertainMessage;
 
-			callbacks.current.config.onError?.('delete', error, sessionID);
+						void job.observer?.recover('Deletion command outcome is uncertain');
+					}
 
-			job.error = getErrorMessage(error, 'Deletion failed.');
+					callbacks.current.config.onError?.('delete', error, sessionID);
+				});
+		},
+		[canDelete, config, finish, isCurrent, source]
+	);
 
-			const rejected =
-				error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
+	const confirm = useCallback((): void => {
+		const target = selected.current;
 
-			if (rejected && !job.closing) {
-				job.accepted = false;
-				job.observer?.dispose();
-				job.observer = undefined;
-			} else {
-				await job.observer?.recover('Deletion command outcome is uncertain');
-			}
-		} finally {
-			if (current()) {
-				job.busy = false;
-				publish(job);
-			}
+		// Release the confirmation UI unconditionally.
+		// This callback deliberately does not return a Promise.
+		dismiss();
+
+		if (!target || !canDelete(target.item)) {
+			return;
 		}
-	}, [canDelete, config.labels.delete, observe, publish, source]);
+
+		startDeletion(target.item);
+	}, [canDelete, dismiss, startDeletion]);
 
 	return {
 		dialog,
+		notice,
 		canDelete,
 		askDelete,
 		dismiss,
+		dismissNotice,
 		confirm,
 	};
 }

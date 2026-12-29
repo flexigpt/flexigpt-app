@@ -14,9 +14,15 @@ The studio mirrors our existing Chat UI's muscle memory while using reusable pri
   - Search caches and asynchronous request generations are isolated by mounted search scope.
   - Diagrammer must validate the owner again when it hydrates a selected Session. Search filtering does not replace authoritative ownership validation.
   - Diagrammer can provide application-specific result metadata and additional deletion restrictions without importing Chat components.
+  - Deletion confirmation closes immediately after the user confirms or dismisses it. A bounded background observer processes terminal deletion evidence without blocking the workspace or cancelling an admitted backend command.
 
 - **Collapsible Edge Panels (`appsdk/app/components/edgepanel`):**
   - Chat and Diagrammer share a controlled `EdgePanel` frame with bottom, left and right placement, docked and overlay modes, custom toggle icons and two independently oriented action groups.
+  - Each panel is an edge-attached sleeve with separate projecting folder-style tabs for its toggle and action groups. There is no continuous action toolbar connecting those tabs.
+  - The bottom toggle is geometrically centered. Side toggles are positioned at the top. Empty action tabs disappear completely.
+  - The sleeve owns its long-axis dimensions through `bottomWidth` and `sideHeight`. The application content fills the available surface with a small configurable inset.
+  - The bottom sleeve defaults to a responsive width of 11/12 and 5/6 at XL. Side sleeves are vertically centered and have independently configurable expanded width and height.
+  - Opening and closing use directional CSS transitions and respect reduced-motion preferences. Panel geometry does not require a JavaScript measurement feedback loop.
   - The frame preserves mounted editor and composer state during collapse. The application owns visibility, focus requests, automatic collapse and dirty-state policy.
   - The Version Timeline uses a left panel with default directional chevrons.
   - The Code Panel uses a right panel with an edit opener and a directional close chevron.

@@ -1,0 +1,424 @@
+/*
+ * A workspace sleeve consists of two independent surfaces:
+ *
+ * 1. Transparent positioning space containing individual projecting tabs.
+ * 2. The expandable body attached to the application edge.
+ *
+ * There is deliberately no continuous toolbar background.
+ */
+@layer components {
+	.sdk-edge-panel {
+		--edge-panel-duration: 180ms;
+		--edge-panel-easing: cubic-bezier(0.22, 0.8, 0.26, 1);
+		--edge-panel-radius: 1rem;
+		--edge-panel-marker-radius: 0.75rem;
+		--edge-panel-marker-gap: 0.5rem;
+		--edge-panel-marker-inset: 1rem;
+		--edge-panel-marker-depth: 2.5rem;
+
+		box-sizing: border-box;
+		display: flex;
+
+		min-width: 0;
+		min-height: 0;
+
+		pointer-events: none;
+		isolation: isolate;
+	}
+
+	/*
+ * The sleeve, rather than its contents, owns the long-axis size.
+ */
+
+	.sdk-edge-panel[data-edge-panel='bottom'] {
+		flex-direction: column;
+		max-width: 100%;
+		margin-inline: auto;
+	}
+
+	.sdk-edge-panel[data-edge-panel='left'],
+	.sdk-edge-panel[data-edge-panel='right'] {
+		max-height: 100%;
+		margin-block: auto;
+	}
+
+	.sdk-edge-panel[data-edge-panel='left'] {
+		flex-direction: row-reverse;
+	}
+
+	.sdk-edge-panel[data-edge-panel='right'] {
+		flex-direction: row;
+	}
+
+	/*
+ * Overlay placement.
+ */
+
+	.sdk-edge-panel[data-edge-panel-mode='overlay'] {
+		position: absolute;
+	}
+
+	.sdk-edge-panel[data-edge-panel-mode='overlay'][data-edge-panel='bottom'] {
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.sdk-edge-panel[data-edge-panel-mode='overlay'][data-edge-panel='left'] {
+		top: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.sdk-edge-panel[data-edge-panel-mode='overlay'][data-edge-panel='right'] {
+		top: 0;
+		right: 0;
+		bottom: 0;
+	}
+
+	/*
+ * Docked placement.
+ *
+ * The application layout allocates space for the complete sleeve.
+ */
+
+	.sdk-edge-panel[data-edge-panel-mode='docked'] {
+		position: relative;
+	}
+
+	/*
+ * This is a positioning layer, not a visual rail.
+ *
+ * Empty portions have no background, no border, no shadow, and do not
+ * intercept pointer events.
+ */
+
+	.sdk-edge-panel__markers {
+		position: relative;
+		z-index: 2;
+
+		display: grid;
+		flex: none;
+
+		min-width: 0;
+		min-height: 0;
+
+		gap: var(--edge-panel-marker-gap);
+
+		background: transparent;
+		border: 0;
+		box-shadow: none;
+
+		pointer-events: none;
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__markers {
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		grid-template-rows: auto;
+
+		align-items: end;
+
+		padding-inline: var(--edge-panel-marker-inset);
+	}
+
+	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__markers {
+		grid-template-columns: auto;
+		grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+
+		padding-block: var(--edge-panel-marker-inset);
+	}
+
+	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__markers {
+		justify-items: start;
+	}
+
+	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__markers {
+		justify-items: end;
+	}
+
+	/*
+ * Individual projecting tabs.
+ */
+
+	.sdk-edge-panel__marker {
+		position: relative;
+		box-sizing: border-box;
+
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		justify-content: flex-start;
+
+		min-width: 0;
+		min-height: 0;
+
+		gap: 0.25rem;
+		padding: 0.125rem 0.25rem;
+
+		overflow: auto;
+		overscroll-behavior: contain;
+
+		pointer-events: auto;
+
+		scrollbar-width: thin;
+	}
+
+	.sdk-edge-panel__marker:empty {
+		display: none;
+	}
+
+	.sdk-edge-panel__marker > * {
+		flex-shrink: 0;
+	}
+
+	.sdk-edge-panel__marker[data-orientation='horizontal'] {
+		flex-direction: row;
+	}
+
+	.sdk-edge-panel__marker[data-orientation='vertical'] {
+		flex-direction: column;
+	}
+
+	/*
+ * Bottom markers.
+ *
+ * The one-pixel overlap conceals the body's upper border underneath
+ * each marker. All three tabs therefore read as part of one sleeve.
+ */
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker {
+		min-height: var(--edge-panel-marker-depth);
+		max-width: 100%;
+		max-height: 8rem;
+
+		border-style: solid;
+		border-width: 1px 1px 0;
+
+		border-radius: var(--edge-panel-marker-radius) var(--edge-panel-marker-radius) 0 0;
+
+		box-shadow: 0 -3px 8px -5px rgb(0 0 0 / 28%);
+
+		transform: translateY(1px);
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker--start {
+		grid-column: 1;
+		grid-row: 1;
+		justify-self: start;
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker--toggle {
+		grid-column: 2;
+		grid-row: 1;
+		justify-self: center;
+
+		width: 3.5rem;
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker--end {
+		grid-column: 3;
+		grid-row: 1;
+		justify-self: end;
+	}
+
+	/*
+ * Side markers.
+ *
+ * Top actions sit immediately below the toggle.
+ * Bottom actions remain anchored to the other end.
+ */
+
+	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__marker {
+		min-width: var(--edge-panel-marker-depth);
+		max-width: 10rem;
+		max-height: 100%;
+
+		padding: 0.25rem 0.125rem;
+
+		border-style: solid;
+	}
+
+	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__marker--toggle {
+		grid-column: 1;
+		grid-row: 1;
+		align-self: start;
+
+		height: 2.75rem;
+	}
+
+	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__marker--start {
+		grid-column: 1;
+		grid-row: 2;
+		align-self: start;
+	}
+
+	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__marker--end {
+		grid-column: 1;
+		grid-row: 3;
+		align-self: end;
+	}
+
+	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__marker {
+		border-width: 1px 1px 1px 0;
+
+		border-radius: 0 var(--edge-panel-marker-radius) var(--edge-panel-marker-radius) 0;
+
+		box-shadow: 3px 0 8px -5px rgb(0 0 0 / 28%);
+
+		transform: translateX(-1px);
+	}
+
+	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__marker {
+		border-width: 1px 0 1px 1px;
+
+		border-radius: var(--edge-panel-marker-radius) 0 0 var(--edge-panel-marker-radius);
+
+		box-shadow: -3px 0 8px -5px rgb(0 0 0 / 28%);
+
+		transform: translateX(1px);
+	}
+
+	/*
+ * The central toggle is a single projecting tab. It does not contain
+ * another visually separate button.
+ */
+
+	.sdk-edge-panel__marker--toggle {
+		justify-content: center;
+		overflow: hidden;
+		padding: 0;
+	}
+
+	.sdk-edge-panel__toggle-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+
+		width: 100%;
+		height: 100%;
+		min-width: 0;
+		min-height: 0;
+
+		padding: 0;
+
+		cursor: pointer;
+		border: 0;
+		border-radius: inherit;
+		background: transparent;
+	}
+
+	.sdk-edge-panel__toggle-button:disabled {
+		cursor: not-allowed;
+		opacity: 0.4;
+	}
+
+	.sdk-edge-panel__toggle-button svg {
+		flex-shrink: 0;
+	}
+
+	/*
+ * Expandable content.
+ *
+ * The reveal container has no padding or border. It can therefore
+ * collapse to exactly zero without leaving a permanent body strip.
+ */
+
+	.sdk-edge-panel__reveal {
+		position: relative;
+		z-index: 1;
+
+		box-sizing: border-box;
+		display: grid;
+		flex: 0 1 auto;
+
+		min-height: 0;
+		min-width: 0;
+
+		overflow: hidden;
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__reveal {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 0fr);
+
+		width: 100%;
+
+		transition: grid-template-rows var(--edge-panel-duration) var(--edge-panel-easing);
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'][data-state='open'] .sdk-edge-panel__reveal {
+		grid-template-rows: minmax(0, 1fr);
+	}
+
+	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__reveal {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+
+		height: 100%;
+
+		transition: width var(--edge-panel-duration) var(--edge-panel-easing);
+	}
+
+	.sdk-edge-panel__viewport {
+		min-height: 0;
+		min-width: 0;
+
+		overflow: hidden;
+	}
+
+	.sdk-edge-panel__surface {
+		box-sizing: border-box;
+
+		width: 100%;
+		height: 100%;
+
+		min-width: 0;
+		min-height: 0;
+
+		overflow: auto;
+		overscroll-behavior: contain;
+
+		border-style: solid;
+
+		pointer-events: auto;
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__surface {
+		border-width: 1px 1px 0;
+
+		border-radius: var(--edge-panel-radius) var(--edge-panel-radius) 0 0;
+	}
+
+	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__surface {
+		border-width: 1px 1px 1px 0;
+
+		border-radius: 0 var(--edge-panel-radius) var(--edge-panel-radius) 0;
+	}
+
+	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__surface {
+		border-width: 1px 0 1px 1px;
+
+		border-radius: var(--edge-panel-radius) 0 0 var(--edge-panel-radius);
+	}
+
+	.sdk-edge-panel[data-state='closed'] .sdk-edge-panel__surface {
+		pointer-events: none;
+	}
+
+	/*
+ * Small workspaces retain the marker separation but use less inset.
+ */
+
+	@media (max-width: 640px) {
+		.sdk-edge-panel {
+			--edge-panel-marker-inset: 0.75rem;
+			--edge-panel-marker-gap: 0.25rem;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sdk-edge-panel .sdk-edge-panel__reveal {
+			transition: none;
+		}
+	}
+}

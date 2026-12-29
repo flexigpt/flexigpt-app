@@ -2,7 +2,6 @@ import type { SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_s
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type { SessionToolCall, SessionToolResult } from '@/appsdk/sessions/spec/base_tool';
 import type {
-	SessionClosing,
 	WorkflowActionDescriptor,
 	WorkflowExecutionPresentation,
 	WorkflowResponsePresentation,
@@ -26,11 +25,7 @@ import {
 	SessionWaitStatus,
 } from '@/appsdk/sessions/spec/base_tool';
 import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
-import {
-	WorkflowActionKind,
-	WorkflowExecutionState,
-	WorkflowSessionClosingPhase,
-} from '@/appsdk/sessions/spec/workflow';
+import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/spec/workflow';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/spec/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/tools/spec/ui_tool';
 
@@ -435,21 +430,4 @@ export function getRuntimeResponseComposerState(
 				])
 			: '',
 	};
-}
-
-export function runtimeClosingMessage(closing: SessionClosing | undefined): string | undefined {
-	if (!closing) {
-		return undefined;
-	}
-
-	const phase =
-		closing.phase === WorkflowSessionClosingPhase.Cancelling
-			? 'Cancellation is in progress.'
-			: closing.phase === WorkflowSessionClosingPhase.Settling
-				? 'Waiting for accepted work to settle.'
-				: closing.phase === WorkflowSessionClosingPhase.Deleting
-					? 'Committing deletion.'
-					: 'Deletion needs attention.';
-
-	return phase;
 }
