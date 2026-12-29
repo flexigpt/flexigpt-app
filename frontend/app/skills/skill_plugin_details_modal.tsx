@@ -11,12 +11,12 @@ import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
+import { skillDetailsSubjectFromStoreSkill } from '@/appsdk/skills/lib/skill_details_subject';
 
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
-import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 
 interface SkillPluginDetailsModalProps {
 	isOpen: boolean;

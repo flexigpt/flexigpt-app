@@ -17,6 +17,8 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { InstructionSourceDetails } from '@/appsdk/skills/components/instruction_source_details_modal';
+import type { SkillDetailsSubject } from '@/appsdk/skills/lib/skill_details_subject';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import {
 	actionTriggerChipButtonClasses,
@@ -43,17 +45,18 @@ import {
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { InstructionSourceDetailsModal } from '@/appsdk/skills/components/instruction_source_details_modal';
+import {
+	skillDetailsSubjectFromComposerSkill,
+	skillDetailsSubjectFromReference,
+} from '@/appsdk/skills/lib/skill_details_subject';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
-import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
-import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
-import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
-import { skillDetailsSubjectFromComposerSkill, skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {

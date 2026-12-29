@@ -127,15 +127,10 @@ const chatsImportPattern = {
 
 		'!@/mcpservers/mcp_server_details_modal',
 
-		'!@/skills/skill_details_subject',
 		'!@/skills/skill_details_modal',
-		'!@/skills/instruction_source_details_modal',
-		'!@/skills/template_resource_selection',
 		'!@/skills/skill_artifact_source',
 
-		'!@/workspaces/workspace_presentation',
 		'!@/workspaces/workspace_contribution_details_modal',
-		'!@/workspaces/workspace_contents_utils',
 		'!@/workspaces/workspace_contents',
 		'!@/workspaces/workspace_source',
 	],

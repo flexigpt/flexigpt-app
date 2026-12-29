@@ -48,14 +48,43 @@ import {
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { skillDetailsSubjectFromComposerSkill } from '@/appsdk/skills/lib/skill_details_subject';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
-import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';
-import { selectVerifiedTemplateResourcePaths, uniqueTemplateResourcePaths } from '@/skills/template_resource_selection';
+
+/**
+ * Keeps resource attachment selection inside the exact allowlist produced by
+ * the verified SKILL.md details response. The output always preserves the
+ * source-provided path values and source-provided order.
+ */
+function uniqueTemplateResourcePaths(paths: readonly string[] | undefined): string[] {
+	const seen = new Set<string>();
+	const output: string[] = [];
+
+	for (const path of paths ?? []) {
+		if (!path.trim() || seen.has(path)) {
+			continue;
+		}
+
+		seen.add(path);
+		output.push(path);
+	}
+
+	return output;
+}
+
+function selectVerifiedTemplateResourcePaths(
+	allowedPaths: readonly string[],
+	selectedPaths: readonly string[]
+): string[] {
+	const selected = new Set(selectedPaths);
+
+	return uniqueTemplateResourcePaths(allowedPaths).filter(path => selected.has(path));
+}
 
 interface SkillTemplateDropdownProps {
 	store: MenuStore;

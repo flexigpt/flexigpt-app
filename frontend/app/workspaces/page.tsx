@@ -14,6 +14,7 @@ import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
 
 import { ManagementEmptyState } from '@/managementsdk/app/components/empty_state';
@@ -25,7 +26,6 @@ import { DefaultArtifactControl } from '@/managementsdk/artifacts/components/art
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';
-import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 
 const DIRECTORY_PAGE_SIZE = 100;
 const MAX_DIRECTORY_PAGE_HOPS = 10_000;

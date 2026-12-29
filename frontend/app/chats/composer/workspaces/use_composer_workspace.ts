@@ -19,9 +19,8 @@ import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
+import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
-
-import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 
 export interface UseComposerWorkspaceArgs {
 	applyWorkspaceSkillSelectionState: (workspaceEnabled: ArtifactRef[], workspaceActive: ArtifactRef[]) => Promise<void>;

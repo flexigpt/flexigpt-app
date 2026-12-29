@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { LuCircleAlert, LuFileText, LuPlay, LuRefreshCw } from 'react-icons/lu';
 
+import type { SkillDetailsSubject } from '@/appsdk/skills/lib/skill_details_subject';
 import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
 import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
@@ -14,7 +15,6 @@ import { getSkillDisplayName, getSkillSourceLabel } from '@/appsdk/skills/lib/sk
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
-import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 
 interface SkillDetailsModalProps {
