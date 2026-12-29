@@ -12,7 +12,7 @@
 - [ ] commonization
   - [ ] move remaining components in mcp workspaces workflows agents and tools to common
   - [ ] the composer and other open close sliders should have a common frame. where we say that it is left or right or bottom and then the opener i.e fast forward chevron type cna be in center for bottomm and top for side ones. and then these can have actions on left, right top bottom etc this wil lbe used in diagrammer too.
-  - [ ] how to get detaisl component for apps is a question mark still.
+  - [ ] how to get details component for apps is a question mark still.
   - [ ] integrate session owner thing in chats
   - [ ] session search with owner type etc shoudl be common
 
