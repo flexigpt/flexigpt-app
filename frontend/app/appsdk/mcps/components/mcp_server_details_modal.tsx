@@ -8,6 +8,7 @@ import type {
 	MCPPromptRef,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
+	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPToolCapability,
@@ -39,10 +40,6 @@ import {
 import { getAuthMode, getEffectiveMCPServerStatus } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPServerType, MCPToolRisk } from '@/appsdk/mcps/spec/mcp';
 
-import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
-
-import { requireMCPRuntimeServerID } from '@/mcpservers/mcp_utils';
-
 interface MCPServerDetailsModalProps {
 	isOpen: boolean;
 	onClose: () => void;
@@ -61,6 +58,14 @@ interface DiscoveryData {
 }
 
 const DISCOVERY_PAGE_SIZE = 100;
+
+function requireRuntimeServerID(server: MCPServerView): MCPRuntimeServerID {
+	if (!server.runtimeServerID) {
+		throw new Error(`MCP runtime identity is unavailable for "${server.displayName}".`);
+	}
+
+	return server.runtimeServerID;
+}
 
 type MCPToolSchemaKind = 'input' | 'output';
 
@@ -147,7 +152,7 @@ function MCPServerDetailsModalContent({
 				};
 			}
 
-			const runtimeServerID = requireMCPRuntimeServerID(server);
+			const runtimeServerID = requireRuntimeServerID(server);
 			const results = await Promise.allSettled([
 				collectAllPages(
 					pageToken => mcpAppAPI.listMCPServerTools(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
@@ -292,7 +297,7 @@ function MCPServerDetailsModalContent({
 
 			<ViewArtifactSource
 				label="MCP server YAML"
-				load={() => mcpManagementAPI.exportMCPServerSource(server.ref)}
+				load={() => mcpAppAPI.readMCPServerSource(server.ref)}
 				note="This portable server declaration excludes installation secrets and OAuth tokens."
 			/>
 
@@ -360,9 +365,8 @@ function MCPServerDetailsModalContent({
 						<h4 className="mb-2 text-sm font-semibold">Resources ({data.resources.length})</h4>
 						<div className="space-y-3">
 							{data.resources.map(resource => (
-								<>
+								<div key={`${resource.server}:${resource.uri}:${resource.digest ?? ''}`} className="space-y-3">
 									<ItemCard
-										key={`${resource.server}:${resource.uri}:${resource.digest ?? ''}`}
 										title={resource.displayName || resource.name || resource.uri}
 										subtitle={resource.uri}
 										description={resource.description}
@@ -374,7 +378,7 @@ function MCPServerDetailsModalContent({
 										}
 									/>
 									<MCPResourceSource server={server.runtimeServerID} resource={resource} />
-								</>
+								</div>
 							))}
 							{data.resources.length === 0 ? (
 								<div className="border-base-content/10 rounded-2xl border py-6 text-center text-sm">

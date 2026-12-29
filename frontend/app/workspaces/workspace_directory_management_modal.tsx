@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { LuCircleAlert, LuCircleCheck, LuEye, LuRefreshCw, LuTrash2 } from 'react-icons/lu';
 
+import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDirectoryView,
@@ -21,15 +22,13 @@ import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
+import { WorkspaceContributionDetailsModal } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
+import { WorkspaceSource } from '@/appsdk/workspaces/components/workspace_source';
 import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { workspaceDisplayName, workspaceRef } from '@/appsdk/workspaces/lib/workspace_presentation';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
-
-import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
-import { WorkspaceSource } from '@/workspaces/workspace_source';
 
 interface WorkspaceDirectoryManagementModalProps {
 	isOpen: boolean;
@@ -103,13 +102,7 @@ function sourceSubjectForWorkspaceArtifact(artifact: WorkspaceArtifactView): Wor
 				? 'skill'
 				: artifact.kind === 'mcp'
 					? 'mcp'
-					: artifact.kind === 'tool'
-						? 'tool'
-						: artifact.kind === 'model'
-							? 'model'
-							: artifact.kind === 'agent'
-								? 'agent'
-								: 'unsupported';
+					: 'unsupported';
 
 	return {
 		kind,

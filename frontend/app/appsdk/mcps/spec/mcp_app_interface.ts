@@ -1,4 +1,4 @@
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactRef, CapabilityTarget, PortableSource } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	MCPCompleteArgumentRequestBody,
 	MCPCompletionResult,
@@ -9,6 +9,7 @@ import type {
 	MCPResourcePage,
 	MCPResourceTemplatePage,
 	MCPRuntimeServerID,
+	MCPServerDocument,
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPToolCapabilityPage,
@@ -22,6 +23,11 @@ import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 export interface MCPComposerDeclarations {
 	plugin: MCPPluginView;
 	servers: MCPServerView[];
+}
+
+export interface MCPComposerServerMatch {
+	plugin: MCPPluginView;
+	server: MCPServerView;
 }
 
 /**
@@ -53,6 +59,20 @@ export interface IMCPAppAPI {
 	 * Finds a Composer-visible server by runtime server ID.
 	 */
 	findComposerServerByRuntimeID(server: MCPRuntimeServerID): Promise<MCPServerView | undefined>;
+
+	/**
+	 * Finds one Composer-visible MCP server by durable Artifact identity.
+	 *
+	 * This returns only application-visible declaration data. It does not
+	 * expose credentials, management commands, or installation mutation.
+	 */
+	findComposerServerByArtifact(artifact: ArtifactRef): Promise<MCPComposerServerMatch | undefined>;
+
+	/**
+	 * Reads the safe portable MCP declaration used by read-only app views.
+	 * Secret values and OAuth tokens are not part of this result.
+	 */
+	readMCPServerSource(server: ArtifactRef): Promise<PortableSource<MCPServerDocument>>;
 
 	connectMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot>;
 

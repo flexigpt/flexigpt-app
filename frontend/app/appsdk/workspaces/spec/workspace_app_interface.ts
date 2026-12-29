@@ -7,6 +7,7 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
+	WorkspaceSourceExport,
 } from '@/appsdk/workspaces/spec/workspace';
 import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/spec/workspace_refresh_app_interface';
 
@@ -19,6 +20,13 @@ export interface IWorkspaceAppAPI {
 	getWorkspaceDirectory(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryView>;
 
 	getDefaultWorkspace(): Promise<ArtifactRef | null>;
+
+	/**
+	 * Reads a portable Workspace declaration for an application-visible
+	 * Workspace. It is a read-only source operation and must not expose
+	 * directory registration, enablement, or source mutation controls.
+	 */
+	readWorkspaceSource(directory: WorkspaceDirectoryRef, workspace: ArtifactRef): Promise<WorkspaceSourceExport>;
 
 	composeWorkspacePrompt(workspace: ArtifactRef, artifacts: ArtifactRef[]): Promise<WorkspacePromptPlan>;
 

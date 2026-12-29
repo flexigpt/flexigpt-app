@@ -52,6 +52,7 @@ import {
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
 import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
+import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_details_modal';
 import {
 	getMCPServerAuthHealthBadgeClass,
 	getMCPServerAuthHealthLabel,
@@ -85,7 +86,6 @@ import {
 	normalizeMCPArgumentDefinitions,
 } from '@/chats/composer/mcp/mcp_composer_types';
 import { optionKey } from '@/chats/composer/mcp/use_composer_mcp';
-import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
 
 function stop(e: MouseEvent) {
 	e.preventDefault();

@@ -32,6 +32,7 @@ import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/appsdk/skills/lib/skill_details_subject';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
@@ -42,7 +43,6 @@ import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugi
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
-import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillMatchesManagementFilter } from '@/skills/skill_management_utils';
 import { SkillPluginDetailsModal } from '@/skills/skill_plugin_details_modal';
 import { SkillPluginEditModal } from '@/skills/skill_plugin_edit_modal';

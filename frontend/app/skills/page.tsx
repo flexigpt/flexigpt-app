@@ -22,6 +22,7 @@ import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/appsdk/skills/lib/skill_details_subject';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
@@ -33,7 +34,6 @@ import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpagea
 import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
-import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { SkillManagementInsertFilter, skillMatchesManagementFilter } from '@/skills/skill_management_utils';
 import { SkillPluginCard } from '@/skills/skill_plugin_card';
 import { canWriteSkillPlugin } from '@/skills/skill_utils';

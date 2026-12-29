@@ -486,7 +486,7 @@ export class MCPManagementAPI implements IMCPAppAPI, IMCPManagementAPI, IMCPMana
 		return this.toServerView(await mcpAggregate.getMCPServer(server), plugin);
 	}
 
-	async exportMCPServerSource(server: ArtifactRef): Promise<PortableSource<MCPServerDocument>> {
+	async readMCPServerSource(server: ArtifactRef): Promise<PortableSource<MCPServerDocument>> {
 		const details = await mcpAggregate.getMCPServer(server);
 		const source = details.settings.document;
 
@@ -494,6 +494,10 @@ export class MCPManagementAPI implements IMCPAppAPI, IMCPManagementAPI, IMCPMana
 			source,
 			portableSourceFileName(source.displayName ?? source.logicalName, 'yaml', 'mcp-server')
 		);
+	}
+
+	exportMCPServerSource(server: ArtifactRef): Promise<PortableSource<MCPServerDocument>> {
+		return this.readMCPServerSource(server);
 	}
 
 	async getMCPServerForRuntimeServer(server: MCPRuntimeServerID): Promise<UIMCPRuntimeServerView> {
@@ -655,6 +659,28 @@ export class MCPManagementAPI implements IMCPAppAPI, IMCPManagementAPI, IMCPMana
 
 		const refreshed = await this.listComposerMCPDeclarations(true);
 		return find(refreshed);
+	}
+
+	async findComposerServerByArtifact(artifact: ArtifactRef) {
+		const key = artifactRefKey(artifact);
+
+		const find = (declarations: MCPComposerDeclarations[]) => {
+			for (const declaration of declarations) {
+				const server = declaration.servers.find(candidate => artifactRefKey(candidate.ref) === key);
+
+				if (server) {
+					return {
+						plugin: declaration.plugin,
+						server,
+					};
+				}
+			}
+
+			return undefined;
+		};
+
+		const cached = await this.listComposerMCPDeclarations(false);
+		return find(cached) ?? find(await this.listComposerMCPDeclarations(true));
 	}
 
 	async createMCPPlugin(logicalName: string, displayName: string, description?: string): Promise<MCPPluginView> {

@@ -20,11 +20,11 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+import { canonicalSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import { canonicalSkillSource } from '@/skills/skill_artifact_source';
 import {
 	encodeSkillDocument,
 	formatSkillArguments,

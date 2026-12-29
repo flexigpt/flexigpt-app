@@ -31,6 +31,7 @@ import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_details_modal';
 import {
 	getMCPServerAuthHealthBadgeClass,
 	getMCPServerAuthHealthLabel,
@@ -48,7 +49,6 @@ import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugi
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';
 import { AddEditMCPServerModal } from '@/mcpservers/mcp_server_add_edit_modal';
-import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
 
 interface MCPServerReadErrors {
 	runtime?: string;

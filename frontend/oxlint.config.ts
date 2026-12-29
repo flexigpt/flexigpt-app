@@ -124,14 +124,6 @@ const chatsImportPattern = {
 
 		'!@/chats/**',
 		'!@/appsdk/**',
-
-		'!@/mcpservers/mcp_server_details_modal',
-
-		'!@/skills/skill_details_modal',
-		'!@/skills/skill_artifact_source',
-
-		'!@/workspaces/workspace_contribution_details_modal',
-		'!@/workspaces/workspace_source',
 	],
 	message: 'Files under @/chats can only import a restricted set of imports.',
 };

@@ -1,17 +1,23 @@
 import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { WorkspaceDirectoryRef, WorkspaceSourceExport } from '@/appsdk/workspaces/spec/workspace';
+import type {
+	WorkspaceDirectoryRef,
+	WorkspaceSourceExport,
+	WorkspaceSourceFormat,
+} from '@/appsdk/workspaces/spec/workspace';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+import { WorkspaceSourceFormat as WorkspaceSourceFormatValue } from '@/appsdk/workspaces/spec/workspace';
 
-import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
-
-import { workspaceSourceExtension } from '@/workspaces/workspace_source_utils';
+function workspaceSourceExtension(format: WorkspaceSourceFormat): string {
+	return format === WorkspaceSourceFormatValue.WorkspaceSourceFormatJSON ? 'json' : 'yaml';
+}
 
 async function loadWorkspaceSource(
 	directory: WorkspaceDirectoryRef,
 	workspace: ArtifactRef
 ): Promise<ViewArtifactSourceValue<WorkspaceSourceExport>> {
-	const source = await workspaceManagementAPI.exportWorkspaceSource(directory, workspace);
+	const source = await workspaceAppAPI.readWorkspaceSource(directory, workspace);
 	const extension = workspaceSourceExtension(source.format);
 
 	return {
@@ -32,7 +38,7 @@ export function WorkspaceSource({ directory, workspace }: WorkspaceSourceProps) 
 		<ViewArtifactSource
 			label="workspace source"
 			load={() => loadWorkspaceSource(directory, workspace)}
-			note="This is the shareable Workspace source returned by the Workspace resource API."
+			note="This is the shareable Workspace source returned by the application Workspace API."
 		/>
 	);
 }

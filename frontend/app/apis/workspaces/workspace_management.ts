@@ -233,8 +233,12 @@ export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManag
 		return workspaceStore.clearDefaultWorkspace();
 	}
 
-	exportWorkspaceSource(directory: WorkspaceDirectoryRef, workspace: ArtifactRef): Promise<WorkspaceSourceExport> {
+	readWorkspaceSource(directory: WorkspaceDirectoryRef, workspace: ArtifactRef): Promise<WorkspaceSourceExport> {
 		return workspaceStore.exportWorkspaceSource(directory, workspace);
+	}
+
+	exportWorkspaceSource(directory: WorkspaceDirectoryRef, workspace: ArtifactRef): Promise<WorkspaceSourceExport> {
+		return this.readWorkspaceSource(directory, workspace);
 	}
 
 	getDefaultWorkspace(): Promise<ArtifactRef | null> {

@@ -1,6 +1,8 @@
-import type { SkillArgument, SkillDocumentInput, SkillInsert, StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+import type { SkillArgument, SkillInsert, StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
+
+export { encodeSkillDocument } from '@/appsdk/skills/lib/skill_source';
 
 export interface SkillManagementFilter {
 	query: string;
@@ -147,29 +149,6 @@ export function parseSkillArguments(raw: string): {
 	}
 
 	return { values };
-}
-
-export function encodeSkillDocument(document: SkillDocumentInput): number[] {
-	const frontmatter: Record<string, unknown> = {
-		...document.rawFrontmatter,
-		name: document.name,
-		description: document.description,
-		insert: document.insert,
-		displayName: document.displayName,
-		tags: document.tags?.length ? document.tags : undefined,
-		arguments: document.arguments?.length ? document.arguments : undefined,
-	};
-
-	const lines = ['---'];
-	for (const [key, value] of Object.entries(frontmatter)) {
-		if (value === undefined) {
-			continue;
-		}
-		// JSON scalar/flow values are valid YAML and avoid string interpolation.
-		lines.push(`${JSON.stringify(key)}: ${JSON.stringify(value)}`);
-	}
-	lines.push('---', '', document.markdownBody.trim(), '');
-	return [...new TextEncoder().encode(lines.join('\n'))];
 }
 
 export function skillMatchesManagementFilter(
