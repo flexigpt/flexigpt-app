@@ -686,6 +686,12 @@ export interface Execution {
     "controls": ExecutionControls;
     "outcome"?: ExecutionOutcome | null;
     "eventSequence": number;
+
+    /**
+     * PersistenceCompacted is set only after a terminal Execution releases
+     * runtime-only interaction and captured invocation snapshots.
+     */
+    "persistenceCompacted"?: boolean;
 }
 
 /**
