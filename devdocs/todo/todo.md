@@ -13,6 +13,8 @@
 - [x] project source id and health and adapt to artifacts.
 - [x] the tool tip is there for a while and then goes away near sleeve. also lots of status seem not to be projected properly liek waiting etc based on events. it seems to be based on messages ratehr than
 - [ ] there is a buffer full " operation="runtime event subscriber" message="runtime event subscriber buffer is full; subscriber was disconnected" " thing that comes in backend as of now. see how and why.
+- [ ] diagrammer added some deps and additional katex mostly. see vite build optimizations etc.
+  - [ ] look at backend integration, default workflow selection etc.
 
 ## M-n
 
