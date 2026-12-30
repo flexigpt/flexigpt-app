@@ -29,11 +29,10 @@ import type {
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
+import type { ToolComposerStateEntry } from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import type { WebSearchChoiceTemplate } from '@/appsdk/tools/components/toolcomposer/lib/web_search';
 
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/spec/workspace';
-
-import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 
 export interface EditorExternalMessage {
 	text: string;
@@ -41,7 +40,7 @@ export interface EditorExternalMessage {
 	appendToDraft?: boolean;
 	/** Local-only snapshots. These values never enter a Session command. */
 	editorDocument?: Value;
-	conversationToolsState?: ConversationToolStateEntry[];
+	conversationToolsState?: ToolComposerStateEntry[];
 	webSearchTemplates?: WebSearchChoiceTemplate[];
 	renderOnlySkillRefs?: ArtifactRef[];
 	skillSelectionSnapshot?: ComposerSkillSelectionSnapshot;

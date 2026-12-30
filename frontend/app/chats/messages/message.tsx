@@ -14,11 +14,11 @@ import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/lib/use_resp
 
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 
-import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
+import type { ToolDetailsState } from '@/chats/composer/editor/composer_tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
-import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
+import { ToolDetailsModal } from '@/chats/composer/editor/composer_tool_details_modal';
 import { useMessageDiffSource } from '@/chats/conversation/conversation_diff_sources';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
 import { MCPAppView } from '@/chats/mcpapps/workflow_mcp_app_view';

@@ -2,10 +2,9 @@ import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
-
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import { uiToolChoiceFromCatalogEntry } from '@/chats/composer/tools/lib/tool_choice_utils';
-import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
+import { uiToolChoiceFromCatalogEntry } from '@/appsdk/tools/lib/tool_choice';
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
+import { computeToolUserArgsStatus } from '@/appsdk/tools/lib/tool_user_args';
 
 export type WebSearchChoiceTemplate = Omit<UIToolStoreChoice, 'choiceID'> & {
 	toolType: ToolStoreChoiceType.WebSearch;
@@ -19,10 +18,11 @@ export function normalizeWebSearchChoiceTemplates(
 
 export function webSearchTemplateFromChoice(choice: UIToolStoreChoice): WebSearchChoiceTemplate {
 	if (choice.toolType !== ToolStoreChoiceType.WebSearch || choice.implementationKind !== ToolImplType.SDK) {
-		throw new Error('The selected tool is not a provider web-search tool.');
+		throw new Error('The selected Tool is not a provider Web Search Tool.');
 	}
 
 	const { choiceID: _choiceID, ...template } = choice;
+
 	return {
 		...template,
 		toolType: ToolStoreChoiceType.WebSearch,
@@ -34,9 +34,10 @@ export function webSearchTemplateFromToolListItem(item: UIToolCatalogEntry): Web
 	return webSearchTemplateFromChoice(uiToolChoiceFromCatalogEntry(item, false));
 }
 
-function getEligibleWebSearchTools(tools: UIToolCatalogEntry[]): UIToolCatalogEntry[] {
+function eligibleWebSearchTools(tools: UIToolCatalogEntry[]): UIToolCatalogEntry[] {
 	return tools.filter(item => {
 		const implementation = item.toolDefinition.implementation;
+
 		return implementation.kind === ToolImplType.SDK && implementation.sdkToolType === ToolStoreChoiceType.WebSearch;
 	});
 }
@@ -57,7 +58,7 @@ export function getWebSearchConfiguration(
 	tools: UIToolCatalogEntry[],
 	catalogReady: boolean
 ) {
-	const eligible = catalogReady ? getEligibleWebSearchTools(tools) : [];
+	const eligible = catalogReady ? eligibleWebSearchTools(tools) : [];
 	const active = templates[0];
 	const item = active
 		? eligible.find(candidate => webSearchIdentityKey(candidate) === webSearchIdentityKey(active))

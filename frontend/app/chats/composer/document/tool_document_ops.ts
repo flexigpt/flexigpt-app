@@ -4,22 +4,16 @@ import { ElementApi, NodeApi } from 'platejs';
 
 import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 
-import type { ToolView } from '@/appsdk/tools/spec/tool';
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 import { ToolImplType } from '@/appsdk/tools/spec/tool';
+import { uiToolChoiceFromCatalogEntry, uiToolChoiceToToolStoreChoice } from '@/appsdk/tools/lib/tool_choice';
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
+import type { ToolComposerAttachedEntry } from '@/appsdk/tools/components/toolcomposer/toolcomposer_types';
 
 import type { ToolSelectionElementNode } from '@/chats/composer/document/nodes';
 import { KEY_TOOL_SELECTION } from '@/chats/composer/document/nodes';
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import {
-	uiToolChoiceFromCatalogEntry,
-	uiToolChoiceToToolStoreChoice,
-} from '@/chats/composer/tools/lib/tool_choice_utils';
 
-export interface AttachedToolEntry extends UISelectedToolStoreChoice {
-	toolSnapshot?: ToolView;
-	overrides?: ToolSelectionElementNode['overrides'];
-}
+export type AttachedToolEntry = ToolComposerAttachedEntry;
 
 function toAttachedToolEntry(node: ToolSelectionElementNode): AttachedToolEntry {
 	return {

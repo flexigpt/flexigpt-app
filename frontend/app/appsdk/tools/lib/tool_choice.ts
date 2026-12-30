@@ -8,8 +8,7 @@ import type {
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
-
-import { toolIdentityKey, toolPluginRef } from '@/chats/composer/tools/lib/identity_utils';
+import { toolIdentityKey, toolPluginRef } from '@/appsdk/tools/lib/tool_identity';
 
 function toolChoiceType(tool: ToolView): ToolStoreChoiceType {
 	return tool.implementation.kind === ToolImplType.Go

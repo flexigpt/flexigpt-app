@@ -1,9 +1,9 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { LuArrowRight, LuCheck, LuCircleAlert, LuEye, LuFolderPlus, LuRefreshCw, LuX } from 'react-icons/lu';
+import { LuCheck, LuCircleAlert, LuEye, LuFolderPlus, LuRefreshCw, LuX } from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
-import { Link } from 'react-router';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -27,19 +27,19 @@ import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
 import { getWorkspaceContentCounts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
 import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
-import { WorkspaceContributionDetailsModal } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
-
 import type {
 	ComposerWorkspaceCandidate,
 	ComposerWorkspaceController,
-} from '@/chats/composer/workspaces/use_composer_workspace';
-import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
+} from '@/appsdk/workspaces/components/workspacecomposer/hooks/use_composer_workspace';
+import { WorkspaceContributionDetailsModal } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
+import { WorkspaceDirectorySelectionModal } from '@/appsdk/workspaces/components/workspacecomposer/workspace_selection_modal';
 
 interface WorkspaceBottomBarChipProps {
 	store: MenuStore;
 	state: ComposerWorkspaceController;
 	activeSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
+	manageAction?: ReactNode;
 }
 
 function workspaceKey(candidate: ComposerWorkspaceCandidate): string {
@@ -101,6 +101,7 @@ export function WorkspaceBottomBarChip({
 	state,
 	activeSkillRefs,
 	isInputLocked = false,
+	manageAction,
 }: WorkspaceBottomBarChipProps) {
 	useEffect(() => {
 		if (isInputLocked) {
@@ -114,6 +115,7 @@ export function WorkspaceBottomBarChip({
 			state={state}
 			activeSkillRefs={activeSkillRefs}
 			isInputLocked={isInputLocked}
+			manageAction={manageAction}
 		/>
 	);
 }
@@ -123,6 +125,7 @@ function WorkspaceBottomBarChipContent({
 	state,
 	activeSkillRefs,
 	isInputLocked = false,
+	manageAction,
 }: WorkspaceBottomBarChipProps) {
 	const open = useStoreState(store, 'open');
 	const [search, setSearch] = useSearchableMenuState(open);
@@ -222,16 +225,7 @@ function WorkspaceBottomBarChipContent({
 						<div className="min-w-0 flex-1 truncate text-xs font-semibold">Repository Workspaces</div>
 						<div className="flex shrink-0 items-center gap-2">
 							<span className={actionTriggerMenuMetaClasses}>{workspaceHeaderMeta}</span>
-							<Link
-								to="/workspaces"
-								className="btn btn-ghost btn-xs rounded-lg"
-								onClick={() => {
-									store.hide();
-								}}
-							>
-								Create/Manage
-								<LuArrowRight size={12} />
-							</Link>
+							{manageAction}
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs rounded-lg"

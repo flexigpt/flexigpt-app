@@ -36,13 +36,14 @@ import {
 	sessionToolOverridesFromOverrides,
 } from '@/appsdk/sessions/lib/session_configuration';
 
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
+
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceRuntimePlan,
 } from '@/appsdk/workspaces/spec/workspace';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;

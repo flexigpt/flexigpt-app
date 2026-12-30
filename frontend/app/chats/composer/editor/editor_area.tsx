@@ -54,14 +54,29 @@ import type {
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
+import { dedupeToolChoices, uiToolChoiceToToolStoreChoice } from '@/appsdk/tools/lib/tool_choice';
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
+import type { ToolComposerStateEntry } from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import type { WebSearchChoiceTemplate } from '@/appsdk/tools/components/toolcomposer/lib/web_search';
+import { useComposerToolCatalog } from '@/appsdk/tools/components/toolcomposer/hooks/use_composer_tool_catalog';
+import { useComposerToolConfig } from '@/appsdk/tools/components/toolcomposer/hooks/use_composer_tool_config';
+import { dispatchOpenToolArgs, useOpenToolArgs } from '@/appsdk/tools/components/toolcomposer/hooks/use_open_tool_args';
+import {
+	composerStateToToolChoices,
+	mergeComposerStateWithChoices,
+} from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import {
+	buildWebSearchChoicesForSubmit,
+	getWebSearchConfiguration,
+} from '@/appsdk/tools/components/toolcomposer/lib/web_search';
+import { ToolArgsModalHost } from '@/appsdk/tools/components/toolcomposer/tool_user_args_host';
 
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
+import { useComposerWorkspace } from '@/appsdk/workspaces/components/workspacecomposer/hooks/use_composer_workspace';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
+import type { ToolDetailsState } from '@/chats/composer/editor/composer_tool_details_modal';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
-import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { buildEditorValueFromPlainText, insertPlainTextAsSingleBlock } from '@/chats/composer/document/document_utils';
 import {
@@ -73,25 +88,13 @@ import {
 } from '@/chats/composer/document/tool_document_ops';
 import { useComposerDocument } from '@/chats/composer/document/use_composer_document';
 import { composerIconButton, ToolOutputChip } from '@/chats/composer/editor/composer_runtime_actions';
+import { ToolDetailsModal } from '@/chats/composer/editor/composer_tool_details_modal';
 import { EditorBottomBar } from '@/chats/composer/editor/editor_bottom_bar';
 import {
 	hydrateSessionMCPOverrides,
 	hydrateSessionToolOverrides,
 } from '@/chats/composer/editor/restore_session_context';
 import { useEnterSubmit } from '@/chats/composer/editor/use_enter_submit';
-import {
-	conversationToolsToChoices,
-	mergeConversationToolsWithNewChoices,
-} from '@/chats/composer/tools/lib/conversation_tool_utils';
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import { dedupeToolChoices, uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
-import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
-import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
-import { useComposerToolConfig } from '@/chats/composer/tools/use_composer_tool_config';
-import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
-import { useTools } from '@/chats/composer/tools/use_tool';
-import { buildWebSearchChoicesForSubmit, getWebSearchConfiguration } from '@/chats/composer/tools/websearch_utils';
-import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { INSPECT_TOOL_ACTIONS } from '@/chats/workflowsession/tool_action_inspection';
 import { isChatActionTransition, reportChatFailure } from '@/chats/workflowsession/workflow_commands';
@@ -390,7 +393,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const isLoadingExternalMessageRef = useRef(false);
 	const externalMessageLoadReleaseTimerRef = useRef<number | null>(null);
-	const toolCatalog = useTools();
+	const toolCatalog = useComposerToolCatalog();
 	const [toolSelectionIssues, setToolSelectionIssues] = useState<UIToolSelectionIssue[]>([]);
 	const [toolDetailsState, setToolDetailsState] = useState<ToolDetailsState>(null);
 	const [toolArgsTarget, setToolArgsTarget] = useState<ToolArgsTarget | null>(null);
@@ -442,15 +445,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const workspaceControlsLocked = isInputLocked || isSubmitting || workspaceSelectionPending;
 
 	const {
-		conversationToolsState,
+		composerToolsState: conversationToolsState,
 		getSelectionRevision: getToolSelectionRevision,
-		setConversationToolsState,
+		setComposerToolsState: setConversationToolsState,
 		webSearchTemplates,
 		setWebSearchTemplates,
 		toolArgsBlocked,
 		recomputeAttachedToolArgsBlocked: handleAttachedToolsChanged,
 		clearAttachedToolValidation,
-		applyConversationToolsFromChoices,
+		applyComposerToolsFromChoices: applyConversationToolsFromChoices,
 		applyWebSearchFromChoices,
 	} = useComposerToolConfig({
 		getAttachedToolEntries: getAttachedToolEntriesSnapshot,
@@ -458,7 +461,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const webSearchBlocked = getWebSearchConfiguration(webSearchTemplates, toolCatalog.data, toolCatalog.ready).blocked;
 
-	const handleOpenConversationToolDetails = useCallback((entry: ConversationToolStateEntry) => {
+	const handleOpenConversationToolDetails = useCallback((entry: ToolComposerStateEntry) => {
 		setToolDetailsState({ kind: 'choice', choice: entry.toolStoreChoice });
 	}, []);
 
@@ -653,7 +656,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		[editor, handleAttachedToolsChanged]
 	);
 
-	const preEditConversationToolsRef = useRef<ConversationToolStateEntry[] | null>(null);
+	const preEditConversationToolsRef = useRef<ToolComposerStateEntry[] | null>(null);
 	const preEditWebSearchTemplatesRef = useRef<WebSearchChoiceTemplate[] | null>(null);
 	const preEditToolSelectionIssuesRef = useRef<UIToolSelectionIssue[] | null>(null);
 	const preEditMCPContextRef = useRef<UIMCPConversationContext | undefined | null>(null);
@@ -1163,7 +1166,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			resetEditor();
 			clearPreEditSnapshot();
 			if (choices.length > 0) {
-				setConversationToolsState(previous => mergeConversationToolsWithNewChoices(previous, choices));
+				setConversationToolsState(previous => mergeComposerStateWithChoices(previous, choices));
 			}
 			return true;
 		},
@@ -1175,7 +1178,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const text = editor.api.string([]);
 			const attachedTools = getAttachedTools(editor);
 			const explicitChoices = attachedTools.map(choice => uiToolChoiceToToolStoreChoice(choice));
-			const conversationChoices = conversationToolsToChoices(conversationToolsState);
+			const conversationChoices = composerStateToToolChoices(conversationToolsState);
 			const webSearchChoices = buildWebSearchChoicesForSubmit(webSearchTemplates);
 			const finalToolChoices = dedupeToolChoices([...explicitChoices, ...conversationChoices, ...webSearchChoices]);
 			const nonSessionSkillRefs = dedupeArtifactRefs([
@@ -1411,7 +1414,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		const attachedChoices = getAttachedTools(editor);
 		const finalChoices = dedupeToolChoices([
 			...attachedChoices,
-			...conversationToolsToChoices(conversationToolsState),
+			...composerStateToToolChoices(conversationToolsState),
 			...buildWebSearchChoicesForSubmit(webSearchTemplates),
 		]);
 
@@ -2353,7 +2356,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						conversationToolsState={conversationToolsState}
 						setConversationToolsState={setConversationToolsState}
 						onAttachTool={handleAttachTool}
-						onDetachToolByKey={handleDetachAttachedToolByKey}
 						onSetAttachedToolAutoExecute={handleSetAttachedToolAutoExecuteByKey}
 						webSearchTemplates={webSearchTemplates}
 						setWebSearchTemplates={setWebSearchTemplates}
@@ -2397,8 +2399,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			<ToolArgsModalHost
 				attachedToolEntries={attachedToolEntries}
 				setAttachedToolUserArgSchemaInstance={handleSetAttachedToolUserArgSchemaInstance}
-				conversationToolsState={conversationToolsState}
-				setConversationToolsState={setConversationToolsState}
+				composerToolsState={conversationToolsState}
+				setComposerToolsState={setConversationToolsState}
 				toolArgsTarget={isActive ? toolArgsTarget : null}
 				setToolArgsTarget={setToolArgsTarget}
 				recomputeAttachedToolArgsBlocked={handleAttachedToolsChanged}

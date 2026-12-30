@@ -19,10 +19,9 @@ import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
 import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
+import type { ComposerWorkspaceController } from '@/appsdk/workspaces/components/workspacecomposer/hooks/use_composer_workspace';
 import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
 import { WorkspaceSource } from '@/appsdk/workspaces/components/workspace_source';
-
-import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 
 interface WorkspaceSelectionModalProps {
 	isOpen: boolean;

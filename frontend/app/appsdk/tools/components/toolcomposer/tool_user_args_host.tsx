@@ -1,26 +1,25 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
-
-import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
-import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
-import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
-import { ToolUserArgsModal } from '@/chats/composer/tools/tool_user_args_modal';
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
+import { computeToolUserArgsStatus } from '@/appsdk/tools/lib/tool_user_args';
+import type { ToolComposerCatalogState } from '@/appsdk/tools/components/toolcomposer/hooks/use_composer_tool_catalog';
+import type { ToolComposerStateEntry } from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import type { WebSearchChoiceTemplate } from '@/appsdk/tools/components/toolcomposer/lib/web_search';
+import type { ToolComposerAttachedEntry } from '@/appsdk/tools/components/toolcomposer/toolcomposer_types';
+import { ToolUserArgsModal } from '@/appsdk/tools/components/toolcomposer/tool_user_args_modal';
 
 interface ToolArgsModalHostProps {
-	attachedToolEntries: AttachedToolEntry[];
+	attachedToolEntries: ToolComposerAttachedEntry[];
 	setAttachedToolUserArgSchemaInstance: (selectionID: string, value: string) => void;
-	conversationToolsState: ConversationToolStateEntry[];
-	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
+	composerToolsState: ToolComposerStateEntry[];
+	setComposerToolsState: Dispatch<SetStateAction<ToolComposerStateEntry[]>>;
 	toolArgsTarget: ToolArgsTarget | null;
 	setToolArgsTarget: Dispatch<SetStateAction<ToolArgsTarget | null>>;
 	recomputeAttachedToolArgsBlocked: () => void;
 	webSearchTemplates: WebSearchChoiceTemplate[];
 	setWebSearchTemplates: Dispatch<SetStateAction<WebSearchChoiceTemplate[]>>;
-	toolCatalog: ToolCatalogState;
+	toolCatalog: ToolComposerCatalogState;
 }
 
 export function ToolArgsModalHost(props: ToolArgsModalHostProps) {
@@ -55,8 +54,8 @@ export function ToolArgsModalHost(props: ToolArgsModalHostProps) {
 		);
 	}
 
-	if (target.kind === 'conversation') {
-		const entry = props.conversationToolsState.find(value => value.key === target.key);
+	if (target.kind === 'composer') {
+		const entry = props.composerToolsState.find(value => value.key === target.key);
 		if (!entry) {
 			return null;
 		}
@@ -67,11 +66,11 @@ export function ToolArgsModalHost(props: ToolArgsModalHostProps) {
 				toolLabel={entry.toolStoreChoice.displayName || entry.toolStoreChoice.target.name}
 				schema={entry.toolDefinition?.userArgSchema}
 				existingInstance={entry.toolStoreChoice.userArgSchemaInstance}
-				modalIdentity={`conversation:${entry.key}`}
+				modalIdentity={`composer:${entry.key}`}
 				isLoading={!entry.toolDefinition && !entry.toolLoadError}
 				loadError={entry.toolLoadError}
 				onSave={value => {
-					props.setConversationToolsState(previous =>
+					props.setComposerToolsState(previous =>
 						previous.map(candidate =>
 							candidate.key === entry.key
 								? {
@@ -97,7 +96,7 @@ export function ToolArgsModalHost(props: ToolArgsModalHostProps) {
 		return null;
 	}
 	const key = toolIdentityKey(active.target);
-	const item = props.toolCatalog.data.find(value => toolIdentityKey(value.target) === key);
+	const item = props.toolCatalog.data.find(v => toolIdentityKey(v.target) === key);
 	const loading = props.toolCatalog.loading || props.toolCatalog.isRefreshing;
 	const error = props.toolCatalog.error
 		? 'The Tool catalog could not be loaded. Refresh the Tools picker.'

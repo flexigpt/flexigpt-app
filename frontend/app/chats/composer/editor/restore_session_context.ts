@@ -20,8 +20,7 @@ import {
 } from '@/appsdk/sessions/lib/session_configuration';
 
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
-
-import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
+import { uiToolStoreChoiceFromSelection } from '@/appsdk/tools/lib/tool_choice';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	return {

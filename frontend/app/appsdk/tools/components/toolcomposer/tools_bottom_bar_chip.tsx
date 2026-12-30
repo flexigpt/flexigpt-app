@@ -1,10 +1,9 @@
-import type { Dispatch, MouseEvent, RefObject, SetStateAction, SyntheticEvent } from 'react';
+import type { Dispatch, MouseEvent, ReactNode, RefObject, SetStateAction, SyntheticEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { LuArrowRight, LuCheck, LuGlobe, LuPencil, LuRefreshCw, LuTriangleAlert, LuWrench, LuX } from 'react-icons/lu';
+import { LuCheck, LuGlobe, LuPencil, LuRefreshCw, LuTriangleAlert, LuWrench, LuX } from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
-import { Link } from 'react-router';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -31,20 +30,19 @@ import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
 import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
-
-import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
-import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
-import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
-import { ToolMenuRow } from '@/chats/composer/tools/tool_menu_row';
-import { dispatchOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
+import { computeToolUserArgsStatus } from '@/appsdk/tools/lib/tool_user_args';
+import type { ToolComposerCatalogState } from '@/appsdk/tools/components/toolcomposer/hooks/use_composer_tool_catalog';
+import type { ToolComposerStateEntry } from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import type { WebSearchChoiceTemplate } from '@/appsdk/tools/components/toolcomposer/lib/web_search';
+import type { ToolComposerAttachedEntry } from '@/appsdk/tools/components/toolcomposer/toolcomposer_types';
+import { dispatchOpenToolArgs } from '@/appsdk/tools/components/toolcomposer/hooks/use_open_tool_args';
 import {
 	getWebSearchConfiguration,
 	webSearchIdentityKey,
 	webSearchTemplateFromToolListItem,
-} from '@/chats/composer/tools/websearch_utils';
+} from '@/appsdk/tools/components/toolcomposer/lib/web_search';
+import { ToolMenuRow } from '@/appsdk/tools/components/toolcomposer/tool_menu_row';
 
 function toolArtifactKey(ref: ArtifactRef): string {
 	return JSON.stringify([ref.rootID, ref.artifactID]);
@@ -53,22 +51,22 @@ interface ToolsBottomBarChipProps {
 	store: MenuStore;
 	buttonRef: RefObject<HTMLButtonElement | null>;
 	shortcut?: string;
-	attachedToolEntries: AttachedToolEntry[];
-	conversationToolsState: ConversationToolStateEntry[];
-	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
+	attachedToolEntries: ToolComposerAttachedEntry[];
+	composerToolsState: ToolComposerStateEntry[];
+	setComposerToolsState: Dispatch<SetStateAction<ToolComposerStateEntry[]>>;
 	onAttachTool: (item: UIToolCatalogEntry, autoExecute: boolean) => void;
-	onDetachToolByKey: (key: string) => void;
 	onSetAttachedToolAutoExecute: (key: string, autoExecute: boolean) => void;
-	onRemoveAttachedTool: (entry: AttachedToolEntry) => void;
-	onRemoveAllAttachedTools: (entries: AttachedToolEntry[]) => void;
-	onEditAttachedToolOptions: (entry: AttachedToolEntry) => void;
-	onOpenAttachedToolDetails?: (entry: AttachedToolEntry) => void;
-	onOpenConversationToolDetails?: (entry: ConversationToolStateEntry) => void;
+	onRemoveAttachedTool: (entry: ToolComposerAttachedEntry) => void;
+	onRemoveAllAttachedTools: (entries: ToolComposerAttachedEntry[]) => void;
+	onEditAttachedToolOptions: (entry: ToolComposerAttachedEntry) => void;
+	onOpenAttachedToolDetails?: (entry: ToolComposerAttachedEntry) => void;
+	onOpenComposerToolDetails?: (entry: ToolComposerStateEntry) => void;
 	webSearchTemplates: WebSearchChoiceTemplate[];
 	setWebSearchTemplates: Dispatch<SetStateAction<WebSearchChoiceTemplate[]>>;
-	toolCatalog: ToolCatalogState;
+	toolCatalog: ToolComposerCatalogState;
 	toolArgsEventTarget?: EventTarget | null;
 	isInputLocked?: boolean;
+	manageAction?: ReactNode;
 }
 
 interface ToolPluginGroup {
@@ -112,20 +110,21 @@ export function ToolsBottomBarChip({
 	buttonRef,
 	shortcut,
 	attachedToolEntries,
-	conversationToolsState,
-	setConversationToolsState,
+	composerToolsState,
+	setComposerToolsState,
 	onAttachTool,
 	onSetAttachedToolAutoExecute,
 	onRemoveAttachedTool,
 	onRemoveAllAttachedTools,
 	onEditAttachedToolOptions,
 	onOpenAttachedToolDetails,
-	onOpenConversationToolDetails,
+	onOpenComposerToolDetails,
 	webSearchTemplates,
 	setWebSearchTemplates,
 	toolCatalog,
 	toolArgsEventTarget,
 	isInputLocked = false,
+	manageAction,
 }: ToolsBottomBarChipProps) {
 	const open = useStoreState(store, 'open');
 	const contentElement = useStoreState(store, 'contentElement');
@@ -215,11 +214,11 @@ export function ToolsBottomBarChip({
 		() =>
 			new Set([
 				...attached.map(entry => toolIdentityKey(entry.target)),
-				...conversationToolsState
+				...composerToolsState
 					.filter(entry => entry.enabled)
 					.map(entry => toolIdentityKey(entry.toolStoreChoice.target)),
 			]),
-		[attached, conversationToolsState]
+		[attached, composerToolsState]
 	);
 	const visibleAvailableToAdd = useMemo(
 		() => visibleAvailable.filter(item => !configuredToolKeys.has(itemKey(item))),
@@ -255,7 +254,7 @@ export function ToolsBottomBarChip({
 			const status = computeToolUserArgsStatus(entry.toolSnapshot.userArgSchema, entry.userArgSchemaInstance);
 			return status.hasSchema && !status.isSatisfied;
 		}).length +
-		conversationToolsState.filter(entry => {
+		composerToolsState.filter(entry => {
 			if (!entry.enabled) {
 				return false;
 			}
@@ -269,10 +268,8 @@ export function ToolsBottomBarChip({
 		}).length +
 		(webSearchBlocked ? 1 : 0);
 
-	const visibleConversationTools = conversationToolsState.filter(
-		entry => entry.enabled && !attachedByKey.has(entry.key)
-	);
-	const configuredCount = attached.length + visibleConversationTools.length + webSearchTemplates.length;
+	const visibleComposerTools = composerToolsState.filter(entry => entry.enabled && !attachedByKey.has(entry.key));
+	const configuredCount = attached.length + visibleComposerTools.length + webSearchTemplates.length;
 	const hasToolSessionChanges = configuredCount > 0;
 	const resultCount = visibleAvailableToAdd.length + visibleWebSearchToAdd.length;
 	const toolsHeaderMeta = isSearchQueryActive(query)
@@ -295,11 +292,8 @@ export function ToolsBottomBarChip({
 		});
 	};
 
-	const updateConversation = (
-		key: string,
-		update: (entry: ConversationToolStateEntry) => ConversationToolStateEntry
-	) => {
-		setConversationToolsState(previous => previous.map(entry => (entry.key === key ? update(entry) : entry)));
+	const updateConversation = (key: string, update: (entry: ToolComposerStateEntry) => ToolComposerStateEntry) => {
+		setComposerToolsState(previous => previous.map(entry => (entry.key === key ? update(entry) : entry)));
 	};
 
 	const refresh = () => {
@@ -336,7 +330,7 @@ export function ToolsBottomBarChip({
 		);
 	};
 
-	const renderAttached = (entry: AttachedToolEntry) => {
+	const renderAttached = (entry: ToolComposerAttachedEntry) => {
 		const status = computeToolUserArgsStatus(entry.toolSnapshot?.userArgSchema, entry.userArgSchemaInstance);
 		return (
 			<ToolMenuRow
@@ -381,7 +375,7 @@ export function ToolsBottomBarChip({
 		);
 	};
 
-	const renderConversation = (entry: ConversationToolStateEntry) => {
+	const renderComposerTool = (entry: ToolComposerStateEntry) => {
 		const choice = entry.toolStoreChoice;
 		const status =
 			entry.argStatus ??
@@ -397,10 +391,10 @@ export function ToolsBottomBarChip({
 				dataAttachmentChip="bottom-bar-conversation-tool"
 				title={entry.toolLoadError || (!entry.toolDefinition ? 'Tool definition is being resolved.' : undefined)}
 				display={choice.displayName || choice.target.name}
-				slug={choice.description?.trim() || 'Available for this conversation'}
-				sourceBadge="Session"
+				slug={choice.description?.trim() || 'Available for this Composer'}
+				sourceBadge="Composer"
 				isSelected={entry.enabled}
-				selectedTitle={entry.enabled ? 'Enabled for next send' : 'Disabled'}
+				selectedTitle={entry.enabled ? 'Enabled for next request' : 'Disabled'}
 				supportsAutoExecute={choice.implementationKind === ToolImplType.Go}
 				autoExecute={choice.autoExecute}
 				onAutoExecuteChange={value => {
@@ -413,14 +407,14 @@ export function ToolsBottomBarChip({
 				onEditOptions={
 					status?.hasSchema
 						? () => {
-								dispatchOpenToolArgs({ kind: 'conversation', key: entry.key }, toolArgsEventTarget);
+								dispatchOpenToolArgs({ kind: 'composer', key: entry.key }, toolArgsEventTarget);
 							}
 						: undefined
 				}
 				onShowDetails={
-					onOpenConversationToolDetails
+					onOpenComposerToolDetails
 						? () => {
-								onOpenConversationToolDetails(entry);
+								onOpenComposerToolDetails(entry);
 							}
 						: undefined
 				}
@@ -430,7 +424,7 @@ export function ToolsBottomBarChip({
 				primaryAction={{
 					kind: 'remove',
 					onClick: () => {
-						setConversationToolsState(previous => previous.filter(value => value.key !== entry.key));
+						setComposerToolsState(previous => previous.filter(value => value.key !== entry.key));
 					},
 					title: 'Remove conversation tool',
 					disabled: isInputLocked,
@@ -531,8 +525,8 @@ export function ToolsBottomBarChip({
 			{attached.map(a => {
 				return renderAttached(a);
 			})}
-			{visibleConversationTools.map(a => {
-				return renderConversation(a);
+			{visibleComposerTools.map(a => {
+				return renderComposerTool(a);
 			})}
 		</>
 	) : undefined;
@@ -603,16 +597,7 @@ export function ToolsBottomBarChip({
 									<span className={actionTriggerMenuMetaClasses}>
 										{isLoading || isRefreshing ? 'Loading…' : toolsHeaderMeta}
 									</span>
-									<Link
-										to="/tools"
-										className="btn btn-ghost btn-xs rounded-lg"
-										onClick={() => {
-											store.hide();
-										}}
-									>
-										Manage Tools
-										<LuArrowRight size={12} />
-									</Link>
+									{manageAction}
 									<button
 										type="button"
 										className="btn btn-ghost btn-xs rounded-lg"
@@ -694,7 +679,7 @@ export function ToolsBottomBarChip({
 							ariaLabel="Added tools"
 							isEmpty={!hasToolSessionChanges}
 							emptyLabel="Choose a tool or enable web search above to add it to this message."
-							help="Added tools are available for the next message."
+							help="Added Tools are available for the next request."
 							summary={
 								hasToolSessionChanges ? (
 									<>
@@ -711,12 +696,12 @@ export function ToolsBottomBarChip({
 										disabled={isInputLocked}
 										onClick={() => {
 											onRemoveAllAttachedTools(attached);
-											setConversationToolsState([]);
+											setComposerToolsState([]);
 											setWebSearchTemplates([]);
 											setAutoOverrides({});
 										}}
 									>
-										Remove all tools for this session
+										Remove all Composer Tools
 									</button>
 								) : undefined
 							}

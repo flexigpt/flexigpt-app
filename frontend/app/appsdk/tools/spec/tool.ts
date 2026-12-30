@@ -10,8 +10,8 @@ interface AttachedToolArgsTarget {
 	selectionID: string;
 }
 
-interface ConversationToolArgsTarget {
-	kind: 'conversation';
+interface ComposerToolArgsTarget {
+	kind: 'composer';
 	key: string;
 }
 
@@ -19,7 +19,7 @@ interface WebSearchToolArgsTarget {
 	kind: 'webSearch';
 }
 
-export type ToolArgsTarget = AttachedToolArgsTarget | ConversationToolArgsTarget | WebSearchToolArgsTarget;
+export type ToolArgsTarget = AttachedToolArgsTarget | ComposerToolArgsTarget | WebSearchToolArgsTarget;
 
 export enum ToolImplType {
 	Go = 'go',

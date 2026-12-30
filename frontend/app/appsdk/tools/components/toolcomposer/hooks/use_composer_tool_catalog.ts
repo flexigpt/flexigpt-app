@@ -5,7 +5,13 @@ import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 
 import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 
-export function useTools() {
+/**
+ * Loads the consumer-visible Tool catalog used by Tool Composer controls.
+ *
+ * This hook uses only the application-facing Tool API. It has no management,
+ * Session, Chat, or editor dependency.
+ */
+export function useComposerToolCatalog() {
 	const load = useCallback(async (_signal: AbortSignal): Promise<UIToolCatalogEntry[]> => {
 		return toolAppAPI.listComposerSelectableTools();
 	}, []);
@@ -30,4 +36,4 @@ export function useTools() {
 	};
 }
 
-export type ToolCatalogState = ReturnType<typeof useTools>;
+export type ToolComposerCatalogState = ReturnType<typeof useComposerToolCatalog>;

@@ -1,10 +1,9 @@
 import type { ToolView } from '@/appsdk/tools/spec/tool';
 import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/appsdk/tools/spec/ui_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
 
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-
-export interface ConversationToolStateEntry {
+export interface ToolComposerStateEntry {
 	key: string;
 	toolStoreChoice: UIToolStoreChoice;
 	enabled: boolean;
@@ -14,48 +13,68 @@ export interface ConversationToolStateEntry {
 }
 
 /**
- * Input is frontend-enriched choices. Stored ToolSelections must first be
- * hydrated through toolManagementAPI.
+ * Converts frontend-enriched Tool choices into Composer-local state.
+ *
+ * Resolution occurs later through the Tool Composer hook. Web Search choices
+ * have a separate single-selection state and are not included here.
  */
-export function toolStoreChoicesToConversationTools(choices: UIToolStoreChoice[]): ConversationToolStateEntry[] {
-	const output: ConversationToolStateEntry[] = [];
+export function toolStoreChoicesToComposerState(choices: UIToolStoreChoice[]): ToolComposerStateEntry[] {
+	const output: ToolComposerStateEntry[] = [];
 	const seen = new Set<string>();
 
 	for (const choice of choices ?? []) {
 		if (choice.toolType === ToolStoreChoiceType.WebSearch) {
 			continue;
 		}
+
 		const key = toolIdentityKey(choice.target);
+
 		if (!seen.has(key)) {
 			seen.add(key);
-			output.push({ key, toolStoreChoice: choice, enabled: true });
+			output.push({
+				key,
+				toolStoreChoice: choice,
+				enabled: true,
+			});
 		}
 	}
+
 	return output;
 }
 
-export function conversationToolsToChoices(entries: ConversationToolStateEntry[]): UIToolStoreChoice[] {
+/**
+ * Produces enabled non-Web-Search choices for the next Composer request.
+ */
+export function composerStateToToolChoices(entries: ToolComposerStateEntry[]): UIToolStoreChoice[] {
 	const output: UIToolStoreChoice[] = [];
 	const seen = new Set<string>();
 
 	for (const entry of entries ?? []) {
 		const choice = entry.toolStoreChoice;
+
 		if (!entry.enabled || choice.toolType === ToolStoreChoiceType.WebSearch) {
 			continue;
 		}
+
 		const key = toolIdentityKey(choice.target);
+
 		if (!seen.has(key)) {
 			seen.add(key);
 			output.push(choice);
 		}
 	}
+
 	return output;
 }
 
-export function mergeConversationToolsWithNewChoices(
-	previous: ConversationToolStateEntry[],
+/**
+ * Retains existing Composer state while enabling choices admitted after a
+ * successful request. Existing state is replaced only for the same Tool.
+ */
+export function mergeComposerStateWithChoices(
+	previous: ToolComposerStateEntry[],
 	choices: UIToolStoreChoice[]
-): ConversationToolStateEntry[] {
+): ToolComposerStateEntry[] {
 	if (!choices?.length) {
 		return previous;
 	}
@@ -67,6 +86,7 @@ export function mergeConversationToolsWithNewChoices(
 		if (choice.toolType === ToolStoreChoiceType.WebSearch) {
 			continue;
 		}
+
 		const key = toolIdentityKey(choice.target);
 		const index = indexes.get(key);
 
@@ -76,10 +96,16 @@ export function mergeConversationToolsWithNewChoices(
 				enabled: true,
 				toolStoreChoice: choice,
 			};
-		} else {
-			indexes.set(key, next.length);
-			next.push({ key, toolStoreChoice: choice, enabled: true });
+			continue;
 		}
+
+		indexes.set(key, next.length);
+		next.push({
+			key,
+			toolStoreChoice: choice,
+			enabled: true,
+		});
 	}
+
 	return next;
 }

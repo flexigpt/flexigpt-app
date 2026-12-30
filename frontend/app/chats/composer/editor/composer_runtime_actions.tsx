@@ -5,11 +5,11 @@ import type { WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
 
 import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
 
-import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
+import type { ToolDetailsState } from '@/chats/composer/editor/composer_tool_details_modal';
 import type { WorkflowSessionReviewAction } from '@/chats/conversation/workflow_review_types';
 import type { PendingComposer, PendingRow } from '@/chats/workflowsession/manual_action_plan';
+import { ToolDetailsModal } from '@/chats/composer/editor/composer_tool_details_modal';
 import { ComposerChipGroup, PendingToolChip } from '@/chats/composer/editor/pending_tool_chips';
-import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { WorkflowSessionReviewModal } from '@/chats/conversation/workflow_review';
 import { manualPlan } from '@/chats/workflowsession/manual_action_plan';
 

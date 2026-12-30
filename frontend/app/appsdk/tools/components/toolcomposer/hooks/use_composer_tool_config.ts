@@ -9,35 +9,41 @@ import { resolveStateUpdate } from '@/appsdk/app/lib/hook_utils';
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
-
-import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
-import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import { toolStoreChoicesToConversationTools } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';
-import { uiToolStoreChoiceFromSelection } from '@/chats/composer/tools/lib/tool_choice_utils';
-import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
-import { normalizeWebSearchChoiceTemplates, webSearchTemplateFromChoice } from '@/chats/composer/tools/websearch_utils';
+import { uiToolStoreChoiceFromSelection } from '@/appsdk/tools/lib/tool_choice';
+import { toolIdentityKey } from '@/appsdk/tools/lib/tool_identity';
+import { computeToolUserArgsStatus } from '@/appsdk/tools/lib/tool_user_args';
+import type { ToolComposerStateEntry } from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import type { WebSearchChoiceTemplate } from '@/appsdk/tools/components/toolcomposer/lib/web_search';
+import type { ToolComposerAttachedEntry } from '@/appsdk/tools/components/toolcomposer/toolcomposer_types';
+import { toolStoreChoicesToComposerState } from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import {
+	normalizeWebSearchChoiceTemplates,
+	webSearchTemplateFromChoice,
+} from '@/appsdk/tools/components/toolcomposer/lib/web_search';
 
 interface UseComposerToolConfigArgs {
-	getAttachedToolEntries: (uniqueByIdentity?: boolean) => AttachedToolEntry[];
+	getAttachedToolEntries: (uniqueByIdentity?: boolean) => ToolComposerAttachedEntry[];
 }
 
+/**
+ * Owns Tool Composer-local selection state and deferred Tool definition
+ * hydration. It does not inspect an editor or submit a request.
+ */
 export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToolConfigArgs): {
-	conversationToolsState: ConversationToolStateEntry[];
+	composerToolsState: ToolComposerStateEntry[];
 	getSelectionRevision: () => number;
-	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
+	setComposerToolsState: Dispatch<SetStateAction<ToolComposerStateEntry[]>>;
 	webSearchTemplates: WebSearchChoiceTemplate[];
 	setWebSearchTemplates: Dispatch<SetStateAction<WebSearchChoiceTemplate[]>>;
 	toolArgsBlocked: boolean;
 	recomputeAttachedToolArgsBlocked: () => void;
 	clearAttachedToolValidation: () => void;
-	applyConversationToolsFromChoices: (tools: UIToolStoreChoice[]) => void;
+	applyComposerToolsFromChoices: (tools: UIToolStoreChoice[]) => void;
 	applyWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
 } {
 	const mountedRef = useRef(true);
-	const [conversationToolsState, setConversationToolsStateRaw] = useState<ConversationToolStateEntry[]>([]);
-	const conversationRef = useRef<ConversationToolStateEntry[]>([]);
+	const [composerToolsState, setComposerToolsStateRaw] = useState<ToolComposerStateEntry[]>([]);
+	const composerStateRef = useRef<ToolComposerStateEntry[]>([]);
 	const [webSearchTemplates, setWebSearchTemplatesRaw] = useState<WebSearchChoiceTemplate[]>([]);
 	const webSearchRef = useRef<WebSearchChoiceTemplate[]>([]);
 	const [attachedBlocked, setAttachedBlocked] = useState(false);
@@ -49,21 +55,23 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 
 	useEffect(() => {
 		mountedRef.current = true;
+
 		return () => {
 			mountedRef.current = false;
 		};
 	}, []);
 
-	const commitConversation = useCallback((entries: ConversationToolStateEntry[]) => {
-		conversationRef.current = entries;
-		setConversationToolsStateRaw(entries);
+	const commitComposerState = useCallback((entries: ToolComposerStateEntry[]) => {
+		composerStateRef.current = entries;
+		setComposerToolsStateRaw(entries);
 	}, []);
 
-	const primeFromCache = useCallback((entries: ConversationToolStateEntry[]) => {
+	const primeFromCache = useCallback((entries: ToolComposerStateEntry[]) => {
 		return entries.map(entry => {
 			const key = toolIdentityKey(entry.toolStoreChoice.target);
 			const resolved = resolvedCacheRef.current.get(key);
 			const definition = resolved?.tool ?? entry.toolDefinition;
+
 			if (!definition) {
 				return entry;
 			}
@@ -85,30 +93,36 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 	}, []);
 
 	const hydrateMissing = useCallback(
-		(entries: ConversationToolStateEntry[]) => {
+		(entries: ToolComposerStateEntry[]) => {
 			for (const entry of entries) {
 				const target = entry.toolStoreChoice.target;
 				const key = toolIdentityKey(target);
+
 				if (entry.toolDefinition || resolvedCacheRef.current.has(key) || inFlightRef.current.has(key)) {
 					continue;
 				}
 
 				inFlightRef.current.add(key);
+
 				void (async () => {
 					try {
 						const resolved = await toolAppAPI.resolveToolTarget(target);
+
 						if (!mountedRef.current) {
 							return;
 						}
+
 						resolvedCacheRef.current.set(key, resolved);
-						commitConversation(primeFromCache(conversationRef.current));
+						commitComposerState(primeFromCache(composerStateRef.current));
 					} catch (error) {
 						if (!mountedRef.current) {
 							return;
 						}
+
 						const message = getErrorMessage(error, 'The selected Tool could not be resolved.');
-						commitConversation(
-							conversationRef.current.map(current =>
+
+						commitComposerState(
+							composerStateRef.current.map(current =>
 								toolIdentityKey(current.toolStoreChoice.target) === key && !current.toolDefinition
 									? { ...current, toolLoadError: message }
 									: current
@@ -120,25 +134,29 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 				})();
 			}
 		},
-		[commitConversation, primeFromCache]
+		[commitComposerState, primeFromCache]
 	);
 
-	const setConversationToolsState = useCallback<Dispatch<SetStateAction<ConversationToolStateEntry[]>>>(
+	const setComposerToolsState = useCallback<Dispatch<SetStateAction<ToolComposerStateEntry[]>>>(
 		update => {
 			selectionRevisionRef.current += 1;
-			const next = primeFromCache(resolveStateUpdate(update, conversationRef.current));
-			commitConversation(next);
+
+			const next = primeFromCache(resolveStateUpdate(update, composerStateRef.current));
+
+			commitComposerState(next);
 			hydrateMissing(next);
 		},
-		[commitConversation, hydrateMissing, primeFromCache]
+		[commitComposerState, hydrateMissing, primeFromCache]
 	);
 
 	const setWebSearchTemplates = useCallback<Dispatch<SetStateAction<WebSearchChoiceTemplate[]>>>(update => {
 		const previous = webSearchRef.current;
 		const next = normalizeWebSearchChoiceTemplates(resolveStateUpdate(update, previous));
+
 		if (areComparableValuesEqual(previous, next)) {
 			return;
 		}
+
 		selectionRevisionRef.current += 1;
 		webSearchRef.current = next;
 		setWebSearchTemplatesRaw(next);
@@ -149,9 +167,12 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 			if (!entry.toolSnapshot) {
 				return true;
 			}
+
 			const status = computeToolUserArgsStatus(entry.toolSnapshot.userArgSchema, entry.userArgSchemaInstance);
+
 			return status.hasSchema && !status.isSatisfied;
 		});
+
 		setAttachedBlocked(previous => (previous === blocked ? previous : blocked));
 	}, [getAttachedToolEntries]);
 
@@ -159,28 +180,31 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 		setAttachedBlocked(false);
 	}, []);
 
-	const conversationBlocked = useMemo(
+	const composerStateBlocked = useMemo(
 		() =>
-			conversationToolsState.some(entry => {
+			composerToolsState.some(entry => {
 				if (!entry.enabled) {
 					return false;
 				}
+
 				if (!entry.toolDefinition || entry.toolLoadError) {
 					return true;
 				}
+
 				const status =
 					entry.argStatus ??
 					computeToolUserArgsStatus(entry.toolDefinition.userArgSchema, entry.toolStoreChoice.userArgSchemaInstance);
+
 				return status.hasSchema && !status.isSatisfied;
 			}),
-		[conversationToolsState]
+		[composerToolsState]
 	);
 
-	const applyConversationToolsFromChoices = useCallback(
+	const applyComposerToolsFromChoices = useCallback(
 		(tools: UIToolStoreChoice[]) => {
-			setConversationToolsState(toolStoreChoicesToConversationTools(tools));
+			setComposerToolsState(toolStoreChoicesToComposerState(tools));
 		},
-		[setConversationToolsState]
+		[setComposerToolsState]
 	);
 
 	const applyWebSearchFromChoices = useCallback(
@@ -195,15 +219,15 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 	);
 
 	return {
-		conversationToolsState,
+		composerToolsState,
 		getSelectionRevision,
-		setConversationToolsState,
+		setComposerToolsState,
 		webSearchTemplates,
 		setWebSearchTemplates,
-		toolArgsBlocked: attachedBlocked || conversationBlocked,
+		toolArgsBlocked: attachedBlocked || composerStateBlocked,
 		recomputeAttachedToolArgsBlocked,
 		clearAttachedToolValidation,
-		applyConversationToolsFromChoices,
+		applyComposerToolsFromChoices,
 		applyWebSearchFromChoices,
 	};
 }

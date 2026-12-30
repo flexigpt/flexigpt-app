@@ -31,9 +31,9 @@ import { SessionToolCallSource } from '@/appsdk/sessions/spec/base_tool';
 
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
+import { getPrettyToolName } from '@/appsdk/tools/lib/tool_identity';
 
 import type { MessageBarChipTone } from '@/chats/messages/message_bar_chip_utils';
-import { getPrettyToolName } from '@/chats/composer/tools/lib/identity_utils';
 import { MCPMessageContextChip } from '@/chats/messages/mcp_message_context_chip';
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
 import {

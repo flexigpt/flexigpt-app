@@ -1,7 +1,9 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { memo, useMemo } from 'react';
+import { LuArrowRight } from 'react-icons/lu';
 
 import type { MenuStore } from '@ariakit/react';
+import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
@@ -22,16 +24,17 @@ import { SkillTemplateBottomBarChip } from '@/appsdk/skills/components/skillcomp
 import { SkillsBottomBarChip } from '@/appsdk/skills/components/skillcomposer/skills_bottom_bar_chip';
 
 import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
+import type { ToolComposerCatalogState } from '@/appsdk/tools/components/toolcomposer/hooks/use_composer_tool_catalog';
+import type { ToolComposerStateEntry } from '@/appsdk/tools/components/toolcomposer/lib/tool_composer_state';
+import type { WebSearchChoiceTemplate } from '@/appsdk/tools/components/toolcomposer/lib/web_search';
+import { ToolsBottomBarChip } from '@/appsdk/tools/components/toolcomposer/tools_bottom_bar_chip';
+
+import type { ComposerWorkspaceController } from '@/appsdk/workspaces/components/workspacecomposer/hooks/use_composer_workspace';
+import { WorkspaceBottomBarChip } from '@/appsdk/workspaces/components/workspacecomposer/workspace_bottom_bar_chip';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
-import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
-import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
-import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { KeyboardShortcutsMenu } from '@/chats/composer/editor/keyboard_shortcuts_bottom_bar_chip';
-import { ToolsBottomBarChip } from '@/chats/composer/tools/tools_bottom_bar_chip';
-import { WorkspaceBottomBarChip } from '@/chats/composer/workspaces/workspace_bottom_bar_chip';
 import { formatShortcut } from '@/chats/lib/keyboard_shortcuts';
 
 interface EditorBottomBarProps {
@@ -72,21 +75,20 @@ interface EditorBottomBarProps {
 	shortcutConfig: ShortcutConfig;
 
 	attachedToolEntries: AttachedToolEntry[];
-	conversationToolsState: ConversationToolStateEntry[];
-	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
+	conversationToolsState: ToolComposerStateEntry[];
+	setConversationToolsState: Dispatch<SetStateAction<ToolComposerStateEntry[]>>;
 	onAttachTool: (item: UIToolCatalogEntry, autoExecute: boolean) => void;
-	onDetachToolByKey: (key: string) => void;
 	onSetAttachedToolAutoExecute: (key: string, autoExecute: boolean) => void;
 	onRemoveAttachedTool: (entry: AttachedToolEntry) => void;
 	onRemoveAllAttachedTools: (entries: AttachedToolEntry[]) => void;
 	onEditAttachedToolOptions: (entry: AttachedToolEntry) => void;
 	onOpenAttachedToolDetails?: (entry: AttachedToolEntry) => void;
-	onOpenConversationToolDetails?: (entry: ConversationToolStateEntry) => void;
+	onOpenConversationToolDetails?: (entry: ToolComposerStateEntry) => void;
 
 	// Web-search state comes from EditorArea (separate UX/state)
 	webSearchTemplates: WebSearchChoiceTemplate[];
 	setWebSearchTemplates: Dispatch<SetStateAction<WebSearchChoiceTemplate[]>>;
-	toolCatalog: ToolCatalogState;
+	toolCatalog: ToolComposerCatalogState;
 
 	// Skills state comes from EditorArea (conversation-level)
 	allSkills: ComposerSkillCatalogItem[];
@@ -146,7 +148,6 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 	conversationToolsState,
 	setConversationToolsState,
 	onAttachTool,
-	onDetachToolByKey,
 	onSetAttachedToolAutoExecute,
 	onRemoveAttachedTool,
 	onRemoveAllAttachedTools,
@@ -237,6 +238,12 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						state={workspaceState}
 						activeSkillRefs={workspaceActiveSkillRefs}
 						isInputLocked={isInputLocked}
+						manageAction={
+							<Link to="/workspaces" className="btn btn-ghost btn-xs rounded-lg">
+								Create/Manage
+								<LuArrowRight size={12} />
+							</Link>
+						}
 					/>
 
 					<SkillsBottomBarChip
@@ -290,21 +297,26 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						buttonRef={toolButtonRef}
 						shortcut={shortcutLabels.tools}
 						attachedToolEntries={attachedToolEntries}
-						conversationToolsState={conversationToolsState}
-						setConversationToolsState={setConversationToolsState}
+						composerToolsState={conversationToolsState}
+						setComposerToolsState={setConversationToolsState}
 						onAttachTool={onAttachTool}
-						onDetachToolByKey={onDetachToolByKey}
 						onSetAttachedToolAutoExecute={onSetAttachedToolAutoExecute}
 						onRemoveAttachedTool={onRemoveAttachedTool}
 						onRemoveAllAttachedTools={onRemoveAllAttachedTools}
 						onEditAttachedToolOptions={onEditAttachedToolOptions}
 						onOpenAttachedToolDetails={onOpenAttachedToolDetails}
-						onOpenConversationToolDetails={onOpenConversationToolDetails}
+						onOpenComposerToolDetails={onOpenConversationToolDetails}
 						webSearchTemplates={webSearchTemplates}
 						setWebSearchTemplates={setWebSearchTemplates}
 						toolCatalog={toolCatalog}
 						toolArgsEventTarget={toolArgsEventTarget}
 						isInputLocked={isInputLocked}
+						manageAction={
+							<Link to="/tools" className="btn btn-ghost btn-xs rounded-lg">
+								Manage Tools
+								<LuArrowRight size={12} />
+							</Link>
+						}
 					/>
 				</div>
 				<div className="ml-auto flex shrink-0 items-center gap-1">
