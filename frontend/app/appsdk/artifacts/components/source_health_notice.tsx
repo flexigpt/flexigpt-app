@@ -53,13 +53,43 @@ export function SourceHealthNotice({
 
 	return (
 		<div
-			className={`rounded-2xl border p-3 text-sm ${
+			className={`flex gap-2 rounded-2xl border p-3 text-sm ${
 				presentation.tone === 'neutral' ? 'border-base-content/15 bg-base-100' : 'border-warning/40 bg-warning/10'
 			}`}
 		>
-			<div className="flex flex-wrap items-center gap-2">
-				<SourceHealthStatusBadge health={health} />
-				<span className="font-medium">{sourceLabel}</span>
+			<div className="flex flex-1 items-center justify-between gap-2">
+				<div className="flex items-center gap-2">
+					<SourceHealthStatusBadge health={health} />
+					<span className="font-medium">{sourceLabel}</span>
+				</div>
+				{presentation.actions.length > 0 ? (
+					<div className="flex gap-2">
+						{presentation.actions.includes('refresh') && onRefresh ? (
+							<button type="button" className="btn btn-xs rounded-lg" disabled={disabled} onClick={onRefresh}>
+								<LuRefreshCw size={13} />
+								{unavailable ? 'Retry' : 'Refresh'}
+							</button>
+						) : null}
+
+						{presentation.actions.includes('relocate') && onRelocate ? (
+							<button type="button" className="btn btn-xs rounded-lg" disabled={disabled} onClick={onRelocate}>
+								Relocate
+							</button>
+						) : null}
+
+						{presentation.actions.includes('remove') && onRemove ? (
+							<button
+								type="button"
+								className="btn btn-xs btn-ghost text-error rounded-lg"
+								disabled={disabled}
+								onClick={onRemove}
+							>
+								<LuTrash2 size={13} />
+								Remove
+							</button>
+						) : null}
+					</div>
+				) : null}
 			</div>
 
 			{health.observedAt || health.observedRevision !== undefined ? (
@@ -78,35 +108,6 @@ export function SourceHealthNotice({
 						</li>
 					))}
 				</ul>
-			) : null}
-
-			{presentation.actions.length > 0 ? (
-				<div className="mt-3 flex flex-wrap gap-2">
-					{presentation.actions.includes('refresh') && onRefresh ? (
-						<button type="button" className="btn btn-xs rounded-lg" disabled={disabled} onClick={onRefresh}>
-							<LuRefreshCw size={13} />
-							{unavailable ? 'Retry' : 'Refresh'}
-						</button>
-					) : null}
-
-					{presentation.actions.includes('relocate') && onRelocate ? (
-						<button type="button" className="btn btn-xs rounded-lg" disabled={disabled} onClick={onRelocate}>
-							Relocate
-						</button>
-					) : null}
-
-					{presentation.actions.includes('remove') && onRemove ? (
-						<button
-							type="button"
-							className="btn btn-xs btn-ghost text-error rounded-lg"
-							disabled={disabled}
-							onClick={onRemove}
-						>
-							<LuTrash2 size={13} />
-							Remove
-						</button>
-					) : null}
-				</div>
 			) : null}
 		</div>
 	);

@@ -353,7 +353,6 @@ function SkillDetailsModalContent({
 						label="SKILL.md"
 						load={() => loadSkillArtifactSource(skill.ref, skill.revision, true)}
 						onLoaded={setSource}
-						note="Canonical SKILL.md is reconstructed from the verified document. Original formatting and comments are not available through this API."
 					/>
 				) : (
 					<div className="text-base-content/65 rounded-xl border border-dashed p-3 text-sm">

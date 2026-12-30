@@ -259,7 +259,7 @@ const TabItem = memo(function TabItem({
 			role="presentation"
 			data-workspace-tab={tabId}
 			className={[
-				'relative flex w-44 shrink-0 items-center p-1 transition-colors duration-30 select-none',
+				'relative flex w-44 shrink-0 items-center gap-2 p-1 transition-colors duration-30 select-none',
 				isActive
 					? 'border-base-content/20 text-base-content bg-base-200 z-20 h-9 rounded-t-xl border-x border-t'
 					: 'border-base-content/10 bg-base-content/5 text-base-content/70 hover:border-base-content/20 hover:bg-base-content/10 hover:text-base-content/90 h-8 rounded-t-lg border-x border-t',
