@@ -137,8 +137,7 @@ func (c *coordinator) materializeInputAttachmentBlocks(
 	handles := make([]attachmentRuntime.AttachmentHandle, 0)
 	seen := make(map[string]struct{})
 	appendMessage := func(message basesession.ConversationMessage) {
-		if message.Role != basesession.MessageRoleUser ||
-			len(message.ProtocolInputs) != 0 {
+		if message.Role != basesession.MessageRoleUser {
 			return
 		}
 		for _, handle := range message.Attachments {
@@ -205,15 +204,10 @@ func (c *coordinator) messageInputs(
 		}, nil
 	}
 
-	// A present protocol projection is already the provider-facing
-	// representation of this historical message. AttachmentsHydrated tells
-	// persistence/projection code whether attachment material was hydrated;
-	// it is not a validity gate for replaying prepared Workspace, MCP, App,
-	// or Tool-result inputs.
-	if len(message.ProtocolInputs) != 0 {
-		return decodeInputUnions(message.ProtocolInputs)
-	}
-
+	// Provider input snapshots are not durable Session state. Rebuild the
+	// provider request from semantic message facts and immutable attachment
+	// snapshots. This keeps attachment bodies outside session.json while
+	// preserving normal history behavior.
 	messageInput := transcriptMessageInput(message)
 	if includeAttachments &&
 		message.Role == basesession.MessageRoleUser &&

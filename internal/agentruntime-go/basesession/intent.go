@@ -385,9 +385,11 @@ type OperationPreparation struct {
 	EffectiveSkills []ArtifactReference        `json:"effectiveSkills,omitempty"`
 	ActiveSkills    []ArtifactReference        `json:"activeSkills,omitempty"`
 
-	// Durable provider facts are immutable operation history. They contain
-	// no credential value, provider client, callback, or private Skill
-	// session. Setup rehydrates private resources only when recovery needs it.
+	// These values are a live prepared-request cache. SessionStore strips
+	// them before persistence because provider input unions can contain
+	// materialized attachment text or bytes. Recovery rebuilds them from
+	// semantic messages, immutable attachment handles, captured pins, and
+	// operation configuration.
 	RuntimeConfiguration  jsonutil.CanonicalValue   `json:"runtimeConfiguration,omitempty"`
 	ProviderInputs        []jsonutil.CanonicalValue `json:"providerInputs,omitempty"`
 	CurrentProviderInputs []jsonutil.CanonicalValue `json:"currentProviderInputs,omitempty"`

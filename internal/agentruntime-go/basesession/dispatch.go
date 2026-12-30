@@ -493,7 +493,6 @@ func (r *Runtime) finishModelExecution(
 	}
 
 	operation.Usable = result.Usable
-	operation.ProtocolOutputs = jsonutil.CloneJSONInValue(result.ProtocolOutputs)
 	operation.Usage = cloneInferenceUsage(result.Usage)
 	operation.DebugDetails = result.DebugDetails.Clone()
 	operation.DebugDetailsError = result.DebugDetailsError
@@ -503,11 +502,13 @@ func (r *Runtime) finishModelExecution(
 	operation.StreamedText = result.Text
 	operation.StreamedThinking = result.Thinking
 
+	// Provider input unions can contain materialized attachment text or
+	// bytes. They are execution-local and must never become durable message
+	// state. Future turns rebuild input from semantic messages and handles.
 	if len(result.HydratedCurrentContext) != 0 {
 		operation.Current.InjectedContext = result.HydratedCurrentContext
 	}
 	if len(result.HydratedCurrentInputs) != 0 {
-		operation.Current.ProtocolInputs = result.HydratedCurrentInputs
 		operation.Current.AttachmentsHydrated =
 			operation.Current.AttachmentsHydrated || result.AttachmentsHydrated
 	}
@@ -531,7 +532,6 @@ func (r *Runtime) finishModelExecution(
 				current.InjectedContext = result.HydratedCurrentContext
 			}
 			if len(result.HydratedCurrentInputs) != 0 {
-				current.ProtocolInputs = result.HydratedCurrentInputs
 				current.AttachmentsHydrated =
 					current.AttachmentsHydrated || result.AttachmentsHydrated
 			}
@@ -658,6 +658,9 @@ func (r *Runtime) finishModelExecution(
 		)
 	}
 
+	// Remove terminal-operation request snapshots before this checkpoint and
+	// before later continuation history can copy them again.
+	compactTurnForPersistence(turn)
 	r.checkpointLocked(&effects, RuntimeEventModelOperationFinished, sessionValue, turn)
 	r.mu.Unlock()
 	_ = r.flushEffects(ctx, effects)

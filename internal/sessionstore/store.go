@@ -32,7 +32,7 @@ const (
 	indexExtension           = ".session-index.json"
 	defaultPageSize          = 24
 	maxPageSize              = 256
-	maximumDocumentBytes     = 64 << 20
+	maximumDocumentBytes     = 128 << 20
 	sessionFTSDatabaseFile   = "workflowsessions_v2.fts.sqlite"
 	sessionFTSTable          = "workflowsessions_v2"
 	sessionFTSFieldTitle     = "title"
@@ -168,6 +168,22 @@ func New(baseDir string) (*Store, error) {
 			slog.Error("session store FTS reconciliation failed", "error", err)
 		}
 	}, nil)
+	backgroundutil.Launch(
+		&s.maintenanceWG,
+		"SessionStore persistent document compaction",
+		func() {
+			err := s.CompactPersistentSessions(maintenanceCtx)
+			if err != nil &&
+				!errors.Is(err, context.Canceled) &&
+				!errors.Is(err, ErrStoreClosed) {
+				slog.Error(
+					"session store persistent document compaction failed",
+					"error", err,
+				)
+			}
+		},
+		nil,
+	)
 	return s, nil
 }
 
@@ -354,7 +370,7 @@ func (s *Store) ReadSession(id basesession.SessionID) (workflowsessionRuntime.Se
 		return workflowsessionRuntime.Session{}, err
 	}
 	defer s.mu.Unlock()
-	doc, found, err := s.readDocument(id, true)
+	doc, found, err := s.readDocument(id, false)
 	if err != nil {
 		return workflowsessionRuntime.Session{}, err
 	}
@@ -546,6 +562,63 @@ func (s *Store) RebuildDerived(ctx context.Context) error {
 	return s.rebuildDerivedLocked(ctx)
 }
 
+// CompactPersistentSessions rewrites only documents that still retain
+// reconstructible provider-input caches or legacy Workflow copies of those
+// caches. It locks one document at a time, so normal session commands can
+// proceed between migration writes.
+func (s *Store) CompactPersistentSessions(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if err := s.lock(); err != nil {
+		return err
+	}
+	filenames, err := listAllStoreFiles(s.documents, documentExtension)
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+
+	for _, filename := range filenames {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := func() error {
+			if err := s.lock(); err != nil {
+				return err
+			}
+			defer s.mu.Unlock()
+
+			data, found, err := getExactStoreFileData(
+				s.documents,
+				filename,
+				filename,
+			)
+			if err != nil || !found {
+				return err
+			}
+			document, err := decodeStoreDocument(data)
+			if err != nil {
+				return err
+			}
+			changed, err := compactLegacySessionDocumentForPersistence(
+				&document,
+			)
+			if err != nil || !changed {
+				return err
+			}
+			return s.writeRawDocument(document.SessionID, document)
+		}(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Store) scheduleDerivedRepairLocked() {
 	if s == nil || s.closed || s.repairPending {
 		return
@@ -649,7 +722,7 @@ func (s *Store) readSemanticSessionExportDocument(
 	}
 	defer s.mu.Unlock()
 
-	document, found, err := s.readDocument(id, true)
+	document, found, err := s.readDocument(id, false)
 	if err != nil {
 		return SemanticSessionExport{}, err
 	}

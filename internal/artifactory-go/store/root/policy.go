@@ -9,8 +9,9 @@ import (
 )
 
 // SetRootPolicy supports protected topology Roots and retained application
-// Roots. Protected Roots reject ordinary descendant mutation. Retained Roots
-// reject only retirement and purge.
+// Roots. Protected Roots reject ordinary topology and Source-content mutation.
+// Refresh of an already registered Source is derived catalog reconciliation,
+// not a topology mutation. Retained Roots reject only retirement and purge.
 type SetRootPolicy struct {
 	protected map[rootModel.RootID]struct{}
 	retained  map[rootModel.RootID]struct{}
@@ -58,6 +59,9 @@ func (p *SetRootPolicy) IsRootDeletionProtected(rootID rootModel.RootID) bool {
 	return found
 }
 
+// RequireMutableRoot guards general Root-owned mutation. Source refresh does
+// not invoke this check because it reconciles derived catalog state from an
+// existing registered Source and cannot change Source topology or content.
 func RequireMutableRoot(
 	ctx context.Context,
 	policy Policy,

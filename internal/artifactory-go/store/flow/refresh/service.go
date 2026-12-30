@@ -72,11 +72,11 @@ func NewService(
 	}, nil
 }
 
+// RefreshRoot reconciles derived catalog state for currently registered
+// Sources. It deliberately does not require protected-topology installer
+// privilege because it cannot change Source topology or source content.
 func (s *Service) RefreshRoot(ctx context.Context, rootID rootModel.RootID) (refreshModel.RefreshRootResult, error) {
 	if err := rootID.Validate(); err != nil {
-		return refreshModel.RefreshRootResult{}, err
-	}
-	if err := root.RequireMutableRoot(ctx, s.policy, rootID); err != nil {
 		return refreshModel.RefreshRootResult{}, err
 	}
 	values, err := s.sources.List(ctx, rootID)
@@ -102,6 +102,9 @@ func (s *Service) RefreshRoot(ctx context.Context, rootID rootModel.RootID) (ref
 	return result.Clone(), nil
 }
 
+// RefreshSource reconciles source-derived state only. Protected Source
+// topology and package-content mutation remain guarded by Source and
+// ManagePackage mutation APIs.
 func (s *Service) RefreshSource(
 	ctx context.Context,
 	rootID rootModel.RootID,
@@ -111,9 +114,6 @@ func (s *Service) RefreshSource(
 		return refreshModel.RefreshSourceResult{}, err
 	}
 	if err := sourceID.Validate(); err != nil {
-		return refreshModel.RefreshSourceResult{}, err
-	}
-	if err := root.RequireMutableRoot(ctx, s.policy, rootID); err != nil {
 		return refreshModel.RefreshSourceResult{}, err
 	}
 	value, err := s.sources.Get(ctx, rootID, sourceID)

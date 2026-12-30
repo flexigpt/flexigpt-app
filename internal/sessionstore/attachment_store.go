@@ -230,12 +230,22 @@ func attachmentHandleFileName(
 	if err := handle.Validate(); err != nil {
 		return "", err
 	}
+	return attachmentHandleFileNameUnchecked(handle)
+}
+
+// attachmentHandleFileNameUnchecked is for paths that already validated every
+// requested handle at the public boundary. It still validates filename-safe
+// identity components before a MapDirectoryStore request is constructed.
+func attachmentHandleFileNameUnchecked(
+	handle attachmentRuntime.AttachmentHandle,
+) (string, error) {
 	if _, err := attachmentLocatorFromAttachmentID(handle.AttachmentID); err != nil {
 		return "", err
 	}
 	if strings.ContainsAny(string(handle.SnapshotID), "\x00/\\") {
 		return "", errors.New("attachment snapshot id is invalid")
 	}
+
 	return string(handle.AttachmentID) +
 		attachmentSeparator +
 		string(handle.SnapshotID) +
@@ -359,7 +369,7 @@ func (s *Store) loadSnapshotsLocked(
 	ctx context.Context,
 	handles []attachmentRuntime.AttachmentHandle,
 ) ([]attachmentRuntime.AttachmentSnapshot, error) {
-	records, err := s.loadAttachmentRecordsLocked(ctx, handles, true)
+	records, err := s.loadAttachmentRecordsLocked(ctx, handles, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -382,29 +392,23 @@ func (s *Store) loadSnapshotsLocked(
 	return output, nil
 }
 
-// loadAttachmentRecordsLocked enumerates attachment files once for all
-// handles. Callers must hold Store.mu. Strict callers receive the first
-// missing or unreadable record; presentation hydration can safely skip one
-// damaged historical snapshot.
+// loadAttachmentRecordsLocked loads each requested immutable record by its
+// deterministic file key. Callers must hold Store.mu. Strict callers receive
+// the first missing or unreadable record; presentation hydration can safely
+// skip one damaged historical snapshot.
 func (s *Store) loadAttachmentRecordsLocked(
 	ctx context.Context,
 	handles []attachmentRuntime.AttachmentHandle,
 	strict bool,
+	handlesValidated bool,
 ) (map[string]attachmentSnapshotRecord, error) {
 	if s.attachments == nil {
 		return nil, ErrStoreClosed
 	}
 
-	filenames, err := listAllStoreFiles(
-		s.attachments,
-		attachmentExtension,
-	)
-	if err != nil {
-		return nil, err
-	}
-	available := make(map[string]struct{}, len(filenames))
-	for _, filename := range filenames {
-		available[filename] = struct{}{}
+	filenameForHandle := attachmentHandleFileName
+	if handlesValidated {
+		filenameForHandle = attachmentHandleFileNameUnchecked
 	}
 
 	records := make(map[string]attachmentSnapshotRecord, len(handles))
@@ -420,23 +424,17 @@ func (s *Store) loadAttachmentRecordsLocked(
 		}
 		seen[key] = struct{}{}
 
-		filename, filenameErr := attachmentHandleFileName(handle)
+		filename, filenameErr := filenameForHandle(handle)
 		if filenameErr != nil {
 			if strict {
 				return nil, filenameErr
 			}
 			continue
 		}
-		if _, exists := available[filename]; !exists {
-			if strict {
-				return nil, attachmentRuntime.ErrAttachmentSnapshotNotFound
-			}
-			continue
-		}
-
-		data, readErr := s.attachments.GetFileData(
-			mapstore.FileKey{FileName: filename},
-			false,
+		data, found, readErr := getExactStoreFileData(
+			s.attachments,
+			filename,
+			string(handle.AttachmentID),
 		)
 		if readErr != nil {
 			if strict {
@@ -444,6 +442,13 @@ func (s *Store) loadAttachmentRecordsLocked(
 			}
 			continue
 		}
+		if !found {
+			if strict {
+				return nil, attachmentRuntime.ErrAttachmentSnapshotNotFound
+			}
+			continue
+		}
+
 		record, decodeErr := decodeAttachmentSnapshotRecord(handle, data)
 		if decodeErr != nil {
 			if strict {
@@ -479,11 +484,12 @@ func (s *Store) HasSnapshot(
 	if err != nil {
 		return false, err
 	}
-	return hasExactStoreFile(
+	_, found, err := getExactStoreFileData(
 		s.attachments,
 		filename,
 		string(handle.AttachmentID),
 	)
+	return found, err
 }
 
 func (s *Store) writeAttachmentRecord(
@@ -527,28 +533,23 @@ func (s *Store) readAttachmentRecord(
 		return attachmentSnapshotRecord{}, ErrStoreClosed
 	}
 
-	filename, err := attachmentHandleFileName(handle)
+	filename, err := attachmentHandleFileNameUnchecked(handle)
 	if err != nil {
 		return attachmentSnapshotRecord{}, err
 	}
-	found, err := hasExactStoreFile(
+	data, found, err := getExactStoreFileData(
 		s.attachments,
 		filename,
 		string(handle.AttachmentID),
 	)
-	if err != nil {
+	if err != nil || !found {
+		if err != nil {
+			return attachmentSnapshotRecord{}, err
+		}
 		return attachmentSnapshotRecord{}, err
 	}
 	if !found {
 		return attachmentSnapshotRecord{}, attachmentRuntime.ErrAttachmentSnapshotNotFound
-	}
-
-	data, err := s.attachments.GetFileData(
-		mapstore.FileKey{FileName: filename},
-		false,
-	)
-	if err != nil {
-		return attachmentSnapshotRecord{}, err
 	}
 	return decodeAttachmentSnapshotRecord(handle, data)
 }
@@ -658,6 +659,7 @@ func (s *Store) hydrateBaseAttachmentPresentations(
 	records, err := s.loadAttachmentRecordsLocked(
 		context.Background(),
 		handles,
+		false,
 		false,
 	)
 	if err != nil {

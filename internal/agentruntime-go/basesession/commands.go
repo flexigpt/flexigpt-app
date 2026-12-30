@@ -3137,6 +3137,9 @@ func (r *Runtime) markTurnTerminalLocked(
 	skillID := turn.SkillState.ID
 	turn.SkillState.ID = ""
 	turn.SkillState.EstablishedGeneration = 0
+	// No future dispatch can consume completed operation request snapshots.
+	// Keep only canonical conversation and Turn-level semantic facts.
+	compactTurnForPersistence(turn)
 	r.touchTurnLocked(sessionValue, turn)
 
 	eventKind := RuntimeEventTurnCompleted

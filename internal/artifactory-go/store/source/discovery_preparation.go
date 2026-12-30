@@ -87,10 +87,6 @@ func (s *Service) PrepareDiscovery(
 	if err := preparation.Validate(); err != nil {
 		return sourceModel.Summary{}, err
 	}
-	if err := root.RequireMutableRoot(ctx, s.policy, rootID); err != nil {
-		return sourceModel.Summary{}, err
-	}
-
 	current, err := s.repository.Get(ctx, rootID, sourceID)
 	if err != nil {
 		return sourceModel.Summary{}, err
@@ -109,6 +105,15 @@ func (s *Service) PrepareDiscovery(
 	if current.Discovery.Equal(nextDiscovery) {
 		return current.Summary(), nil
 	}
+
+	// A refresh planner can ask whether protected Source discovery already
+	// satisfies a requirement. Do not require installer privilege for that
+	// read-only no-op path. Any actual persisted discovery expansion remains
+	// protected topology mutation.
+	if err := root.RequireMutableRoot(ctx, s.policy, rootID); err != nil {
+		return sourceModel.Summary{}, err
+	}
+
 	if current.Revision == ^uint64(0) {
 		return sourceModel.Summary{}, fmt.Errorf(
 			"%w: Source revision is exhausted",

@@ -49,13 +49,16 @@ func (r *Runtime) populateExternalTurnRetryLocked(
 	command.Input = ExternalTurnInput{}
 
 	if source.Scope.Isolated {
-		// The new Turn gets a distinct transcript slice. Message values remain
-		// immutable historical facts and do not need a deep request clone.
-		history := make([]ConversationMessage, len(initial.History))
-		copy(history, initial.History)
+		history, historyErr := retryHistoryFromTranscript(
+			source,
+			initial.Current.ID,
+		)
+		if historyErr != nil {
+			return historyErr
+		}
 		command.Input = ExternalTurnInput{
 			History: history,
-			Current: initial.Current,
+			Current: cloneConversationMessage(initial.Current),
 		}
 		return nil
 	}
@@ -65,6 +68,28 @@ func (r *Runtime) populateExternalTurnRetryLocked(
 	command.CurrentMessageID = initial.Current.ID
 	command.ReuseConversationInput = true
 	return nil
+}
+
+// retryHistoryFromTranscript reconstructs the initial isolated interaction
+// from its authoritative transcript. Terminal ModelOperation.History values
+// are compacted before persistence and are not a second transcript source.
+func retryHistoryFromTranscript(
+	turn *Turn,
+	currentID MessageID,
+) ([]ConversationMessage, error) {
+	if turn == nil || currentID == "" {
+		return nil, errors.New("retry source turn has no initial current message")
+	}
+
+	for index := range turn.Transcript {
+		if turn.Transcript[index].ID != currentID {
+			continue
+		}
+		return cloneConversationMessages(turn.Transcript[:index]), nil
+	}
+	return nil, errors.New(
+		"retry source turn transcript has no initial current message",
+	)
 }
 
 // StartExternalTurn admits one coherent interaction owned by another runtime.

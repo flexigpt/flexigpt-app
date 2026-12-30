@@ -46,7 +46,7 @@ func (s *Store) ReadBaseSession(id basesession.SessionID) (basesession.Session, 
 
 	document, found, err := s.readDocument(
 		id,
-		true,
+		false,
 	)
 	if err != nil {
 		return basesession.Session{}, err
@@ -390,7 +390,7 @@ func (p *BasePersistence) Restore(
 	if err := store.lock(); err != nil {
 		return err
 	}
-	documents, err := store.allDocuments()
+	documents, err := store.allDocumentsWithoutAttachmentPresentations()
 	store.mu.Unlock()
 	if err != nil {
 		return err

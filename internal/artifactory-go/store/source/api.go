@@ -26,7 +26,10 @@ type API interface {
 	) (sourceModel.Summary, error)
 
 	// PrepareDiscovery performs a revision-checked additive declaration
-	// discovery update. It does not refresh Source content.
+	// discovery update. It does not refresh Source content. A no-op request may
+	// read a protected Source and return its current Summary. An actual discovery
+	// configuration change still requires protected-topology installer
+	// privilege.
 	PrepareDiscovery(
 		ctx context.Context,
 		rootID rootModel.RootID,

@@ -84,7 +84,15 @@ type MetadataInspector interface {
 }
 
 type API interface {
+	// RefreshRoot reconciles derived catalog state for registered Sources in
+	// one Root. It may refresh a protected Root because it cannot create,
+	// reconfigure, retire, purge, or change package content for a Source.
 	RefreshRoot(ctx context.Context, rootID rootModel.RootID) (refreshModel.RefreshRootResult, error)
+
+	// RefreshSource reconciles one already registered Source into current
+	// Artifact and refresh-state evidence. It may refresh a protected Source;
+	// protected-topology installer privilege remains required for Source
+	// configuration, source-content, package, and lifecycle mutation.
 	RefreshSource(
 		ctx context.Context,
 		rootID rootModel.RootID,

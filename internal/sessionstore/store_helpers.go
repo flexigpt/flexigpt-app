@@ -26,6 +26,34 @@ func (s *Store) lock() error {
 	return nil
 }
 
+// compactSessionDocumentForPersistence removes BaseSession execution caches
+// from every normal checkpoint. The document already owns detached copies, so
+// this never mutates the live Runtime aggregate.
+func compactSessionDocumentForPersistence(
+	document *sessionDocument,
+) bool {
+	if document == nil || document.Base == nil {
+		return false
+	}
+	return basesession.CompactSessionForPersistence(document.Base)
+}
+
+// compactLegacySessionDocumentForPersistence additionally removes provider
+// input snapshots embedded by older Workflow Program snapshots. It is used by
+// the one-time background migration, not by the normal checkpoint path.
+func compactLegacySessionDocumentForPersistence(
+	document *sessionDocument,
+) (bool, error) {
+	changed := compactSessionDocumentForPersistence(document)
+	if document == nil || document.Workflow == nil {
+		return changed, nil
+	}
+	workflowChanged, err := workflowsessionRuntime.CompactStateForPersistence(
+		document.Workflow,
+	)
+	return changed || workflowChanged, err
+}
+
 func (s *Store) readDocument(
 	id basesession.SessionID,
 	hydrateAttachmentPresentations bool,
@@ -38,13 +66,16 @@ func (s *Store) readDocument(
 	if err != nil {
 		return sessionDocument{}, false, err
 	}
-	found, err := hasExactStoreFile(s.documents, filename, string(id))
-	if err != nil || !found {
-		return sessionDocument{}, false, err
-	}
-	data, err := s.documents.GetFileData(mapstore.FileKey{FileName: filename}, false)
+	data, found, err := getExactStoreFileData(
+		s.documents,
+		filename,
+		string(id),
+	)
 	if err != nil {
 		return sessionDocument{}, false, err
+	}
+	if !found {
+		return sessionDocument{}, false, nil
 	}
 	doc, err := decodeStoreDocument(data)
 	if err != nil {
@@ -95,6 +126,7 @@ func (s *Store) writeRawDocument(id basesession.SessionID, doc sessionDocument) 
 	if doc.SessionID != id {
 		return fmt.Errorf("%w: document identity differs from filename identity", ErrInvalidDocument)
 	}
+
 	if err := validateStoreDocument(doc); err != nil {
 		return err
 	}
@@ -106,10 +138,11 @@ func (s *Store) writeRawDocument(id basesession.SessionID, doc sessionDocument) 
 	if len(raw) > maximumDocumentBytes {
 		return fmt.Errorf("%w: document too large", ErrInvalidDocument)
 	}
-	data, err := jsonencdec.StructWithJSONTagsToMap(&doc)
-	if err != nil {
+	var data map[string]any
+	if err := jsonutil.DecodeCanonicalInto(raw, &data); err != nil {
 		return err
 	}
+
 	return s.documents.SetFileData(mapstore.FileKey{FileName: filename}, data)
 }
 
@@ -186,7 +219,11 @@ func (s *Store) deleteIndex(id basesession.SessionID) error {
 	if err != nil {
 		return err
 	}
-	found, err := hasExactStoreFile(s.index, filename, string(id))
+	_, found, err := getExactStoreFileData(
+		s.index,
+		filename,
+		string(id),
+	)
 	if err != nil || !found {
 		return err
 	}
@@ -201,12 +238,11 @@ func (s *Store) readIndex(id basesession.SessionID) (sessionIndexRecord, bool, e
 	if err := validateStoreSessionID(id); err != nil {
 		return sessionIndexRecord{}, false, err
 	}
-
-	found, err := hasExactStoreFile(s.index, filename, string(id))
+	data, found, err := getExactStoreFileData(s.index, filename, string(id))
 	if err != nil || !found {
 		return sessionIndexRecord{}, false, err
 	}
-	si, err := s.readIndexFile(filepath.Base(filename))
+	si, err := decodeSessionIndexRecord(filepath.Base(filename), data)
 	return si, true, err
 }
 
@@ -215,6 +251,13 @@ func (s *Store) readIndexFile(filename string) (sessionIndexRecord, error) {
 	if err != nil {
 		return sessionIndexRecord{}, err
 	}
+	return decodeSessionIndexRecord(filename, data)
+}
+
+func decodeSessionIndexRecord(
+	filename string,
+	data map[string]any,
+) (sessionIndexRecord, error) {
 	raw, err := jsonutil.EncodeCanonical(data)
 	if err != nil {
 		return sessionIndexRecord{}, err
@@ -245,10 +288,6 @@ func (s *Store) readIndexFile(filename string) (sessionIndexRecord, error) {
 		record.Item.Owner,
 	)
 	return record, nil
-}
-
-func (s *Store) allDocuments() ([]sessionDocument, error) {
-	return s.allDocumentsWithAttachmentPresentations(true)
 }
 
 func (s *Store) allDocumentsWithoutAttachmentPresentations() ([]sessionDocument, error) {
@@ -355,17 +394,72 @@ func stableSessionFilename(id basesession.SessionID, ext string) (string, error)
 	return info.FileName, nil
 }
 
+// getExactStoreFileData uses the deterministic MapDirectoryStore key directly.
+// The listing fallback is only for a missing-file distinction or a store that
+// needs a one-time partition cache refresh after an I/O error.
+func getExactStoreFileData(
+	store *mapstore.MapDirectoryStore,
+	filename string,
+	prefix string,
+) (data map[string]any, found bool, err error) {
+	if store == nil {
+		return nil, false, ErrStoreClosed
+	}
+
+	data, err = store.GetFileData(
+		mapstore.FileKey{FileName: filename},
+		false,
+	)
+	if err == nil {
+		return data, true, nil
+	}
+
+	found, lookupErr := hasExactStoreFile(store, filename, prefix)
+	if lookupErr != nil {
+		return nil, false, lookupErr
+	}
+	if !found {
+		return nil, false, nil
+	}
+
+	data, retryErr := store.GetFileData(
+		mapstore.FileKey{FileName: filename},
+		false,
+	)
+	if retryErr != nil {
+		return nil, false, retryErr
+	}
+	return data, true, nil
+}
+
 func hasExactStoreFile(store *mapstore.MapDirectoryStore, filename, prefix string) (bool, error) {
-	entries, _, err := store.ListFiles(mapstore.ListingConfig{FilenamePrefix: prefix, PageSize: maxPageSize}, "")
-	if err != nil {
-		return false, err
-	}
-	for _, e := range entries {
-		if filepath.Base(e.BaseRelativePath) == filename {
-			return true, nil
+	token := ""
+	seenTokens := map[string]struct{}{}
+	for {
+		entries, next, err := store.ListFiles(
+			mapstore.ListingConfig{
+				FilenamePrefix: prefix,
+				PageSize:       maxPageSize,
+			},
+			token,
+		)
+		if err != nil {
+			return false, err
 		}
+		for _, entry := range entries {
+			if filepath.Base(entry.BaseRelativePath) == filename {
+				return true, nil
+			}
+		}
+		if next == "" {
+			return false, nil
+		}
+		if _, duplicate := seenTokens[next]; duplicate {
+			return false, fmt.Errorf("%w: repeated listing cursor", ErrInvalidDocument)
+		}
+		seenTokens[next] = struct{}{}
+		token = next
 	}
-	return false, nil
 }
 
 func listAllStoreFiles(store *mapstore.MapDirectoryStore, ext string) ([]string, error) {
