@@ -111,6 +111,8 @@ export interface SkillListItem {
     "enabled": boolean;
     "revision": number;
     "definitionDigest"?: cryptoutil$0.Digest;
+    "sourceID": model$3.SourceID;
+    "sourceHealth": model$3.SourceHealth;
     "builtIn": boolean;
     "managed": boolean;
 }

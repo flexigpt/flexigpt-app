@@ -5,6 +5,8 @@ import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
 	WorkspaceDirectoryRef,
+	WorkspaceDirectoryRelocationRequest,
+	WorkspaceDirectoryRestoreRequest,
 	WorkspaceDirectoryView,
 	WorkspacePage,
 	WorkspacePageRequest,
@@ -15,7 +17,9 @@ import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/appsdk/worksp
 import {
 	artifactDiagnosticsFromWails,
 	artifactFromWails,
-	workspaceDirectoryListItemFromWails,
+	artifactSourceSummaryFromWails,
+	projectWorkspacePage,
+	sourceHealthFromWails,
 } from '@/apis/apiutils/list_item_projection';
 import { enumFromWails, fromWails } from '@/apis/apiutils/transport';
 import {
@@ -28,7 +32,9 @@ import {
 	ListWorkspaceDirectoryArtifacts,
 	RefreshWorkspaceDirectory,
 	RegisterWorkspaceDirectory,
+	RelocateWorkspaceDirectory,
 	RemoveWorkspaceDirectory,
+	RestoreWorkspaceDirectory,
 	SetDefaultWorkspace,
 	SetWorkspaceDirectoryArtifactEnabled,
 	SetWorkspaceDirectoryEnabled,
@@ -36,6 +42,9 @@ import {
 
 function projectWorkspaceDirectory(value: unknown, operation: string): WorkspaceDirectoryView {
 	const directory = value as WorkspaceDirectoryView;
+
+	artifactSourceSummaryFromWails(directory.directorySource, `${operation}.directorySource`);
+	sourceHealthFromWails(directory.policyHealth, `${operation}.policyHealth`);
 
 	for (const [index, workspace] of directory.workspaces.entries()) {
 		workspace.origin = enumFromWails(
@@ -62,13 +71,10 @@ export async function getWorkspaceDirectory(directory: WorkspaceDirectoryRef): P
 }
 
 export async function listWorkspaceDirectories(request: WorkspacePageRequest): Promise<WorkspacePage> {
-	const page = (await ListWorkspaceDirectories(
-		request as Parameters<typeof ListWorkspaceDirectories>[0]
-	)) as WorkspacePage;
-	page.items.forEach((directory, index) => {
-		workspaceDirectoryListItemFromWails(directory, `ListWorkspaceDirectories.items[${index}]`);
-	});
-	return page;
+	return projectWorkspacePage(
+		await ListWorkspaceDirectories(request as Parameters<typeof ListWorkspaceDirectories>[0]),
+		'ListWorkspaceDirectories'
+	);
 }
 
 export async function listWorkspaceDirectoryArtifacts(
@@ -92,6 +98,24 @@ export async function refreshWorkspaceDirectory(directory: WorkspaceDirectoryRef
 
 export async function registerWorkspaceDirectory(path: string): Promise<WorkspaceDirectoryView> {
 	return projectWorkspaceDirectory(await RegisterWorkspaceDirectory(path), 'RegisterWorkspaceDirectory');
+}
+
+export async function relocateWorkspaceDirectory(
+	request: WorkspaceDirectoryRelocationRequest
+): Promise<WorkspaceDirectoryView> {
+	return projectWorkspaceDirectory(
+		await RelocateWorkspaceDirectory(request as Parameters<typeof RelocateWorkspaceDirectory>[0]),
+		'RelocateWorkspaceDirectory'
+	);
+}
+
+export async function restoreWorkspaceDirectory(
+	request: WorkspaceDirectoryRestoreRequest
+): Promise<WorkspaceDirectoryView> {
+	return projectWorkspaceDirectory(
+		await RestoreWorkspaceDirectory(request as Parameters<typeof RestoreWorkspaceDirectory>[0]),
+		'RestoreWorkspaceDirectory'
+	);
 }
 
 export async function removeWorkspaceDirectory(

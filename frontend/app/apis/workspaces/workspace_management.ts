@@ -10,6 +10,8 @@ import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
 	WorkspaceDirectoryRef,
+	WorkspaceDirectoryRelocationRequest,
+	WorkspaceDirectoryRestoreRequest,
 	WorkspaceDirectoryView,
 	WorkspaceMCPServerLoadPlan,
 	WorkspacePage,
@@ -23,6 +25,7 @@ import type {
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/spec/workspace_app_interface';
 import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/workspaces/spec/workspace_refresh';
 import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/spec/workspace_refresh_app_interface';
+import { publishWorkspaceCatalogChange } from '@/appsdk/workspaces/lib/workspace_catalog_events';
 
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 
@@ -68,6 +71,11 @@ export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManag
 
 	invalidateComposerWorkspaceCatalog(): void {
 		this.composerWorkspaceDirectoriesCatalog.invalidate();
+	}
+
+	private notifyWorkspaceCatalogChanged(rootID: string, resetSelections = false): void {
+		this.invalidateComposerWorkspaceCatalog();
+		publishWorkspaceCatalogChange({ rootID, resetSelections });
 	}
 
 	private async listComposerWorkspaceDirectoriesUncached(): Promise<WorkspaceDirectoryView[]> {
@@ -121,19 +129,31 @@ export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManag
 
 	async refreshWorkspaceDirectory(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryView> {
 		const refreshed = await workspaceStore.refreshWorkspaceDirectory(directory);
-		this.invalidateComposerWorkspaceCatalog();
+		this.notifyWorkspaceCatalogChanged(directory.rootID);
 		return refreshed;
 	}
 
 	async registerWorkspaceDirectory(path: string): Promise<WorkspaceDirectoryView> {
 		const directory = await workspaceStore.registerWorkspaceDirectory(path);
-		this.invalidateComposerWorkspaceCatalog();
+		this.notifyWorkspaceCatalogChanged(directory.ref.rootID);
+		return directory;
+	}
+
+	async relocateWorkspaceDirectory(request: WorkspaceDirectoryRelocationRequest): Promise<WorkspaceDirectoryView> {
+		const directory = await workspaceStore.relocateWorkspaceDirectory(request);
+		this.notifyWorkspaceCatalogChanged(directory.ref.rootID);
+		return directory;
+	}
+
+	async restoreWorkspaceDirectory(request: WorkspaceDirectoryRestoreRequest): Promise<WorkspaceDirectoryView> {
+		const directory = await workspaceStore.restoreWorkspaceDirectory(request);
+		this.notifyWorkspaceCatalogChanged(directory.ref.rootID, true);
 		return directory;
 	}
 
 	async removeWorkspaceDirectory(directory: WorkspaceDirectoryRef, expectedRevision: number): Promise<void> {
 		await workspaceStore.removeWorkspaceDirectory(directory, expectedRevision);
-		this.invalidateComposerWorkspaceCatalog();
+		this.notifyWorkspaceCatalogChanged(directory.rootID, true);
 	}
 
 	async setWorkspaceDirectoryArtifactEnabled(
@@ -148,7 +168,7 @@ export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManag
 			expectedRevision,
 			enabled
 		);
-		this.invalidateComposerWorkspaceCatalog();
+		this.notifyWorkspaceCatalogChanged(directory.rootID);
 		return updated;
 	}
 
@@ -158,7 +178,7 @@ export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManag
 		enabled: boolean
 	): Promise<WorkspaceDirectoryView> {
 		const updated = await workspaceStore.setWorkspaceDirectoryEnabled(directory, expectedRevision, enabled);
-		this.invalidateComposerWorkspaceCatalog();
+		this.notifyWorkspaceCatalogChanged(directory.rootID);
 		return updated;
 	}
 

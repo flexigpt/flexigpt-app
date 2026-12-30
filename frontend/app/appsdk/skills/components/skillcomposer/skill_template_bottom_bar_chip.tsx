@@ -45,6 +45,7 @@ import {
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
 
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { sourceHealthIsUnavailable, sourceHealthPresentation } from '@/appsdk/artifacts/lib/source_health';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
@@ -188,7 +189,8 @@ function templateIsSelectable(item: ComposerSkillCatalogItem): boolean {
 		item.insert === SkillInsert.UserMessage &&
 		item.runtimeResolved &&
 		item.enabled &&
-		item.state === ArtifactState.Available
+		item.state === ArtifactState.Available &&
+		!sourceHealthIsUnavailable(item.sourceHealth)
 	);
 }
 
@@ -301,6 +303,7 @@ function SkillTemplateMenuItem({ store, item, onPick, onView }: SkillTemplateMen
 	const unavailable = !templateIsSelectable(item);
 	const secondaryName = getSkillSecondaryLabel(item);
 	const sourceLabel = getSkillSourceLabel(item);
+	const healthPresentation = sourceHealthPresentation(item.sourceHealth);
 
 	return (
 		<div className="border-base-300 hover:bg-base-200 flex items-start gap-2 rounded-xl border p-2 transition-colors">
@@ -333,6 +336,12 @@ function SkillTemplateMenuItem({ store, item, onPick, onView }: SkillTemplateMen
 					<span className="badge badge-ghost badge-xs max-w-24 truncate" title={sourceLabel}>
 						{sourceLabel}
 					</span>
+
+					{healthPresentation.tone !== 'none' ? (
+						<span className="badge badge-warning badge-xs" title={healthPresentation.label}>
+							{healthPresentation.label}
+						</span>
+					) : null}
 					{unavailable ? <span className="badge badge-warning badge-xs">Unavailable</span> : null}
 				</div>
 			</MenuItem>

@@ -2,6 +2,8 @@ import { LuEye, LuTrash2 } from 'react-icons/lu';
 
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 
+import { SourceHealthStatusBadge } from '@/appsdk/artifacts/components/source_health_notice';
+
 import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
 
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
@@ -11,6 +13,7 @@ interface WorkspaceDirectoryCardProps {
 	isLoading: boolean;
 	error?: string;
 	isDefaultWorkspace?: boolean;
+	isDefaultWorkspaceUnavailable?: boolean;
 	onManage: () => void;
 	onRequestRemove: () => void;
 }
@@ -20,6 +23,7 @@ export function WorkspaceDirectoryCard({
 	isLoading,
 	error,
 	isDefaultWorkspace = false,
+	isDefaultWorkspaceUnavailable = false,
 	onManage,
 	onRequestRemove,
 }: WorkspaceDirectoryCardProps) {
@@ -33,7 +37,12 @@ export function WorkspaceDirectoryCard({
 						{directory.enabled ? 'Enabled' : 'Paused'}
 					</StatusBadge>
 					<StatusBadge>Repository</StatusBadge>
+					<SourceHealthStatusBadge health={directory.directoryHealth} prefix="Directory" />
+					<SourceHealthStatusBadge health={directory.policyHealth} prefix="Policy" />
 					{isDefaultWorkspace ? <StatusBadge tone="info">Default Workspace</StatusBadge> : null}
+					{isDefaultWorkspaceUnavailable ? (
+						<StatusBadge tone="warning">Default Workspace unavailable</StatusBadge>
+					) : null}
 				</>
 			}
 			actions={

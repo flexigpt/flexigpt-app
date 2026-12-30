@@ -1,6 +1,11 @@
 import type { AgentView } from '@/appsdk/agents/spec/agent';
 
-import type { CapabilityPlan, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import type {
+	ArtifactSourceHealth,
+	ArtifactSourceSummary,
+	CapabilityPlan,
+	CapabilityTarget,
+} from '@/appsdk/artifacts/spec/artifact';
 import type {
 	ArtifactPluginMembershipView,
 	PluginCapabilityPlan,
@@ -10,6 +15,7 @@ import type {
 } from '@/appsdk/artifacts/spec/plugin';
 import {
 	ArtifactDiagnosticSeverity,
+	ArtifactSourceHealthStatus,
 	ArtifactState,
 	CapabilityResolutionStatus,
 	CapabilityTargetForm,
@@ -26,7 +32,7 @@ import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 
-import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
+import type { WorkspaceDirectoryListItem, WorkspacePage } from '@/appsdk/workspaces/spec/workspace';
 
 import { enumFromWails, fromWails, jsonFromWails } from '@/apis/apiutils/transport';
 
@@ -62,6 +68,30 @@ export function artifactDiagnosticsFromWails(value: unknown, field: string): voi
 	each(value, (diagnostic, index) => {
 		projectArtifactDiagnostic(diagnostic, `${field}[${index}]`);
 	});
+}
+
+export function sourceHealthFromWails(value: unknown, field: string): ArtifactSourceHealth {
+	const health = raw(value);
+
+	if (!health) {
+		throw new Error(`Invalid ${field}: expected a SourceHealth object.`);
+	}
+
+	health.status = enumFromWails(health.status, ArtifactSourceHealthStatus, `${field}.status`);
+	artifactDiagnosticsFromWails(health.diagnostics, `${field}.diagnostics`);
+
+	return value as ArtifactSourceHealth;
+}
+
+export function artifactSourceSummaryFromWails(value: unknown, field: string): ArtifactSourceSummary {
+	const source = raw(value);
+
+	if (!source) {
+		throw new Error(`Invalid ${field}: expected a Source summary object.`);
+	}
+
+	sourceHealthFromWails(source.health, `${field}.health`);
+	return value as ArtifactSourceSummary;
 }
 
 export function artifactFromWails(value: unknown, field: string): void {
@@ -232,7 +262,9 @@ export function toolListItemFromWails(value: unknown, field: string): ToolListIt
 
 export function storeSkillListItemFromWails(value: unknown, field: string): StoreSkillListItem {
 	const item = value as StoreSkillListItem;
+
 	enumFromWails(item.state, ArtifactState, `${field}.state`);
+	sourceHealthFromWails(item.sourceHealth, `${field}.sourceHealth`);
 	return item;
 }
 
@@ -248,6 +280,20 @@ export function mcpPolicyListItemFromWails(value: unknown, field: string): MCPPo
 	return item;
 }
 
-export function workspaceDirectoryListItemFromWails(value: unknown, _field: string): WorkspaceDirectoryListItem {
-	return value as WorkspaceDirectoryListItem;
+function workspaceDirectoryListItemFromWails(value: unknown, field: string): WorkspaceDirectoryListItem {
+	const item = value as WorkspaceDirectoryListItem;
+
+	sourceHealthFromWails(item.directoryHealth, `${field}.directoryHealth`);
+	sourceHealthFromWails(item.policyHealth, `${field}.policyHealth`);
+	return item;
+}
+
+export function projectWorkspacePage(value: unknown, field: string): WorkspacePage {
+	const page = value as WorkspacePage;
+	if (page.items) {
+		page.items.forEach((directory, index) => {
+			workspaceDirectoryListItemFromWails(directory, `${field}.items[${index}]`);
+		});
+	}
+	return page;
 }

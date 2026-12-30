@@ -4,6 +4,8 @@ import type {
 	ArtifactDigest,
 	ArtifactRef,
 	ArtifactRootID,
+	ArtifactSourceHealth,
+	ArtifactSourceID,
 	ArtifactSourceSummary,
 	ArtifactState,
 	ManagedPackageFile,
@@ -22,7 +24,6 @@ export interface SkillArgument {
 }
 
 /**
- * Exact frontend projection of generated `consumerapi.SkillListItem`.
  *
  *  listing paths must use this lightweight object. A full
  * `Artifact` is fetched only by direct edit, delete, and source flows.
@@ -38,6 +39,8 @@ export interface StoreSkillListItem {
 	definitionDigest?: ArtifactDigest;
 	builtIn: boolean;
 	managed: boolean;
+	sourceID: ArtifactSourceID;
+	sourceHealth: ArtifactSourceHealth;
 }
 
 export interface SkillDocumentInput {

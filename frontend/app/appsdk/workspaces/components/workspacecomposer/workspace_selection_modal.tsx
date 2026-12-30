@@ -9,6 +9,8 @@ import { useModalDialogController } from '@/appsdk/app/components/modal/use_dial
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { sourceHealthIsUnavailable } from '@/appsdk/artifacts/lib/source_health';
+import { SourceHealthNotice } from '@/appsdk/artifacts/components/source_health_notice';
 
 import type {
 	WorkspaceConversationResourceSelectionRef,
@@ -17,7 +19,7 @@ import type {
 } from '@/appsdk/workspaces/spec/workspace';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
-import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
+import { workspaceDisplayName, workspaceRuntimeSourceIssue } from '@/appsdk/workspaces/lib/workspace_presentation';
 import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 import type { ComposerWorkspaceController } from '@/appsdk/workspaces/components/workspacecomposer/hooks/use_composer_workspace';
 import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
@@ -76,6 +78,10 @@ function WorkspaceDirectorySelectionModalContent({
 	const { requestClose } = useModalDialogController();
 	const [actionError, setActionError] = useState('');
 
+	const runtimeSourceIssue = state.workspace ? workspaceRuntimeSourceIssue(state.workspace.directory) : undefined;
+	const directorySourceUnavailable = state.workspace
+		? sourceHealthIsUnavailable(state.workspace.directory.directorySource.health)
+		: false;
 	const activeSkillIDs = useMemo(() => new Set(activeSkillRefs.map(value => artifactRefKey(value))), [activeSkillRefs]);
 	const workspaceName =
 		(state.workspace ? workspaceDisplayName(state.workspace.directory, state.workspace.workspace) : undefined) ||
@@ -148,16 +154,37 @@ function WorkspaceDirectorySelectionModalContent({
 				) : null}
 
 				{state.workspace ? (
-					<WorkspaceSource
-						directory={state.workspace.directory.ref}
-						workspace={{
-							rootID: state.workspace.workspace.workspace.artifact.rootID,
-							artifactID: state.workspace.workspace.workspace.artifact.id,
-						}}
-					/>
+					<>
+						<SourceHealthNotice
+							health={state.workspace.directory.directorySource.health}
+							sourceLabel="Workspace directory source"
+							onRefresh={() => {
+								runAsyncAction(() => state.refreshSelectedWorkspace(), 'The Workspace could not be refreshed.');
+							}}
+						/>
+						<SourceHealthNotice
+							health={state.workspace.directory.policyHealth}
+							sourceLabel="Workspace policy source"
+							onRefresh={() => {
+								runAsyncAction(() => state.refreshSelectedWorkspace(), 'The Workspace could not be refreshed.');
+							}}
+						/>
+					</>
 				) : null}
 
-				{state.plan ? (
+				{state.workspace ? (
+					directorySourceUnavailable ? null : (
+						<WorkspaceSource
+							directory={state.workspace.directory.ref}
+							workspace={{
+								rootID: state.workspace.workspace.workspace.artifact.rootID,
+								artifactID: state.workspace.workspace.workspace.artifact.id,
+							}}
+						/>
+					)
+				) : null}
+
+				{state.plan && !runtimeSourceIssue ? (
 					<WorkspaceContents
 						plan={state.plan}
 						selection={{
@@ -205,6 +232,11 @@ function WorkspaceDirectorySelectionModalContent({
 						}}
 						renderMCPAction={() => null}
 					/>
+				) : runtimeSourceIssue ? (
+					<div className="alert alert-warning rounded-2xl text-sm">
+						<LuCircleAlert size={14} />
+						<span>{runtimeSourceIssue.message}. Runtime Workspace contents are unavailable.</span>
+					</div>
 				) : (
 					<div className="text-base-content/60 rounded-2xl border border-dashed p-4 text-sm">
 						Workspace contents are not currently available.

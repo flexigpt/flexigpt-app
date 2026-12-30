@@ -9,6 +9,7 @@ import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey, dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { sourceHealthIsUnavailable } from '@/appsdk/artifacts/lib/source_health';
 
 import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 
@@ -371,7 +372,11 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		const selectable = allSkills
 			.filter(
 				skill =>
-					skill.enabled && skill.runtimeResolved && skill.state === ArtifactState.Available && isInstructionSkill(skill)
+					skill.enabled &&
+					skill.runtimeResolved &&
+					skill.state === ArtifactState.Available &&
+					!sourceHealthIsUnavailable(skill.sourceHealth) &&
+					isInstructionSkill(skill)
 			)
 			.map(s => {
 				return catalogItemRef(s);

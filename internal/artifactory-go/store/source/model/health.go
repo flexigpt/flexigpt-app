@@ -29,8 +29,8 @@ type SourceHealth struct {
 	// ObservedRevision is the Source revision observed by the last health
 	// publication. A later Source configuration or discovery change makes the
 	// projected health stale until a refresh succeeds.
-	ObservedRevision uint64 `json:"observedRevision,omitempty"`
-	ObservedAt       *time.Time
+	ObservedRevision uint64                  `json:"observedRevision,omitempty"`
+	ObservedAt       *time.Time              `json:"observedAt,omitempty"`
 	Diagnostics      []diagnostic.Diagnostic `json:"diagnostics,omitempty"`
 }
 

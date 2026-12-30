@@ -43,6 +43,7 @@ import {
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { sourceHealthIsUnavailable, sourceHealthPresentation } from '@/appsdk/artifacts/lib/source_health';
 
 import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_agent_skill_context';
 
@@ -78,6 +79,7 @@ function selectable(item: ComposerSkillCatalogItem): boolean {
 		item.runtimeResolved &&
 		item.enabled &&
 		item.state === ArtifactState.Available &&
+		!sourceHealthIsUnavailable(item.sourceHealth) &&
 		item.insert === SkillInsert.Instructions
 	);
 }
@@ -394,6 +396,8 @@ export function SkillsBottomBarChip({
 				definitionDigest: item.definitionDigest,
 				builtIn: item.builtIn,
 				managed: item.managed,
+				sourceID: item.sourceID,
+				sourceHealth: item.sourceHealth,
 			});
 			if (instructionVersionRef.current !== version) {
 				return;
@@ -805,6 +809,7 @@ export function SkillsBottomBarChip({
 								{availableSkills.map(skill => {
 									const key = skillKey(skill);
 									const enabled = enabledKeys.has(key);
+									const healthPresentation = sourceHealthPresentation(skill.sourceHealth);
 									const active = activeKeys.has(key);
 									const activationAllowed = canActivate(skill);
 									const secondaryName = getSkillSecondaryLabel(skill);
@@ -854,10 +859,15 @@ export function SkillsBottomBarChip({
 												{skill.hasResources ? <span className="badge badge-info badge-xs">Resources</span> : null}
 												{skill.builtIn ? <span className="badge badge-ghost badge-xs">Built-in</span> : null}
 												{active ? <span className="badge badge-success badge-xs">Active</span> : null}
+												{healthPresentation.tone !== 'none' ? (
+													<span className="badge badge-warning badge-xs" title={healthPresentation.label}>
+														{healthPresentation.label}
+													</span>
+												) : null}
 												{!selectable(skill) ? (
 													<span
 														className="badge badge-warning badge-xs"
-														title={skill.runtimeError || skill.metadataError}
+														title={skill.runtimeError || skill.metadataError || healthPresentation.label}
 													>
 														Unavailable
 													</span>

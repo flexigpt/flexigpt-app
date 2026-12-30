@@ -1,4 +1,9 @@
-import type { ArtifactRef, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import type {
+	ArtifactRef,
+	ArtifactSourceHealth,
+	ArtifactSourceID,
+	ArtifactState,
+} from '@/appsdk/artifacts/spec/artifact';
 
 import type { SkillInsert, StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
@@ -16,6 +21,8 @@ export interface SkillDetailsSubject {
 	managed?: boolean;
 	runtimeResolved?: boolean;
 	insert?: SkillInsert;
+	sourceID?: ArtifactSourceID;
+	sourceHealth?: ArtifactSourceHealth;
 	hasArguments?: boolean;
 	hasResources?: boolean;
 	sourceLabel?: string;
@@ -53,6 +60,8 @@ export function skillDetailsSubjectFromComposerSkill(skill: ComposerSkillCatalog
 		managed: skill.managed,
 		runtimeResolved: skill.runtimeResolved,
 		insert: skill.insert,
+		sourceID: skill.sourceID,
+		sourceHealth: skill.sourceHealth,
 		hasArguments: skill.hasArguments,
 		hasResources: skill.hasResources,
 		sourceLabel: getSkillSourceLabel(skill),
@@ -76,6 +85,8 @@ export function skillDetailsSubjectFromStoreSkill(
 		enabled: skill.enabled,
 		builtIn: skill.builtIn,
 		managed: skill.managed,
+		sourceID: skill.sourceID,
+		sourceHealth: skill.sourceHealth,
 		sourceLabel: options.sourceLabel ?? getSkillSourceLabel(skill),
 	};
 }

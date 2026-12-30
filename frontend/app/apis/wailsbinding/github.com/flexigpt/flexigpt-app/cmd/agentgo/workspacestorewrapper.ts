@@ -60,8 +60,16 @@ export function RegisterWorkspaceDirectory(path: string): $CancellablePromise<wo
     return $Call.ByName("main.WorkspaceStoreWrapper.RegisterWorkspaceDirectory", path);
 }
 
+export function RelocateWorkspaceDirectory(request: workspace$0.WorkspaceDirectoryRelocationRequest): $CancellablePromise<workspace$0.WorkspaceDirectoryView> {
+    return $Call.ByName("main.WorkspaceStoreWrapper.RelocateWorkspaceDirectory", request);
+}
+
 export function RemoveWorkspaceDirectory(ref: workspace$0.WorkspaceDirectoryRef, expectedRevision: number): $CancellablePromise<void> {
     return $Call.ByName("main.WorkspaceStoreWrapper.RemoveWorkspaceDirectory", ref, expectedRevision);
+}
+
+export function RestoreWorkspaceDirectory(request: workspace$0.WorkspaceDirectoryRestoreRequest): $CancellablePromise<workspace$0.WorkspaceDirectoryView> {
+    return $Call.ByName("main.WorkspaceStoreWrapper.RestoreWorkspaceDirectory", request);
 }
 
 export function SetDefaultWorkspace(ref: model$0.ArtifactRef): $CancellablePromise<void> {

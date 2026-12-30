@@ -13,6 +13,7 @@ import { Loader } from '@/appsdk/app/components/patterns/loader';
 
 import type { Artifact, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+import { sourceHealthIsUnavailable } from '@/appsdk/artifacts/lib/source_health';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 import type {
@@ -23,16 +24,11 @@ import type {
 	StoreSkillListItem,
 } from '@/appsdk/skills/spec/skill';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
-import { canonicalSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
+import { canonicalSkillSource, encodeSkillDocument } from '@/appsdk/skills/lib/skill_source';
 
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import {
-	encodeSkillDocument,
-	formatSkillArguments,
-	makeUniqueSkillCopyName,
-	parseSkillArguments,
-} from '@/skills/skill_management_utils';
+import { formatSkillArguments, makeUniqueSkillCopyName, parseSkillArguments } from '@/skills/skill_management_utils';
 
 const SKILL_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
@@ -141,7 +137,9 @@ function ManagedSkillEditorModalContent({
 	prefillDocuments = [],
 	onSaved,
 }: Omit<ManagedSkillEditorModalProps, 'isOpen'>) {
-	const [loadingDocument, setLoadingDocument] = useState(mode === 'edit' && Boolean(skill));
+	const sourceUnavailable = mode === 'edit' && Boolean(skill && sourceHealthIsUnavailable(skill.sourceHealth));
+	const shouldLoadDocument = mode === 'edit' && Boolean(skill) && !sourceUnavailable;
+	const [loadingDocument, setLoadingDocument] = useState(shouldLoadDocument);
 	const [documentLoadFailed, setDocumentLoadFailed] = useState(false);
 	const [selectedPrefillKey, setSelectedPrefillKey] = useState('');
 	const [form, setForm] = useState<ManagedSkillForm>(() => {
@@ -162,12 +160,11 @@ function ManagedSkillEditorModalContent({
 	const [saving, setSaving] = useState(false);
 
 	useEffect(() => {
-		if (mode !== 'edit' || !skill) {
+		if (!shouldLoadDocument || !skill) {
 			return;
 		}
 
 		let cancelled = false;
-
 		const loadDocument = async () => {
 			try {
 				const value: StoreManagedSkillDocument = await skillManagementAPI.getManagedSkillDocument(skill.ref);
@@ -196,7 +193,7 @@ function ManagedSkillEditorModalContent({
 		return () => {
 			cancelled = true;
 		};
-	}, [mode, skill]);
+	}, [shouldLoadDocument, skill]);
 
 	const parsedArguments = useMemo(() => parseSkillArguments(form.argumentsText), [form.argumentsText]);
 	const generatedSkillSource = useMemo(() => {
@@ -257,7 +254,7 @@ function ManagedSkillEditorModalContent({
 		const description = form.description.trim();
 		const markdownBody = form.markdownBody.trim();
 
-		if (saving || documentLoadFailed) {
+		if (saving || sourceUnavailable || documentLoadFailed) {
 			return;
 		}
 		if (!SKILL_NAME_PATTERN.test(name)) {
@@ -347,12 +344,13 @@ function ManagedSkillEditorModalContent({
 						</div>
 					) : null}
 
-					{loadingDocument ? (
+					{shouldLoadDocument && loadingDocument ? (
 						<Loader text="Loading managed SKILL.md..." />
-					) : documentLoadFailed ? (
+					) : sourceUnavailable || documentLoadFailed ? (
 						<div className="alert alert-warning rounded-2xl text-sm">
-							The managed document was not loaded. Close this editor, refresh the Skill Plugin, and reopen it before
-							saving.
+							{sourceUnavailable
+								? 'The Skill source is unavailable. Close this editor, refresh or recover the source, and reopen it before saving.'
+								: 'The managed document was not loaded. Close this editor, refresh the Skill Plugin, and reopen it before saving.'}
 						</div>
 					) : (
 						<>
@@ -540,7 +538,7 @@ function ManagedSkillEditorModalContent({
 					<button
 						type="submit"
 						className="btn btn-primary rounded-xl"
-						disabled={saving || loadingDocument || documentLoadFailed}
+						disabled={saving || sourceUnavailable || loadingDocument || documentLoadFailed}
 					>
 						<LuFileText size={14} />
 						<span>{saving ? 'Saving...' : 'Save Skill'}</span>
@@ -559,7 +557,7 @@ export function ManagedSkillEditorModal(props: ManagedSkillEditorModalProps) {
 	return (
 		<ModalDialogLayout isOpen onClose={props.onClose} blockCancel>
 			<ManagedSkillEditorModalContent
-				key={`${props.plugin.ref.rootID}:${props.plugin.ref.artifactID}:${props.skill?.ref.artifactID ?? 'new'}:${
+				key={`${props.plugin.ref.rootID}:${props.plugin.ref.artifactID}:${props.skill?.ref.artifactID ?? 'new'}:${props.skill?.sourceHealth.status ?? 'new'}:${
 					props.skill?.revision ?? props.plugin.revision
 				}:${props.mode ?? 'create'}`}
 				{...props}

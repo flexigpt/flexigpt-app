@@ -13,6 +13,8 @@ import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { sourceHealthIsUnavailable } from '@/appsdk/artifacts/lib/source_health';
+import { SourceHealthNotice } from '@/appsdk/artifacts/components/source_health_notice';
 
 import type {
 	WorkspaceArtifactView,
@@ -24,7 +26,11 @@ import type {
 } from '@/appsdk/workspaces/spec/workspace';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
-import { workspaceDisplayName, workspaceRef } from '@/appsdk/workspaces/lib/workspace_presentation';
+import {
+	workspaceDisplayName,
+	workspaceRef,
+	workspaceRuntimeSourceIssue,
+} from '@/appsdk/workspaces/lib/workspace_presentation';
 import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
 import { WorkspaceContributionDetailsModal } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
@@ -38,6 +44,7 @@ interface WorkspaceDirectoryManagementModalProps {
 	onClose: () => void;
 	onChanged: (directory: WorkspaceDirectoryView) => void;
 	onRequestRemove: (directory: WorkspaceDirectoryView) => void;
+	onRequestRelocate: (directory: WorkspaceDirectoryView) => void;
 }
 
 type EffectiveWorkspace = WorkspaceDirectoryView['workspaces'][number];
@@ -259,10 +266,13 @@ function WorkspaceDirectoryManagementModalContent({
 	onClose,
 	onChanged,
 	onRequestRemove,
+	onRequestRelocate,
 }: Omit<WorkspaceDirectoryManagementModalProps, 'isOpen'>) {
 	const [selectedWorkspaceKey, setSelectedWorkspaceKey] = useState(
 		directory.workspaces[0] ? effectiveWorkspaceKey(directory.workspaces[0]) : ''
 	);
+	const runtimeSourceIssue = workspaceRuntimeSourceIssue(directory);
+	const directorySourceUnavailable = sourceHealthIsUnavailable(directory.directorySource.health);
 	const [runtimePlanVersion, setRuntimePlanVersion] = useState(0);
 	const [busy, setBusy] = useState('');
 	const [actionError, setActionError] = useState('');
@@ -397,6 +407,28 @@ function WorkspaceDirectoryManagementModalContent({
 							onRetry={reloadArtifactsOrThrow}
 						/>
 					) : null}
+					<SourceHealthNotice
+						health={directory.directorySource.health}
+						sourceLabel="Workspace directory source"
+						disabled={Boolean(busy)}
+						onRefresh={() => {
+							void refreshDirectory();
+						}}
+						onRelocate={() => {
+							onRequestRelocate(directory);
+						}}
+						onRemove={() => {
+							onRequestRemove(directory);
+						}}
+					/>
+					<SourceHealthNotice
+						health={directory.policyHealth}
+						sourceLabel="Workspace policy source"
+						disabled={Boolean(busy)}
+						onRefresh={() => {
+							void refreshDirectory();
+						}}
+					/>
 					<div className="border-base-content/10 bg-base-100 flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center">
 						<div className="min-w-0 grow">
 							<div className="flex flex-wrap items-center gap-2">
@@ -472,7 +504,7 @@ function WorkspaceDirectoryManagementModalContent({
 									);
 								})}
 
-								{selectedWorkspace ? (
+								{selectedWorkspace && !directorySourceUnavailable ? (
 									<WorkspaceSource directory={directory.ref} workspace={workspaceRef(selectedWorkspace)} />
 								) : null}
 							</div>
@@ -486,7 +518,7 @@ function WorkspaceDirectoryManagementModalContent({
 							</span>
 						</div>
 					)}{' '}
-					{selectedWorkspace && directory.enabled ? (
+					{selectedWorkspace && directory.enabled && !runtimeSourceIssue ? (
 						<WorkspaceRuntimeContents
 							key={`${effectiveWorkspaceKey(selectedWorkspace)}:${selectedWorkspace.workspace.artifact.revision}:${runtimePlanVersion}`}
 							workspace={selectedWorkspace}
@@ -518,6 +550,14 @@ function WorkspaceDirectoryManagementModalContent({
 								});
 							}}
 						/>
+					) : null}
+					{selectedWorkspace && directory.enabled && runtimeSourceIssue ? (
+						<div className="alert alert-warning rounded-2xl text-sm">
+							<LuCircleAlert size={15} />
+							<span>
+								{runtimeSourceIssue.message}. Runtime composition is disabled until the required source is readable.
+							</span>
+						</div>
 					) : null}
 					{directory.diagnostics?.length ? (
 						<section className="space-y-2">
@@ -631,6 +671,16 @@ function WorkspaceDirectoryManagementModalContent({
 						<LuRefreshCw size={14} />
 						{busy === 'refresh' ? 'Refreshing...' : 'Refresh repository'}
 					</button>
+					<button
+						type="button"
+						className="btn btn-ghost rounded-xl"
+						disabled={Boolean(busy)}
+						onClick={() => {
+							onRequestRelocate(directory);
+						}}
+					>
+						Relocate directory
+					</button>
 
 					<button
 						type="button"
@@ -668,11 +718,12 @@ export function WorkspaceDirectoryManagementModal(props: WorkspaceDirectoryManag
 	return (
 		<ModalDialogLayout isOpen onClose={props.onClose} blockCancel>
 			<WorkspaceDirectoryManagementModalContent
-				key={props.directory.ref.rootID}
+				key={`${props.directory.ref.rootID}:${props.directory.directorySource.revision}`}
 				directory={props.directory}
 				onClose={props.onClose}
 				onChanged={props.onChanged}
 				onRequestRemove={props.onRequestRemove}
+				onRequestRelocate={props.onRequestRelocate}
 			/>
 		</ModalDialogLayout>
 	);

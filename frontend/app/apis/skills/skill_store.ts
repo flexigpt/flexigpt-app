@@ -36,6 +36,7 @@ import { SkillInsert } from '@/appsdk/skills/spec/skill';
 import {
 	artifactFromWails,
 	artifactPluginMembershipFromWails,
+	artifactSourceSummaryFromWails,
 	capabilityPlanFromWails,
 	pluginCapabilityPlanFromWails,
 	pluginListItemFromWails,
@@ -117,6 +118,7 @@ export async function addSkillPath(request: SkillPathRegistration): Promise<Skil
 		await AddSkillPath(request as Parameters<typeof AddSkillPath>[0])
 	);
 	artifactFromWails(result.artifact, 'AddSkillPath.artifact');
+	artifactSourceSummaryFromWails(result.source, 'AddSkillPath.source');
 	return result;
 }
 
@@ -229,9 +231,11 @@ export async function refreshSkillSource(rootID: ArtifactRootID, sourceID: Artif
 }
 
 export async function registerSkillDirectory(request: SkillDirectoryRegistration): Promise<ArtifactSourceSummary> {
-	return fromWails<ArtifactSourceSummary>(
+	const source = fromWails<ArtifactSourceSummary>(
 		await RegisterSkillDirectory(request as Parameters<typeof RegisterSkillDirectory>[0])
 	);
+	artifactSourceSummaryFromWails(source, 'RegisterSkillDirectory');
+	return source;
 }
 
 export async function removeSkillPluginMember(request: RemovePluginMemberRequest): Promise<PluginView> {

@@ -2,8 +2,6 @@ import type { SkillArgument, SkillInsert, StoreSkillListItem } from '@/appsdk/sk
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
 
-export { encodeSkillDocument } from '@/appsdk/skills/lib/skill_source';
-
 export interface SkillManagementFilter {
 	query: string;
 	insert: SkillInsert | SkillManagementInsertFilter.All;

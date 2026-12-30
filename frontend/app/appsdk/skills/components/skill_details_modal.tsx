@@ -9,6 +9,8 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { sourceHealthIsUnavailable } from '@/appsdk/artifacts/lib/source_health';
+import { SourceHealthNotice } from '@/appsdk/artifacts/components/source_health_notice';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
@@ -23,6 +25,7 @@ interface SkillDetailsModalProps {
 	skill: SkillDetailsSubject | null;
 	onClose: () => void;
 	showPreview?: boolean;
+	onRefreshSource?: () => Promise<void>;
 }
 
 function resourceFileName(location: string): string {
@@ -32,6 +35,10 @@ function resourceFileName(location: string): string {
 }
 
 function skillAvailabilityLabel(skill: SkillDetailsSubject): string {
+	if (skill.sourceHealth && sourceHealthIsUnavailable(skill.sourceHealth)) {
+		return 'Source unavailable';
+	}
+
 	if (skill.enabled === false) {
 		return 'Disabled';
 	}
@@ -237,12 +244,16 @@ function SkillDetailsModalContent({
 	skill,
 	onClose,
 	showPreview = false,
+	onRefreshSource,
 }: Omit<SkillDetailsModalProps, 'isOpen'> & {
 	skill: SkillDetailsSubject;
 }) {
 	const [source, setSource] = useState<LoadedSkillSource | null>(null);
+	const [sourceRefreshError, setSourceRefreshError] = useState('');
+	const [sourceRefreshing, setSourceRefreshing] = useState(false);
 	const sourceLabel = skill.sourceLabel ?? getSkillSourceLabel(skill);
 	const sourceDetails = source?.details;
+	const sourceUnavailable = skill.sourceHealth ? sourceHealthIsUnavailable(skill.sourceHealth) : false;
 	const behavior = skillBehaviorLabel(sourceDetails?.document.insert ?? skill.insert);
 	const sourceTags = sourceDetails?.document.tags ?? [];
 	const hasArguments = sourceDetails
@@ -263,6 +274,22 @@ function SkillDetailsModalContent({
 	);
 	const diagnosticCount = sourceDetails?.artifact.diagnostics?.length ?? 0;
 	const canRenderPreview = showPreview && (sourceDetails?.document.arguments?.length ?? 0) > 0;
+
+	const refreshSource = () => {
+		if (!onRefreshSource || sourceRefreshing) {
+			return;
+		}
+
+		setSourceRefreshing(true);
+		setSourceRefreshError('');
+		void onRefreshSource()
+			.catch((cause: unknown) => {
+				setSourceRefreshError(cause instanceof Error ? cause.message : 'The Skill source could not be refreshed.');
+			})
+			.finally(() => {
+				setSourceRefreshing(false);
+			});
+	};
 
 	return (
 		<ModalPanelLayout>
@@ -304,12 +331,35 @@ function SkillDetailsModalContent({
 						</div>
 					) : null}
 				</ModalSection>
-				<ViewArtifactSource
-					label="SKILL.md"
-					load={() => loadSkillArtifactSource(skill.ref, skill.revision, true)}
-					onLoaded={setSource}
-					note="Canonical SKILL.md is reconstructed from the verified document. Original formatting and comments are not available through this API."
-				/>
+
+				{sourceRefreshError ? (
+					<div className="alert alert-error rounded-xl text-sm">
+						<LuCircleAlert size={14} />
+						<span>{sourceRefreshError}</span>
+					</div>
+				) : null}
+
+				{skill.sourceHealth ? (
+					<SourceHealthNotice
+						health={skill.sourceHealth}
+						sourceLabel="Skill source"
+						disabled={sourceRefreshing}
+						onRefresh={onRefreshSource ? refreshSource : undefined}
+					/>
+				) : null}
+
+				{!sourceUnavailable ? (
+					<ViewArtifactSource
+						label="SKILL.md"
+						load={() => loadSkillArtifactSource(skill.ref, skill.revision, true)}
+						onLoaded={setSource}
+						note="Canonical SKILL.md is reconstructed from the verified document. Original formatting and comments are not available through this API."
+					/>
+				) : (
+					<div className="text-base-content/65 rounded-xl border border-dashed p-3 text-sm">
+						SKILL.md requires verified source bytes. Refresh or recover the source before opening it.
+					</div>
+				)}
 				<ModalSection title="Arguments">
 					{sourceDetails ? (
 						<SkillArgumentList argumentsList={sourceDetails.document.arguments ?? []} />
@@ -377,7 +427,13 @@ function SkillDetailsModalContent({
 	);
 }
 
-export function SkillDetailsModal({ isOpen, skill, onClose, showPreview = false }: SkillDetailsModalProps) {
+export function SkillDetailsModal({
+	isOpen,
+	skill,
+	onClose,
+	showPreview = false,
+	onRefreshSource,
+}: SkillDetailsModalProps) {
 	if (!isOpen || !skill) {
 		return null;
 	}
@@ -391,6 +447,7 @@ export function SkillDetailsModal({ isOpen, skill, onClose, showPreview = false 
 				skill={skill}
 				onClose={onClose}
 				showPreview={showPreview}
+				onRefreshSource={onRefreshSource}
 			/>
 		</ModalDialogLayout>
 	);

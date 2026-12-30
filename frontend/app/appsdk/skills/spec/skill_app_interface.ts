@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import type { ArtifactRef, ArtifactSourceHealth, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type {
 	InstructionSkillPreviewRequest,
@@ -45,7 +45,8 @@ export interface ComposerSkillCatalogItem {
 	document?: SkillDocumentInput;
 	location?: string;
 	resources?: SkillResourceInfo;
-	sourceID?: string;
+	sourceID: string;
+	sourceHealth: ArtifactSourceHealth;
 	plugins: ComposerSkillCatalogPlugin[];
 	runtimeWarnings?: string[];
 	metadataError?: string;

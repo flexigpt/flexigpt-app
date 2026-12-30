@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
@@ -23,7 +23,8 @@ import type {
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/spec/workspace';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
-import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
+import { subscribeWorkspaceCatalogChange } from '@/appsdk/workspaces/lib/workspace_catalog_events';
+import { workspaceDisplayName, workspaceRuntimeSourceIssue } from '@/appsdk/workspaces/lib/workspace_presentation';
 
 export interface UseComposerWorkspaceArgs {
 	applyWorkspaceSkillSelectionState: (workspaceEnabled: ArtifactRef[], workspaceActive: ArtifactRef[]) => Promise<void>;
@@ -320,7 +321,12 @@ function candidateForRef(
 }
 
 function isCandidateAvailable(candidate: ComposerWorkspaceCandidate): boolean {
+	if (workspaceRuntimeSourceIssue(candidate.directory)) {
+		return false;
+	}
+
 	const artifact = candidate.workspace.workspace.artifact;
+
 	return candidate.directory.enabled && artifact.enabled && artifact.state === ArtifactState.Available;
 }
 
@@ -392,6 +398,32 @@ export function useComposerWorkspace({
 			setSelectionLoading(true);
 			setSelectionError(null);
 
+			const sourceIssue = workspaceRuntimeSourceIssue(candidate.directory);
+			if (sourceIssue) {
+				const unavailableSelection = cloneSelection(existingSelection) ?? {
+					workspace: workspaceRefOf(candidate),
+					displayName: workspaceDisplayName(candidate.directory, candidate.workspace),
+					workspaceRevision: intent?.workspace.expectedRevision ?? candidate.workspace.workspace.artifact.revision,
+				};
+
+				replaceSelection(unavailableSelection);
+				setWorkspace(candidate);
+				setPlan(undefined);
+
+				try {
+					await syncWorkspaceSkills(undefined, undefined);
+					if (requestVersion.current === version) {
+						setSelectionError(`${sourceIssue.message}. Refresh or recover the Workspace before using it.`);
+					}
+				} finally {
+					if (requestVersion.current === version) {
+						setSelectionLoading(false);
+					}
+				}
+
+				return;
+			}
+
 			try {
 				const nextPlan =
 					refreshedPlan ??
@@ -453,7 +485,10 @@ export function useComposerWorkspace({
 	const attachWorkspace = useCallback(
 		async (candidate: ComposerWorkspaceCandidate) => {
 			if (!isCandidateAvailable(candidate)) {
-				throw new Error('This Workspace is not currently enabled and available.');
+				throw new Error(
+					workspaceRuntimeSourceIssue(candidate.directory)?.message ??
+						'This Workspace is not currently enabled and available.'
+				);
 			}
 			await resolveCandidate(candidate);
 		},
@@ -486,6 +521,40 @@ export function useComposerWorkspace({
 		setSelectionLoading(false);
 		await syncWorkspaceSkills(undefined, undefined);
 	}, [replaceSelection, syncWorkspaceSkills]);
+
+	useEffect(() => {
+		return subscribeWorkspaceCatalogChange(change => {
+			void (async () => {
+				const refreshedDirectories = await workspaceAppAPI.listComposerWorkspaceDirectories(true);
+				setDirectories(refreshedDirectories);
+
+				const currentSelection = selectionRef.current;
+				if (!currentSelection || currentSelection.workspace.rootID !== change.rootID) {
+					return;
+				}
+
+				if (change.resetSelections) {
+					await detachWorkspace();
+					return;
+				}
+
+				const candidate = candidateForRef(candidatesFor(refreshedDirectories), currentSelection.workspace);
+				if (!candidate) {
+					setWorkspace(undefined);
+					setPlan(undefined);
+					setSelectionError('The selected Workspace is no longer effective in its directory.');
+					await syncWorkspaceSkills(undefined, undefined);
+					return;
+				}
+
+				await resolveCandidate(candidate, currentSelection);
+			})().catch((cause: unknown) => {
+				if (selectionRef.current?.workspace.rootID === change.rootID) {
+					setSelectionError(cause instanceof Error ? cause.message : 'Workspace status could not be reloaded.');
+				}
+			});
+		});
+	}, [detachWorkspace, resolveCandidate, setDirectories, syncWorkspaceSkills]);
 
 	const restoreSelection = useCallback(
 		async (nextSelection?: WorkspaceConversationSelection) => {
@@ -757,35 +826,55 @@ export function useComposerWorkspace({
 			throw new Error('Workspace content refresh is unavailable in this app host.');
 		}
 
-		const refreshedResult = await contentRefresh.refresh({
-			workspace: { ...currentSelection.workspace },
-			selection: workspaceRuntimeSelectionFromConversationSelection(currentSelection),
-		});
-		const refreshedDirectory = refreshedResult.directory;
-
-		setDirectories(previous =>
-			previous.map(directory =>
-				directory.ref.rootID === refreshedDirectory.ref.rootID ? refreshedDirectory : directory
-			)
-		);
-
-		const candidate = candidateForRef(
-			candidatesFor([
+		try {
+			const refreshedResult = await contentRefresh.refresh({
+				workspace: { ...currentSelection.workspace },
+				selection: workspaceRuntimeSelectionFromConversationSelection(currentSelection),
+			});
+			const refreshedDirectory = refreshedResult.directory;
+			const nextDirectories = [
 				...directories.filter(directory => directory.ref.rootID !== refreshedDirectory.ref.rootID),
 				refreshedDirectory,
-			]),
-			currentSelection.workspace
-		);
+			];
 
-		if (!candidate) {
-			setWorkspace(undefined);
+			setDirectories(nextDirectories);
+
+			const candidate = candidateForRef(candidatesFor(nextDirectories), currentSelection.workspace);
+			if (!candidate) {
+				setWorkspace(undefined);
+				setPlan(undefined);
+				setSelectionError('The selected Workspace is no longer effective after refresh.');
+				await syncWorkspaceSkills(undefined, undefined);
+				return;
+			}
+
+			await resolveCandidate(candidate, currentSelection, undefined, refreshedResult.plan);
+		} catch (cause) {
+			/*
+			 * A source-unavailable refresh can persist health successfully while
+			 * strict runtime-plan construction fails. Reload the degraded view
+			 * before surfacing the focused source error.
+			 */
+			const refreshedDirectories = await workspaceAppAPI.listComposerWorkspaceDirectories(true).catch(() => undefined);
+			if (!refreshedDirectories) {
+				throw cause;
+			}
+
+			setDirectories(refreshedDirectories);
+
+			const candidate = candidateForRef(candidatesFor(refreshedDirectories), currentSelection.workspace);
+			const sourceIssue = candidate ? workspaceRuntimeSourceIssue(candidate.directory) : undefined;
+			if (!candidate || !sourceIssue) {
+				throw cause;
+			}
+
+			setWorkspace(candidate);
 			setPlan(undefined);
-			setSelectionError('The selected Workspace is no longer effective after refresh.');
-			return;
+			await syncWorkspaceSkills(undefined, undefined);
+			setSelectionError(`${sourceIssue.message}. Refresh or recover the Workspace before using it.`);
+			throw new Error(sourceIssue.message, { cause: cause });
 		}
-
-		await resolveCandidate(candidate, currentSelection, undefined, refreshedResult.plan);
-	}, [directories, resolveCandidate, setDirectories, workspace]);
+	}, [directories, resolveCandidate, setDirectories, syncWorkspaceSkills, workspace]);
 
 	const selectedContextIDs = useMemo(
 		() => new Set((selection?.contextRefs ?? []).map(ref => artifactRefKey(ref.artifact))),
@@ -830,7 +919,8 @@ export function useComposerWorkspace({
 		: selection && !workspace
 			? (selectionError ?? 'The selected Workspace is no longer effective. Detach it or select another Workspace.')
 			: workspace && !isCandidateAvailable(workspace)
-				? 'The selected Workspace is disabled or unavailable.'
+				? (workspaceRuntimeSourceIssue(workspace.directory)?.message ??
+					'The selected Workspace is disabled or unavailable.')
 				: null;
 
 	return {

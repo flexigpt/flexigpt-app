@@ -18,10 +18,13 @@ import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { sourceHealthIsUnavailable, sourceHealthPresentation } from '@/appsdk/artifacts/lib/source_health';
+import { SourceHealthNotice } from '@/appsdk/artifacts/components/source_health_notice';
 
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
@@ -54,6 +57,33 @@ interface PageData {
 	plugins: PluginRow[];
 	allSkills: StoreSkillListItem[];
 	presentations: Record<string, SkillManagementPresentation>;
+}
+
+interface SkillSourceGroup {
+	key: string;
+	rootID: string;
+	sourceID: string;
+	health: StoreSkillListItem['sourceHealth'];
+	skills: StoreSkillListItem[];
+}
+
+function groupSkillsBySource(skills: StoreSkillListItem[]): SkillSourceGroup[] {
+	const groups = new Map<string, SkillSourceGroup>();
+
+	for (const skill of skills) {
+		const key = `${skill.ref.rootID}:${skill.sourceID}`;
+		const group = groups.get(key) ?? {
+			key,
+			rootID: skill.ref.rootID,
+			sourceID: skill.sourceID,
+			health: skill.sourceHealth,
+			skills: [],
+		};
+		group.skills.push(skill);
+		groups.set(key, group);
+	}
+
+	return [...groups.values()].toSorted((left, right) => left.key.localeCompare(right.key));
 }
 
 const skillInsertDropdownKeys = [
@@ -378,6 +408,14 @@ export default function SkillsPage() {
 		}
 	}, [refresh]);
 
+	const refreshSkillSource = useCallback(
+		async (rootID: string, sourceID: string) => {
+			await skillManagementAPI.refreshSkillSource(rootID, sourceID);
+			await refresh();
+		},
+		[refresh]
+	);
+
 	const handleRefreshSources = () => {
 		refreshSources().catch((cause: unknown) => {
 			setAlert(getErrorMessage(cause, 'Skill management data could not be refreshed.'));
@@ -578,12 +616,20 @@ export default function SkillsPage() {
 		[defaultCreationRootID, reloadAfterMutation]
 	);
 
+	const sourceGroups = useMemo(
+		() => groupSkillsBySource(data.allSkills).filter(group => sourceHealthPresentation(group.health).tone !== 'none'),
+		[data.allSkills]
+	);
 	const matchingSkills = data.allSkills.filter(skill =>
 		skillMatchesManagementFilter(skill, data.presentations[artifactRefKey(skill.ref)], filter)
 	);
 	const unattachedSkills = matchingSkills.filter(skill => {
 		const memberships = data.presentations[artifactRefKey(skill.ref)]?.memberships;
-		return memberships !== undefined && memberships.length === 0;
+		return !sourceHealthIsUnavailable(skill.sourceHealth) && Array.isArray(memberships) && memberships.length === 0;
+	});
+	const membershipUnavailableSkills = matchingSkills.filter(skill => {
+		const memberships = data.presentations[artifactRefKey(skill.ref)]?.memberships;
+		return sourceHealthIsUnavailable(skill.sourceHealth) || !Array.isArray(memberships);
 	});
 	const knownTags = [
 		...new Set(data.allSkills.flatMap(skill => data.presentations[artifactRefKey(skill.ref)]?.document?.tags ?? [])),
@@ -739,12 +785,36 @@ export default function SkillsPage() {
 						/>
 					) : null}
 
+					{sourceGroups.length > 0 ? (
+						<section className="space-y-2" aria-label="Skill source health">
+							{sourceGroups.map(group => {
+								const refreshKey = `source:${group.key}:refresh`;
+
+								return (
+									<SourceHealthNotice
+										key={group.key}
+										health={group.health}
+										sourceLabel={`${group.skills.length} Skill${group.skills.length === 1 ? '' : 's'} from one source`}
+										disabled={isPending(refreshKey)}
+										onRefresh={() => {
+											void runAction(refreshKey, () => refreshSkillSource(group.rootID, group.sourceID)).catch(
+												(cause: unknown) => {
+													setAlert(getErrorMessage(cause, 'The Skill source could not be refreshed.'));
+												}
+											);
+										}}
+									/>
+								);
+							})}
+						</section>
+					) : null}
+
 					{data.plugins.length === 0 && !error ? (
 						<p className="mt-8 text-center text-sm">No Skill Plugins are currently available.</p>
 					) : null}
 
 					<div className="text-base-content/70 border-base-content/10 bg-base-100 rounded-2xl border p-3 text-sm">
-						{data.allSkills.length} discovered Skill{data.allSkills.length === 1 ? '' : 's'} are available across your
+						{data.allSkills.length} discovered Skill{data.allSkills.length === 1 ? '' : 's'} are known across your
 						configured sources. Use “Attach Existing” to add an existing Skill to a Plugin.
 					</div>
 
@@ -765,6 +835,7 @@ export default function SkillsPage() {
 							onTogglePlugin={togglePlugin}
 							onToggleSkill={toggleSkill}
 							onAttachExisting={attachExisting}
+							onRefreshSkillSource={skill => refreshSkillSource(skill.ref.rootID, skill.sourceID)}
 							onAttachPath={attachPath}
 							onDetachSkill={detachSkill}
 							onDeleteSkill={deleteSkillFromPlugin}
@@ -774,9 +845,9 @@ export default function SkillsPage() {
 					))}
 
 					<section className="space-y-3">
-						<h2 className="text-sm font-semibold">Unattached Skills</h2>
+						<h2 className="text-sm font-semibold">Not assigned to a Skill Plugin</h2>
 						{unattachedSkills.length === 0 ? (
-							<p className="text-base-content/60 text-sm">No unattached Skills match these filters.</p>
+							<p className="text-base-content/60 text-sm">No explicitly unassigned Skills match these filters.</p>
 						) : null}
 						{unattachedSkills.map(skill => (
 							<div
@@ -785,6 +856,7 @@ export default function SkillsPage() {
 							>
 								<div className="font-medium">{skill.displayName || skill.name}</div>
 								<div className="text-base-content/60 mt-1 text-xs">
+									<StatusBadge tone="neutral">Not assigned to a Skill Plugin</StatusBadge>{' '}
 									{skill.builtIn ? 'Built-in Skill' : skill.managed ? 'Managed Skill' : 'Imported Skill'} ·{' '}
 									{skill.state}
 								</div>
@@ -812,7 +884,12 @@ export default function SkillsPage() {
 										<button
 											type="button"
 											className="btn btn-sm rounded-xl"
-											disabled={purging}
+											disabled={purging || sourceHealthIsUnavailable(skill.sourceHealth)}
+											title={
+												sourceHealthIsUnavailable(skill.sourceHealth)
+													? 'Managed package deletion requires a readable Skill source.'
+													: undefined
+											}
 											onClick={() => {
 												setSkillToPurge(skill);
 											}}
@@ -825,6 +902,54 @@ export default function SkillsPage() {
 									Use Attach Existing on a Plugin to attach this Skill. External source files are not deleted by
 									detachment.
 								</p>
+							</div>
+						))}
+					</section>
+
+					<section className="space-y-3">
+						<h2 className="text-sm font-semibold">Membership status unavailable</h2>
+						{membershipUnavailableSkills.length === 0 ? (
+							<p className="text-base-content/60 text-sm">
+								All matching Skills have an explicit Plugin membership result.
+							</p>
+						) : null}
+						{membershipUnavailableSkills.map(skill => (
+							<div
+								key={artifactRefKey(skill.ref)}
+								className="bg-base-100 border-base-content/10 rounded-2xl border p-3"
+							>
+								<div className="flex flex-wrap items-center gap-2">
+									<div className="font-medium">{skill.displayName || skill.name}</div>
+									<StatusBadge tone="warning">Membership status unavailable</StatusBadge>
+									{sourceHealthIsUnavailable(skill.sourceHealth) ? (
+										<StatusBadge tone="warning">Source unavailable</StatusBadge>
+									) : null}
+								</div>
+								<div className="text-base-content/60 mt-1 text-xs">
+									{skill.builtIn ? 'Built-in Skill' : skill.managed ? 'Managed Skill' : 'Imported Skill'} ·{' '}
+									{skill.state}
+								</div>
+								<div className="mt-3 flex flex-wrap gap-2">
+									<button
+										type="button"
+										className="btn btn-sm rounded-xl"
+										onClick={() => {
+											setSkillToView(skill);
+										}}
+									>
+										View
+									</button>
+									<button
+										type="button"
+										className="btn btn-sm rounded-xl"
+										disabled={isPending(`orphan:${artifactRefKey(skill.ref)}:toggle`)}
+										onClick={() => {
+											handleUnattachedSkillToggle(skill);
+										}}
+									>
+										{skill.enabled ? 'Disable' : 'Enable'}
+									</button>
+								</div>
 							</div>
 						))}
 					</section>
@@ -854,6 +979,9 @@ export default function SkillsPage() {
 					onClose={() => {
 						setSkillToView(null);
 					}}
+					onRefreshSource={
+						skillToView ? () => refreshSkillSource(skillToView.ref.rootID, skillToView.sourceID) : undefined
+					}
 				/>
 
 				<DeleteConfirmationModal

@@ -4,6 +4,8 @@ import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
 	WorkspaceDirectoryRef,
+	WorkspaceDirectoryRelocationRequest,
+	WorkspaceDirectoryRestoreRequest,
 	WorkspaceDirectoryView,
 	WorkspacePage,
 	WorkspacePageRequest,
@@ -27,7 +29,11 @@ export interface IWorkspaceManagementAPI {
 
 	registerWorkspaceDirectory(path: string): Promise<WorkspaceDirectoryView>;
 
+	relocateWorkspaceDirectory(request: WorkspaceDirectoryRelocationRequest): Promise<WorkspaceDirectoryView>;
+
 	removeWorkspaceDirectory(directory: WorkspaceDirectoryRef, expectedRevision: number): Promise<void>;
+
+	restoreWorkspaceDirectory(request: WorkspaceDirectoryRestoreRequest): Promise<WorkspaceDirectoryView>;
 
 	setWorkspaceDirectoryArtifactEnabled(
 		directory: WorkspaceDirectoryRef,

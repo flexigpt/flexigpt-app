@@ -102,6 +102,37 @@ interface ArtifactDiscoverySpec {
 	maxDepth?: number;
 }
 
+/**
+ * SourceHealthStatus describes the latest physical observation of one Source.
+ * Artifact state remains committed catalog evidence. Source health reports
+ * whether that evidence can currently be refreshed.
+ */
+/** @public */
+export enum ArtifactSourceHealthStatus {
+	ArtifactSourceHealthStatusUnknown = 'unknown',
+	ArtifactSourceHealthStatusCurrent = 'current',
+	ArtifactSourceHealthStatusStale = 'stale',
+	ArtifactSourceHealthStatusUnavailable = 'unavailable',
+}
+
+/**
+ * SourceHealth is source-level observation state. It is deliberately separate
+ * from Artifact state because a temporarily inaccessible Source does not prove
+ * that every Artifact from that Source is missing.
+ */
+export interface ArtifactSourceHealth {
+	status: ArtifactSourceHealthStatus;
+
+	/**
+	 * observedRevision is the Source revision observed by the last health
+	 * publication. A later Source configuration or discovery change makes the
+	 * projected health stale until a refresh succeeds.
+	 */
+	observedRevision?: number;
+	observedAt?: string;
+	diagnostics?: ArtifactDiagnostic[];
+}
+
 export interface ArtifactSourceSummary {
 	id: ArtifactSourceID;
 	rootID: ArtifactRootID;
@@ -111,6 +142,7 @@ export interface ArtifactSourceSummary {
 	displayName: string;
 	enabled: boolean;
 	discovery: ArtifactDiscoverySpec;
+	health: ArtifactSourceHealth;
 	revision: number;
 	createdAt: string;
 	modifiedAt: string;

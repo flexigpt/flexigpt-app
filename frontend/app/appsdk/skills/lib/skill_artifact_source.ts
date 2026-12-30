@@ -6,8 +6,6 @@ import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view
 import type { ArtifactSkillDetails } from '@/appsdk/skills/spec/skill';
 import { canonicalSkillSource as canonicalSkillDocumentSource } from '@/appsdk/skills/lib/skill_source';
 
-export { canonicalSkillSource } from '@/appsdk/skills/lib/skill_source';
-
 export interface LoadedSkillSource {
 	details: ArtifactSkillDetails;
 	revision: number;

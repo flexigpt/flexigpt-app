@@ -32,6 +32,7 @@ import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { sourceHealthIsUnavailable } from '@/appsdk/artifacts/lib/source_health';
 
 import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { skillDetailsSubjectFromStoreSkill } from '@/appsdk/skills/lib/skill_details_subject';
@@ -67,6 +68,7 @@ interface SkillPluginCardProps {
 	onTogglePlugin: (plugin: PluginListItem, enabled: boolean) => Promise<void>;
 	onToggleSkill: (skill: StoreSkillListItem, enabled: boolean) => Promise<void>;
 	onAttachExisting: (plugin: PluginListItem, skill: StoreSkillListItem) => Promise<void>;
+	onRefreshSkillSource: (skill: StoreSkillListItem) => Promise<void>;
 	onAttachPath: (plugin: PluginListItem, path: string) => Promise<void>;
 	onDetachSkill: (plugin: PluginListItem, skill: StoreSkillListItem) => Promise<void>;
 	onDeleteSkill: (plugin: PluginListItem, skill: StoreSkillListItem) => Promise<void>;
@@ -286,6 +288,7 @@ export function SkillPluginCard({
 	onTogglePlugin,
 	onToggleSkill,
 	onAttachExisting,
+	onRefreshSkillSource,
 	onAttachPath,
 	onDetachSkill,
 	onDeleteSkill,
@@ -557,7 +560,9 @@ export function SkillPluginCard({
 							const presentation = presentations[artifactRefKey(skill.ref)];
 							const summary = presentation?.summary;
 							const skillAvailable = skill.state === ArtifactState.Available;
-							const editDisabled = !canWrite || !summary || summary.HasResources;
+							const sourceUnavailable = sourceHealthIsUnavailable(skill.sourceHealth);
+							const editDisabled = !canWrite || !summary || summary.HasResources || sourceUnavailable;
+							const deleteDisabled = skill.managed && sourceUnavailable;
 
 							return (
 								<ItemCard
@@ -640,13 +645,15 @@ export function SkillPluginCard({
 												className="btn btn-sm btn-ghost rounded-xl"
 												disabled={editDisabled}
 												title={
-													!canWrite
-														? 'Enable this editable Skill Plugin first.'
-														: !summary
-															? 'Skill interpretation is unavailable, so document-only replacement is blocked.'
-															: summary.HasResources
-																? 'This Skill contains package resources. Fork its document instead.'
-																: undefined
+													sourceUnavailable
+														? 'The Skill source is unavailable. Refresh or recover it before editing.'
+														: !canWrite
+															? 'Enable this editable Skill Plugin first.'
+															: !summary
+																? 'Skill interpretation is unavailable, so document-only replacement is blocked.'
+																: summary.HasResources
+																	? 'This Skill contains package resources. Fork its document instead.'
+																	: undefined
 												}
 												onClick={() => {
 													setEditorState({ mode: 'edit', skill });
@@ -661,8 +668,17 @@ export function SkillPluginCard({
 											<button
 												type="button"
 												className="btn btn-sm btn-ghost rounded-xl"
-												disabled={!canWrite || !presentation?.document || isPending(`${refKey(skill)}:fork`)}
-												title="Copy the verified document. Package resource files are not copied."
+												disabled={
+													!canWrite ||
+													!presentation?.document ||
+													sourceUnavailable ||
+													isPending(`${refKey(skill)}:fork`)
+												}
+												title={
+													sourceUnavailable
+														? 'The Skill source is unavailable. Refresh or recover it before copying.'
+														: 'Copy the verified document. Package resource files are not copied.'
+												}
 												onClick={() => {
 													run(`${refKey(skill)}:fork`, async () => {
 														const document = await skillManagementAPI.copySkillDocument(skill);
@@ -694,6 +710,10 @@ export function SkillPluginCard({
 											<button
 												type="button"
 												className="btn btn-sm btn-ghost rounded-xl"
+												disabled={deleteDisabled || isPending(`${refKey(skill)}:delete`)}
+												title={
+													deleteDisabled ? 'Managed package deletion requires a readable Skill source.' : undefined
+												}
 												onClick={() => {
 													setSkillToPurge(skill);
 												}}
@@ -779,6 +799,7 @@ export function SkillPluginCard({
 				onClose={() => {
 					setSkillToView(null);
 				}}
+				onRefreshSource={skillToView ? () => onRefreshSkillSource(skillToView) : undefined}
 			/>
 
 			<SkillPluginDetailsModal

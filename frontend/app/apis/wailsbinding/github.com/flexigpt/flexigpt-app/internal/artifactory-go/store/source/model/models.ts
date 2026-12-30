@@ -9,6 +9,9 @@ import * as model$0 from "../../root/model/models.js";
 import * as spec$0 from "../../spec/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as diagnostic$0 from "../../spec/diagnostic/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as cryptoutil$0 from "../../../../cryptoutil/models.js";
 
 /**
@@ -57,6 +60,41 @@ export interface DiscoverySpec {
     "maxDepth"?: number;
 }
 
+/**
+ * SourceHealth is source-level observation state. It is deliberately separate
+ * from Artifact state because a temporarily inaccessible Source does not prove
+ * that every Artifact from that Source is missing.
+ */
+export interface SourceHealth {
+    "status": SourceHealthStatus;
+
+    /**
+     * ObservedRevision is the Source revision observed by the last health
+     * publication. A later Source configuration or discovery change makes the
+     * projected health stale until a refresh succeeds.
+     */
+    "observedRevision"?: number;
+    "observedAt"?: string | null;
+    "diagnostics"?: diagnostic$0.Diagnostic[] | null;
+}
+
+/**
+ * SourceHealthStatus describes the latest physical observation of one Source.
+ * Artifact state remains committed catalog evidence. Source health reports
+ * whether that evidence can currently be refreshed.
+ */
+export enum SourceHealthStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SourceHealthStatusUnknown = "unknown",
+    SourceHealthStatusCurrent = "current",
+    SourceHealthStatusStale = "stale",
+    SourceHealthStatusUnavailable = "unavailable",
+};
+
 export type SourceID = string;
 
 export type SourceKind = string;
@@ -70,6 +108,7 @@ export interface Summary {
     "displayName": string;
     "enabled": boolean;
     "discovery": DiscoverySpec;
+    "health": SourceHealth;
     "revision": number;
     "createdAt": string;
     "modifiedAt": string;

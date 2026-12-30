@@ -25,7 +25,10 @@ import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
 import { getWorkspaceContentCounts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
-import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
+import {
+	workspaceDisplayName as formatWorkspaceDisplayName,
+	workspaceRuntimeSourceIssue,
+} from '@/appsdk/workspaces/lib/workspace_presentation';
 import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 import type {
 	ComposerWorkspaceCandidate,
@@ -59,9 +62,17 @@ function workspaceSubtitle(candidate: ComposerWorkspaceCandidate): string {
 }
 
 function workspaceIsAvailable(candidate: ComposerWorkspaceCandidate): boolean {
+	if (workspaceRuntimeSourceIssue(candidate.directory)) {
+		return false;
+	}
+
 	const artifact = candidate.workspace.workspace.artifact;
 
 	return candidate.directory.enabled && artifact.enabled && artifact.state === ArtifactState.Available;
+}
+
+function workspaceUnavailableLabel(candidate: ComposerWorkspaceCandidate): string | undefined {
+	return workspaceRuntimeSourceIssue(candidate.directory)?.message;
 }
 
 function candidateMatchesSearch(candidate: ComposerWorkspaceCandidate, rawQuery: string): boolean {
@@ -171,6 +182,9 @@ function WorkspaceBottomBarChipContent({
 			<div className="text-base-content/60 mt-1 text-xs">
 				{selectedFileCount} files · {selectedSkillCount} Skills · {selectedMCPCount} MCP servers
 			</div>
+			{state.workspace && workspaceUnavailableLabel(state.workspace) ? (
+				<div className="text-warning mt-1 text-xs">{workspaceUnavailableLabel(state.workspace)}</div>
+			) : null}
 		</div>
 	) : undefined;
 
@@ -271,6 +285,7 @@ function WorkspaceBottomBarChipContent({
 							{availableWorkspaces.map(candidate => {
 								const candidateKey = workspaceKey(candidate);
 								const available = workspaceIsAvailable(candidate);
+								const unavailableLabel = workspaceUnavailableLabel(candidate);
 
 								return (
 									<MenuItem
@@ -302,7 +317,11 @@ function WorkspaceBottomBarChipContent({
 												{workspaceSubtitle(candidate)}
 											</div>
 										</div>
-										{!available ? (
+										{unavailableLabel ? (
+											<span className="badge badge-warning badge-xs" title={unavailableLabel}>
+												Source unavailable
+											</span>
+										) : !available ? (
 											<span className="badge badge-warning badge-xs">Unavailable</span>
 										) : candidate.workspace.origin === WorkspaceDirectoryOrigin.Default ? (
 											<span className="badge badge-info badge-xs">Automatic</span>

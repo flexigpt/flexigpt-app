@@ -230,6 +230,8 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 							sensitivity: 'base',
 						})
 					),
+					sourceID: skill.sourceID,
+					sourceHealth: skill.sourceHealth,
 				} satisfies ComposerSkillCatalogItem;
 			})
 			.toSorted((left, right) => {
@@ -398,27 +400,33 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 	}
 
 	async refreshSkillPluginSources(plugin: ArtifactRef): Promise<void> {
-		const data = await this.getSkillPluginSkills(plugin);
-		const listedPlugins = await skillStore.listSkillPluginsForManagement();
-		const item = listedPlugins.find(value => sameArtifactRef(value.ref, plugin));
+		const [plugins, skills] = await Promise.all([
+			skillStore.listSkillPluginsForManagement(),
+			skillStore.listSkillsForManagement(),
+		]);
+		const item = plugins.find(value => sameArtifactRef(value.ref, plugin));
+		if (!item) {
+			throw new Error('Skill Plugin is unavailable.');
+		}
+
 		const sources = new Map<string, { rootID: string; sourceID: string }>();
+
 		if (item && !item.builtIn) {
 			sources.set(JSON.stringify([item.ref.rootID, item.sourceID]), {
 				rootID: item.ref.rootID,
 				sourceID: item.sourceID,
 			});
 		}
-		const artifacts = await mapWithConcurrency(
-			data.skills.filter(skill => !skill.builtIn),
-			8,
-			skill => skillStore.getSkill(skill.ref)
-		);
-		for (const artifact of artifacts) {
-			sources.set(JSON.stringify([artifact.rootID, artifact.binding.sourceID]), {
-				rootID: artifact.rootID,
-				sourceID: artifact.binding.sourceID,
-			});
+
+		for (const skill of skills) {
+			if (!skill.builtIn && skill.ref.rootID === item.ref.rootID) {
+				sources.set(JSON.stringify([skill.ref.rootID, skill.sourceID]), {
+					rootID: skill.ref.rootID,
+					sourceID: skill.sourceID,
+				});
+			}
 		}
+
 		await this.mutate(async () => {
 			for (const source of sources.values()) {
 				await skillStore.refreshSkillSource(source.rootID, source.sourceID);
@@ -438,17 +446,16 @@ export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, IS
 				sourceID: plugin.sourceID,
 			});
 		}
-		const artifacts = await mapWithConcurrency(
-			skills.filter(skill => !skill.builtIn),
-			8,
-			skill => skillStore.getSkill(skill.ref)
-		);
-		for (const artifact of artifacts) {
-			sources.set(JSON.stringify([artifact.rootID, artifact.binding.sourceID]), {
-				rootID: artifact.rootID,
-				sourceID: artifact.binding.sourceID,
-			});
+
+		for (const skill of skills) {
+			if (!skill.builtIn) {
+				sources.set(JSON.stringify([skill.ref.rootID, skill.sourceID]), {
+					rootID: skill.ref.rootID,
+					sourceID: skill.sourceID,
+				});
+			}
 		}
+
 		await this.mutate(async () => {
 			for (const source of sources.values()) {
 				await skillStore.refreshSkillSource(source.rootID, source.sourceID);

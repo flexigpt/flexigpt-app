@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { LuFolderPlus, LuSearch, LuX } from 'react-icons/lu';
+import { LuFolderPlus, LuRotateCcw, LuSearch, LuX } from 'react-icons/lu';
 
 import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
@@ -18,7 +18,7 @@ import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 
 import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
-import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
+import { workspaceDisplayName, workspaceRuntimeSourceIssue } from '@/appsdk/workspaces/lib/workspace_presentation';
 
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
@@ -28,6 +28,7 @@ import { DefaultArtifactControl } from '@/managementsdk/artifacts/components/art
 
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';
+import { WorkspaceDirectoryRecoveryModal } from '@/workspaces/workspace_directory_recovery_modal';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';
 
 const DIRECTORY_PAGE_SIZE = 100;
@@ -41,6 +42,17 @@ interface WorkspaceDirectoryRemovalTarget {
 	ref: WorkspaceDirectoryListItem['ref'];
 	displayName: string;
 	expectedRevision: number;
+}
+
+interface WorkspaceDirectoryRelocationTarget {
+	ref: WorkspaceDirectoryListItem['ref'];
+	displayName: string;
+	expectedRevision: number;
+}
+
+interface WorkspaceDirectoryRestoreTarget {
+	rootID?: string;
+	displayName?: string;
 }
 
 interface DefaultWorkspaceOption {
@@ -57,6 +69,10 @@ interface WorkspaceDefaultsData {
 
 function refsEqual(left: ArtifactRef | null | undefined, right: ArtifactRef | null | undefined): boolean {
 	return left?.rootID === right?.rootID && left?.artifactID === right?.artifactID;
+}
+
+function isDirectoryRevisionConflict(cause: unknown): boolean {
+	return /conflict|revision/i.test(cause instanceof Error ? cause.message : String(cause));
 }
 
 async function loadAllWorkspaceDirectories(signal: AbortSignal): Promise<WorkspaceDirectoryListItem[]> {
@@ -131,8 +147,11 @@ export default function WorkspaceDirectoryManagement() {
 	const [isRegisterOpen, setIsRegisterOpen] = useState(false);
 	const [managedDirectoryKey, setManagedDirectoryKey] = useState<string | null>(null);
 	const [directoryToRemove, setDirectoryToRemove] = useState<WorkspaceDirectoryRemovalTarget | null>(null);
+	const [directoryToRelocate, setDirectoryToRelocate] = useState<WorkspaceDirectoryRelocationTarget | null>(null);
+	const [directoryToRestore, setDirectoryToRestore] = useState<WorkspaceDirectoryRestoreTarget | null>(null);
 	const [actionError, setActionError] = useState('');
 	const [detailsByDirectoryKey, setDetailsByDirectoryKey] = useState<Record<string, WorkspaceDirectoryView>>({});
+	const [lastRemovedDirectory, setLastRemovedDirectory] = useState<WorkspaceDirectoryRestoreTarget | null>(null);
 	const [loadingDirectoryKeys, setLoadingDirectoryKeys] = useState<Set<string>>(new Set());
 	const [directoryErrors, setDirectoryErrors] = useState<Record<string, string>>({});
 	const { isPending: isDefaultWorkspacePending, runAction: runDefaultWorkspaceAction } = usePendingActions();
@@ -158,7 +177,9 @@ export default function WorkspaceDirectoryManagement() {
 							rootID: artifact.rootID,
 							artifactID: artifact.id,
 						};
-						const isSelectable = directory.enabled && artifact.enabled && artifact.state === ArtifactState.Available;
+						const sourceIssue = workspaceRuntimeSourceIssue(directory);
+						const isSelectable =
+							directory.enabled && artifact.enabled && artifact.state === ArtifactState.Available && !sourceIssue;
 
 						return {
 							ref,
@@ -166,7 +187,9 @@ export default function WorkspaceDirectoryManagement() {
 							isSelectable,
 							availabilityReason: isSelectable
 								? undefined
-								: 'Enable an available Workspace directory and Workspace before setting it as default.',
+								: sourceIssue
+									? `${sourceIssue.message}. Refresh the Workspace before setting it as default.`
+									: 'Enable an available Workspace directory and Workspace before setting it as default.',
 						};
 					})
 				)
@@ -176,35 +199,37 @@ export default function WorkspaceDirectoryManagement() {
 		[workspaceDefaults.directories]
 	);
 
-	const defaultWorkspaceDirectoryKeys = useMemo(
-		() =>
-			new Set(
-				workspaceDefaults.directories.flatMap(directory =>
-					directory.workspaces.some(workspace =>
-						refsEqual(workspaceDefaults.defaultWorkspace, {
-							rootID: workspace.workspace.artifact.rootID,
-							artifactID: workspace.workspace.artifact.id,
-						})
-					)
-						? [directory.ref.rootID]
-						: []
-				)
-			),
-		[workspaceDefaults.defaultWorkspace, workspaceDefaults.directories]
-	);
+	const defaultWorkspaceDirectoryAvailability = useMemo(() => {
+		const values = new Map<string, boolean>();
+
+		for (const directory of workspaceDefaults.directories) {
+			const hasConfiguredDefault = directory.workspaces.some(workspace =>
+				refsEqual(workspaceDefaults.defaultWorkspace, {
+					rootID: workspace.workspace.artifact.rootID,
+					artifactID: workspace.workspace.artifact.id,
+				})
+			);
+
+			if (hasConfiguredDefault) {
+				values.set(directory.ref.rootID, Boolean(workspaceRuntimeSourceIssue(directory)));
+			}
+		}
+
+		return values;
+	}, [workspaceDefaults.defaultWorkspace, workspaceDefaults.directories]);
 
 	const replaceDirectory = useCallback(
 		(next: WorkspaceDirectoryView) => {
 			const summary = workspaceDirectoryListItemFromView(next);
-			setDirectories(previous =>
-				previous
-					.map(value => (directoryKey(value) === directoryKey(summary) ? summary : value))
-					.toSorted((left, right) =>
-						left.rootDisplayName.localeCompare(right.rootDisplayName, undefined, {
-							sensitivity: 'base',
-						})
-					)
-			);
+			setDirectories(previous => {
+				const withoutCurrent = previous.filter(value => directoryKey(value) !== directoryKey(summary));
+
+				return [...withoutCurrent, summary].toSorted((left, right) =>
+					left.rootDisplayName.localeCompare(right.rootDisplayName, undefined, {
+						sensitivity: 'base',
+					})
+				);
+			});
 			setDetailsByDirectoryKey(previous => ({
 				...previous,
 				[directoryKey(summary)]: next,
@@ -274,22 +299,62 @@ export default function WorkspaceDirectoryManagement() {
 
 	const registerDirectory = async (path: string) => {
 		const directory = await workspaceManagementAPI.registerWorkspaceDirectory(path);
-		const summary = workspaceDirectoryListItemFromView(directory);
-
-		setDirectories(previous => {
-			const withoutCurrent = previous.filter(value => directoryKey(value) !== directoryKey(summary));
-			return [...withoutCurrent, summary].toSorted((left, right) =>
-				left.rootDisplayName.localeCompare(right.rootDisplayName, undefined, {
-					sensitivity: 'base',
-				})
-			);
-		});
-		setDetailsByDirectoryKey(previous => ({
-			...previous,
-			[directoryKey(summary)]: directory,
-		}));
+		replaceDirectory(directory);
 		await reloadWorkspaceDefaultsOrThrow().catch(() => undefined);
 	};
+
+	const relocateDirectory = useCallback(
+		async (target: WorkspaceDirectoryRelocationTarget, path: string) => {
+			try {
+				const directory = await workspaceManagementAPI.relocateWorkspaceDirectory({
+					directory: target.ref,
+					expectedDirectoryRevision: target.expectedRevision,
+					path,
+				});
+
+				replaceDirectory(directory);
+				setManagedDirectoryKey(directory.ref.rootID);
+				await reloadWorkspaceDefaultsOrThrow().catch(() => undefined);
+			} catch (cause) {
+				if (isDirectoryRevisionConflict(cause)) {
+					try {
+						const current = await workspaceManagementAPI.getWorkspaceDirectory(target.ref);
+						replaceDirectory(current);
+						setDirectoryToRelocate({
+							ref: current.ref,
+							displayName: current.root.displayName,
+							expectedRevision: current.directorySource.revision,
+						});
+					} catch {
+						// The original conflict remains the actionable result.
+					}
+
+					throw new Error(
+						'Workspace directory changed. Its current view was reloaded. Review it and retry relocation.',
+						{ cause: cause }
+					);
+				}
+
+				throw cause;
+			}
+		},
+		[reloadWorkspaceDefaultsOrThrow, replaceDirectory]
+	);
+
+	const restoreDirectory = useCallback(
+		async (rootID: string, path: string) => {
+			const directory = await workspaceManagementAPI.restoreWorkspaceDirectory({
+				directory: { rootID },
+				path,
+			});
+
+			replaceDirectory(directory);
+			setLastRemovedDirectory(null);
+			setManagedDirectoryKey(directory.ref.rootID);
+			await reloadWorkspaceDefaultsOrThrow().catch(() => undefined);
+		},
+		[reloadWorkspaceDefaultsOrThrow, replaceDirectory]
+	);
 
 	const removeDirectory = async () => {
 		if (!directoryToRemove) {
@@ -298,14 +363,34 @@ export default function WorkspaceDirectoryManagement() {
 
 		try {
 			await workspaceManagementAPI.removeWorkspaceDirectory(directoryToRemove.ref, directoryToRemove.expectedRevision);
-			setDirectories(previous => previous.filter(value => directoryKey(value) !== directoryToRemove.ref.rootID));
-			setDetailsByDirectoryKey(previous => omitManyKeys(previous, [directoryToRemove.ref.rootID]));
-			setManagedDirectoryKey(previous => (previous === directoryToRemove.ref.rootID ? null : previous));
-			setDirectoryToRemove(null);
-			await reloadWorkspaceDefaultsOrThrow().catch(() => undefined);
 		} catch (cause) {
 			setActionError(cause instanceof Error ? cause.message : 'Workspace directory removal failed.');
+			return;
 		}
+
+		const removed = directoryToRemove;
+		const clearSavedDefault = workspaceDefaults.defaultWorkspace?.rootID === removed.ref.rootID;
+
+		setDirectories(previous => previous.filter(value => directoryKey(value) !== removed.ref.rootID));
+		setDetailsByDirectoryKey(previous => omitManyKeys(previous, [removed.ref.rootID]));
+		setManagedDirectoryKey(previous => (previous === removed.ref.rootID ? null : previous));
+		setDirectoryToRemove(null);
+		setLastRemovedDirectory({
+			rootID: removed.ref.rootID,
+			displayName: removed.displayName,
+		});
+
+		try {
+			if (clearSavedDefault) {
+				await workspaceManagementAPI.clearDefaultWorkspace();
+			}
+		} catch (cause) {
+			setActionError(
+				cause instanceof Error ? `Workspace removed, but the saved default could not be cleared: ${cause.message}` : ''
+			);
+		}
+
+		await reloadWorkspaceDefaultsOrThrow().catch(() => undefined);
 	};
 
 	if (isLoading && !hasResolved) {
@@ -320,16 +405,28 @@ export default function WorkspaceDirectoryManagement() {
 					description="Add repositories and review the exact files, Skills, and integrations each Workspace contributes."
 					width="wide"
 					actions={
-						<button
-							type="button"
-							className="btn btn-ghost rounded-xl"
-							onClick={() => {
-								setIsRegisterOpen(true);
-							}}
-						>
-							<LuFolderPlus size={18} />
-							Add Workspace Directory
-						</button>
+						<>
+							<button
+								type="button"
+								className="btn btn-ghost rounded-xl"
+								onClick={() => {
+									setDirectoryToRestore({});
+								}}
+							>
+								<LuRotateCcw size={17} />
+								Restore Removed Workspace
+							</button>
+							<button
+								type="button"
+								className="btn btn-ghost rounded-xl"
+								onClick={() => {
+									setIsRegisterOpen(true);
+								}}
+							>
+								<LuFolderPlus size={18} />
+								Add Workspace Directory
+							</button>
+						</>
 					}
 				/>
 
@@ -367,6 +464,27 @@ export default function WorkspaceDirectoryManagement() {
 							isRetrying={isRefreshingWorkspaceDefaults}
 							onRetry={reloadWorkspaceDefaultsOrThrow}
 						/>
+					) : null}
+
+					{lastRemovedDirectory?.rootID ? (
+						<div className="border-warning/40 bg-warning/10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 text-sm">
+							<div>
+								<div className="font-medium">{lastRemovedDirectory.displayName || 'Workspace'} was removed.</div>
+								<div className="text-base-content/70 mt-1 text-xs">
+									Restore is explicit and creates new source-backed Artifact identities.
+								</div>
+							</div>
+							<button
+								type="button"
+								className="btn btn-sm rounded-xl"
+								onClick={() => {
+									setDirectoryToRestore(lastRemovedDirectory);
+								}}
+							>
+								<LuRotateCcw size={14} />
+								Restore
+							</button>
+						</div>
 					) : null}
 
 					<div className="border-base-content/10 bg-base-100 rounded-2xl border p-4 text-sm">
@@ -424,7 +542,10 @@ export default function WorkspaceDirectoryManagement() {
 									directory={directory}
 									isLoading={loadingDirectoryKeys.has(key)}
 									error={directoryErrors[key]}
-									isDefaultWorkspace={defaultWorkspaceDirectoryKeys.has(directory.ref.rootID)}
+									isDefaultWorkspace={defaultWorkspaceDirectoryAvailability.get(directory.ref.rootID) === false}
+									isDefaultWorkspaceUnavailable={
+										defaultWorkspaceDirectoryAvailability.get(directory.ref.rootID) === true
+									}
 									onManage={() => {
 										void loadDirectoryDetails(directory);
 									}}
@@ -476,9 +597,45 @@ export default function WorkspaceDirectoryManagement() {
 							expectedRevision: value.directorySource.revision,
 						});
 					}}
+					onRequestRelocate={value => {
+						setManagedDirectoryKey(null);
+						setDirectoryToRelocate({
+							ref: value.ref,
+							displayName: value.root.displayName,
+							expectedRevision: value.directorySource.revision,
+						});
+					}}
 				/>
 			) : null}
+			<WorkspaceDirectoryRecoveryModal
+				key={`workspace-relocate:${directoryToRelocate?.ref.rootID ?? 'closed'}`}
+				isOpen={directoryToRelocate !== null}
+				mode="relocate"
+				directoryLabel={directoryToRelocate?.displayName}
+				onClose={() => {
+					setDirectoryToRelocate(null);
+				}}
+				onRelocate={async path => {
+					if (!directoryToRelocate) {
+						throw new Error('No Workspace directory is selected for relocation.');
+					}
+					await relocateDirectory(directoryToRelocate, path);
+				}}
+			/>
 
+			<WorkspaceDirectoryRecoveryModal
+				key={`workspace-restore:${directoryToRestore?.rootID ?? 'new'}:${directoryToRestore ? 'open' : 'closed'}`}
+				isOpen={directoryToRestore !== null}
+				mode="restore"
+				directoryLabel={directoryToRestore?.displayName}
+				initialRootID={directoryToRestore?.rootID}
+				onClose={() => {
+					setDirectoryToRestore(null);
+				}}
+				onRestore={async (rootID, path) => {
+					await restoreDirectory(rootID, path);
+				}}
+			/>
 			<ModalConfirmDialog
 				isOpen={directoryToRemove !== null}
 				onClose={() => {

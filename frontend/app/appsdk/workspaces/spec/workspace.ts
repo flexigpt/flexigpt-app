@@ -7,6 +7,7 @@ import type {
 	ArtifactRef,
 	ArtifactRoot,
 	ArtifactRootID,
+	ArtifactSourceHealth,
 	ArtifactSourceID,
 	ArtifactSourceSummary,
 	ArtifactState,
@@ -65,6 +66,17 @@ export interface WorkspaceDirectoryRef {
 	rootID: ArtifactRootID;
 }
 
+export interface WorkspaceDirectoryRelocationRequest {
+	directory: WorkspaceDirectoryRef;
+	expectedDirectoryRevision: number;
+	path: string;
+}
+
+export interface WorkspaceDirectoryRestoreRequest {
+	directory: WorkspaceDirectoryRef;
+	path: string;
+}
+
 interface WorkspaceView {
 	artifact: Artifact;
 	description?: string;
@@ -80,6 +92,7 @@ export interface WorkspaceDirectoryView {
 	ref: WorkspaceDirectoryRef;
 	root: ArtifactRoot;
 	directorySource: ArtifactSourceSummary;
+	policyHealth: ArtifactSourceHealth;
 	enabled: boolean;
 	policyID: string;
 	policyVersion: string;
@@ -89,9 +102,6 @@ export interface WorkspaceDirectoryView {
 }
 
 /**
- * Exact frontend projection of generated
- * `consumerapi.WorkspaceDirectoryListItem`.
- *
  * The paged directory endpoint deliberately does not return Root,
  * Source, Workspace, or diagnostic detail.
  */
@@ -105,6 +115,8 @@ export interface WorkspaceDirectoryListItem {
 	policyID: string;
 	policyVersion: string;
 	policyDigest: ArtifactDigest;
+	directoryHealth: ArtifactSourceHealth;
+	policyHealth: ArtifactSourceHealth;
 }
 
 export interface WorkspacePageRequest {
@@ -128,6 +140,8 @@ export function workspaceDirectoryListItemFromView(view: WorkspaceDirectoryView)
 		policyID: view.policyID,
 		policyVersion: view.policyVersion,
 		policyDigest: view.policyDigest,
+		directoryHealth: view.directorySource.health,
+		policyHealth: view.policyHealth,
 	};
 }
 
