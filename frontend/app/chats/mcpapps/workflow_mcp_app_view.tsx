@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuTriangleAlert } from 'react-icons/lu';
 
 import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
-import { isJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
+import { isJSONObject } from '@/appsdk/app/lib/jsonschema';
 import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';

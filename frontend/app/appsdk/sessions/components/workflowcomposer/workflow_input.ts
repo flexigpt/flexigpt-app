@@ -1,4 +1,4 @@
-import { getPropertiesFromJSONSchema, jsonPointerValue, withJSONPointerValue } from '@/appsdk/app/lib/jsonschema_utils';
+import { getPropertiesFromJSONSchema, jsonPointerValue, withJSONPointerValue } from '@/appsdk/app/lib/jsonschema';
 
 import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/sessions/spec/ui_workflow';
 import type { WorkflowEntryInput } from '@/appsdk/sessions/spec/workflow_base';

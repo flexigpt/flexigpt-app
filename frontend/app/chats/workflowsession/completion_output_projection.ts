@@ -1,4 +1,4 @@
-import { buildJSONOrTextCodeBlock } from '@/appsdk/app/lib/jsonschema_utils';
+import { buildJSONOrTextCodeBlock } from '@/appsdk/app/lib/jsonschema';
 
 import { redactInternalPresentationFields } from '@/chats/lib/user_facing_presentation';
 

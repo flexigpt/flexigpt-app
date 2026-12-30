@@ -9,7 +9,7 @@ import {
 	isJSONObject,
 	jsonPointerValue,
 	withJSONPointerValue,
-} from '@/appsdk/app/lib/jsonschema_utils';
+} from '@/appsdk/app/lib/jsonschema';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';

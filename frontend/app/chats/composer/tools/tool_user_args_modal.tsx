@@ -9,7 +9,7 @@ import {
 	getJSONObject,
 	getPropertiesFromJSONSchema,
 	getRequiredFromJSONSchema,
-} from '@/appsdk/app/lib/jsonschema_utils';
+} from '@/appsdk/app/lib/jsonschema';
 import { CodeBlock } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';

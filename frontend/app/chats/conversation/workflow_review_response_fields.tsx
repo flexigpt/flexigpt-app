@@ -6,7 +6,7 @@ import {
 	getRequiredFromJSONSchema,
 	jsonPointerValue,
 	withJSONPointerValue,
-} from '@/appsdk/app/lib/jsonschema_utils';
+} from '@/appsdk/app/lib/jsonschema';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 
 import { decodeWorkflowSessionOpaqueJSON } from '@/appsdk/sessions/lib/opaque_json';

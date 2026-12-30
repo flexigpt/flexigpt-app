@@ -1,4 +1,4 @@
-import { parseOptionalJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
+import { parseOptionalJSONObject } from '@/appsdk/app/lib/jsonschema';
 import {
 	containsHTTPControlCharacters,
 	normalizeHTTPOrigin,

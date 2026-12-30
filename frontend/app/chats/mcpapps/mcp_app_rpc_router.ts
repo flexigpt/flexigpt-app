@@ -1,4 +1,4 @@
-import { isJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
+import { isJSONObject } from '@/appsdk/app/lib/jsonschema';
 
 import type { MCPContent, MCPResourceContents } from '@/appsdk/mcps/spec/mcp';
 import { MCPContentType } from '@/appsdk/mcps/spec/mcp';

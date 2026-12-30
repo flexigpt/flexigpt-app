@@ -1,4 +1,4 @@
-import { formatJSON, MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
+import { formatJSON, MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/appsdk/app/lib/jsonschema';
 import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
 
 import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/appsdk/models/spec/inference';

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { formatJSON } from '@/appsdk/app/lib/jsonschema_utils';
+import { formatJSON } from '@/appsdk/app/lib/jsonschema';
 import {
 	httpHeadersEqual,
 	omitSensitiveHTTPHeaders,
