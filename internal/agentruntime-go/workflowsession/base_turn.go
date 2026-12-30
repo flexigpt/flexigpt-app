@@ -523,7 +523,7 @@ func (r *Runtime) settleBaseTurnSnapshot(
 			},
 		)
 	} else {
-		output := baseTurnWorkOutput(snapshot.Turn)
+		output := baseTurnWorkOutput(session.Session, snapshot.Turn)
 		result := WorkExecutionResult{
 			Output: &WorkItemOutput{
 				Value:    jsonutil.MustCanonicalValue(output),
@@ -558,7 +558,10 @@ func (r *Runtime) settleBaseTurnSnapshot(
 	)
 }
 
-func baseTurnWorkOutput(turn basesession.Turn) BaseTurnOutput {
+func baseTurnWorkOutput(
+	base basesession.Session,
+	turn basesession.Turn,
+) BaseTurnOutput {
 	output := BaseTurnOutput{TurnID: turn.ID}
 	if len(turn.ModelOperations) == 0 {
 		return output
@@ -566,6 +569,22 @@ func baseTurnWorkOutput(turn basesession.Turn) BaseTurnOutput {
 	operation := turn.ModelOperations[len(turn.ModelOperations)-1]
 	output.OperationID = operation.ID
 	output.Text = operation.StreamedText
+	if output.Text != "" {
+		return output
+	}
+
+	messages := base.Conversation.Messages
+	if turn.Scope.Isolated {
+		messages = turn.Transcript
+	}
+	for _, message := range messages {
+		if message.Role != basesession.MessageRoleAssistant ||
+			message.ModelOperationID != operation.ID {
+			continue
+		}
+		output.Text = message.Text
+		break
+	}
 	return output
 }
 

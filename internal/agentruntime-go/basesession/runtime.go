@@ -100,16 +100,18 @@ type Runtime struct {
 
 	drivers map[string]ExecutionDriver
 
-	commandRecords        map[CommandID]CommandRecord
-	commandReservations   map[CommandID]string
-	pendingCommandCommits map[SessionID]map[CommandID]struct{}
-	sessionSequences      map[SessionID]uint64
-	waitReferences        map[WaitID]waitReference
-	waitExpirers          map[WaitID]context.CancelFunc
-	waitExpiryGenerations map[WaitID]uint64
-	directToolPending     map[DirectToolInvocationID]directToolPending
-	waitExpirySequence    uint64
-	cancels               map[string]context.CancelFunc
+	commandRecords                   map[CommandID]CommandRecord
+	commandReservations              map[CommandID]string
+	pendingCommandCommits            map[SessionID]map[CommandID]struct{}
+	continuationPreparationTemplates map[TurnID]OperationPreparation
+	preparedOperationReuses          map[ModelOperationID]OperationPreparation
+	sessionSequences                 map[SessionID]uint64
+	waitReferences                   map[WaitID]waitReference
+	waitExpirers                     map[WaitID]context.CancelFunc
+	waitExpiryGenerations            map[WaitID]uint64
+	directToolPending                map[DirectToolInvocationID]directToolPending
+	waitExpirySequence               uint64
+	cancels                          map[string]context.CancelFunc
 
 	subscribers      map[uint64]chan RuntimeEvent
 	nextSubscriberID uint64
@@ -152,20 +154,22 @@ func NewRuntime(
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
 
 	runtime := &Runtime{
-		deps:                  dependencies,
-		sessions:              make(map[SessionID]*Session),
-		turnToSession:         make(map[TurnID]SessionID),
-		retiredSessionIDs:     make(map[SessionID]struct{}),
-		drivers:               make(map[string]ExecutionDriver),
-		commandRecords:        make(map[CommandID]CommandRecord),
-		commandReservations:   make(map[CommandID]string),
-		pendingCommandCommits: make(map[SessionID]map[CommandID]struct{}),
-		sessionSequences:      make(map[SessionID]uint64),
-		waitReferences:        make(map[WaitID]waitReference),
-		waitExpirers:          make(map[WaitID]context.CancelFunc),
-		waitExpiryGenerations: make(map[WaitID]uint64),
-		directToolPending:     make(map[DirectToolInvocationID]directToolPending),
-		cancels:               make(map[string]context.CancelFunc),
+		deps:                             dependencies,
+		sessions:                         make(map[SessionID]*Session),
+		turnToSession:                    make(map[TurnID]SessionID),
+		retiredSessionIDs:                make(map[SessionID]struct{}),
+		drivers:                          make(map[string]ExecutionDriver),
+		commandRecords:                   make(map[CommandID]CommandRecord),
+		commandReservations:              make(map[CommandID]string),
+		pendingCommandCommits:            make(map[SessionID]map[CommandID]struct{}),
+		continuationPreparationTemplates: make(map[TurnID]OperationPreparation),
+		preparedOperationReuses:          make(map[ModelOperationID]OperationPreparation),
+		sessionSequences:                 make(map[SessionID]uint64),
+		waitReferences:                   make(map[WaitID]waitReference),
+		waitExpirers:                     make(map[WaitID]context.CancelFunc),
+		waitExpiryGenerations:            make(map[WaitID]uint64),
+		directToolPending:                make(map[DirectToolInvocationID]directToolPending),
+		cancels:                          make(map[string]context.CancelFunc),
 
 		subscribers:     make(map[uint64]chan RuntimeEvent),
 		lifecycleCtx:    lifecycleCtx,
@@ -361,6 +365,8 @@ func (r *Runtime) Close() {
 	clear(r.waitExpirers)
 	clear(r.waitReferences)
 	clear(r.waitExpiryGenerations)
+	clear(r.continuationPreparationTemplates)
+	clear(r.preparedOperationReuses)
 	for _, pending := range r.directToolPending {
 		if pending.expiryTimer != nil {
 			pending.expiryTimer.Stop()

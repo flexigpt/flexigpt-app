@@ -400,6 +400,11 @@ func (r *Runtime) settleTerminalExecutionLocked(
 	}
 	r.wakeCompletionExecutionWaitsLocked(session, *execution)
 	_ = r.drainTriggerQueuesLocked(context.Background(), session, execution.ID)
+	// Child completion consumers have received their output by this point.
+	// The terminal execution can now release copied interaction snapshots.
+	if CompactTerminalExecutionForPersistence(execution) {
+		r.touchExecutionLocked(session, execution)
+	}
 }
 
 func completionExecutionResult(

@@ -1,7 +1,8 @@
 import type { RefObject } from 'react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
@@ -79,6 +80,13 @@ interface UseSendMessageArgs {
 	) => boolean;
 	prepareSessionRuntimeForTab: (tabId: string, sessionID: string) => SessionRuntimeStore;
 	discardPreparedSessionRuntimeForTab: (tabId: string, sessionID: string) => void;
+}
+
+interface SubmittedModelPresentation {
+	sessionID: string;
+	executionID?: string;
+	modelName?: string;
+	reasoningLabel?: string;
 }
 
 function unavailable(tab: ChatTabState): boolean {
@@ -176,6 +184,12 @@ export function useSendMessage({
 }: UseSendMessageArgs) {
 	const buildingRef = useRef(new Set<string>());
 	const editRequestsRef = useRef(new Map<string, symbol>());
+	const presentationByAttempt = useRef(new WeakMap<RetainedChatSubmissionAttempt, PendingInitialResponse>());
+	const [submittedModels, setSubmittedModels] = useState<Record<string, SubmittedModelPresentation | undefined>>({});
+
+	const forgetSubmittedModel = useCallback((tabID: string) => {
+		setSubmittedModels(previous => (previous[tabID] === undefined ? previous : omitManyKeys(previous, [tabID])));
+	}, []);
 
 	const settleAcceptedSubmission = useCallback(
 		(
@@ -192,6 +206,19 @@ export function useSendMessage({
 				owner.runtimeStore !== store
 			) {
 				return;
+			}
+
+			// Pending response state can be cleared as soon as output arrives.
+			// The accepted model presentation has a longer lifetime.
+			const presentation = presentationByAttempt.current.get(attempt) ?? owner.pendingInitialResponse;
+			if (presentation) {
+				const model: SubmittedModelPresentation = {
+					sessionID: attempt.sessionID,
+					executionID: receipt.executionID,
+					modelName: presentation.modelName,
+					reasoningLabel: presentation.reasoningLabel,
+				};
+				setSubmittedModels(previous => ({ ...previous, [tabID]: model }));
 			}
 
 			updateTab(tabID, current => {
@@ -466,6 +493,7 @@ export function useSendMessage({
 					acceptedConfiguration: structuredClone(intent.configuration),
 					createdSession: tab.sessionID === undefined,
 				};
+				presentationByAttempt.current.set(attempt, pendingInitialResponse);
 
 				chatDiagnostics.trace('send.runtime-command.requested', {
 					tabID,
@@ -1013,6 +1041,8 @@ export function useSendMessage({
 	);
 
 	return {
+		submittedModels,
+		forgetSubmittedModel,
 		sendMessageForTab,
 		retryOriginalSubmissionForTab,
 		stageContinuationForTab,

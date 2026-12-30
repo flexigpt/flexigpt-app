@@ -799,9 +799,11 @@ export interface OperationPreparation {
     "activeSkills"?: ArtifactReference[] | null;
 
     /**
-     * Durable provider facts are immutable operation history. They contain
-     * no credential value, provider client, callback, or private Skill
-     * session. Setup rehydrates private resources only when recovery needs it.
+     * These values are a live prepared-request cache. SessionStore strips
+     * them before persistence because provider input unions can contain
+     * materialized attachment text or bytes. Recovery rebuilds them from
+     * semantic messages, immutable attachment handles, captured pins, and
+     * operation configuration.
      */
     "runtimeConfiguration"?: jsonutil$0.CanonicalValue;
     "providerInputs"?: jsonutil$0.CanonicalValue[] | null;

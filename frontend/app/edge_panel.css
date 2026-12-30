@@ -14,6 +14,7 @@
 		--edge-panel-marker-radius: 0.75rem;
 		--edge-panel-marker-gap: 0.5rem;
 		--edge-panel-marker-inset: 1rem;
+		--edge-panel-status-gap: 0.5rem;
 		--edge-panel-marker-depth: 2.5rem;
 
 		box-sizing: border-box;
@@ -84,6 +85,33 @@
 
 	.sdk-edge-panel[data-edge-panel-mode='docked'] {
 		position: relative;
+	}
+
+	/*
+	 * Persistent bottom-panel status.
+	 *
+	 * Keep it outside the projecting markers and the expandable body.
+	 * Its height is independent of the composer's expanded state.
+	 */
+
+	.sdk-edge-panel[data-edge-panel='bottom'] > .sdk-edge-panel__status {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+
+		min-width: 0;
+		max-width: 100%;
+
+		margin-block-end: var(--edge-panel-status-gap);
+
+		pointer-events: none;
+	}
+
+	.sdk-edge-panel__status > * {
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
 	}
 
 	/*

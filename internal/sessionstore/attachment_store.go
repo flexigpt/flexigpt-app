@@ -26,11 +26,89 @@ const (
 	attachmentIDPartSep = "~"
 )
 
+const maximumAttachmentSnapshotCacheBytes = 64 << 20
+
 type attachmentSnapshotRecord struct {
 	SchemaVersion string                                   `json:"schemaVersion"`
 	Owner         attachmentRuntime.AttachmentStorageOwner `json:"owner"`
 	Handle        attachmentRuntime.AttachmentHandle       `json:"handle"`
 	Snapshot      attachmentRuntime.AttachmentSnapshot     `json:"snapshot"`
+}
+
+type attachmentSnapshotCacheEntry struct {
+	record attachmentSnapshotRecord
+	bytes  int
+	tick   uint64
+}
+
+// cachedAttachmentRecordLocked returns an immutable record retained only in
+// process memory. Store.mu must be held.
+func (s *Store) cachedAttachmentRecordLocked(
+	handle attachmentRuntime.AttachmentHandle,
+) (attachmentSnapshotRecord, bool) {
+	if s == nil || s.attachmentSnapshotCache == nil {
+		return attachmentSnapshotRecord{}, false
+	}
+	key := attachmentSnapshotRecordKey(handle)
+	entry, found := s.attachmentSnapshotCache[key]
+	if !found {
+		return attachmentSnapshotRecord{}, false
+	}
+	s.attachmentSnapshotCacheTick++
+	entry.tick = s.attachmentSnapshotCacheTick
+	s.attachmentSnapshotCache[key] = entry
+	return entry.record, true
+}
+
+// cacheAttachmentRecordLocked retains a detached snapshot record up to a
+// bounded byte budget. A cold miss can read from the immutable attachment
+// store again; the original file or URL is never reread.
+func (s *Store) cacheAttachmentRecordLocked(
+	record attachmentSnapshotRecord,
+) {
+	if s == nil {
+		return
+	}
+	raw, err := jsonutil.EncodeCanonical(record.Snapshot)
+	if err != nil || len(raw) == 0 ||
+		len(raw) > maximumAttachmentSnapshotCacheBytes {
+		return
+	}
+	if s.attachmentSnapshotCache == nil {
+		s.attachmentSnapshotCache = make(
+			map[string]attachmentSnapshotCacheEntry,
+		)
+	}
+
+	key := attachmentSnapshotRecordKey(record.Handle)
+	if previous, found := s.attachmentSnapshotCache[key]; found {
+		s.attachmentSnapshotCacheBytes -= previous.bytes
+	}
+	for s.attachmentSnapshotCacheBytes+len(raw) >
+		maximumAttachmentSnapshotCacheBytes &&
+		len(s.attachmentSnapshotCache) != 0 {
+		var (
+			oldestKey  string
+			oldestTick uint64
+		)
+		for currentKey, current := range s.attachmentSnapshotCache {
+			if oldestKey == "" || current.tick < oldestTick {
+				oldestKey = currentKey
+				oldestTick = current.tick
+			}
+		}
+		removed := s.attachmentSnapshotCache[oldestKey]
+		delete(s.attachmentSnapshotCache, oldestKey)
+		s.attachmentSnapshotCacheBytes -= removed.bytes
+	}
+
+	s.attachmentSnapshotCacheTick++
+	s.attachmentSnapshotCache[key] = attachmentSnapshotCacheEntry{
+		record: jsonutil.CloneJSONInValue(record),
+		bytes:  len(raw),
+		tick:   s.attachmentSnapshotCacheTick,
+	}
+	s.attachmentSnapshotCacheBytes += len(raw)
 }
 
 // AttachmentPartitionProvider maps an encoded attachment instance identity to:
@@ -321,6 +399,7 @@ func (s *Store) StoreSnapshot(
 	if err := s.writeAttachmentRecord(record); err != nil {
 		return attachmentRuntime.AttachmentHandle{}, err
 	}
+	s.cacheAttachmentRecordLocked(record)
 	return handle, nil
 }
 
@@ -340,7 +419,7 @@ func (s *Store) LoadSnapshot(
 	if err != nil {
 		return attachmentRuntime.AttachmentSnapshot{}, err
 	}
-	return record.Snapshot, nil
+	return jsonutil.CloneJSONInValue(record.Snapshot), nil
 }
 
 // LoadSnapshots loads all requested immutable attachment snapshots while
@@ -353,11 +432,6 @@ func (s *Store) LoadSnapshots(
 	if len(handles) == 0 {
 		return nil, nil
 	}
-	for _, handle := range handles {
-		if err := handle.Validate(); err != nil {
-			return nil, err
-		}
-	}
 	if err := s.lock(); err != nil {
 		return nil, err
 	}
@@ -369,7 +443,7 @@ func (s *Store) loadSnapshotsLocked(
 	ctx context.Context,
 	handles []attachmentRuntime.AttachmentHandle,
 ) ([]attachmentRuntime.AttachmentSnapshot, error) {
-	records, err := s.loadAttachmentRecordsLocked(ctx, handles, true, true)
+	records, err := s.loadAttachmentRecordsLocked(ctx, handles, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -424,6 +498,11 @@ func (s *Store) loadAttachmentRecordsLocked(
 		}
 		seen[key] = struct{}{}
 
+		if record, found := s.cachedAttachmentRecordLocked(handle); found {
+			records[key] = record
+			continue
+		}
+
 		filename, filenameErr := filenameForHandle(handle)
 		if filenameErr != nil {
 			if strict {
@@ -456,6 +535,7 @@ func (s *Store) loadAttachmentRecordsLocked(
 			}
 			continue
 		}
+		s.cacheAttachmentRecordLocked(record)
 		records[key] = record
 	}
 	return records, nil
@@ -480,6 +560,9 @@ func (s *Store) HasSnapshot(
 	}
 	defer s.mu.Unlock()
 
+	if _, found := s.cachedAttachmentRecordLocked(handle); found {
+		return true, nil
+	}
 	filename, err := attachmentHandleFileName(handle)
 	if err != nil {
 		return false, err
@@ -532,6 +615,9 @@ func (s *Store) readAttachmentRecord(
 	if s.attachments == nil {
 		return attachmentSnapshotRecord{}, ErrStoreClosed
 	}
+	if record, found := s.cachedAttachmentRecordLocked(handle); found {
+		return record, nil
+	}
 
 	filename, err := attachmentHandleFileNameUnchecked(handle)
 	if err != nil {
@@ -551,7 +637,12 @@ func (s *Store) readAttachmentRecord(
 	if !found {
 		return attachmentSnapshotRecord{}, attachmentRuntime.ErrAttachmentSnapshotNotFound
 	}
-	return decodeAttachmentSnapshotRecord(handle, data)
+	record, err := decodeAttachmentSnapshotRecord(handle, data)
+	if err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+	s.cacheAttachmentRecordLocked(record)
+	return record, nil
 }
 
 func decodeAttachmentSnapshotRecord(

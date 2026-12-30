@@ -450,6 +450,7 @@ func (r *Runtime) finishModelExecution(
 		return
 	}
 
+	delete(r.preparedOperationReuses, work.OperationID)
 	delete(r.cancels, modelCancelKey(turn.ID, operation.ID))
 	operation.FinishedAt = r.now()
 	turn.ActiveModelOperationID = ""
@@ -498,6 +499,7 @@ func (r *Runtime) finishModelExecution(
 	operation.DebugDetailsError = result.DebugDetailsError
 	operation.Metadata = result.Metadata.Clone()
 	operation.RuntimeMetadata = result.RuntimeMetadata.Clone()
+	r.rememberContinuationPreparationLocked(turn.ID, operation.Preparation)
 	operation.Preparation.Private = nil
 	operation.StreamedText = result.Text
 	operation.StreamedThinking = result.Thinking

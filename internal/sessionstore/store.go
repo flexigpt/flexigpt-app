@@ -55,24 +55,30 @@ var (
 )
 
 type Store struct {
-	mu                sync.Mutex
-	baseDir           string
-	closed            bool
-	documents         *mapstore.MapDirectoryStore
-	index             *mapstore.MapDirectoryStore
-	attachments       *mapstore.MapDirectoryStore
-	fts               *ftsengine.Engine
-	ftsMu             sync.RWMutex
-	maintenanceCancel context.CancelFunc
-	maintenanceWG     sync.WaitGroup
-	repairPending     bool
+	mu                           sync.Mutex
+	baseDir                      string
+	closed                       bool
+	documents                    *mapstore.MapDirectoryStore
+	index                        *mapstore.MapDirectoryStore
+	attachments                  *mapstore.MapDirectoryStore
+	attachmentSnapshotCache      map[string]attachmentSnapshotCacheEntry
+	attachmentSnapshotCacheBytes int
+	attachmentSnapshotCacheTick  uint64
+	fts                          *ftsengine.Engine
+	ftsMu                        sync.RWMutex
+	maintenanceCancel            context.CancelFunc
+	maintenanceWG                sync.WaitGroup
+	repairPending                bool
 }
 
 func New(baseDir string) (*Store, error) {
 	if strings.TrimSpace(baseDir) == "" {
 		return nil, errors.New("session store directory is required")
 	}
-	s := &Store{baseDir: filepath.Clean(baseDir)}
+	s := &Store{
+		baseDir:                 filepath.Clean(baseDir),
+		attachmentSnapshotCache: make(map[string]attachmentSnapshotCacheEntry),
+	}
 	for _, dir := range []string{
 		documentDirectory,
 		indexDirectory,
@@ -218,6 +224,9 @@ func (s *Store) Close() error {
 	if s.attachments != nil {
 		result = errors.Join(result, s.attachments.CloseAll())
 		s.attachments = nil
+		s.attachmentSnapshotCache = nil
+		s.attachmentSnapshotCacheBytes = 0
+		s.attachmentSnapshotCacheTick = 0
 	}
 	s.ftsMu.Lock()
 	if s.fts != nil {

@@ -2514,6 +2514,12 @@ func (r *Runtime) beginContinuationModelLocked(
 		value := jsonutil.CloneJSONInValue(*staged.Defaults)
 		operationDefaults = &value
 	}
+	var reusablePreparation *OperationPreparation
+	if operationDefaults == nil {
+		reusablePreparation = r.continuationPreparationForTurnLocked(
+			turn,
+		)
+	}
 	capturedInvocation := latestCapturedInvocation(turn)
 	if staged.Defaults != nil {
 		// An explicit continuation configuration is a new invocation boundary.
@@ -2575,6 +2581,14 @@ func (r *Runtime) beginContinuationModelLocked(
 		*effects = previousEffects
 		_ = findTurn(sessionValue, turnID)
 		return runtimeWork{}, err
+	}
+	if reusablePreparation != nil {
+		if r.preparedOperationReuses == nil {
+			r.preparedOperationReuses = make(
+				map[ModelOperationID]OperationPreparation,
+			)
+		}
+		r.preparedOperationReuses[work.OperationID] = *reusablePreparation
 	}
 
 	if operationDefaults != nil {
@@ -3137,9 +3151,13 @@ func (r *Runtime) markTurnTerminalLocked(
 	skillID := turn.SkillState.ID
 	turn.SkillState.ID = ""
 	turn.SkillState.EstablishedGeneration = 0
-	// No future dispatch can consume completed operation request snapshots.
-	// Keep only canonical conversation and Turn-level semantic facts.
-	compactTurnForPersistence(turn)
+	delete(r.continuationPreparationTemplates, turn.ID)
+	for _, operation := range turn.ModelOperations {
+		delete(r.preparedOperationReuses, operation.ID)
+	}
+	// Terminal Turns no longer need provider replay state. Compact the full
+	// Session so canonical conversation text remains the only message owner.
+	CompactSessionForPersistence(sessionValue)
 	r.touchTurnLocked(sessionValue, turn)
 
 	eventKind := RuntimeEventTurnCompleted

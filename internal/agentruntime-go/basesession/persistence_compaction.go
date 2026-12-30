@@ -1,6 +1,9 @@
 package basesession
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // CompactSessionForPersistence removes reconstructed provider request data and
 // duplicate terminal-operation facts before a Session is written. Attachment
@@ -19,10 +22,39 @@ func CompactSessionForPersistence(session *Session) bool {
 		changed = true
 	}
 
+	terminalOperations := make(map[ModelOperationID]struct{})
+	terminalInputMessages := make(map[MessageID]struct{})
 	for index := range session.Turns {
-		if compactTurnForPersistence(&session.Turns[index]) {
+		turn := &session.Turns[index]
+		if compactTurnForPersistence(turn) {
 			changed = true
 		}
+		if !turn.State.Terminal() {
+			continue
+		}
+		for operationIndex := range turn.ModelOperations {
+			operation := turn.ModelOperations[operationIndex]
+			if operation.State.Terminal() {
+				terminalOperations[operation.ID] = struct{}{}
+			}
+			if operation.Current.ID != "" {
+				terminalInputMessages[operation.Current.ID] = struct{}{}
+			}
+		}
+		if compactTerminalConversationMessages(
+			turn.Transcript,
+			terminalOperations,
+			terminalInputMessages,
+		) {
+			changed = true
+		}
+	}
+	if compactTerminalConversationMessages(
+		session.Conversation.Messages,
+		terminalOperations,
+		terminalInputMessages,
+	) {
+		changed = true
 	}
 	return changed
 }
@@ -87,6 +119,7 @@ func compactTurnForPersistence(turn *Turn) bool {
 	}
 
 	changed := compactContinuationForPersistence(&turn.Continuation)
+	terminalTurn := turn.State.Terminal()
 	if compactConversationMessagesForPersistence(turn.Transcript) {
 		changed = true
 	}
@@ -112,6 +145,10 @@ func compactTurnForPersistence(turn *Turn) bool {
 				operation.CapturedInvocation = nil
 				changed = true
 			}
+			if terminalTurn &&
+				compactTerminalModelOperationForPersistence(operation) {
+				changed = true
+			}
 		} else if compactConversationMessagesForPersistence(
 			operation.History,
 		) {
@@ -131,6 +168,106 @@ func compactTurnForPersistence(turn *Turn) bool {
 			operation.RuntimeMetadata = nil
 			changed = true
 		}
+	}
+	return changed
+}
+
+// compactTerminalConversationMessages removes provider replay output only
+// after its owning Turn is terminal. A non-terminal Turn can still need the
+// protocol representation to correlate a provider Tool result with the prior
+// provider Tool call.
+func compactTerminalConversationMessages(
+	messages []ConversationMessage,
+	terminalOperations map[ModelOperationID]struct{},
+	terminalInputMessages map[MessageID]struct{},
+) bool {
+	changed := false
+	for index := range messages {
+		message := &messages[index]
+		if _, found := terminalOperations[message.ModelOperationID]; found {
+			if len(message.ProtocolOutputs) != 0 {
+				message.ProtocolOutputs = nil
+				changed = true
+			}
+		}
+
+	}
+	return changed
+}
+
+// compactTerminalModelOperationForPersistence retains only operation identity,
+// outcome metadata, and the assistant-message reference. Canonical message
+// text remains in Conversation or Transcript.
+func compactTerminalModelOperationForPersistence(
+	operation *ModelOperation,
+) bool {
+	if operation == nil || !operation.State.Terminal() {
+		return false
+	}
+
+	changed := false
+	if operation.StreamedText != "" {
+		operation.StreamedText = ""
+		changed = true
+	}
+	if operation.StreamedThinking != "" {
+		operation.StreamedThinking = ""
+		changed = true
+	}
+	if len(operation.ProtocolOutputs) != 0 {
+		operation.ProtocolOutputs = nil
+		changed = true
+	}
+	if compactOperationCurrentToReference(&operation.Current) {
+		changed = true
+	}
+	return changed
+}
+
+// compactOperationCurrentToReference preserves the one message identity used
+// by branch replacement and retry reconstruction. The canonical conversation
+// or isolated transcript owns the actual message content.
+func compactOperationCurrentToReference(
+	message *ConversationMessage,
+) bool {
+	if message == nil || message.ID == "" {
+		return false
+	}
+
+	changed := false
+	if message.InputOwner != nil {
+		message.InputOwner = nil
+		changed = true
+	}
+	if message.Provenance != nil {
+		message.Provenance = nil
+		changed = true
+	}
+	if !message.CreatedAt.IsZero() {
+		message.CreatedAt = time.Time{}
+		changed = true
+	}
+	if message.Role != "" {
+		message.Role = ""
+		changed = true
+	}
+	if message.Status != "" || message.Text != "" ||
+		len(message.Attachments) != 0 ||
+		len(message.AttachmentReferences) != 0 ||
+		message.AttachmentsHydrated ||
+		len(message.ProtocolInputs) != 0 ||
+		len(message.ProtocolOutputs) != 0 ||
+		len(message.ToolResults) != 0 ||
+		len(message.AppContext) != 0 ||
+		len(message.InjectedContext) != 0 ||
+		message.ModelOperationID != "" ||
+		message.Source != nil ||
+		message.Error != nil ||
+		len(message.Metadata) != 0 ||
+		len(message.RuntimeMetadata) != 0 {
+		id := message.ID
+		*message = ConversationMessage{ID: id}
+		changed = true
 	}
 	return changed
 }

@@ -347,7 +347,9 @@ func BuildWorkflowResponsePresentation(
 		output.Usage = &value
 	}
 
-	if output.MessageID != "" && output.Status != "" {
+	if output.MessageID != "" &&
+		output.Status != "" &&
+		output.Text != "" {
 		return output
 	}
 
@@ -360,8 +362,15 @@ func BuildWorkflowResponsePresentation(
 			message.ModelOperationID != operation.ID {
 			continue
 		}
-		output.MessageID = message.ID
-		output.Status = message.Status
+		if output.MessageID == "" {
+			output.MessageID = message.ID
+		}
+		if output.Status == "" {
+			output.Status = message.Status
+		}
+		if output.Text == "" {
+			output.Text = message.Text
+		}
 		break
 	}
 	return output

@@ -49,6 +49,13 @@ export interface EdgePanelProps {
 	toggleTipOpen?: boolean;
 
 	/**
+	 * Bottom panels only. Render the controlled tip above the projecting
+	 * tabs instead of using a hover tooltip. The toggle retains its
+	 * accessible label when the status is hidden.
+	 */
+	toggleTipOnRail?: boolean;
+
+	/**
 	 * Overrides the edge-specific placement used by the optional status tip.
 	 */
 	toggleTipPlacement?: HoverTipPlacement;
@@ -198,6 +205,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 		toggleDisabled = false,
 		toggleTip,
 		toggleTipOpen,
+		toggleTipOnRail = false,
 		toggleTipPlacement,
 		toggleTipClassName = '',
 		startActions,
@@ -270,49 +278,58 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 		}
 	}, [open]);
 
+	const renderTipOnRail = bottom && toggleTipOnRail;
+	const toggleButton = (
+		<button
+			ref={toggleRef}
+			type="button"
+			data-edge-panel-toggle
+			disabled={toggleDisabled}
+			aria-label={toggleLabel}
+			aria-controls={contentID}
+			aria-expanded={open}
+			className={[
+				'sdk-edge-panel__toggle-button',
+				'text-base-content/75 hover:text-base-content hover:bg-base-100/80',
+				'focus-visible:outline-primary focus-visible:outline focus-visible:-outline-offset-2',
+				'transition-colors motion-reduce:transition-none',
+				toggleClassName,
+			].join(' ')}
+			onClick={() => {
+				if (toggleDisabled) {
+					return;
+				}
+
+				toggleRef.current?.focus({ preventScroll: true });
+				onOpenChange(!open);
+			}}
+		>
+			<span aria-hidden="true" className="inline-flex items-center justify-center">
+				{toggleIcon ?? <DefaultPanelIcon edge={edge} open={open} />}
+			</span>
+		</button>
+	);
+
 	const toggle = (
 		<div
 			className={['sdk-edge-panel__marker sdk-edge-panel__marker--toggle', 'bg-base-200 border-base-content/15'].join(
 				' '
 			)}
 		>
-			<HoverTip
-				content={toggleTipContent}
-				placement={resolvedToggleTipPlacement}
-				gutter={showToggleTip ? 10 : 8}
-				forceVisible={showToggleTip}
-				tooltipClassName={showToggleTip ? toggleTipClassName : ''}
-				wrapperClassName="inline-flex size-full items-center justify-center"
-			>
-				<button
-					ref={toggleRef}
-					type="button"
-					data-edge-panel-toggle
-					disabled={toggleDisabled}
-					aria-label={toggleLabel}
-					aria-controls={contentID}
-					aria-expanded={open}
-					className={[
-						'sdk-edge-panel__toggle-button',
-						'text-base-content/75 hover:text-base-content hover:bg-base-100/80',
-						'focus-visible:outline-primary focus-visible:outline focus-visible:-outline-offset-2',
-						'transition-colors motion-reduce:transition-none',
-						toggleClassName,
-					].join(' ')}
-					onClick={() => {
-						if (toggleDisabled) {
-							return;
-						}
-
-						toggleRef.current?.focus({ preventScroll: true });
-						onOpenChange(!open);
-					}}
+			{renderTipOnRail ? (
+				toggleButton
+			) : (
+				<HoverTip
+					content={toggleTipContent}
+					placement={resolvedToggleTipPlacement}
+					gutter={showToggleTip ? 10 : 8}
+					forceVisible={showToggleTip}
+					tooltipClassName={showToggleTip ? toggleTipClassName : ''}
+					wrapperClassName="inline-flex size-full items-center justify-center"
 				>
-					<span aria-hidden="true" className="inline-flex items-center justify-center">
-						{toggleIcon ?? <DefaultPanelIcon edge={edge} open={open} />}
-					</span>
-				</button>
-			</HoverTip>
+					{toggleButton}
+				</HoverTip>
+			)}
 		</div>
 	);
 
@@ -345,6 +362,11 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 				className,
 			].join(' ')}
 		>
+			{renderTipOnRail && showToggleTip && (
+				<div data-edge-panel-status className="sdk-edge-panel__status">
+					<div className={toggleTipClassName}>{toggleTip}</div>
+				</div>
+			)}
 			<div data-edge-panel-rail className={['sdk-edge-panel__markers', railClassName].join(' ')}>
 				{bottom ? start : toggle}
 				{bottom ? toggle : start}

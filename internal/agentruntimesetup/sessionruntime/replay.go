@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/flexigpt/agentskills-go/provider"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 func (c *coordinator) rehydratePreparedOperation(
@@ -81,6 +83,88 @@ func (c *coordinator) rehydratePreparedOperation(
 		skills:        skills,
 	}
 	return prepared, nil
+}
+
+// rebindPreparedOperation reuses one live same-Turn configuration and Tool
+// plan. It intentionally rebuilds only dynamic provider inputs from the new
+// history and current message. It performs no Artifact, Agent, Workspace,
+// Tool, or MCP source-resolution pass.
+func (c *coordinator) rebindPreparedOperation(
+	ctx context.Context,
+	request basesession.ModelOperationPreparationRequest,
+	template basesession.OperationPreparation,
+	previous *preparedOperation,
+) (basesession.OperationPreparation, error) {
+	if previous == nil {
+		return basesession.OperationPreparation{}, errors.New(
+			"continuation preparation template is unavailable",
+		)
+	}
+
+	inputs, currentInputs, currentContext, err := c.buildInputs(
+		ctx,
+		request.History,
+		request.Current,
+		append([]string(nil), previous.staticCurrentContext...),
+	)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+	providerInputs, err := marshalInputUnions(inputs)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+	currentProviderInputs, err := marshalInputUnions(currentInputs)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+	providerToolChoices, err := marshalToolChoices(previous.toolChoices)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+
+	fingerprint, err := preparedOperationFingerprint(
+		request,
+		template.Resolution,
+		template.EffectiveSkills,
+		previous.toolChoices,
+	)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+
+	rebound := &preparedOperation{
+		configuration:  previous.configuration,
+		inputs:         inputs,
+		currentInputs:  currentInputs,
+		currentContext: currentContext,
+		staticCurrentContext: append(
+			[]string(nil),
+			previous.staticCurrentContext...,
+		),
+		toolChoices: previous.toolChoices,
+		bindings:    previous.bindings,
+		skills:      previous.skills,
+	}
+
+	return basesession.OperationPreparation{
+		State:       basesession.PreparationStatePrepared,
+		Fingerprint: fingerprint,
+		PreparedAt:  time.Now().UTC(),
+		Resolution:  jsonutil.CloneJSONInValue(template.Resolution),
+		ModelIdentity: jsonutil.CloneJSONInValue(
+			template.ModelIdentity,
+		),
+		EffectiveSkills: jsonutil.CloneJSONInValue(
+			template.EffectiveSkills,
+		),
+		ActiveSkills:          jsonutil.CloneJSONInValue(template.ActiveSkills),
+		ProviderInputs:        providerInputs,
+		CurrentProviderInputs: currentProviderInputs,
+		ProviderToolChoices:   providerToolChoices,
+		ProviderToolProposals: preparedToolProposals(previous.bindings),
+		Private:               rebound,
+	}, nil
 }
 
 func (c *coordinator) rehydratePreparedSkills(

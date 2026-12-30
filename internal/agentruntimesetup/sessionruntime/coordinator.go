@@ -79,13 +79,14 @@ func newCoordinator(
 }
 
 type preparedOperation struct {
-	configuration  inferenceRuntime.RuntimeConfiguration
-	inputs         []inferenceSpec.InputUnion
-	currentInputs  []inferenceSpec.InputUnion
-	currentContext []string
-	toolChoices    []inferenceSpec.ToolChoice
-	bindings       preparedBindings
-	skills         preparedSkills
+	configuration        inferenceRuntime.RuntimeConfiguration
+	inputs               []inferenceSpec.InputUnion
+	currentInputs        []inferenceSpec.InputUnion
+	currentContext       []string
+	staticCurrentContext []string
+	toolChoices          []inferenceSpec.ToolChoice
+	bindings             preparedBindings
+	skills               preparedSkills
 }
 
 type preparedBindings struct {
@@ -175,6 +176,12 @@ func (c *coordinator) PrepareModelOperation(
 	ctx context.Context,
 	request basesession.ModelOperationPreparationRequest,
 ) (basesession.OperationPreparation, error) {
+	if request.ReusePreparedOperation && request.Replay != nil {
+		if previous, ok := request.Replay.Private.(*preparedOperation); ok &&
+			previous != nil {
+			return c.rebindPreparedOperation(ctx, request, *request.Replay, previous)
+		}
+	}
 	if request.Replay != nil &&
 		len(request.Replay.RuntimeConfiguration) != 0 {
 		return c.rehydratePreparedOperation(
@@ -397,11 +404,18 @@ func (c *coordinator) PrepareModelOperation(
 		return basesession.OperationPreparation{}, err
 	}
 
+	staticCurrentContext := make(
+		[]string,
+		0,
+		len(plan.userContexts)+len(mcpInputs),
+	)
+	staticCurrentContext = append(staticCurrentContext, plan.userContexts...)
+	staticCurrentContext = append(staticCurrentContext, mcpInputs...)
 	inputs, currentInputs, currentContext, err := c.buildInputs(
 		ctx,
 		request.History,
 		request.Current,
-		append(plan.userContexts, mcpInputs...),
+		staticCurrentContext,
 	)
 	if err != nil {
 		return basesession.OperationPreparation{}, operationPreparationError(
@@ -442,9 +456,13 @@ func (c *coordinator) PrepareModelOperation(
 		inputs:         inputs,
 		currentInputs:  currentInputs,
 		currentContext: currentContext,
-		toolChoices:    toolChoices,
-		bindings:       bindings,
-		skills:         skills,
+		staticCurrentContext: append(
+			[]string(nil),
+			staticCurrentContext...,
+		),
+		toolChoices: toolChoices,
+		bindings:    bindings,
+		skills:      skills,
 	}
 
 	fingerprint, err := preparedOperationFingerprint(

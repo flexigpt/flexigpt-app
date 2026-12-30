@@ -23,15 +23,16 @@ type ModelStream struct {
 }
 
 type ModelOperationPreparationRequest struct {
-	SessionID            SessionID
-	TurnID               TurnID
-	OperationID          ModelOperationID
-	Defaults             SessionConfiguration
-	History              []ConversationMessage
-	Current              ConversationMessage
-	ContinuationRevision Revision
-	CapturedInvocation   *CapturedInvocation
-	Replay               *OperationPreparation
+	SessionID              SessionID
+	TurnID                 TurnID
+	OperationID            ModelOperationID
+	Defaults               SessionConfiguration
+	History                []ConversationMessage
+	Current                ConversationMessage
+	ContinuationRevision   Revision
+	CapturedInvocation     *CapturedInvocation
+	Replay                 *OperationPreparation
+	ReusePreparedOperation bool
 }
 
 type ModelExecutionRequest struct {

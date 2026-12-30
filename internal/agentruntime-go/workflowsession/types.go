@@ -439,6 +439,10 @@ type Execution struct {
 	Controls             ExecutionControls            `json:"controls"`
 	Outcome              *ExecutionOutcome            `json:"outcome,omitempty"`
 	EventSequence        uint64                       `json:"eventSequence"`
+
+	// PersistenceCompacted is set only after a terminal Execution releases
+	// runtime-only interaction and captured invocation snapshots.
+	PersistenceCompacted bool `json:"persistenceCompacted,omitempty"`
 }
 
 type ExecutionControls struct {

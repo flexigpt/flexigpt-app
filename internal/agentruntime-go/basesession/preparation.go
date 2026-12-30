@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -178,30 +179,38 @@ func (r *Runtime) prepareModelOperationForDispatch(
 		r.mu.RUnlock()
 		return OperationPreparation{}, errStaleDispatch
 	}
+	var (
+		replay                 *OperationPreparation
+		reusePreparedOperation bool
+	)
 	if operation.Preparation.State == PreparationStatePrepared {
 		prepared := cloneOperationPreparation(operation.Preparation)
 		if prepared.Private != nil {
 			r.mu.RUnlock()
 			return prepared, nil
 		}
+		replay = &prepared
+	} else if cached, found := r.preparedOperationReuses[work.OperationID]; found {
+		value := cloneOperationPreparation(cached)
+		replay = &value
+		reusePreparedOperation = true
 	}
-
-	var replay *OperationPreparation
-	if operation.Preparation.State == PreparationStatePrepared {
+	if replay == nil && operation.Preparation.State == PreparationStatePrepared {
 		value := cloneOperationPreparation(operation.Preparation)
 		replay = &value
 	}
 
 	request := ModelOperationPreparationRequest{
-		SessionID:            sessionValue.ID,
-		TurnID:               turn.ID,
-		OperationID:          operation.ID,
-		Defaults:             jsonutil.CloneJSONInValue(operation.Defaults),
-		History:              cloneConversationMessages(operation.History),
-		Current:              cloneConversationMessage(operation.Current),
-		ContinuationRevision: operation.ContinuationRevision,
-		CapturedInvocation:   operation.CapturedInvocation,
-		Replay:               replay,
+		SessionID:              sessionValue.ID,
+		TurnID:                 turn.ID,
+		OperationID:            operation.ID,
+		Defaults:               jsonutil.CloneJSONInValue(operation.Defaults),
+		History:                cloneConversationMessages(operation.History),
+		Current:                cloneConversationMessage(operation.Current),
+		ContinuationRevision:   operation.ContinuationRevision,
+		CapturedInvocation:     operation.CapturedInvocation,
+		Replay:                 replay,
+		ReusePreparedOperation: reusePreparedOperation,
 	}
 	r.mu.RUnlock()
 
@@ -230,6 +239,9 @@ func (r *Runtime) prepareModelOperationForDispatch(
 		turn.State.Terminal() {
 		r.mu.Unlock()
 		return OperationPreparation{}, errStaleDispatch
+	}
+	if reusePreparedOperation {
+		delete(r.preparedOperationReuses, work.OperationID)
 	}
 
 	operation.Preparation = prepared
@@ -304,6 +316,7 @@ func (r *Runtime) recordPreparationFailure(
 	if operation == nil || operation.State != ModelOperationStatePreparing {
 		return
 	}
+	delete(r.preparedOperationReuses, work.OperationID)
 
 	if failure, ok := errors.AsType[*OperationPreparationFailureError](cause); ok {
 		operation.Preparation = OperationPreparation{
@@ -350,6 +363,64 @@ func cloneOperationPreparation(value OperationPreparation) OperationPreparation 
 			value.ProviderToolProposals,
 		),
 		Private: value.Private,
+	}
+}
+
+// rememberContinuationPreparationLocked keeps one process-local prepared
+// execution template for an active Turn. It is never checkpointed. The next
+// continuation rebuilds only message inputs and attachment blocks instead of
+// resolving Model, Agent, Workspace, Tool, and MCP source graphs again.
+func (r *Runtime) rememberContinuationPreparationLocked(
+	turnID TurnID,
+	value OperationPreparation,
+) {
+	if r == nil ||
+		turnID == "" ||
+		value.State != PreparationStatePrepared ||
+		value.Private == nil {
+		return
+	}
+	if r.continuationPreparationTemplates == nil {
+		r.continuationPreparationTemplates = make(
+			map[TurnID]OperationPreparation,
+		)
+	}
+	r.continuationPreparationTemplates[turnID] = continuationPreparationTemplate(value)
+}
+
+func (r *Runtime) continuationPreparationForTurnLocked(
+	turn *Turn,
+) *OperationPreparation {
+	if r == nil || turn == nil {
+		return nil
+	}
+	if cached, found := r.continuationPreparationTemplates[turn.ID]; found &&
+		cached.Private != nil {
+		value := cloneOperationPreparation(cached)
+		return &value
+	}
+	for _, v := range slices.Backward(turn.ModelOperations) {
+		preparation := v.Preparation
+		if preparation.State != PreparationStatePrepared ||
+			preparation.Private == nil {
+			continue
+		}
+		value := continuationPreparationTemplate(preparation)
+		return &value
+	}
+	return nil
+}
+
+func continuationPreparationTemplate(
+	value OperationPreparation,
+) OperationPreparation {
+	return OperationPreparation{
+		State:           PreparationStatePrepared,
+		Resolution:      jsonutil.CloneJSONInValue(value.Resolution),
+		ModelIdentity:   cloneModelRuntimeIdentity(value.ModelIdentity),
+		EffectiveSkills: jsonutil.CloneJSONInValue(value.EffectiveSkills),
+		ActiveSkills:    jsonutil.CloneJSONInValue(value.ActiveSkills),
+		Private:         value.Private,
 	}
 }
 
