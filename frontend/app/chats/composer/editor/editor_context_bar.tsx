@@ -1,7 +1,8 @@
-import { LuSettings, LuSlidersHorizontal } from 'react-icons/lu';
+import { LuArrowRight, LuSettings, LuSlidersHorizontal } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import {
@@ -16,11 +17,9 @@ import { TemperatureDropdown } from '@/appsdk/models/components/temperature_drop
 import { modelSupportsTemperatureControl } from '@/appsdk/models/lib/model_option_helpers';
 import { ReasoningLevel, ReasoningType } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { AgentSelector } from '@/appsdk/sessions/components/workflowcomposer/agent_selector';
+import { WorkflowSelector } from '@/appsdk/sessions/components/workflowcomposer/workflows_bottom_bar_chip';
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
-
-import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-import { AgentSelector } from '@/chats/composer/agents/agents_bottom_bar_chip';
-import { WorkflowSelector } from '@/chats/composer/workflows/workflows_bottom_bar_chip';
 
 interface ContextBarProps {
 	context: SessionModelPreferencesController;
@@ -123,7 +122,17 @@ export function ContextBar({
 			</div>
 			{hasAgentBinding ? (
 				<div className="min-w-0">
-					<AgentSelector draft={workflowDraft} sessionID={sessionID} disabled={workflowSelectionDisabled} />
+					<AgentSelector
+						draft={workflowDraft}
+						sessionID={sessionID}
+						disabled={workflowSelectionDisabled}
+						manageAction={
+							<Link to="/agents" className="btn btn-ghost btn-xs rounded-lg">
+								Create/Manage
+								<LuArrowRight size={12} />
+							</Link>
+						}
+					/>
 				</div>
 			) : null}
 

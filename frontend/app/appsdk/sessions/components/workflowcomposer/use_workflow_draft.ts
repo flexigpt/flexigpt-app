@@ -10,6 +10,13 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
 import { workflowAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import {
+	deriveWorkflowAdditionalInputState,
+	workflowDataForSubmission,
+	workflowHasAdditionalInput,
+	workflowInputJSON,
+} from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
+import { compactWorkflowSubmissionLimits } from '@/appsdk/sessions/components/workflowcomposer/workflow_limits';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/spec/workflow';
@@ -18,14 +25,6 @@ import {
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
-
-import {
-	deriveWorkflowAdditionalInputState,
-	workflowDataForSubmission,
-	workflowHasAdditionalInput,
-	workflowInputJSON,
-} from '@/chats/composer/workflows/workflow_input';
-import { compactWorkflowSubmissionLimits } from '@/chats/composer/workflows/workflow_limits';
 
 export interface WorkflowComposerInputControl {
 	visible: boolean;

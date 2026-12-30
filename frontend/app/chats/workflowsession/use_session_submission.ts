@@ -13,6 +13,10 @@ import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
 import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { ReasoningType, RoleEnum } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import {
+	workflowInputJSON,
+	workflowPrimaryTextFromData,
+} from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/appsdk/sessions/lib/runtime_commands';
 import {
 	foregroundOwnsInput,
@@ -48,7 +52,6 @@ import type {
 	PendingInitialResponse,
 	RetainedChatSubmissionAttempt,
 } from '@/chats/tabs/tabs_model';
-import { workflowInputJSON, workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { generateTitle } from '@/chats/lib/title_utils';
 import {

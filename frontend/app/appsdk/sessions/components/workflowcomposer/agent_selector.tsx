@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { LuArrowRight, LuCheck, LuLayers, LuRefreshCw } from 'react-icons/lu';
+import { LuCheck, LuLayers, LuRefreshCw } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
-import { Link } from 'react-router';
 
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
 	WorkflowBindingDescriptor,
@@ -30,11 +31,10 @@ import {
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
 
-import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
-
 interface AgentSelectorProps {
 	draft: WorkflowSessionDraft;
 	sessionID?: SessionID;
+	manageAction?: ReactNode;
 	disabled?: boolean;
 }
 
@@ -105,7 +105,7 @@ function selectionForBinding(
 	};
 }
 
-export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelectorProps) {
+export function AgentSelector({ draft, sessionID, manageAction, disabled = false }: AgentSelectorProps) {
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
 	const [loadedOptions, setLoadedOptions] = useState<LoadedAgentOptions>({
@@ -262,16 +262,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 					<div className={actionTriggerMenuHeaderRowClasses}>
 						<span className="min-w-0 flex-1 truncate text-xs font-semibold">Agents</span>
 						<div className="flex shrink-0 items-center gap-1">
-							<Link
-								to="/agents"
-								className="btn btn-ghost btn-xs rounded-lg"
-								onClick={() => {
-									menu.hide();
-								}}
-							>
-								Create/Manage
-								<LuArrowRight size={12} />
-							</Link>
+							{manageAction}
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs rounded-lg"

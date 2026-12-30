@@ -19,6 +19,11 @@ import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
 import type {
+	MCPComposerServerOption,
+	MCPComposerServerSelection,
+	UseComposerMCPResult,
+} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
+import type {
 	MCPAuthHealth,
 	MCPPromptRef,
 	MCPResourceRef,
@@ -54,6 +59,15 @@ import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
 import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_details_modal';
 import {
+	mcpPromptKey,
+	mcpResourceKey,
+	mcpResourceTemplateKey,
+	mcpServerKey,
+	mcpToolKey,
+	normalizeMCPArgumentDefinitions,
+} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
+import { optionKey } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
+import {
 	getMCPServerAuthHealthBadgeClass,
 	getMCPServerAuthHealthLabel,
 	getMCPStatusBadgeClass,
@@ -71,21 +85,6 @@ import {
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
 import { UIMCPCompletionRefType } from '@/appsdk/mcps/spec/ui_mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
-
-import type {
-	MCPComposerServerOption,
-	MCPComposerServerSelection,
-	UseComposerMCPResult,
-} from '@/chats/composer/mcp/mcp_composer_types';
-import {
-	mcpPromptKey,
-	mcpResourceKey,
-	mcpResourceTemplateKey,
-	mcpServerKey,
-	mcpToolKey,
-	normalizeMCPArgumentDefinitions,
-} from '@/chats/composer/mcp/mcp_composer_types';
-import { optionKey } from '@/chats/composer/mcp/use_composer_mcp';
 
 function stop(e: MouseEvent) {
 	e.preventDefault();
@@ -1012,11 +1011,13 @@ export function MCPBottomBarChip({
 	shortcut,
 	state,
 	isInputLocked = false,
+	manageHref,
 }: {
 	store: MenuStore;
 	shortcut: string;
 	state: UseComposerMCPResult;
 	isInputLocked?: boolean;
+	manageHref?: string;
 }) {
 	const internalMenu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const menu = store ?? internalMenu;
@@ -1216,16 +1217,18 @@ export function MCPBottomBarChip({
 							<div className="min-w-0 flex-1 truncate text-xs font-semibold">MCP servers</div>
 							<div className="flex shrink-0 items-center gap-2">
 								<span className={actionTriggerMenuMetaClasses}>{mcpHeaderMeta}</span>
-								<Link
-									to="/mcpservers"
-									className="btn btn-ghost btn-xs rounded-lg"
-									onClick={() => {
-										menu.hide();
-									}}
-								>
-									Create/Manage
-									<LuArrowRight size={12} />
-								</Link>
+								{manageHref ? (
+									<Link
+										to={manageHref}
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											menu.hide();
+										}}
+									>
+										Create/Manage
+										<LuArrowRight size={12} />
+									</Link>
+								) : null}
 								<button
 									type="button"
 									className="btn btn-ghost btn-xs rounded-lg"

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
+	MCPComposerServerOption,
+	MCPComposerServerSelection,
+	UseComposerMCPResult,
+} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
+import type {
 	MCPAuthHealth,
 	MCPPromptRef,
 	MCPResourceRef,
@@ -22,6 +27,16 @@ import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
 import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import {
+	countMissingRequiredMCPArguments,
+	mcpContextToSelectionMap,
+	mcpPromptKey,
+	mcpResourceKey,
+	mcpResourceTemplateKey,
+	mcpSelectionToContext,
+	mcpServerKey,
+	mcpToolKey,
+} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
 import { getAuthMode, isMCPToolVisibleToModel, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import {
 	MCPAuthHealthState,
@@ -32,23 +47,6 @@ import {
 	MCPTransportType,
 } from '@/appsdk/mcps/spec/mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
-
-import type {
-	MCPComposerServerOption,
-	MCPComposerServerSelection,
-	UseComposerMCPResult,
-} from '@/chats/composer/mcp/mcp_composer_types';
-import {
-	countMissingRequiredMCPArguments,
-	mcpContextToSelectionMap,
-	mcpPromptKey,
-	mcpResourceKey,
-	mcpResourceTemplateKey,
-	mcpSelectionToContext,
-	mcpServerKey,
-	mcpToolKey,
-} from '@/chats/composer/mcp/mcp_composer_types';
-import { reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 
 type MCPDiscoveryLoadResult = Pick<MCPComposerServerOption, 'tools' | 'resources' | 'resourceTemplates' | 'prompts'>;
 
@@ -318,9 +316,14 @@ function selectedIssue(selection: MCPComposerServerSelection, option?: MCPCompos
 	return undefined;
 }
 
+export interface UseComposerMCPOptions {
+	onError?: (event: string, cause: unknown) => void;
+}
+
 export function useComposerMCP(
 	catalogRequested: boolean,
-	workspaceServers?: ReadonlyArray<{ artifact: SessionArtifactSelection }>
+	workspaceServers?: ReadonlyArray<{ artifact: SessionArtifactSelection }>,
+	{ onError }: UseComposerMCPOptions = {}
 ): UseComposerMCPResult {
 	const workspaceKeys = useMemo(
 		() => new Set((workspaceServers ?? []).map(s => artifactRefKey(s.artifact))),
@@ -889,7 +892,7 @@ export function useComposerMCP(
 				await loadDiscoveryForServer(server, true);
 			})().catch((cause: unknown) => {
 				if (!signal.aborted && mountedRef.current) {
-					reportChatFailure('chat.mcp.connect.failed', cause);
+					onError?.('mcp.connect.failed', cause);
 					patchOption(server, {
 						discoveryLoading: false,
 						discoveryError: getErrorMessage(cause, 'MCP connection failed. Reconnect or remove this server.'),
@@ -909,7 +912,7 @@ export function useComposerMCP(
 				}
 			});
 		},
-		[loadDiscoveryForServer, patchOption, refreshServerStatus]
+		[loadDiscoveryForServer, onError, patchOption, refreshServerStatus]
 	);
 
 	useEffect(() => {
@@ -936,11 +939,11 @@ export function useComposerMCP(
 				await mcpAppAPI.disconnectMCPServer(server);
 				await refreshServerStatus(server);
 			} catch (cause) {
-				reportChatFailure('chat.mcp.disconnect.failed', cause);
+				onError?.('mcp.disconnect.failed', cause);
 				patchOption(server, { runtime: undefined, discoveryLoaded: false, discoveryError: 'Check the connection.' });
 			}
 		},
-		[patchOption, refreshServerStatus]
+		[onError, patchOption, refreshServerStatus]
 	);
 
 	const cancelOAuth = useCallback(
@@ -951,11 +954,11 @@ export function useComposerMCP(
 				await mcpAppAPI.cancelMCPServerAuthorization(server);
 				await refreshServerStatus(server);
 			} catch (cause) {
-				reportChatFailure('chat.mcp.cancel-authorization.failed', cause);
+				onError?.('mcp.cancel-authorization.failed', cause);
 				patchOption(server, { runtime: undefined, discoveryLoaded: false, discoveryError: 'Check authorization.' });
 			}
 		},
-		[patchOption, refreshServerStatus]
+		[onError, patchOption, refreshServerStatus]
 	);
 
 	const openAuthURL = useCallback((url: string) => {
@@ -1383,7 +1386,7 @@ export function useComposerMCP(
 		try {
 			await refreshStatuses([...ids]);
 		} catch (err: unknown) {
-			reportChatFailure('chat.mcp.status-read.failed', err);
+			onError?.('mcp.status-read.failed', err);
 			return false;
 		}
 		if (!mountedRef.current) {
@@ -1412,7 +1415,7 @@ export function useComposerMCP(
 				])
 			);
 		});
-	}, [refreshStatuses, workspaceKeys]);
+	}, [onError, refreshStatuses, workspaceKeys]);
 
 	return {
 		readyForSend,

@@ -17,7 +17,10 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
 import type { InstructionSourceDetails } from '@/appsdk/skills/components/instruction_source_details_modal';
+import type { SystemInstructionSource } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
+import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
 import type { SkillDetailsSubject } from '@/appsdk/skills/lib/skill_details_subject';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import {
@@ -53,10 +56,6 @@ import {
 } from '@/appsdk/skills/lib/skill_details_subject';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
-
-import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
-import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
-import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {
@@ -108,6 +107,7 @@ interface SkillsBottomBarChipProps {
 	agentSkillsLoading: boolean;
 	agentSkillsError?: string;
 	isInputLocked?: boolean;
+	manageHref?: string;
 }
 
 function skillRef(item: ComposerSkillCatalogItem): ArtifactRef {
@@ -156,6 +156,7 @@ export function SkillsBottomBarChip({
 	agentSkillsLoading,
 	agentSkillsError,
 	isInputLocked = false,
+	manageHref,
 }: SkillsBottomBarChipProps) {
 	const open = useStoreState(store, 'open');
 	const menuContentElement = useStoreState(store, 'contentElement');
@@ -674,16 +675,18 @@ export function SkillsBottomBarChip({
 							<div className="flex shrink-0 items-center gap-2">
 								<span className={actionTriggerMenuMetaClasses}>{skillHeaderMeta}</span>
 								<div className="flex items-center gap-1">
-									<Link
-										to="/skills"
-										className="btn btn-ghost btn-xs rounded-lg"
-										onClick={() => {
-											store.hide();
-										}}
-									>
-										Create/Manage
-										<LuArrowRight size={12} />
-									</Link>
+									{manageHref ? (
+										<Link
+											to={manageHref}
+											className="btn btn-ghost btn-xs rounded-lg"
+											onClick={() => {
+												store.hide();
+											}}
+										>
+											Create/Manage
+											<LuArrowRight size={12} />
+										</Link>
+									) : null}
 									<button
 										type="button"
 										className="btn btn-ghost btn-xs rounded-lg"

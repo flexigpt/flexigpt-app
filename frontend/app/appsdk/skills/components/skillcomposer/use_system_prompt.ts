@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { ModelParam } from '@/appsdk/models/spec/inference';
 import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
+import type { SystemInstructionSource } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
 import { dedupeStringArray } from '@/appsdk/app/lib/compare_utils';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import {
@@ -11,11 +12,8 @@ import {
 	PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
 } from '@/appsdk/models/spec/model';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
-
-import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
-import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
-import { retainInstructionOverrides } from '@/chats/composer/skills/retained_instruction_overrides';
-import { workflowSessionLabels } from '@/chats/workflowsession/session_labels';
+import { buildEffectiveSystemPrompt } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
+import { retainInstructionOverrides } from '@/appsdk/skills/components/skillcomposer/retained_instruction_overrides';
 
 interface RenderedInstructionSkillSource {
 	identityKey?: string;
@@ -62,12 +60,12 @@ export interface SystemPromptController {
 
 type IncludeModelDefaultPreference = boolean | 'auto';
 
-function previousConversationPrompt(prompt: string): SystemInstructionSource {
+function previousConversationPrompt(prompt: string, conversationLabel: string): SystemInstructionSource {
 	return {
 		identityKey: PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
 		sourceKind: 'restored-conversation',
 		pluginID: PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
-		pluginDisplayName: workflowSessionLabels.singular,
+		pluginDisplayName: conversationLabel,
 		pluginSlug: 'conversation',
 		displayName: 'Previous conversation prompt',
 		sourceSlug: 'previous-conversation-prompt',
@@ -173,8 +171,9 @@ function restoredPromptState(modelDefaultPrompt: string, modelParam?: ModelParam
 export function useSystemPrompt(args: {
 	modelDefaultPrompt: string;
 	modelOptionsLoaded: boolean;
+	conversationLabel?: string;
 }): SystemPromptController {
-	const { modelDefaultPrompt, modelOptionsLoaded } = args;
+	const { modelDefaultPrompt, modelOptionsLoaded, conversationLabel = 'Conversation' } = args;
 
 	const [includePreference, setIncludePreference] = useState<IncludeModelDefaultPreference>('auto');
 	const [restoredPrompt, setRestoredPrompt] = useState<string | null>(null);
@@ -187,9 +186,11 @@ export function useSystemPrompt(args: {
 		includePreference === 'auto' ? modelOptionsLoaded && Boolean(modelDefaultPrompt.trim()) : includePreference;
 
 	const sources = useMemo(() => {
-		const restored = restoredPrompt?.trim() ? previousConversationPrompt(restoredPrompt.trim()) : null;
+		const restored = restoredPrompt?.trim()
+			? previousConversationPrompt(restoredPrompt.trim(), conversationLabel)
+			: null;
 		return restored ? [restored, ...dynamicSources] : dynamicSources;
-	}, [dynamicSources, restoredPrompt]);
+	}, [conversationLabel, dynamicSources, restoredPrompt]);
 
 	const sourceByKey = useMemo(() => new Map(sources.map(source => [source.identityKey, source] as const)), [sources]);
 

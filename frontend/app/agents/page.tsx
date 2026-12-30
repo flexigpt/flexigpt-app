@@ -42,8 +42,8 @@ import { agentManagementPageAPI } from '@/managementsdk/app/spec/managementpagea
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 
-import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
+import { AgentManagementDetailsModal } from '@/agents/agent_management_details_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
 
 const AGENT_MANAGEMENT_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -1121,7 +1121,7 @@ export default function AgentsPage() {
 					onCommitted={importCommitted}
 				/>
 
-				<AgentDetailsModal
+				<AgentManagementDetailsModal
 					isOpen={agentToView !== null}
 					agent={agentToView}
 					onClose={() => {

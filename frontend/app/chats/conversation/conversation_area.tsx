@@ -34,6 +34,7 @@ import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { useAttachmentsDropTarget } from '@/appsdk/contexts/components/use_attachment_drop_target';
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+import { workflowPrimaryTextFromData } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 import { scopedRuntimeActions } from '@/appsdk/sessions/lib/runtime_action_scope';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
 import { controlRuntimeResponse } from '@/appsdk/sessions/lib/runtime_commands';
@@ -67,7 +68,6 @@ import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_mod
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/chats/components/button_scroll_top_bottom';
 import { ComposerAggregateActions, ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
-import { workflowPrimaryTextFromData } from '@/chats/composer/workflows/workflow_input';
 import { useComposerAttention } from '@/chats/conversation/composer_attention';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { disposeConversationDiffPathCaches } from '@/chats/conversation/conversation_diff_cache';

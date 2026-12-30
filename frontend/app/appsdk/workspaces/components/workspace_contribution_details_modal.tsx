@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { MCPComposerServerMatch } from '@/appsdk/mcps/spec/mcp_app_interface';
+import { AgentDetailsModal } from '@/appsdk/agents/components/agent_details_modal';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
@@ -13,7 +14,7 @@ import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_detai
 import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/appsdk/skills/lib/skill_details_subject';
 
-type WorkspaceContributionSourceKind = 'text' | 'skill' | 'mcp' | 'unsupported';
+type WorkspaceContributionSourceKind = 'text' | 'skill' | 'mcp' | 'agent' | 'unsupported';
 
 export interface WorkspaceContributionSourceSubject {
 	kind: WorkspaceContributionSourceKind;
@@ -178,6 +179,16 @@ export function WorkspaceContributionDetailsModal({
 		case 'mcp':
 			return <MCPContributionDetails subject={subject} onClose={onClose} />;
 
+		case 'agent':
+			return (
+				<AgentDetailsModal
+					isOpen
+					agent={subject.artifact}
+					displayName={subject.title}
+					description={subject.description}
+					onClose={onClose}
+				/>
+			);
 		case 'unsupported':
 			return <UnsupportedContributionDetails subject={subject} onClose={onClose} />;
 	}

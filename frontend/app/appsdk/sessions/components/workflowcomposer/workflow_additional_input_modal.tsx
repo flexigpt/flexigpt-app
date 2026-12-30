@@ -17,9 +17,8 @@ import {
 	withJSONPointerValue,
 } from '@/appsdk/app/lib/jsonschema_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
+import { workflowHasPrimaryTextDestination } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/sessions/spec/ui_workflow';
-
-import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;

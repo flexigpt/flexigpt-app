@@ -3,6 +3,7 @@ import { LuCheck, LuGitBranch, LuRefreshCw, LuTriangleAlert } from 'react-icons/
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
 import {
 	actionTriggerChipButtonClasses,
@@ -24,8 +25,6 @@ import {
 	useSearchableMenuState,
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
 import { WorkflowOptionAvailability } from '@/appsdk/sessions/spec/workflow_base';
-
-import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;

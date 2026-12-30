@@ -356,8 +356,12 @@ export class AgentManagementAPI implements IAgentAppAPI, IAgentManagementAPI, IA
 		return this.mutate(() => agentStore.commitAgentImport(request));
 	}
 
-	exportAgent(agent: ArtifactRef): Promise<AgentExportResult> {
+	readAgentSource(agent: ArtifactRef): Promise<AgentExportResult> {
 		return agentStore.exportAgent(agent);
+	}
+
+	exportAgent(agent: ArtifactRef): Promise<AgentExportResult> {
+		return this.readAgentSource(agent);
 	}
 
 	deleteManagedAgent(agent: ArtifactRef, expectedRevision: number): Promise<void> {

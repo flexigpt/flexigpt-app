@@ -1,4 +1,4 @@
-import type { AgentCapabilityPlan, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
+import type { AgentCapabilityPlan, AgentExportResult, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
 /**
@@ -52,6 +52,13 @@ export interface IAgentAppAPI {
 	 * Agent view.
 	 */
 	resolveAgentCapabilities(agent: ArtifactRef): Promise<AgentCapabilityPlan>;
+
+	/**
+	 * Reads the safe portable Agent source used by read-only application
+	 * inspection. The result contains no management commands or mutable
+	 * import state.
+	 */
+	readAgentSource(agent: ArtifactRef): Promise<AgentExportResult>;
 
 	/**
 	 * Gets the effective default Agent visible to the application.

@@ -102,7 +102,9 @@ function sourceSubjectForWorkspaceArtifact(artifact: WorkspaceArtifactView): Wor
 				? 'skill'
 				: artifact.kind === 'mcp'
 					? 'mcp'
-					: 'unsupported';
+					: artifact.kind === 'agent'
+						? 'agent'
+						: 'unsupported';
 
 	return {
 		kind,

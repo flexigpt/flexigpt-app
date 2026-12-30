@@ -96,6 +96,7 @@ interface SkillTemplateDropdownProps {
 	onRefresh?: () => Promise<void> | void;
 	onView: (item: ComposerSkillCatalogItem) => void;
 	onPick: (item: ComposerSkillCatalogItem) => void;
+	manageHref?: string;
 }
 
 interface SkillTemplateMenuItemProps {
@@ -132,6 +133,7 @@ interface SkillTemplatePickerProps {
 	loadError?: string | null;
 	onRefresh?: () => Promise<void> | void;
 	isInputLocked: boolean;
+	manageHref?: string;
 	onInsertRendered: (
 		item: ComposerSkillCatalogItem,
 		request: SkillTemplateInsertRequest
@@ -152,6 +154,7 @@ export interface SkillTemplateBottomBarChipProps {
 		paths: string[],
 		canApply: () => boolean
 	) => Promise<PathAttachmentsResult | undefined>;
+	manageHref?: string;
 	isInputLocked?: boolean;
 }
 
@@ -360,6 +363,7 @@ function SkillTemplateDropdown({
 	onRefresh,
 	onView,
 	onPick,
+	manageHref,
 }: SkillTemplateDropdownProps) {
 	const menuContentElement = useStoreState(store, 'contentElement');
 	const [searchQuery, setSearchQuery] = useSearchableMenuState(open);
@@ -437,16 +441,18 @@ function SkillTemplateDropdown({
 							<div className="flex shrink-0 items-center gap-2">
 								<span className={actionTriggerMenuMetaClasses}>{templateHeaderMeta}</span>
 								<div className="flex items-center gap-1">
-									<Link
-										to="/skills"
-										className="btn btn-ghost btn-xs rounded-lg"
-										onClick={() => {
-											store.hide();
-										}}
-									>
-										Create/Manage
-										<LuArrowRight size={12} />
-									</Link>
+									{manageHref ? (
+										<Link
+											to={manageHref}
+											className="btn btn-ghost btn-xs rounded-lg"
+											onClick={() => {
+												store.hide();
+											}}
+										>
+											Create/Manage
+											<LuArrowRight size={12} />
+										</Link>
+									) : null}
 									<button
 										type="button"
 										className="btn btn-ghost btn-xs rounded-lg"
@@ -901,6 +907,7 @@ function SkillTemplatePicker({
 	onRefresh,
 	isInputLocked,
 	onInsertRendered,
+	manageHref,
 }: SkillTemplatePickerProps) {
 	const [templateItem, setTemplateItem] = useState<ComposerSkillCatalogItem | null>(null);
 	const [viewedItem, setViewedItem] = useState<ComposerSkillCatalogItem | null>(null);
@@ -945,6 +952,7 @@ function SkillTemplatePicker({
 				onPick={item => {
 					void handlePick(item);
 				}}
+				manageHref={manageHref}
 			/>
 
 			<SkillTemplateRenderModal
@@ -984,6 +992,7 @@ function SkillTemplateBottomBarChipInner({
 	onTemplateRendered,
 	onInsertTemplateText,
 	onAttachApprovedTemplateResourcePaths,
+	manageHref,
 	isInputLocked = false,
 }: SkillTemplateBottomBarChipProps) {
 	const open = useStoreState(store, 'open');
@@ -1129,6 +1138,7 @@ function SkillTemplateBottomBarChipInner({
 				onRefresh={onRefresh}
 				isInputLocked={isInputLocked}
 				onInsertRendered={handleInsertRendered}
+				manageHref={manageHref}
 			/>
 		</div>
 	);

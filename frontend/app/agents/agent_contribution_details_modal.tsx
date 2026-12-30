@@ -1,5 +1,6 @@
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { loadAgentArtifactSource } from '@/appsdk/agents/lib/agent_artifact_source';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
@@ -10,7 +11,6 @@ import { skillDetailsSubjectFromReference } from '@/appsdk/skills/lib/skill_deta
 
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
-import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
 
 interface AgentContributionDetailsModalProps {

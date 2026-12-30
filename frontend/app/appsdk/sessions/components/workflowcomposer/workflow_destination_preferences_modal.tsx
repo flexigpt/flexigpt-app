@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuCheck, LuRotateCcw, LuSlidersHorizontal } from 'react-icons/lu';
 
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
@@ -24,8 +25,6 @@ import {
 	WorkflowParticipantKind,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
-
-import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';

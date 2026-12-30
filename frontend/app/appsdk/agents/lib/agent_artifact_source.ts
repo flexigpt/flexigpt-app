@@ -1,8 +1,7 @@
 import type { AgentExportResult } from '@/appsdk/agents/spec/agent';
 import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-
-import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { agentAppAPI } from '@/appsdk/app/spec/appapi';
 
 function agentSourceExtension(result: AgentExportResult): string {
 	const matched = /\.([A-Za-z0-9]+)$/.exec(result.suggestedFileName);
@@ -20,12 +19,14 @@ function agentSourceExtension(result: AgentExportResult): string {
 }
 
 /**
- * Canonical Agent export used by Management and Composer detail surfaces.
- * The backend owns source normalization and filename selection. A backend
- * export may preserve JSON when the Agent source was supplied as JSON.
+ * Canonical read-only Agent source for consumer application detail views.
+ *
+ * The backend owns source normalization, filename selection, and portable
+ * source redaction. This loader deliberately uses the consumer-facing Agent
+ * API rather than the management API.
  */
 export async function loadAgentArtifactSource(agent: ArtifactRef): Promise<ViewArtifactSourceValue<AgentExportResult>> {
-	const result = await agentManagementAPI.exportAgent(agent);
+	const result = await agentAppAPI.readAgentSource(agent);
 
 	return {
 		data: result,

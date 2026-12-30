@@ -17,10 +17,13 @@ import { Plate, PlateContent } from 'platejs/react';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
+import type { WorkflowComposerInputControl } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
 import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/spec/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
+import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
 import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
 import type {
 	UIToolCatalogEntry,
@@ -36,6 +39,8 @@ import { DirectoryChip } from '@/appsdk/contexts/components/attachments/director
 import { useComposerAttachments } from '@/appsdk/contexts/components/attachments/use_attachment_draft';
 import { isAttachmentMissing } from '@/appsdk/contexts/lib/attachment_draft_utils';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
+import { useComposerMCP } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
+import { WorkflowPreparationNotice } from '@/appsdk/sessions/components/workflowcomposer/workflow_preparation_notice';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
@@ -43,15 +48,13 @@ import {
 import { workflowAttachmentInputsFromComposer } from '@/appsdk/sessions/lib/workflow_attachment_routing';
 import { SessionDeliveryUnconfirmed } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
+import { useComposerSkills } from '@/appsdk/skills/components/skillcomposer/use_composer_skills';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
-import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { buildEditorValueFromPlainText, insertPlainTextAsSingleBlock } from '@/chats/composer/document/document_utils';
 import {
@@ -69,8 +72,6 @@ import {
 	hydrateSessionToolOverrides,
 } from '@/chats/composer/editor/restore_session_context';
 import { useEnterSubmit } from '@/chats/composer/editor/use_enter_submit';
-import { useComposerMCP } from '@/chats/composer/mcp/use_composer_mcp';
-import { useComposerSkills } from '@/chats/composer/skills/use_composer_skills';
 import {
 	conversationToolsToChoices,
 	mergeConversationToolsWithNewChoices,
@@ -83,7 +84,6 @@ import { useComposerToolConfig } from '@/chats/composer/tools/use_composer_tool_
 import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
 import { useTools } from '@/chats/composer/tools/use_tool';
 import { buildWebSearchChoicesForSubmit, getWebSearchConfiguration } from '@/chats/composer/tools/websearch_utils';
-import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { INSPECT_TOOL_ACTIONS } from '@/chats/workflowsession/tool_action_inspection';
@@ -388,6 +388,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const [toolDetailsState, setToolDetailsState] = useState<ToolDetailsState>(null);
 	const [toolArgsTarget, setToolArgsTarget] = useState<ToolArgsTarget | null>(null);
 
+	const reportComposerMCPFailure = useCallback((event: string, cause: unknown) => {
+		reportChatFailure(`chat.${event}`, cause);
+	}, []);
+
 	useOpenToolArgs(target => {
 		setToolArgsTarget(target);
 	}, toolArgsEventTarget);
@@ -423,7 +427,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		applyWorkspaceSkillSelectionState,
 		getCurrentActiveSkillRefs,
 	});
-	const mcp = useComposerMCP(mcpMenuOpen, workspace.selection?.mcpRefs);
+	const mcp = useComposerMCP(mcpMenuOpen, workspace.selection?.mcpRefs, {
+		onError: reportComposerMCPFailure,
+	});
 
 	const workspaceSelectionPending = workspace.selectionLoading;
 	const workspaceControlsLocked = isInputLocked || isSubmitting || workspaceSelectionPending;
@@ -2368,6 +2374,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						isInputLocked={workspaceControlsLocked || externalMessageRestorePending || !isActive || !isVisible}
 						mcpState={mcp}
 						skillsLoadError={skillsLoadError}
+						skillsManageHref="/skills"
+						mcpManageHref="/mcpservers"
 					/>
 				</Plate>
 			</form>

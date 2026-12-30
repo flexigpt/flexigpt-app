@@ -6,25 +6,25 @@ import type { MenuStore } from '@ariakit/react';
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { AttachmentDraftItem, AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
+import type { UseComposerMCPResult } from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
+import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 import { AttachmentPickerChip } from '@/appsdk/contexts/components/attachments/attachment_picker_chip';
+import { MCPBottomBarChip } from '@/appsdk/mcps/components/mcpcomposer/mcp_bottom_bar_chip';
 import { WorkflowAttachmentDestinationControls } from '@/appsdk/sessions/components/workflow_attachment_destination_controls';
+import { SkillTemplateBottomBarChip } from '@/appsdk/skills/components/skillcomposer/skill_template_bottom_bar_chip';
+import { SkillsBottomBarChip } from '@/appsdk/skills/components/skillcomposer/skills_bottom_bar_chip';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
-import type { UseComposerMCPResult } from '@/chats/composer/mcp/mcp_composer_types';
-import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
-import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
 import { KeyboardShortcutsMenu } from '@/chats/composer/editor/keyboard_shortcuts_bottom_bar_chip';
-import { MCPBottomBarChip } from '@/chats/composer/mcp/mcp_bottom_bar_chip';
-import { SkillTemplateBottomBarChip } from '@/chats/composer/skills/skill_template_bottom_bar_chip';
-import { SkillsBottomBarChip } from '@/chats/composer/skills/skills_bottom_bar_chip';
 import { ToolsBottomBarChip } from '@/chats/composer/tools/tools_bottom_bar_chip';
 import { WorkspaceBottomBarChip } from '@/chats/composer/workspaces/workspace_bottom_bar_chip';
 import { formatShortcut } from '@/chats/lib/keyboard_shortcuts';
@@ -102,6 +102,8 @@ interface EditorBottomBarProps {
 	workspaceActiveSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 	mcpState: UseComposerMCPResult;
+	skillsManageHref?: string;
+	mcpManageHref?: string;
 }
 
 export const EditorBottomBar = memo(function EditorBottomBar({
@@ -167,6 +169,8 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 	workspaceActiveSkillRefs,
 	isInputLocked = false,
 	mcpState,
+	skillsManageHref,
+	mcpManageHref,
 }: EditorBottomBarProps) {
 	const shortcutLabels = useMemo(
 		() => ({
@@ -249,6 +253,7 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						agentSkillsLoading={agentSkillsLoading}
 						agentSkillsError={agentSkillsError}
 						isInputLocked={isInputLocked}
+						manageHref={skillsManageHref}
 					/>
 
 					<SkillTemplateBottomBarChip
@@ -264,6 +269,7 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						onTemplateRendered={onTemplateRendered}
 						onAttachApprovedTemplateResourcePaths={onAttachApprovedTemplateResourcePaths}
 						isInputLocked={isInputLocked}
+						manageHref={skillsManageHref}
 					/>
 
 					<MCPBottomBarChip
@@ -271,6 +277,7 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						shortcut={shortcutLabels.mcp}
 						state={mcpState}
 						isInputLocked={isInputLocked}
+						manageHref={mcpManageHref}
 					/>
 
 					<ToolsBottomBarChip
