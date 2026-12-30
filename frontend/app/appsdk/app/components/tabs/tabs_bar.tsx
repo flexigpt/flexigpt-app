@@ -5,6 +5,7 @@ import { LuPencil, LuPlus, LuX } from 'react-icons/lu';
 import type { TabStore } from '@ariakit/react/tab';
 import { Tab, TabList, useTabStore } from '@ariakit/react/tab';
 
+import { BusyDot } from '@/appsdk/app/components/patterns/busy_dot';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 interface TabBarItem {
@@ -364,7 +365,7 @@ const TabsBar = memo(function TabsBar({
 	labels,
 	newTabHint,
 	newTabDisabled = false,
-	busyIndicator,
+	busyIndicator = <BusyDot />,
 	panelId,
 	className = '',
 }: TabsBarProps) {

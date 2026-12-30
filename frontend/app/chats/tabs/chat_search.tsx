@@ -8,7 +8,7 @@ import type {
 	SessionSearchHandle,
 	SessionSearchProps,
 } from '@/appsdk/sessions/components/search/session_search_types';
-import { SessionSearch as SDKSessionSearch } from '@/appsdk/sessions/components/search/session_search';
+import { SessionSearch } from '@/appsdk/sessions/components/search/session_search';
 
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { cleanSearchQuery } from '@/chats/lib/title_utils';
@@ -17,8 +17,6 @@ import {
 	workflowSessionLabels,
 	workflowSessionTitle,
 } from '@/chats/workflowsession/session_labels';
-
-export type { SessionSearchHandle } from '@/appsdk/sessions/components/search/session_search_types';
 
 type ChatSessionSearchProps = Omit<SessionSearchProps, 'config'>;
 
@@ -65,8 +63,6 @@ const chatSearchConfig: SessionSearchConfig = {
  * Chat supplies terminology, owner scope and diagnostics.
  * The Session SDK owns the complete search interaction.
  */
-export const SessionSearch = forwardRef<SessionSearchHandle, ChatSessionSearchProps>(
-	function SessionSearch(props, ref) {
-		return <SDKSessionSearch {...props} config={chatSearchConfig} ref={ref} />;
-	}
-);
+export const ChatSearch = forwardRef<SessionSearchHandle, ChatSessionSearchProps>(function ChatSearch(props, ref) {
+	return <SessionSearch {...props} config={chatSearchConfig} ref={ref} />;
+});

@@ -6,16 +6,16 @@ import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { TabsWorkspace } from '@/appsdk/app/components/tabs/tabs_bar';
 
+import type { SessionSearchHandle } from '@/appsdk/sessions/components/search/session_search_types';
+
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
-import type { SessionSearchHandle } from '@/chats/search/session_search';
-import { BusyDot } from '@/chats/components/busy_dot';
 import { ConversationArea } from '@/chats/conversation/conversation_area';
 import {
 	parseChatWorkflowStarterSearchParams,
 	removeChatWorkflowStarterSearchParams,
 } from '@/chats/conversation/starter_intent';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
-import { SessionSearch } from '@/chats/search/session_search';
+import { ChatSearch } from '@/chats/tabs/chat_search';
 import { useChatsController } from '@/chats/tabs/use_chats_controller';
 import { workflowSessionLabels } from '@/chats/workflowsession/session_labels';
 
@@ -112,7 +112,7 @@ export default function ChatsPage() {
 		() => ({
 			center: (
 				<div className="mx-auto flex w-4/5 items-center justify-center">
-					<SessionSearch
+					<ChatSearch
 						ref={searchRef}
 						compact={true}
 						onSelectSession={handleSelectSession}
@@ -142,7 +142,6 @@ export default function ChatsPage() {
 						? `${workflowSessionLabels.new} (reuses the scratch tab at the ${maxTabs}-tab limit)`
 						: workflowSessionLabels.new
 				}
-				busyIndicator={<BusyDot />}
 				onSelectTab={selectTab}
 				onNewTab={openNewTab}
 				onCloseTab={closeTab}

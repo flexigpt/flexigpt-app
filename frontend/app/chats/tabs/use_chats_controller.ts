@@ -15,11 +15,11 @@ import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
 import type { SessionRuntimeStore, SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
 import { SessionRuntimeConnection } from '@/appsdk/sessions/lib/session_runtime_connection';
+import type { SessionSearchHandle } from '@/appsdk/sessions/components/search/session_search_types';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ShortcutConfig } from '@/chats/lib/keyboard_shortcuts';
-import type { SessionSearchHandle } from '@/chats/search/session_search';
 import type { ChatTabState, PendingInitialResponse } from '@/chats/tabs/tabs_model';
 import { defaultShortcutConfig, useChatShortcuts } from '@/chats/lib/keyboard_shortcuts';
 import {
