@@ -1,17 +1,21 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { ModelParam } from '@/appsdk/models/spec/inference';
-import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
-import type { SystemInstructionSource } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
 import { dedupeStringArray } from '@/appsdk/app/lib/compare_utils';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { ModelParam } from '@/appsdk/models/spec/inference';
 import {
 	ModelDefaultField,
 	PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
 	PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
 } from '@/appsdk/models/spec/model';
+
+import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/spec/base_core';
+
+import type { SystemInstructionSource } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
 import { buildEffectiveSystemPrompt } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
 import { retainInstructionOverrides } from '@/appsdk/skills/components/skillcomposer/retained_instruction_overrides';
 

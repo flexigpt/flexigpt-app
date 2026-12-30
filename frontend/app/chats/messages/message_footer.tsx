@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { LuArrowDown, LuArrowUp, LuChevronRight, LuCode, LuPencil } from 'react-icons/lu';
 
-import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/inference';
-import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import { MessageDiffActions } from '@/appsdk/app/components/markdown/features/diff/message_diff_actions';
 import { stripCustomMDFences } from '@/appsdk/app/components/markdown/features/thinking/custom_md_utils';
 import { CopyButton } from '@/appsdk/app/components/patterns/copy_button';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
+
+import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/inference';
+
+import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';

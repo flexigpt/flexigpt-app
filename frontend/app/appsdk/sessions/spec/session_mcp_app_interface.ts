@@ -1,4 +1,5 @@
 import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
+
 import type {
 	ExecuteWorkflowResponseAppToolCommand,
 	OpenWorkflowResponseAppViewCommand,

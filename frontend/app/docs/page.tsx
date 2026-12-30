@@ -3,10 +3,10 @@ import { LuBookOpen, LuChevronLeft, LuChevronRight } from 'react-icons/lu';
 
 import { useLocation, useNavigate } from 'react-router';
 
+import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 import { createMermaidPlugin } from '@/appsdk/app/components/markdown/features/mermaid/plugin';
 import { createMarkdownConfig, EnhancedMarkdown } from '@/appsdk/app/components/markdown/presets/full';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
-import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 
 import { docsCategories } from '@/docs/manifest';
 

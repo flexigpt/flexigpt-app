@@ -4,10 +4,11 @@ import { LuSearch, LuX } from 'react-icons/lu';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { SessionSearchHandle, SessionSearchProps } from '@/appsdk/sessions/components/search/session_search_types';
+import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
+
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
-import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
+import type { SessionSearchHandle, SessionSearchProps } from '@/appsdk/sessions/components/search/session_search_types';
 import { SessionSearchDropdown } from '@/appsdk/sessions/components/search/session_search_dropdown';
 import { useSessionDeletion } from '@/appsdk/sessions/components/search/use_session_deletion';
 import { useSessionSearch } from '@/appsdk/sessions/components/search/use_session_search';

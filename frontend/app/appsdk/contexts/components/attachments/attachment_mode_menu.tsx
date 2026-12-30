@@ -3,12 +3,12 @@ import { LuChevronDown, LuChevronUp } from 'react-icons/lu';
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
 import type { AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
+import { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,
 	getAttachmentContentBlockModeTooltip,
 } from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
-import { AttachmentContentBlockMode } from '@/appsdk/contexts/spec/attachment';
 
 /**
  * Shared styles for the small "mode" menu on each attachment chip.

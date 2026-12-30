@@ -2,20 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import type {
-	ModelAuthentication,
-	ModelConnection,
-	ModelHeaderPatch,
-	ModelProviderDocument,
-} from '@/appsdk/models/spec/model';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalField } from '@/appsdk/app/components/modal/modal_field';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
-import { ReadOnlyValue } from '@/appsdk/app/components/patterns/read_only_value';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { formatJSON } from '@/appsdk/app/lib/jsonschema_utils';
 import {
@@ -24,12 +10,29 @@ import {
 	parseHTTPHeadersJSON,
 	validateHTTPHeaderName,
 } from '@/appsdk/app/lib/url_utils';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalField } from '@/appsdk/app/components/modal/modal_field';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+import { ReadOnlyValue } from '@/appsdk/app/components/patterns/read_only_value';
+
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
+
+import type {
+	ModelAuthentication,
+	ModelConnection,
+	ModelHeaderPatch,
+	ModelProviderDocument,
+} from '@/appsdk/models/spec/model';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
 
-import type { ModelProviderManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
+
+import type { ModelProviderManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 
 import {
 	makeUniqueLogicalName,

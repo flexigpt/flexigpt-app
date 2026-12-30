@@ -1,18 +1,20 @@
 import { LuCheck, LuEye, LuPencil, LuTrash2 } from 'react-icons/lu';
 
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
-import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
 
 interface ModelCardProps {
 	model: ModelManagementItem;

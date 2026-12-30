@@ -1,7 +1,8 @@
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/spec/ui_workflow';
 import type { SessionLifecycleReadResult, SessionRuntimeEvent } from '@/appsdk/sessions/spec/workflow';
-import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { SessionRuntimeEventKind, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 
 export interface DeletionLifecycleObserver {

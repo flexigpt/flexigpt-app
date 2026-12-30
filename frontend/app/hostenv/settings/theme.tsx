@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LuCircleAlert, LuMonitor, LuMoon, LuSun } from 'react-icons/lu';
 
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import type { DropdownItem } from '@/appsdk/app/components/patterns/dropdown';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/setting_store_api';
 

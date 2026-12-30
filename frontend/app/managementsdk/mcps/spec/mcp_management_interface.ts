@@ -8,6 +8,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/spec/plugin';
+
 import type {
 	MCPAuthSettings,
 	MCPPluginView,
@@ -22,6 +23,7 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/mcps/spec/mcp';
+
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 
 import type { ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';

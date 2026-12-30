@@ -1,7 +1,9 @@
-import type { AgentExportResult } from '@/appsdk/agents/spec/agent';
-import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { agentAppAPI } from '@/appsdk/app/spec/appapi';
+
+import type { AgentExportResult } from '@/appsdk/agents/spec/agent';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
 
 function agentSourceExtension(result: AgentExportResult): string {
 	const matched = /\.([A-Za-z0-9]+)$/.exec(result.suggestedFileName);

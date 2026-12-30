@@ -1,4 +1,5 @@
 import type { AgentView } from '@/appsdk/agents/spec/agent';
+
 import type { CapabilityPlan, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	ArtifactPluginMembershipView,
@@ -7,10 +8,6 @@ import type {
 	PluginListItem,
 	PluginView,
 } from '@/appsdk/artifacts/spec/plugin';
-import type { MCPPolicyListItem, MCPServerListItem } from '@/appsdk/mcps/spec/mcp';
-import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
-import type { ToolListItem } from '@/appsdk/tools/spec/tool';
-import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
 import {
 	ArtifactDiagnosticSeverity,
 	ArtifactState,
@@ -22,6 +19,14 @@ import {
 	PluginMemberForm as PluginMemberFormValue,
 	PluginMembershipMode as PluginMembershipModeValue,
 } from '@/appsdk/artifacts/spec/plugin';
+
+import type { MCPPolicyListItem, MCPServerListItem } from '@/appsdk/mcps/spec/mcp';
+
+import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
+
+import type { ToolListItem } from '@/appsdk/tools/spec/tool';
+
+import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/spec/workspace';
 
 import { enumFromWails, fromWails, jsonFromWails } from '@/apis/apiutils/transport';
 

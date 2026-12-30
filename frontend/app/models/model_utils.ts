@@ -1,5 +1,6 @@
-import type { ModelProviderView } from '@/appsdk/models/spec/model';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+
+import type { ModelProviderView } from '@/appsdk/models/spec/model';
 import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/spec/model';
 
 import type {

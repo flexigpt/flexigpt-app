@@ -12,6 +12,7 @@ import {
 } from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { ComposerCurrentSettingPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
+
 import { ReasoningLevel } from '@/appsdk/models/spec/inference';
 import { getReasoningLevelDisplayName } from '@/appsdk/models/spec/inference_labels';
 

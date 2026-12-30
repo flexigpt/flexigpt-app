@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
-import { loadAgentArtifactSource } from '@/appsdk/agents/lib/agent_artifact_source';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
 import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
+import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
+import { loadAgentArtifactSource } from '@/appsdk/agents/lib/agent_artifact_source';
+
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
 

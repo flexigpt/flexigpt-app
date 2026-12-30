@@ -1,18 +1,21 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
-import type { SkillSelectionPinSnapshot } from '@/appsdk/skills/components/skillcomposer/skill_selection_pins';
-import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { resolveStateUpdate } from '@/appsdk/app/lib/hook_utils';
-import { skillAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey, dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { SkillSelectionPins } from '@/appsdk/skills/components/skillcomposer/skill_selection_pins';
+import { artifactRefKey, dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
+import type { SkillSelectionPinSnapshot } from '@/appsdk/skills/components/skillcomposer/skill_selection_pins';
+import { SkillSelectionPins } from '@/appsdk/skills/components/skillcomposer/skill_selection_pins';
 
 interface WorkspaceSkillSelectionState {
 	workspaceSkillRefs?: ArtifactRef[];

@@ -1,4 +1,5 @@
 import type { Artifact, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+
 import type {
 	DefaultModelSelection,
 	ManagedModelCreateRequest,

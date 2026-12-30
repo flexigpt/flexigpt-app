@@ -3,11 +3,6 @@ import { LuChevronDown, LuChevronUp, LuFileText, LuImage, LuLink, LuPaperclip, L
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type {
-	AttachmentContentBlockMode,
-	AttachmentDraftItem,
-	AttachmentHandle,
-} from '@/appsdk/contexts/spec/attachment';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -21,14 +16,20 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
 import { SearchableMenuInput } from '@/appsdk/app/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
+
+import type {
+	AttachmentContentBlockMode,
+	AttachmentDraftItem,
+	AttachmentHandle,
+} from '@/appsdk/contexts/spec/attachment';
+import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 import {
 	attachmentDisplayLabel,
 	attachmentHandleKey,
 	attachmentIdentityKey,
 	attachmentSourcePath,
 } from '@/appsdk/contexts/lib/attachment_identity';
-import { ATTACHMENT_MODE_LABELS, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
 
 interface SourceAttachmentItem {
 	source: 'attachment';

@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import type { AgentCapabilityOccurrence, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import { loadAgentArtifactSource } from '@/appsdk/agents/lib/agent_artifact_source';
+import { agentAppAPI } from '@/appsdk/app/spec/appapi';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
@@ -11,12 +12,13 @@ import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { agentAppAPI } from '@/appsdk/app/spec/appapi';
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
+import type { AgentCapabilityOccurrence, AgentResolution, AgentView } from '@/appsdk/agents/spec/agent';
+import { loadAgentArtifactSource } from '@/appsdk/agents/lib/agent_artifact_source';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { CapabilityResolutionStatus } from '@/appsdk/artifacts/spec/artifact';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 interface AgentDetailsModalProps {
 	isOpen: boolean;

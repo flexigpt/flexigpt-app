@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuPlus, LuSettings } from 'react-icons/lu';
 
+import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
+import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
+import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -11,22 +22,14 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/mcps/spec/mcp';
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
-import { Loader } from '@/appsdk/app/components/patterns/loader';
-import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
-import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
-import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
-import { getAuthMode, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
+import { getAuthMode, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
+import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
 
+import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
 import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
-import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
+
 import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';

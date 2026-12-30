@@ -1,4 +1,5 @@
-import type { MCPSecretTarget } from '@/appsdk/mcps/lib/mcp_server_setup';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
+
 import type {
 	MCPHTTPSecretDraft,
 	MCPPolicy,
@@ -7,9 +8,6 @@ import type {
 	MCPServerView,
 	MCPStdioSecretDraft,
 } from '@/appsdk/mcps/spec/mcp';
-import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { serverDisplayName } from '@/appsdk/mcps/lib/mcp_label';
-import { findSecretTargets } from '@/appsdk/mcps/lib/mcp_server_setup';
 import {
 	MCPApprovalRule,
 	MCPExecutionMode,
@@ -19,6 +17,9 @@ import {
 	MCPTransportType,
 	MCPTrustLevel,
 } from '@/appsdk/mcps/spec/mcp';
+import type { MCPSecretTarget } from '@/appsdk/mcps/lib/mcp_server_setup';
+import { serverDisplayName } from '@/appsdk/mcps/lib/mcp_label';
+import { findSecretTargets } from '@/appsdk/mcps/lib/mcp_server_setup';
 
 function defaultPolicy(): MCPPolicy {
 	return {

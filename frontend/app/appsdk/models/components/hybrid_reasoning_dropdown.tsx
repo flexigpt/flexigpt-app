@@ -3,6 +3,7 @@ import { LuCheck } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
+import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -17,7 +18,7 @@ import {
 } from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { ComposerCurrentSettingPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
-import { parseOptionalPositiveInteger } from '@/appsdk/app/lib/number_utils';
+
 import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/spec/model';
 
 const TOKEN_PRESETS = [DEFAULT_REASONING_TOKENS, 8192, 32000] as const;

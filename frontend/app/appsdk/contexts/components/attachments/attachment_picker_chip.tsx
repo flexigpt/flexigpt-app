@@ -5,8 +5,6 @@ import { LuFolder, LuLink, LuPaperclip, LuUpload } from 'react-icons/lu';
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
-import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -19,8 +17,11 @@ import {
 } from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
-import { UrlAttachmentModal } from '@/appsdk/contexts/components/attachments/attachment_url_modal';
+
+import type { AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
+import { UrlAttachmentModal } from '@/appsdk/contexts/components/attachments/attachment_url_modal';
 
 export interface AttachmentPickerChipProps {
 	store: MenuStore;

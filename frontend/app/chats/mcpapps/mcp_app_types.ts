@@ -1,4 +1,5 @@
 import type { UIMCPAppRenderTarget } from '@/appsdk/mcps/spec/ui_mcp';
+
 import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
 
 /**

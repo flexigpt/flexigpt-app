@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LuClipboard, LuFastForward, LuPlay, LuWrench, LuX } from 'react-icons/lu';
 
 import type { WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
+
 import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
 
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';

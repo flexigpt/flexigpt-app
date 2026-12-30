@@ -15,10 +15,7 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
-import type { LoadedSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
-import type { SkillArgument } from '@/appsdk/skills/spec/skill';
-import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
@@ -46,14 +43,20 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { skillAppAPI } from '@/appsdk/app/spec/appapi';
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
+import type { PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
+
+import type { SkillArgument } from '@/appsdk/skills/spec/skill';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
+import type { LoadedSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
 import { loadSkillArtifactSource } from '@/appsdk/skills/lib/skill_artifact_source';
 import { skillDetailsSubjectFromComposerSkill } from '@/appsdk/skills/lib/skill_details_subject';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
-import { SkillInsert } from '@/appsdk/skills/spec/skill';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 
 /**
  * Keeps resource attachment selection inside the exact allowlist produced by

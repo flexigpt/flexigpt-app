@@ -1,4 +1,7 @@
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+
 import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
+
 import type {
 	SessionAttachmentContentReadRequest,
 	SessionAttachmentContentReadResult,
@@ -13,7 +16,6 @@ import type {
 	WorkflowResponseControlCommand,
 	WorkflowSessionCommandReceipt,
 } from '@/appsdk/sessions/spec/workflow';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 import { SessionAutomationHoldScope } from '@/appsdk/sessions/spec/base';
 import { SessionWaitResolution } from '@/appsdk/sessions/spec/base_tool';
 import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';

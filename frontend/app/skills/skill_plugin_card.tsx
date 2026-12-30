@@ -14,9 +14,9 @@ import {
 	LuX,
 } from 'react-icons/lu';
 
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import type { DropdownItem } from '@/appsdk/app/components/patterns/dropdown';
-import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
-import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
@@ -28,17 +28,21 @@ import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
+import { artifactRefKey, sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { skillDetailsSubjectFromStoreSkill } from '@/appsdk/skills/lib/skill_details_subject';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
+
+import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
+
+import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import type { SkillManagementPresentation } from '@/managementsdk/skills/spec/skill_management_page_interface';
-import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
-import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
-import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';

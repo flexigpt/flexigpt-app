@@ -1,12 +1,13 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
-import type { UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
+import { toolAppAPI } from '@/appsdk/app/spec/appapi';
 import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { resolveStateUpdate } from '@/appsdk/app/lib/hook_utils';
-import { toolAppAPI } from '@/appsdk/app/spec/appapi';
+
+import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
+import type { UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';

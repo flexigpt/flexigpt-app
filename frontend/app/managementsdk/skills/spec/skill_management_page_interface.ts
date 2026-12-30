@@ -1,5 +1,6 @@
 import type { ArtifactDiagnostic } from '@/appsdk/artifacts/spec/artifact';
 import type { ArtifactPluginMembershipView, PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillSummary,

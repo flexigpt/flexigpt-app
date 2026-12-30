@@ -1,6 +1,7 @@
+import { getRequiredFromJSONSchema } from '@/appsdk/app/lib/jsonschema_utils';
+
 import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
 import type { UIToolUserArgsStatus } from '@/appsdk/tools/spec/ui_tool';
-import { getRequiredFromJSONSchema } from '@/appsdk/app/lib/jsonschema_utils';
 
 export function computeToolUserArgsStatus(
 	schema: ToolJSONSchema | undefined,

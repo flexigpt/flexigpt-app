@@ -10,6 +10,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/spec/plugin';
+
 import type {
 	MCPPluginPage,
 	MCPPolicyListItem,

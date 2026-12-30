@@ -1,20 +1,22 @@
 import { useMemo, useState } from 'react';
 import { LuCircleAlert, LuFileText, LuPlay, LuRefreshCw } from 'react-icons/lu';
 
-import type { LoadedSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
-import type { SkillDetailsSubject } from '@/appsdk/skills/lib/skill_details_subject';
-import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { skillAppAPI } from '@/appsdk/app/spec/appapi';
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
+import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/spec/skill';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
+import type { LoadedSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
+import type { SkillDetailsSubject } from '@/appsdk/skills/lib/skill_details_subject';
 import { loadSkillArtifactSource } from '@/appsdk/skills/lib/skill_artifact_source';
 import { getSkillDisplayName, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
-import { SkillInsert } from '@/appsdk/skills/spec/skill';
 
 interface SkillDetailsModalProps {
 	isOpen: boolean;

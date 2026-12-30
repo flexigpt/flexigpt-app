@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuTriangleAlert } from 'react-icons/lu';
 
-import type { MCPContent } from '@/appsdk/mcps/spec/mcp';
-import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
-import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
-import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { isJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
-import { hostAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
-import { AppOpenURLState } from '@/appsdk/host/spec/url';
+import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+
+import type { MCPContent } from '@/appsdk/mcps/spec/mcp';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/mcps/spec/mcp';
-import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
+
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
+import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
+import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
+
+import { AppOpenURLState } from '@/appsdk/host/spec/url';
 
 import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { MCPAppModelContextUpdatePayload, MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';

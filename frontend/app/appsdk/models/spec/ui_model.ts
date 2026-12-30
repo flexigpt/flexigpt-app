@@ -1,4 +1,5 @@
 import type { ArtifactDigest, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type { ModelParam } from '@/appsdk/models/spec/inference';
 import type { ModelCapabilities, ModelRequestPatch } from '@/appsdk/models/spec/model';
 import { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';

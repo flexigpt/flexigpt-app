@@ -10,6 +10,8 @@ import type {
 	AgentView,
 	ListAgentsRequest,
 } from '@/appsdk/agents/spec/agent';
+import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/appsdk/agents/spec/agent';
+
 import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -22,12 +24,12 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/spec/plugin';
-import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/appsdk/agents/spec/agent';
 import {
 	CapabilityResolutionStatus,
 	CapabilityTargetForm,
 	CapabilityTargetProvenance,
 } from '@/appsdk/artifacts/spec/artifact';
+
 import { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/appsdk/mcps/spec/mcp';
 
 import {

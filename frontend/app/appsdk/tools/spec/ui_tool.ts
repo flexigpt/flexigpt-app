@@ -1,14 +1,19 @@
+import type { JSONRawString } from '@/appsdk/app/lib/jsonschema';
+
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
-import type { JSONRawString } from '@/appsdk/jsonschema/spec/json';
+
 import type {
 	UIMCPAppRenderTarget,
 	UIMCPRuntimeToolSelection,
 	UIMCPToolAppRenderInfo,
 } from '@/appsdk/mcps/spec/ui_mcp';
+
 import type { WebSearchToolCallItemUnion, WebSearchToolOutputItemUnion } from '@/appsdk/models/spec/inference';
+
 import type { ModelOperationID, SessionID, TurnID, WaitID } from '@/appsdk/sessions/spec/base_core';
 import type { SessionToolCallSource, SessionToolCallState } from '@/appsdk/sessions/spec/base_tool';
 import type { WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
+
 import type { ToolImplType, ToolStoreChoiceType, ToolView } from '@/appsdk/tools/spec/tool';
 
 export enum UIToolCallStatus {

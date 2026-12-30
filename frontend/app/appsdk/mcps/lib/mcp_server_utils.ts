@@ -1,5 +1,6 @@
-import type { MCPAuthHealth, MCPServerView, MCPToolCapability } from '@/appsdk/mcps/spec/mcp';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+
+import type { MCPAuthHealth, MCPServerView, MCPToolCapability } from '@/appsdk/mcps/spec/mcp';
 import {
 	MCPAppVisibility,
 	MCPAuthHealthState,

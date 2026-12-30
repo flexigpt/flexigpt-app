@@ -1,18 +1,22 @@
 import { useCallback } from 'react';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { MCPComposerServerMatch } from '@/appsdk/mcps/spec/mcp_app_interface';
-import { AgentDetailsModal } from '@/appsdk/agents/components/agent_details_modal';
+import { mcpAppAPI, textAppAPI } from '@/appsdk/app/spec/appapi';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
-import { mcpAppAPI, textAppAPI } from '@/appsdk/app/spec/appapi';
+
+import { AgentDetailsModal } from '@/appsdk/agents/components/agent_details_modal';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
+import type { MCPComposerServerMatch } from '@/appsdk/mcps/spec/mcp_app_interface';
 import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_details_modal';
-import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
+
 import { skillDetailsSubjectFromReference } from '@/appsdk/skills/lib/skill_details_subject';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 
 type WorkspaceContributionSourceKind = 'text' | 'skill' | 'mcp' | 'agent' | 'unsupported';
 

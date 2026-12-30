@@ -1,11 +1,11 @@
 import type { Attachment, AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
-import { attachmentDisplayLabel } from '@/appsdk/contexts/lib/attachment_identity';
 import {
 	AttachmentContentBlockMode,
 	AttachmentErrorReason,
 	AttachmentKind,
 	MAX_SINGLE_ATTACHMENT_BYTES,
 } from '@/appsdk/contexts/spec/attachment';
+import { attachmentDisplayLabel } from '@/appsdk/contexts/lib/attachment_identity';
 
 function getSafeAvailableModes(att: Partial<Attachment>): AttachmentContentBlockMode[] {
 	return att.availableContentBlockModes?.length

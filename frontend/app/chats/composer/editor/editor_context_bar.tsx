@@ -2,24 +2,26 @@ import { LuArrowRight, LuSettings, LuSlidersHorizontal } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
-import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
-import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
 } from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
+
+import { ReasoningLevel, ReasoningType } from '@/appsdk/models/spec/inference';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { modelSupportsTemperatureControl } from '@/appsdk/models/lib/model_option_helpers';
 import { HybridReasoningDropdown } from '@/appsdk/models/components/hybrid_reasoning_dropdown';
 import { ModelDropdown } from '@/appsdk/models/components/model_dropdown';
 import { SingleReasoningDropdown } from '@/appsdk/models/components/reasoning_levels_dropdown';
 import { TemperatureDropdown } from '@/appsdk/models/components/temperature_dropdown';
-import { modelSupportsTemperatureControl } from '@/appsdk/models/lib/model_option_helpers';
-import { ReasoningLevel, ReasoningType } from '@/appsdk/models/spec/inference';
-import { ModelDefaultField } from '@/appsdk/models/spec/model';
+
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
+import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 import { AgentSelector } from '@/appsdk/sessions/components/workflowcomposer/agent_selector';
 import { WorkflowSelector } from '@/appsdk/sessions/components/workflowcomposer/workflows_bottom_bar_chip';
-import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
 
 interface ContextBarProps {
 	context: SessionModelPreferencesController;

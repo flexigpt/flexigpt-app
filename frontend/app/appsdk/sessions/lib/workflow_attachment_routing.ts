@@ -1,11 +1,12 @@
 import type { AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
+
 import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowEntryAttachmentDestination,
 } from '@/appsdk/sessions/spec/workflow_base';
-import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
-import { sessionAttachmentReferencesFromAttachments } from '@/appsdk/sessions/lib/session_attachment_input';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
+import { sessionAttachmentReferencesFromAttachments } from '@/appsdk/sessions/lib/session_attachment_input';
 
 export type WorkflowAttachmentDestinationByAttachmentKey = Readonly<Record<string, string>>;
 

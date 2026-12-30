@@ -1,5 +1,5 @@
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { createPortableYAMLSource } from '@/appsdk/artifacts/lib/shareable_source';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 interface YAMLArtifactSourceProps<T> {
 	label: string;

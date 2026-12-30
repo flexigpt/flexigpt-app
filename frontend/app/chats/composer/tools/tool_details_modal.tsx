@@ -1,5 +1,17 @@
 import { LuWrench } from 'react-icons/lu';
 
+import {
+	buildJSONCodeBlock,
+	buildJSONOrTextCodeBlock,
+	normalizeStructuredDisplayObject,
+	normalizeStructuredJSONStringDeep,
+} from '@/appsdk/app/lib/jsonschema_utils';
+import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+
 import type {
 	UIToolCall,
 	UIToolOutput,
@@ -7,17 +19,6 @@ import type {
 	UIToolSelection,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
-import { MarkdownContent } from '@/appsdk/app/components/markdown/presets/full';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import {
-	buildJSONCodeBlock,
-	buildJSONOrTextCodeBlock,
-	normalizeStructuredDisplayObject,
-	normalizeStructuredJSONStringDeep,
-} from '@/appsdk/app/lib/jsonschema_utils';
 import { UIToolOutputKind } from '@/appsdk/tools/spec/ui_tool';
 
 import { redactInternalPresentationFields } from '@/chats/lib/user_facing_presentation';

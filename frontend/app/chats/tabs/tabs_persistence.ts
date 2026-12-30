@@ -1,4 +1,5 @@
 import type { TabsPersistence } from '@/appsdk/app/components/tabs/tabs_persistence';
+
 import { UIWorkflowSessionViewLifecycle } from '@/appsdk/sessions/spec/ui_workflow';
 
 import type { ChatTabState } from '@/chats/tabs/tabs_model';

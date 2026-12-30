@@ -1,6 +1,9 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+
 import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/appsdk/mcps/spec/ui_mcp';
+
 import type {
 	InferenceError,
 	InferenceUsage,
@@ -13,8 +16,10 @@ import type {
 	ToolChoice,
 	URLCitation,
 } from '@/appsdk/models/spec/inference';
+
 import type { OperationResolutionSummary, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
+
 import type {
 	UIToolCall,
 	UIToolOutput,
@@ -22,6 +27,7 @@ import type {
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
+
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/appsdk/workspaces/spec/workspace';
 
 /**

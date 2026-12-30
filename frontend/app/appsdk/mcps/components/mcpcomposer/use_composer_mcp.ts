@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type {
-	MCPComposerServerOption,
-	MCPComposerServerSelection,
-	UseComposerMCPResult,
-} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
+import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
+import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
+import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
+
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type {
 	MCPAuthHealth,
 	MCPPromptRef,
@@ -20,13 +23,20 @@ import type {
 	UIMCPRuntimeServerView,
 	UIMCPRuntimeToolSelection,
 } from '@/appsdk/mcps/spec/ui_mcp';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
-import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
-import { hostAppAPI, mcpAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import {
+	MCPAuthHealthState,
+	MCPAuthState,
+	MCPHTTPAuthMode,
+	MCPServerStatus,
+	MCPServerType,
+	MCPTransportType,
+} from '@/appsdk/mcps/spec/mcp';
+import { getAuthMode, isMCPToolVisibleToModel, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
+import type {
+	MCPComposerServerOption,
+	MCPComposerServerSelection,
+	UseComposerMCPResult,
+} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
 import {
 	countMissingRequiredMCPArguments,
 	mcpContextToSelectionMap,
@@ -37,15 +47,8 @@ import {
 	mcpServerKey,
 	mcpToolKey,
 } from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
-import { getAuthMode, isMCPToolVisibleToModel, isServerOperational } from '@/appsdk/mcps/lib/mcp_server_utils';
-import {
-	MCPAuthHealthState,
-	MCPAuthState,
-	MCPHTTPAuthMode,
-	MCPServerStatus,
-	MCPServerType,
-	MCPTransportType,
-} from '@/appsdk/mcps/spec/mcp';
+
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
 type MCPDiscoveryLoadResult = Pick<MCPComposerServerOption, 'tools' | 'resources' | 'resourceTemplates' | 'prompts'>;

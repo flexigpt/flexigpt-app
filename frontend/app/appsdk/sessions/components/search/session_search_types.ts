@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import type { SearchSessionListItem } from '@/appsdk/sessions/components/search/session_search_utils';
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionID, SessionOwner } from '@/appsdk/sessions/spec/base_core';
+import type { SearchSessionListItem } from '@/appsdk/sessions/components/search/session_search_utils';
 
 export interface SessionSearchHandle {
 	focusInput(): void;

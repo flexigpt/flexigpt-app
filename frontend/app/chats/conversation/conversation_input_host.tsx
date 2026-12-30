@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { memo, useCallback } from 'react';
 
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type { WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
 

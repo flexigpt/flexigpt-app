@@ -1,4 +1,8 @@
+import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
+
 import type { Artifact, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
+
 import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/spec/inference';
 import type {
 	DefaultModelSelection,
@@ -22,13 +26,11 @@ import type {
 } from '@/appsdk/models/spec/model';
 import type { IModelAppAPI } from '@/appsdk/models/spec/model_app_interface';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
-import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
-import { mergeModelCapabilities } from '@/appsdk/models/lib/model_capability_helpers';
 import { DefaultModelParams } from '@/appsdk/models/spec/inference';
 import { ModelLookupScope } from '@/appsdk/models/spec/model';
 import { ModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
 import { getProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
+import { mergeModelCapabilities } from '@/appsdk/models/lib/model_capability_helpers';
 
 import type { IModelManagementAPI } from '@/managementsdk/models/spec/model_management_interface';
 import type { IModelManagementPageAPI } from '@/managementsdk/models/spec/model_management_page_interface';

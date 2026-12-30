@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
+
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';

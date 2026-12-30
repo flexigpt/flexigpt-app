@@ -2,8 +2,9 @@ import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { LuDownload } from 'react-icons/lu';
 
-import type { FileExt, FileFilter } from '@/appsdk/contexts/spec/attachment';
 import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
+
+import type { FileExt, FileFilter } from '@/appsdk/contexts/spec/attachment';
 
 type LanguageMap = Record<string, { extension: string; mimeType: string }>;
 

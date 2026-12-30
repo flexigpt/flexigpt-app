@@ -1,5 +1,4 @@
 import type { MCPAuthHealth, MCPServerView } from '@/appsdk/mcps/spec/mcp';
-import { getAuthMode, getServerAuthHealthState } from '@/appsdk/mcps/lib/mcp_server_utils';
 import {
 	MCPApprovalRule,
 	MCPAuthHealthState,
@@ -10,6 +9,7 @@ import {
 	MCPTransportType,
 	MCPTrustLevel,
 } from '@/appsdk/mcps/spec/mcp';
+import { getAuthMode, getServerAuthHealthState } from '@/appsdk/mcps/lib/mcp_server_utils';
 
 const STATUS_BADGE_LAYOUT = 'h-auto max-w-full whitespace-normal break-words px-2 py-1 text-center leading-tight';
 

@@ -1,4 +1,5 @@
 import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
 import type { DefaultArtifactOption } from '@/managementsdk/artifacts/components/artifact_default_control';

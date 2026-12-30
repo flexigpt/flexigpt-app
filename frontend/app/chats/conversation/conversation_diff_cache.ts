@@ -1,10 +1,9 @@
+import { isRecord } from '@/appsdk/app/lib/obj_utils';
 import type {
 	DiffPathCacheSnapshot,
 	DiffPathEvidenceSource,
 	DiffPathFileLike,
 } from '@/appsdk/app/components/markdown/features/diff/diff_path_cache';
-import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
-import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import {
 	createDiffPathSet,
 	DIFF_PATH_LIMITS,
@@ -14,9 +13,13 @@ import {
 	normalizeManualDiffTargetPath,
 } from '@/appsdk/app/components/markdown/features/diff/diff_path_cache';
 import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/features/diff/markdown_diff_diagnostics';
-import { isRecord } from '@/appsdk/app/lib/obj_utils';
+
+import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+
+import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 
 const MAX_CANDIDATES = DIFF_PATH_LIMITS.maxCandidates;
 const MAX_PATH_CHARACTERS = DIFF_PATH_LIMITS.maxPathCharacters;

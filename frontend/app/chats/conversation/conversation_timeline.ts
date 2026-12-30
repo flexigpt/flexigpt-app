@@ -1,12 +1,13 @@
-import type { SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type { WorkflowWorkItemType } from '@/appsdk/sessions/spec/workflow';
-import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 import {
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
 	WorkflowWorkItemType as WorkItemType,
 } from '@/appsdk/sessions/spec/workflow';
+import type { SessionRuntimeView } from '@/appsdk/sessions/lib/session_runtime_store';
 
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
 

@@ -2,8 +2,8 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/spec/mcp';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -11,8 +11,10 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
+import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/spec/mcp';
 import { MCPInputKind } from '@/appsdk/mcps/spec/mcp';
 
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';

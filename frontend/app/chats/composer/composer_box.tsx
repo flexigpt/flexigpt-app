@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react';
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
+import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
+
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import type { WorkflowSessionDraftSnapshot } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
-import type { SessionModelPreferencesSnapshot } from '@/appsdk/sessions/lib/use_session_model_preferences';
+import { AdvancedParamsModal } from '@/appsdk/models/components/advanced_params_modal';
+
 import type {
 	Continuation,
 	SessionConfiguration,
@@ -18,28 +23,29 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
-import type { SystemPromptSnapshot } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
-import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
-import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
-import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import { AdvancedParamsModal } from '@/appsdk/models/components/advanced_params_modal';
-import { useAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
-import { useWorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
-import { WorkflowAdditionalInputModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_additional_input_modal';
-import { WorkflowAdvancedSettingsModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_advanced_settings_modal';
-import { workflowInputJSON } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
-import {
-	sessionConfigurationFromInvocationDefaults,
-	workflowDestinationConfigurationFromSessionConfiguration,
-} from '@/appsdk/sessions/lib/session_configuration';
-import { useSessionModelPreferencesState } from '@/appsdk/sessions/lib/use_session_model_preferences';
 import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/sessions/spec/ui_workflow';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
+import type { SessionModelPreferencesSnapshot } from '@/appsdk/sessions/lib/use_session_model_preferences';
+import {
+	sessionConfigurationFromInvocationDefaults,
+	workflowDestinationConfigurationFromSessionConfiguration,
+} from '@/appsdk/sessions/lib/session_configuration';
+import { useSessionModelPreferencesState } from '@/appsdk/sessions/lib/use_session_model_preferences';
+import type { WorkflowSessionDraftSnapshot } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import { useAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
+import { useWorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import { WorkflowAdditionalInputModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_additional_input_modal';
+import { WorkflowAdvancedSettingsModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_advanced_settings_modal';
+import { workflowInputJSON } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
+
+import type { SystemPromptSnapshot } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
 import { useSystemPrompt } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
+
+import type { UIToolOutput, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';

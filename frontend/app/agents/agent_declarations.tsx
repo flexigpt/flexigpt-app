@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LuEye, LuFileText } from 'react-icons/lu';
 
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
+
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
 import { AgentContributionDetailsModal } from '@/agents/agent_contribution_details_modal';

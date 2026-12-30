@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { LuChevronDown, LuChevronUp, LuEye, LuRefreshCw } from 'react-icons/lu';
 
-import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
-import type { ToolListItem } from '@/appsdk/tools/spec/tool';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { ActionRow } from '@/appsdk/app/components/patterns/action_row';
 import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
+
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+
+import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 
 import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
+
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import { ToolDetailsModal } from '@/tools/tool_details_modal';

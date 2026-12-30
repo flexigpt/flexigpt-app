@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LuCircleAlert, LuLink } from 'react-icons/lu';
 
 import type { FieldErrorState } from '@/appsdk/app/lib/url_utils';
+import { createUrlFieldChangeHandler, MessageEnterValidURL, validateUrlForInput } from '@/appsdk/app/lib/url_utils';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import { createUrlFieldChangeHandler, MessageEnterValidURL, validateUrlForInput } from '@/appsdk/app/lib/url_utils';
 
 interface UrlAttachmentModalProps {
 	isOpen: boolean;

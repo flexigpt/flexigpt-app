@@ -1,3 +1,5 @@
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+
 import type {
 	DefaultModelSelection,
 	ModelListItem,
@@ -5,7 +7,6 @@ import type {
 	ModelProviderView,
 	ModelView,
 } from '@/appsdk/models/spec/model';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import {
 	CacheControlKind,
 	CacheControlTTL,

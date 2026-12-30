@@ -1,13 +1,15 @@
 import { useCallback } from 'react';
 
-import type { ToolView } from '@/appsdk/tools/spec/tool';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
 import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
+
+import type { ToolView } from '@/appsdk/tools/spec/tool';
 
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';
 

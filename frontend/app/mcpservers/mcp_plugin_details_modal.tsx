@@ -1,8 +1,10 @@
-import type { MCPPluginView } from '@/appsdk/mcps/spec/mcp';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
 import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
+
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
+import type { MCPPluginView } from '@/appsdk/mcps/spec/mcp';
 
 import { mcpManagementAPI } from '@/managementsdk/app/spec/managementapi';
 

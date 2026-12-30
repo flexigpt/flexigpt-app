@@ -1,9 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef } from 'react';
 
-import type { SessionSearchConfig } from '@/appsdk/sessions/components/search/session_search_types';
-import type { SearchResult } from '@/appsdk/sessions/components/search/session_search_utils';
 import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import type { SessionSearchConfig } from '@/appsdk/sessions/components/search/session_search_types';
+import type { SearchResult } from '@/appsdk/sessions/components/search/session_search_utils';
 import { SessionSearchRow } from '@/appsdk/sessions/components/search/session_search_row';
 import { sessionSearchDate } from '@/appsdk/sessions/components/search/session_search_utils';
 

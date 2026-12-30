@@ -1,24 +1,26 @@
 import { useMemo, useState } from 'react';
 import { LuCheck, LuCircleAlert, LuRefreshCw, LuX } from 'react-icons/lu';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
-import type {
-	WorkspaceConversationResourceSelectionRef,
-	WorkspacePromptContribution,
-	WorkspaceSkill,
-} from '@/appsdk/workspaces/spec/workspace';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
-import { WorkspaceSource } from '@/appsdk/workspaces/components/workspace_source';
+
+import type {
+	WorkspaceConversationResourceSelectionRef,
+	WorkspacePromptContribution,
+	WorkspaceSkill,
+} from '@/appsdk/workspaces/spec/workspace';
+import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
-import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
+import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
+import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
+import { WorkspaceSource } from '@/appsdk/workspaces/components/workspace_source';
 
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 

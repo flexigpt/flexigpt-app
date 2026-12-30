@@ -1,13 +1,16 @@
-import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import { loadAgentArtifactSource } from '@/appsdk/agents/lib/agent_artifact_source';
-import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { textAppAPI } from '@/appsdk/app/spec/appapi';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+
+import type { AgentCapabilityOccurrence } from '@/appsdk/agents/spec/agent';
+import { loadAgentArtifactSource } from '@/appsdk/agents/lib/agent_artifact_source';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
-import { CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
-import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
+
 import { skillDetailsSubjectFromReference } from '@/appsdk/skills/lib/skill_details_subject';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 
 import { mcpManagementAPI, modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 

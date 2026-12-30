@@ -1,26 +1,29 @@
 import { useCallback, useMemo, useState } from 'react';
 import { LuFolderPlus, LuSearch, LuX } from 'react-icons/lu';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
-import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
-import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
-import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+
+import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/spec/workspace';
+import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/spec/workspace';
+import { workspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
+
+import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
 import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
-import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
+
 import { DefaultArtifactControl } from '@/managementsdk/artifacts/components/artifact_default_control';
 
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';

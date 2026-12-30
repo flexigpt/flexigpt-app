@@ -1,14 +1,27 @@
 import { useMemo } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_control_helpers';
-import type { CacheControlKind } from '@/appsdk/models/spec/inference';
-import type { ModelCapabilities } from '@/appsdk/models/spec/model';
-import type { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { ReadOnlyValue } from '@/appsdk/app/components/patterns/read_only_value';
+
+import type { CacheControlKind } from '@/appsdk/models/spec/inference';
+import type { ModelCapabilities } from '@/appsdk/models/spec/model';
+import type { ProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
+import {
+	OutputFormatKind,
+	OutputVerbosity,
+	ReasoningLevel,
+	ReasoningSummaryStyle,
+	ReasoningType,
+} from '@/appsdk/models/spec/inference';
+import {
+	getOutputFormatDisplayName,
+	getOutputVerbosityDisplayName,
+	getReasoningLevelDisplayName,
+} from '@/appsdk/models/spec/inference_labels';
+import type { CacheControlTTLSelection } from '@/appsdk/models/lib/model_cache_control_helpers';
 import {
 	buildCacheControlKindDropdownItems,
 	buildCacheControlTTLDropdownItems,
@@ -22,18 +35,6 @@ import {
 	supportsOutputVerbosity,
 	supportsReasoningSummaryStyle,
 } from '@/appsdk/models/lib/model_capability_helpers';
-import {
-	OutputFormatKind,
-	OutputVerbosity,
-	ReasoningLevel,
-	ReasoningSummaryStyle,
-	ReasoningType,
-} from '@/appsdk/models/spec/inference';
-import {
-	getOutputFormatDisplayName,
-	getOutputVerbosityDisplayName,
-	getReasoningLevelDisplayName,
-} from '@/appsdk/models/spec/inference_labels';
 
 import type {
 	ModelRuntimeDefaultsErrors,

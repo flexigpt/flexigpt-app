@@ -1,6 +1,8 @@
+import type { JSONObject } from '@/appsdk/app/lib/jsonschema';
+
 import type { Artifact, ArtifactRef, ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginView } from '@/appsdk/artifacts/spec/plugin';
-import type { JSONObject } from '@/appsdk/jsonschema/spec/json';
+
 import { ToolType } from '@/appsdk/models/spec/inference';
 
 interface AttachedToolArgsTarget {

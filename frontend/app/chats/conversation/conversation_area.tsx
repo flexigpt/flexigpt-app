@@ -13,8 +13,18 @@ import {
 } from 'react';
 import { LuChevronDown, LuChevronUp, LuClock, LuSquarePen } from 'react-icons/lu';
 
-import type { ComposerScopeTarget } from '@/appsdk/sessions/lib/runtime_presentation';
-import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
+import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
+import { EdgePanel } from '@/appsdk/app/components/edgepanel/edge_panel';
+import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
+import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
+import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
+
+import { useAttachmentsDropTarget } from '@/appsdk/contexts/components/use_attachment_drop_target';
+
+import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
@@ -25,16 +35,16 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/spec/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
-import { EdgePanel } from '@/appsdk/app/components/edgepanel/edge_panel';
-import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
-import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
-import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
-import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
-import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
-import { useAttachmentsDropTarget } from '@/appsdk/contexts/components/use_attachment_drop_target';
-import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
-import { workflowPrimaryTextFromData } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
+import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/spec/base';
+import { UIWorkflowSessionViewLifecycle as Life } from '@/appsdk/sessions/spec/ui_workflow';
+import {
+	WorkflowResponseControlKind as Control,
+	WorkflowExecutionState,
+	workflowResponseOperationFactsKey,
+} from '@/appsdk/sessions/spec/workflow';
+import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/spec/workflow_base';
+import type { ComposerScopeTarget } from '@/appsdk/sessions/lib/runtime_presentation';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import { scopedRuntimeActions } from '@/appsdk/sessions/lib/runtime_action_scope';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
 import { controlRuntimeResponse } from '@/appsdk/sessions/lib/runtime_commands';
@@ -50,14 +60,7 @@ import {
 import { useSessionRuntimeSnapshot } from '@/appsdk/sessions/lib/session_runtime_store';
 import { workflowAttachmentHandleKey } from '@/appsdk/sessions/lib/workflow_attachment_routing';
 import { SessionActionChanged } from '@/appsdk/sessions/lib/workflow_session_commands';
-import { SessionAutomationHoldScope, SessionTurnState } from '@/appsdk/sessions/spec/base';
-import { UIWorkflowSessionViewLifecycle as Life } from '@/appsdk/sessions/spec/ui_workflow';
-import {
-	WorkflowResponseControlKind as Control,
-	WorkflowExecutionState,
-	workflowResponseOperationFactsKey,
-} from '@/appsdk/sessions/spec/workflow';
-import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/spec/workflow_base';
+import { workflowPrimaryTextFromData } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';

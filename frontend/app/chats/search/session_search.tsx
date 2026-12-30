@@ -1,13 +1,14 @@
 import { forwardRef } from 'react';
 
+import { formatDateAsString } from '@/appsdk/app/lib/date_utils';
+
+import { DEFAULT_SESSION_OWNER } from '@/appsdk/sessions/spec/base_core';
 import type {
 	SessionSearchConfig,
 	SessionSearchHandle,
 	SessionSearchProps,
 } from '@/appsdk/sessions/components/search/session_search_types';
-import { formatDateAsString } from '@/appsdk/app/lib/date_utils';
 import { SessionSearch as SDKSessionSearch } from '@/appsdk/sessions/components/search/session_search';
-import { DEFAULT_SESSION_OWNER } from '@/appsdk/sessions/spec/base_core';
 
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { cleanSearchQuery } from '@/chats/lib/title_utils';

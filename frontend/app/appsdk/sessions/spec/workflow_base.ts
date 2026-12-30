@@ -1,5 +1,7 @@
+import type { JSONSchema, JSONValue } from '@/appsdk/app/lib/jsonschema';
+
 import type { AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/spec/attachment';
-import type { JSONSchema, JSONValue } from '@/appsdk/jsonschema/spec/json';
+
 import type { SessionConfigurationOwner, SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
 import type { SessionArtifactSelection, SessionID, SessionOpaqueJSON } from '@/appsdk/sessions/spec/base_core';
 

@@ -1,4 +1,5 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type {
 	MCPApprovalRule,
 	MCPAppVisibility,
@@ -12,6 +13,7 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
 } from '@/appsdk/mcps/spec/mcp';
+
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/spec/base_core';
 import type { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 import type { WorkflowResponseAppTarget } from '@/appsdk/sessions/spec/workflow';

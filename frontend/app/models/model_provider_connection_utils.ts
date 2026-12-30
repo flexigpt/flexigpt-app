@@ -1,4 +1,3 @@
-import type { ModelAuthentication, ModelConnection } from '@/appsdk/models/spec/model';
 import { parseOptionalJSONObject } from '@/appsdk/app/lib/jsonschema_utils';
 import {
 	containsHTTPControlCharacters,
@@ -6,6 +5,8 @@ import {
 	parseHTTPHeaderPatch,
 	validateHTTPHeaderName,
 } from '@/appsdk/app/lib/url_utils';
+
+import type { ModelAuthentication, ModelConnection } from '@/appsdk/models/spec/model';
 import { ModelAuthenticationMode } from '@/appsdk/models/spec/model';
 
 export function parseProviderConnection(value: string): ModelConnection {

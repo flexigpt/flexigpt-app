@@ -18,22 +18,7 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type {
-	MCPComposerServerOption,
-	MCPComposerServerSelection,
-	UseComposerMCPResult,
-} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
-import type {
-	MCPAuthHealth,
-	MCPPromptRef,
-	MCPResourceRef,
-	MCPResourceTemplateRef,
-	MCPRuntimePromptSelection,
-	MCPRuntimeResourceTemplateSelection,
-	MCPRuntimeServerID,
-	MCPServerView,
-	MCPToolCapability,
-} from '@/appsdk/mcps/spec/mcp';
+import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -55,18 +40,20 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
-import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
-import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_details_modal';
-import {
-	mcpPromptKey,
-	mcpResourceKey,
-	mcpResourceTemplateKey,
-	mcpServerKey,
-	mcpToolKey,
-	normalizeMCPArgumentDefinitions,
-} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
-import { optionKey } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
+
+import type {
+	MCPAuthHealth,
+	MCPPromptRef,
+	MCPResourceRef,
+	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
+	MCPRuntimeServerID,
+	MCPServerView,
+	MCPToolCapability,
+} from '@/appsdk/mcps/spec/mcp';
+import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
+import { UIMCPCompletionRefType } from '@/appsdk/mcps/spec/ui_mcp';
 import {
 	getMCPServerAuthHealthBadgeClass,
 	getMCPServerAuthHealthLabel,
@@ -82,8 +69,23 @@ import {
 	isMCPToolVisibleToModel,
 	isServerOperational,
 } from '@/appsdk/mcps/lib/mcp_server_utils';
-import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/spec/mcp';
-import { UIMCPCompletionRefType } from '@/appsdk/mcps/spec/ui_mcp';
+import type {
+	MCPComposerServerOption,
+	MCPComposerServerSelection,
+	UseComposerMCPResult,
+} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
+import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
+import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_details_modal';
+import {
+	mcpPromptKey,
+	mcpResourceKey,
+	mcpResourceTemplateKey,
+	mcpServerKey,
+	mcpToolKey,
+	normalizeMCPArgumentDefinitions,
+} from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
+import { optionKey } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
+
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 
 function stop(e: MouseEvent) {

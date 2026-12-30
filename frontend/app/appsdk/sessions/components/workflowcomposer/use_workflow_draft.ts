@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { workflowAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/sessions/spec/ui_workflow';
 import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/appsdk/sessions/spec/workflow';
@@ -9,14 +12,6 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
-import { workflowAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
-import {
-	deriveWorkflowAdditionalInputState,
-	workflowDataForSubmission,
-	workflowHasAdditionalInput,
-	workflowInputJSON,
-} from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
-import { compactWorkflowSubmissionLimits } from '@/appsdk/sessions/components/workflowcomposer/workflow_limits';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/spec/workflow';
@@ -25,6 +20,13 @@ import {
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
+import {
+	deriveWorkflowAdditionalInputState,
+	workflowDataForSubmission,
+	workflowHasAdditionalInput,
+	workflowInputJSON,
+} from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
+import { compactWorkflowSubmissionLimits } from '@/appsdk/sessions/components/workflowcomposer/workflow_limits';
 
 export interface WorkflowComposerInputControl {
 	visible: boolean;

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { LuCircleAlert, LuExternalLink, LuRefreshCw } from 'react-icons/lu';
 
-import type { MCPAuthHealth, MCPServerView } from '@/appsdk/mcps/spec/mcp';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
-import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/appsdk/mcps/lib/mcp_label';
+
+import type { MCPAuthHealth, MCPServerView } from '@/appsdk/mcps/spec/mcp';
 import { MCPAuthHealthState } from '@/appsdk/mcps/spec/mcp';
+import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/appsdk/mcps/lib/mcp_label';
 
 interface MCPOAuthAuthorizationModalProps {
 	isOpen: boolean;

@@ -2,10 +2,10 @@ import type { DialogHTMLAttributes, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 type ConfirmButtonTone = 'primary' | 'error' | 'warning';
 type NativeDialogProps = Omit<

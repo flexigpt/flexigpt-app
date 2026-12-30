@@ -1,4 +1,5 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
 import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 

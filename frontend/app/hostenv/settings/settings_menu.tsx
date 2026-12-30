@@ -4,9 +4,9 @@ import { LuArrowRight, LuCircleAlert, LuSettings } from 'react-icons/lu';
 import { Popover, PopoverDisclosure, PopoverHeading, usePopoverStore } from '@ariakit/react';
 import { NavLink } from 'react-router';
 
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
 import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
 
 import { backendAPI } from '@/apis/backendapi';
 import { settingstoreAPI } from '@/apis/setting_store_api';

@@ -1,7 +1,19 @@
 import { useCallback, useMemo, useState } from 'react';
 import { LuCircleAlert, LuCircleCheck, LuEye, LuRefreshCw, LuTrash2 } from 'react-icons/lu';
 
-import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { Loader } from '@/appsdk/app/components/patterns/loader';
+import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
+
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDirectoryView,
@@ -10,23 +22,13 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/spec/workspace';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { Loader } from '@/appsdk/app/components/patterns/loader';
-import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
-import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
-import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
+import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
+import { workspaceDisplayName, workspaceRef } from '@/appsdk/workspaces/lib/workspace_presentation';
+import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 import { WorkspaceContents } from '@/appsdk/workspaces/components/workspace_contents';
 import { WorkspaceContributionDetailsModal } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 import { WorkspaceSource } from '@/appsdk/workspaces/components/workspace_source';
-import { workspacePathParts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
-import { workspaceDisplayName, workspaceRef } from '@/appsdk/workspaces/lib/workspace_presentation';
-import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 import { workspaceManagementAPI } from '@/managementsdk/app/spec/managementapi';
 

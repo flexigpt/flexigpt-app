@@ -1,6 +1,8 @@
 import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/spec/attachment';
+
 import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
+
 import {
 	SessionAutomationHoldScope,
 	SessionConfigurationOwner,

@@ -1,13 +1,16 @@
-import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
-import type { SessionAttachmentContentReadResult } from '@/appsdk/sessions/spec/session_attachment';
-import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
+
 import {
 	AttachmentContentBlockKind,
 	AttachmentContentBlockMode,
 	AttachmentKind,
 } from '@/appsdk/contexts/spec/attachment';
+
+import type { MCPReadResourceResponseBody } from '@/appsdk/mcps/spec/mcp';
 import { MCPContentType } from '@/appsdk/mcps/spec/mcp';
+
+import type { SessionAttachmentContentReadResult } from '@/appsdk/sessions/spec/session_attachment';
+import type { WorkflowResponseAppToolResult } from '@/appsdk/sessions/spec/workflow';
 
 import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/apiutils/transport';
 

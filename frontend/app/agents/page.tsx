@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuChevronDown, LuChevronUp, LuEye, LuPencil, LuPlus, LuRefreshCw, LuTrash2, LuUpload } from 'react-icons/lu';
 
-import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -21,24 +22,27 @@ import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
-import { throwIfAborted } from '@/appsdk/app/lib/async_utils';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
+
+import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
+import { agentManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
+import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
+import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
 
 import type {
 	AgentManagementPageData,
 	AgentPluginData,
 } from '@/managementsdk/agents/spec/agent_management_page_interface';
-import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
-import { ManagementPageContent } from '@/managementsdk/app/components/page/page_content';
-import { ManagementPageHeader } from '@/managementsdk/app/components/page/page_header';
-import { agentManagementAPI } from '@/managementsdk/app/spec/managementapi';
-import { agentManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
+
 import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 import { ManagementPluginCreateModal } from '@/managementsdk/artifacts/components/plugin_create_modal';
 

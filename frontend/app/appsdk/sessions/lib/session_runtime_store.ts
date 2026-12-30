@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/inference';
+import { RoleEnum, Status, ToolType } from '@/appsdk/models/spec/inference';
+
 import type {
 	ConversationBoundary,
 	ConversationMessage,
@@ -31,8 +33,14 @@ import type {
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/spec/workflow';
 import type { WorkflowDestinationPreferenceSet } from '@/appsdk/sessions/spec/workflow_base';
-import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
-import { RoleEnum, Status, ToolType } from '@/appsdk/models/spec/inference';
+import {
+	SessionMessageRole,
+	SessionRuntimeEventKind,
+	SessionTurnState,
+	UnifiedSessionReadState,
+} from '@/appsdk/sessions/spec/base';
+import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
+import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/sessions/spec/workflow';
 import { ResponseStreamSource } from '@/appsdk/sessions/lib/response_stream_source';
 import { captureSnapshotActions } from '@/appsdk/sessions/lib/runtime_action_scope';
 import { noteSessionRuntimeRead } from '@/appsdk/sessions/lib/runtime_inspection';
@@ -43,14 +51,8 @@ import {
 	runtimeResponseIsGenerating,
 } from '@/appsdk/sessions/lib/runtime_presentation';
 import { sessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
-import {
-	SessionMessageRole,
-	SessionRuntimeEventKind,
-	SessionTurnState,
-	UnifiedSessionReadState,
-} from '@/appsdk/sessions/spec/base';
-import { uiSessionResponseKey } from '@/appsdk/sessions/spec/ui_workflow';
-import { WorkflowExecutionState, workflowResponseOperationFactsKey } from '@/appsdk/sessions/spec/workflow';
+
+import type { UIToolOutput } from '@/appsdk/tools/spec/ui_tool';
 import { toolStoreChoiceTypeFromInference } from '@/appsdk/tools/spec/tool';
 
 const MAX_BUFFERED_EVENTS = 4096;

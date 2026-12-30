@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuCheck, LuRotateCcw, LuSlidersHorizontal } from 'react-icons/lu';
 
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+
 import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
@@ -11,12 +17,6 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
-import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
@@ -25,6 +25,7 @@ import {
 	WorkflowParticipantKind,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';

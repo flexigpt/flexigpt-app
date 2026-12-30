@@ -1,4 +1,5 @@
 import type { ArtifactRef, CapabilityTarget, PortableSource } from '@/appsdk/artifacts/spec/artifact';
+
 import type {
 	MCPCompleteArgumentRequestBody,
 	MCPCompletionResult,
@@ -15,6 +16,7 @@ import type {
 	MCPToolCapabilityPage,
 } from '@/appsdk/mcps/spec/mcp';
 import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/spec/ui_mcp';
+
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 
 /**

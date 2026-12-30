@@ -1,6 +1,11 @@
+import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
+
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
+
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -18,10 +23,9 @@ import type {
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/spec/workspace_app_interface';
 import type { AppWorkspaceRefreshRequest, AppWorkspaceRefreshResult } from '@/appsdk/workspaces/spec/workspace_refresh';
 import type { IWorkspaceContentRefreshAppAPI } from '@/appsdk/workspaces/spec/workspace_refresh_app_interface';
-import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';
+
 import type { IWorkspaceManagementAPI } from '@/managementsdk/workspaces/spec/workspace_management_interface';
 import type {
 	IWorkspaceManagementPageAPI,

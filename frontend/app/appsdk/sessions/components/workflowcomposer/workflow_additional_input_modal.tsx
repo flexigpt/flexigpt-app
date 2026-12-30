@@ -1,12 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { LuCheck, LuCode, LuRotateCcw } from 'react-icons/lu';
 
-import type { WorkflowEntryInput } from '@/appsdk/sessions/spec/workflow_base';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import {
 	buildExampleFromDraft7Schema,
 	getJSONObject,
@@ -17,8 +11,15 @@ import {
 	withJSONPointerValue,
 } from '@/appsdk/app/lib/jsonschema_utils';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { workflowHasPrimaryTextDestination } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+
+import type { WorkflowEntryInput } from '@/appsdk/sessions/spec/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/sessions/spec/ui_workflow';
+import { workflowHasPrimaryTextDestination } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;

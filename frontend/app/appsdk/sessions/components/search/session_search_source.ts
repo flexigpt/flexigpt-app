@@ -1,6 +1,6 @@
-import type { SearchSessionListItem } from '@/appsdk/sessions/components/search/session_search_utils';
 import type { SessionID, SessionOwner } from '@/appsdk/sessions/spec/base_core';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/spec/session_app_interface';
+import type { SearchSessionListItem } from '@/appsdk/sessions/components/search/session_search_utils';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,

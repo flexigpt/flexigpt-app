@@ -1,22 +1,27 @@
 import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
+
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
+import { ReasoningType, RoleEnum } from '@/appsdk/models/spec/inference';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
+
 import type { SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type {
 	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
 } from '@/appsdk/sessions/spec/workflow';
-import { getUUIDv7 } from '@/appsdk/app/lib/uuid_utils';
-import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
-import { ReasoningType, RoleEnum } from '@/appsdk/models/spec/inference';
-import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import {
-	workflowInputJSON,
-	workflowPrimaryTextFromData,
-} from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
+	UIWorkflowInputOrigin,
+	UIWorkflowSessionPreferenceScope,
+	UIWorkflowSessionViewLifecycle,
+} from '@/appsdk/sessions/spec/ui_workflow';
+import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/appsdk/sessions/lib/runtime_commands';
 import {
 	foregroundOwnsInput,
@@ -37,13 +42,10 @@ import {
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/appsdk/sessions/lib/workflow_session_commands';
-import { SessionTurnState } from '@/appsdk/sessions/spec/base';
 import {
-	UIWorkflowInputOrigin,
-	UIWorkflowSessionPreferenceScope,
-	UIWorkflowSessionViewLifecycle,
-} from '@/appsdk/sessions/spec/ui_workflow';
-import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
+	workflowInputJSON,
+	workflowPrimaryTextFromData,
+} from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type {

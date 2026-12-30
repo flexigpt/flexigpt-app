@@ -7,6 +7,7 @@ import type {
 	ModelRequestDefaults,
 	ModelRequestPatch,
 } from '@/appsdk/models/spec/model';
+
 import type { ModelDefaultsOverride, ModelOutputJSONSchemaOverride } from '@/appsdk/sessions/spec/base';
 
 function reasoningFromSession(source: ModelDefaultsOverride): ModelReasoningDefaults | undefined {

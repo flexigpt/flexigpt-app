@@ -1,4 +1,5 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type {
 	WorkspaceMCPServerLoadPlan,
 	WorkspacePromptPlan,

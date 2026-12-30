@@ -1,12 +1,14 @@
-import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
+import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
 import type {
 	WorkspaceDirectoryRef,
 	WorkspaceSourceExport,
 	WorkspaceSourceFormat,
 } from '@/appsdk/workspaces/spec/workspace';
-import { workspaceAppAPI } from '@/appsdk/app/spec/appapi';
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 import { WorkspaceSourceFormat as WorkspaceSourceFormatValue } from '@/appsdk/workspaces/spec/workspace';
 
 function workspaceSourceExtension(format: WorkspaceSourceFormat): string {

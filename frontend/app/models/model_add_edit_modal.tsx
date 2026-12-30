@@ -2,7 +2,7 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/spec/model';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -11,17 +11,20 @@ import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { ReadOnlyValue } from '@/appsdk/app/components/patterns/read_only_value';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+
 import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
-import { mergeModelCapabilities } from '@/appsdk/models/lib/model_capability_helpers';
+
+import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/spec/model';
 import { ModelArtifactType, ModelLookupScope } from '@/appsdk/models/spec/model';
 import { getProviderSDKType } from '@/appsdk/models/spec/provider_sdk';
+import { mergeModelCapabilities } from '@/appsdk/models/lib/model_capability_helpers';
+
+import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
-import { modelManagementAPI } from '@/managementsdk/app/spec/managementapi';
 
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
 import { displayModelName, makeUniqueLogicalName, MANAGEMENT_MODAL_FORM_CLASS } from '@/models/model_form_utils';

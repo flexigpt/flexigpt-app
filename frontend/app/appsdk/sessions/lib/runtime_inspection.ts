@@ -1,4 +1,3 @@
-import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowActionDescriptor,
@@ -6,6 +5,7 @@ import type {
 	WorkflowResponseTarget,
 	WorkflowSessionCommandReceipt,
 } from '@/appsdk/sessions/spec/workflow';
+import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 
 export interface SessionRuntimeReadInspection {
 	sequence: number;

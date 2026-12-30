@@ -1,6 +1,9 @@
 import type { SetStateAction } from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
+import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
+import { resolveStateUpdate } from '@/appsdk/app/lib/hook_utils';
+
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
@@ -11,19 +14,17 @@ import type {
 	PathAttachmentsResult,
 } from '@/appsdk/contexts/spec/attachment';
 import type { AttachmentDraft, DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
-import { resolveStateUpdate } from '@/appsdk/app/lib/hook_utils';
-import { attachmentAppAPI } from '@/appsdk/app/spec/appapi';
+import {
+	AttachmentKind,
+	MAX_DIRECTORY_FILES_TO_SCAN,
+	MAX_FILES_PER_DIRECTORY,
+} from '@/appsdk/contexts/spec/attachment';
 import {
 	buildAttachmentDraftItemForLocalPath,
 	buildAttachmentDraftItemForURL,
 	isAttachmentMissing,
 } from '@/appsdk/contexts/lib/attachment_draft_utils';
 import { attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
-import {
-	AttachmentKind,
-	MAX_DIRECTORY_FILES_TO_SCAN,
-	MAX_FILES_PER_DIRECTORY,
-} from '@/appsdk/contexts/spec/attachment';
 
 function mergeUniqueStrings(existing: string[], incoming: string[]): string[] {
 	if (incoming.length === 0) {

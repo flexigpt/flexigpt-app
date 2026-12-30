@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 
-import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import {
 	getJSONObject,
 	getPropertiesFromJSONSchema,
@@ -8,8 +7,10 @@ import {
 	jsonPointerValue,
 	withJSONPointerValue,
 } from '@/appsdk/app/lib/jsonschema_utils';
-import { workflowInputJSON } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
+import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
+
 import { decodeWorkflowSessionOpaqueJSON } from '@/appsdk/sessions/lib/opaque_json';
+import { workflowInputJSON } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 
 interface ReviewResponseField {
 	path: string;

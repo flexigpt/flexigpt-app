@@ -1,6 +1,6 @@
 import type { PluginView } from '@/appsdk/artifacts/spec/plugin';
-import { YAMLArtifactSource } from '@/appsdk/artifacts/components/yaml_artifact_source';
 import { portableSourceFileName, shareableSourceDocument } from '@/appsdk/artifacts/lib/shareable_source';
+import { YAMLArtifactSource } from '@/appsdk/artifacts/components/yaml_artifact_source';
 
 interface PluginSourceProps {
 	label: string;

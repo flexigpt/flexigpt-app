@@ -2,6 +2,20 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
+import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
+import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
+import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
+import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
+import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
+import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
+import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
+import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
+
+import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
+import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
+
 import type {
 	MCPAuthHealth,
 	MCPPluginView,
@@ -13,19 +27,7 @@ import type {
 	MCPServerView,
 	MCPToolCapability,
 } from '@/appsdk/mcps/spec/mcp';
-import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
-import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
-import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
-import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
-import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
-import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
-import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { useAsyncResource } from '@/appsdk/app/hooks/use_async_resource';
-import { collectAllPages } from '@/appsdk/app/lib/pagination_util';
-import { mcpAppAPI } from '@/appsdk/app/spec/appapi';
-import { JSONArtifactSource } from '@/appsdk/artifacts/components/json_artifact_source';
-import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
-import { MCPResourceSource } from '@/appsdk/mcps/components/mcp_resource_source';
+import { MCPServerType, MCPToolRisk } from '@/appsdk/mcps/spec/mcp';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -38,7 +40,7 @@ import {
 	getMCPTrustLevelLabel,
 } from '@/appsdk/mcps/lib/mcp_label';
 import { getAuthMode, getEffectiveMCPServerStatus } from '@/appsdk/mcps/lib/mcp_server_utils';
-import { MCPServerType, MCPToolRisk } from '@/appsdk/mcps/spec/mcp';
+import { MCPResourceSource } from '@/appsdk/mcps/components/mcp_resource_source';
 
 interface MCPServerDetailsModalProps {
 	isOpen: boolean;

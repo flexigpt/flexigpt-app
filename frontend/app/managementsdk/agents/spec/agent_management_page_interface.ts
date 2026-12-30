@@ -1,5 +1,6 @@
 import type { AgentImportDestination, AgentView } from '@/appsdk/agents/spec/agent';
 import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 

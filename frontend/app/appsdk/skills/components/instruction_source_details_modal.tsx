@@ -1,6 +1,7 @@
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
 
 export interface InstructionSourceDetails {

@@ -5,7 +5,7 @@ import { LuArrowRight, LuCheck, LuCircleAlert, LuRefreshCw } from 'react-icons/l
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { modelAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -29,7 +29,8 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { modelAppAPI } from '@/appsdk/app/spec/appapi';
+
+import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
 import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 
 interface ProviderModelGroup {

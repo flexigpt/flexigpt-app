@@ -1,9 +1,10 @@
 import { LuTrash2 } from 'react-icons/lu';
 
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
+
+import type { SessionListItem } from '@/appsdk/sessions/spec/base';
 import type { SessionSearchConfig } from '@/appsdk/sessions/components/search/session_search_types';
 import type { SearchResult } from '@/appsdk/sessions/components/search/session_search_utils';
-import type { SessionListItem } from '@/appsdk/sessions/spec/base';
-import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { sessionSearchDate } from '@/appsdk/sessions/components/search/session_search_utils';
 
 interface SessionSearchRowProps {

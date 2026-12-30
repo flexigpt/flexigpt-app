@@ -1,15 +1,15 @@
 import { LuFileText, LuImage, LuLink, LuX } from 'react-icons/lu';
 
 import type { AttachmentContentBlockMode, AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
+import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+import { getAttachmentErrorMessage } from '@/appsdk/contexts/lib/attachment_draft_utils';
+import { attachmentDisplayLabel, attachmentSourcePath } from '@/appsdk/contexts/lib/attachment_identity';
 import { AttachmentContentBlockModeMenu } from '@/appsdk/contexts/components/attachments/attachment_mode_menu';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,
 	getAttachmentContentBlockModeTooltip,
 } from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
-import { getAttachmentErrorMessage } from '@/appsdk/contexts/lib/attachment_draft_utils';
-import { attachmentDisplayLabel, attachmentSourcePath } from '@/appsdk/contexts/lib/attachment_identity';
-import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 
 interface AttachmentChipProps {
 	attachment: AttachmentDraftItem;

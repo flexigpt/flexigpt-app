@@ -2,18 +2,20 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { LuCode } from 'react-icons/lu';
 
-import type { ReasoningContent } from '@/appsdk/models/spec/inference';
-import type {
-	OperationResolutionSummary,
-	ResolutionItem,
-	SessionModelOperationFacts,
-} from '@/appsdk/sessions/spec/base';
 import { MarkdownContent, PlainMessageText } from '@/appsdk/app/components/markdown/presets/full';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+
+import type { ReasoningContent } from '@/appsdk/models/spec/inference';
+
+import type {
+	OperationResolutionSummary,
+	ResolutionItem,
+	SessionModelOperationFacts,
+} from '@/appsdk/sessions/spec/base';
 
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageAttachmentsBar } from '@/chats/messages/message_attachments_bar';

@@ -10,6 +10,7 @@ import type {
 	AgentView,
 	ListAgentsRequest,
 } from '@/appsdk/agents/spec/agent';
+
 import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,

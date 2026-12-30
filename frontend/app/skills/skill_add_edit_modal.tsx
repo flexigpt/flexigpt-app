@@ -3,15 +3,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { LuCircleAlert, LuFileText } from 'react-icons/lu';
 
 import type { DropdownItem } from '@/appsdk/app/components/patterns/dropdown';
-import type { Artifact, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
-import type {
-	ManagedSkillReplaceResult,
-	SkillArgument,
-	SkillDocumentInput,
-	StoreManagedSkillDocument,
-	StoreSkillListItem,
-} from '@/appsdk/skills/spec/skill';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
@@ -19,9 +10,20 @@ import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/a
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { Dropdown } from '@/appsdk/app/components/patterns/dropdown';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
+
+import type { Artifact, ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { ViewArtifactSource } from '@/appsdk/artifacts/components/view_artifact_source';
-import { canonicalSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
+
+import type {
+	ManagedSkillReplaceResult,
+	SkillArgument,
+	SkillDocumentInput,
+	StoreManagedSkillDocument,
+	StoreSkillListItem,
+} from '@/appsdk/skills/spec/skill';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
+import { canonicalSkillSource } from '@/appsdk/skills/lib/skill_artifact_source';
 
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 

@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import type {
 	DiffApplyOutcome,
 	DiffApplyPhase,
@@ -11,7 +13,6 @@ import type {
 	DiffPathCacheSnapshot,
 	InteractiveDiffTargetSuggestion,
 } from '@/appsdk/app/components/markdown/features/diff/diff_path_cache';
-import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
 import {
 	buildInteractiveDiffRequest,
 	createDiffApplyOutcome,
@@ -28,8 +29,8 @@ import {
 	sameDiffPathCacheSnapshot,
 } from '@/appsdk/app/components/markdown/features/diff/diff_path_cache';
 import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/features/diff/markdown_diff_diagnostics';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
+
+import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
 
 const REVIEW_CONCURRENCY = 3;
 const WRITE_CONCURRENCY = 3;

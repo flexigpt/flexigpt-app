@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LuEye } from 'react-icons/lu';
 
-import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
-import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
@@ -10,9 +8,13 @@ import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { ItemCard } from '@/appsdk/app/components/patterns/item_card';
 import { Loader } from '@/appsdk/app/components/patterns/loader';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
+
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
-import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
+
+import type { StoreSkillListItem } from '@/appsdk/skills/spec/skill';
 import { skillDetailsSubjectFromStoreSkill } from '@/appsdk/skills/lib/skill_details_subject';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 import { skillManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';

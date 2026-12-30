@@ -14,16 +14,39 @@ import { LuCheck, LuGitBranch, LuPencil, LuSend, LuSlidersHorizontal, LuTriangle
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
+import { isAttachmentMissing } from '@/appsdk/contexts/lib/attachment_draft_utils';
+import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
+import { ComposerAttachmentChipCollection } from '@/appsdk/contexts/components/attachments/attachment_draft_chip_collection';
+import { DirectoryChip } from '@/appsdk/contexts/components/attachments/directory_attachment_chip';
+import { useComposerAttachments } from '@/appsdk/contexts/components/attachments/use_attachment_draft';
+
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
-import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
-import type { WorkflowComposerInputControl } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import { useComposerMCP } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
+
 import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
 import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/spec/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
+import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
+import {
+	sessionActiveSkillSelectionsFromOverrides,
+	sessionArtifactSelectionsFromOverrides,
+} from '@/appsdk/sessions/lib/session_configuration';
+import { workflowAttachmentInputsFromComposer } from '@/appsdk/sessions/lib/workflow_attachment_routing';
+import { SessionDeliveryUnconfirmed } from '@/appsdk/sessions/lib/workflow_session_commands';
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
+import type { WorkflowComposerInputControl } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import { WorkflowPreparationNotice } from '@/appsdk/sessions/components/workflowcomposer/workflow_preparation_notice';
+
 import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
+import { useComposerSkills } from '@/appsdk/skills/components/skillcomposer/use_composer_skills';
+
 import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
 import type {
 	UIToolCatalogEntry,
@@ -31,24 +54,8 @@ import type {
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
+
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/spec/workspace';
-import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
-import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import { ComposerAttachmentChipCollection } from '@/appsdk/contexts/components/attachments/attachment_draft_chip_collection';
-import { DirectoryChip } from '@/appsdk/contexts/components/attachments/directory_attachment_chip';
-import { useComposerAttachments } from '@/appsdk/contexts/components/attachments/use_attachment_draft';
-import { isAttachmentMissing } from '@/appsdk/contexts/lib/attachment_draft_utils';
-import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
-import { useComposerMCP } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
-import { WorkflowPreparationNotice } from '@/appsdk/sessions/components/workflowcomposer/workflow_preparation_notice';
-import {
-	sessionActiveSkillSelectionsFromOverrides,
-	sessionArtifactSelectionsFromOverrides,
-} from '@/appsdk/sessions/lib/session_configuration';
-import { workflowAttachmentInputsFromComposer } from '@/appsdk/sessions/lib/workflow_attachment_routing';
-import { SessionDeliveryUnconfirmed } from '@/appsdk/sessions/lib/workflow_session_commands';
-import { UIWorkflowAdditionalInputState } from '@/appsdk/sessions/spec/ui_workflow';
-import { useComposerSkills } from '@/appsdk/skills/components/skillcomposer/use_composer_skills';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';

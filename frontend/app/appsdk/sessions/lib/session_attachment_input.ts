@@ -1,8 +1,9 @@
 import type { Attachment, AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/spec/attachment';
+import { AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/spec/attachment';
+import { attachmentHandleKey } from '@/appsdk/contexts/lib/attachment_identity';
+
 import type { Continuation, SessionConfiguration, UserInput } from '@/appsdk/sessions/spec/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
-import { attachmentHandleKey } from '@/appsdk/contexts/lib/attachment_identity';
-import { AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/spec/attachment';
 
 function uniqueAttachmentHandles(handles: AttachmentHandle[] | undefined): AttachmentHandle[] {
 	const seen = new Set<string>();

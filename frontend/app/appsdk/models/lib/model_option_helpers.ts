@@ -1,7 +1,8 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type { IncludePreviousMessages } from '@/appsdk/models/spec/model';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 import { ReasoningType } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
 

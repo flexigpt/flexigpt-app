@@ -1,6 +1,6 @@
+import { appLogger } from '@/appsdk/app/spec/appapi';
 import type { DiagnosticsConfig, IDiagnostics, IDiagnosticsControls } from '@/appsdk/app/lib/diagnostics';
 import { createDiagnostics } from '@/appsdk/app/lib/diagnostics';
-import { appLogger } from '@/appsdk/app/spec/appapi';
 
 /**
  * Markdown diff-specific counters.

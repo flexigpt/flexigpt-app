@@ -1,4 +1,4 @@
-import type { JSONSchema } from '@/appsdk/jsonschema/spec/json';
+import type { JSONSchema } from '@/appsdk/app/lib/jsonschema';
 
 export enum RoleEnum {
 	System = 'system',

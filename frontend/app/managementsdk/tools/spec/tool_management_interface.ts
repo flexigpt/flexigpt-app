@@ -1,5 +1,6 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/spec/plugin';
+
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/spec/tool';
 
 /**

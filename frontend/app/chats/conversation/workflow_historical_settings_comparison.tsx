@@ -1,9 +1,10 @@
-import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
-import type { WorkflowEntryDescription, WorkflowExecutionReuseDraft } from '@/appsdk/sessions/spec/workflow';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
 import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
+import type { WorkflowEntryDescription, WorkflowExecutionReuseDraft } from '@/appsdk/sessions/spec/workflow';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
 
 function workflowChanged(captured: SessionArtifactSelection, current: SessionArtifactSelection): boolean {

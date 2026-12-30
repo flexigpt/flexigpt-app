@@ -2,12 +2,13 @@ import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
-import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { ModalSection } from '@/appsdk/app/components/modal/modal_section';
+
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 
 import { skillManagementAPI } from '@/managementsdk/app/spec/managementapi';
 

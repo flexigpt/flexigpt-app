@@ -1,11 +1,14 @@
 import type { Value } from 'platejs';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type { Attachment, AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { AttachmentDraft } from '@/appsdk/contexts/spec/attachment_draft';
+
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
+
 import type { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
-import type { WorkflowSessionDraftSnapshot } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+
 import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/spec/base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/spec/base_core';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
@@ -16,13 +19,17 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
+import type { WorkflowSessionDraftSnapshot } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+
 import type { ComposerSkillSelectionSnapshot } from '@/appsdk/skills/components/skillcomposer/use_composer_skills';
+
 import type {
 	UISelectedToolStoreChoice,
 	UIToolOutput,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/appsdk/tools/spec/ui_tool';
+
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/spec/workspace';
 
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';

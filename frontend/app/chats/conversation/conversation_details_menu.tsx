@@ -2,7 +2,6 @@ import { LuInfo } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore } from '@ariakit/react';
 
-import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
 import {
 	ActionTriggerMenu,
 	ActionTriggerMenuBody,
@@ -10,6 +9,8 @@ import {
 	actionTriggerMenuItemClasses,
 } from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
+
+import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
 
 import { conversationUtilityActionButtonClasses } from '@/chats/conversation/workflow_runtime_controls';
 import { humanizeWorkflowState } from '@/chats/workflowsession/session_labels';

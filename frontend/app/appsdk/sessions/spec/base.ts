@@ -1,6 +1,9 @@
+import type { JSONSchema } from '@/appsdk/app/lib/jsonschema';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type { AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/spec/attachment';
-import type { JSONSchema } from '@/appsdk/jsonschema/spec/json';
+
 import type {
 	CacheControlKind,
 	CacheControlTTL,
@@ -13,6 +16,7 @@ import type {
 	ToolType,
 } from '@/appsdk/models/spec/inference';
 import type { ModelDefaultField } from '@/appsdk/models/spec/model';
+
 import type {
 	CommandID,
 	MessageID,

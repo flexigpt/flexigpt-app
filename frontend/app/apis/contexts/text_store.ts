@@ -1,4 +1,5 @@
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
 import type { TextMaterialization } from '@/appsdk/contexts/spec/text';
 import { TextInsert } from '@/appsdk/contexts/spec/text';
 

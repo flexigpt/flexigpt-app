@@ -6,8 +6,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -28,6 +26,10 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+
+import type { UIToolCatalogEntry } from '@/appsdk/tools/spec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/spec/tool';
 
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';

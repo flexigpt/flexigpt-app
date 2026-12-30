@@ -1,3 +1,6 @@
+import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
+
 import type { ArtifactRef, ArtifactRootID, CapabilityTarget, PortableSource } from '@/appsdk/artifacts/spec/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -8,7 +11,14 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/spec/plugin';
-import type { MCPSecretTarget } from '@/appsdk/mcps/lib/mcp_server_setup';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import {
+	createPortableYAMLSource,
+	portableSourceFileName,
+	shareableSourceDocument,
+} from '@/appsdk/artifacts/lib/shareable_source';
+
 import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthSettings,
@@ -39,19 +49,6 @@ import type {
 } from '@/appsdk/mcps/spec/mcp';
 import type { IMCPAppAPI, MCPComposerDeclarations } from '@/appsdk/mcps/spec/mcp_app_interface';
 import type { UIMCPRuntimeServerView } from '@/appsdk/mcps/spec/ui_mcp';
-import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
-import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
-import { mapWithConcurrency } from '@/appsdk/app/lib/async_utils';
-import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import {
-	createPortableYAMLSource,
-	portableSourceFileName,
-	shareableSourceDocument,
-} from '@/appsdk/artifacts/lib/shareable_source';
-import { pluginListItemFromPluginView } from '@/appsdk/artifacts/spec/plugin';
-import { serverDisplayName } from '@/appsdk/mcps/lib/mcp_label';
-import { findSecretTargets, sameSecretSlot, setupInputsFor } from '@/appsdk/mcps/lib/mcp_server_setup';
 import {
 	MCP_SCHEMA_VERSION,
 	MCPHTTPAuthMode,
@@ -60,9 +57,16 @@ import {
 	MCPServerType,
 	MCPTransportType,
 } from '@/appsdk/mcps/spec/mcp';
+import type { MCPSecretTarget } from '@/appsdk/mcps/lib/mcp_server_setup';
+import { serverDisplayName } from '@/appsdk/mcps/lib/mcp_label';
+import { findSecretTargets, sameSecretSlot, setupInputsFor } from '@/appsdk/mcps/lib/mcp_server_setup';
+
+import type { ResolvedToolView } from '@/appsdk/tools/spec/tool';
+import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
 
 import type { IMCPManagementAPI } from '@/managementsdk/mcps/spec/mcp_management_interface';
 import type { IMCPManagementPageAPI } from '@/managementsdk/mcps/spec/mcp_management_page_interface';
+
 import type { IModelManagementAPI, ModelManagementItem } from '@/managementsdk/models/spec/model_management_interface';
 
 import { createSharedAsyncCatalog } from '@/apis/apiutils/shared_async_catalog';

@@ -1,6 +1,7 @@
+import { appLogger } from '@/appsdk/app/spec/appapi';
 import type { DiagnosticsConfig, IDiagnostics, IDiagnosticsControls } from '@/appsdk/app/lib/diagnostics';
 import { createDiagnostics } from '@/appsdk/app/lib/diagnostics';
-import { appLogger } from '@/appsdk/app/spec/appapi';
+
 import { initializeSessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
 
 /**

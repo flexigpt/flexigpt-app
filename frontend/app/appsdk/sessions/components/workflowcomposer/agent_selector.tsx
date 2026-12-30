@@ -4,13 +4,8 @@ import { LuCheck, LuLayers, LuRefreshCw } from 'react-icons/lu';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
-import type { SessionID } from '@/appsdk/sessions/spec/base_core';
-import type {
-	WorkflowBindingDescriptor,
-	WorkflowBindingOption,
-	WorkflowSelectionRequest,
-} from '@/appsdk/sessions/spec/workflow_base';
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -22,14 +17,21 @@ import {
 } from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
-import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
-import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { SessionID } from '@/appsdk/sessions/spec/base_core';
+import type {
+	WorkflowBindingDescriptor,
+	WorkflowBindingOption,
+	WorkflowSelectionRequest,
+} from '@/appsdk/sessions/spec/workflow_base';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/spec/workflow_base';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 
 interface AgentSelectorProps {
 	draft: WorkflowSessionDraft;

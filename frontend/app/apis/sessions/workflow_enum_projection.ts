@@ -1,4 +1,5 @@
 import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/spec/attachment';
+
 import { SessionConfigurationOwner, UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
 import {
 	WorkflowActionAuthority,

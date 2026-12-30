@@ -5,8 +5,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -21,11 +19,15 @@ import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { SearchableMenuInput } from '@/appsdk/app/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { WorkspaceContributionDetailsModal } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
+
+import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
 import { getWorkspaceContentCounts } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/appsdk/workspaces/lib/workspace_presentation';
-import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/spec/workspace';
+import type { WorkspaceContributionSourceSubject } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
+import { WorkspaceContributionDetailsModal } from '@/appsdk/workspaces/components/workspace_contribution_details_modal';
 
 import type {
 	ComposerWorkspaceCandidate,

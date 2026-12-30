@@ -1,15 +1,18 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type { ReasoningLevel } from '@/appsdk/models/spec/inference';
 import type { IncludePreviousMessages } from '@/appsdk/models/spec/model';
 import type { ModelCatalogUnavailableReason } from '@/appsdk/models/spec/model_catalog_error';
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/spec/base';
-import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
-import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
-import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+import { ReasoningType } from '@/appsdk/models/spec/inference';
+import { isModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
+import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 import { getSupportedReasoningLevels } from '@/appsdk/models/lib/model_capability_helpers';
 import {
 	buildModelOptionsWithPreviousMessages,
@@ -23,9 +26,9 @@ import {
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/appsdk/models/lib/model_request_preferences';
-import { ReasoningType } from '@/appsdk/models/spec/inference';
-import { isModelCatalogUnavailableError } from '@/appsdk/models/spec/model_catalog_error';
-import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
+
+import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/spec/base';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (configuration.history?.all === true) {

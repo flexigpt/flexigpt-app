@@ -2,11 +2,11 @@ import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import { LuCircleAlert, LuFolder } from 'react-icons/lu';
 
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
 import { ModalField } from '@/appsdk/app/components/modal/modal_field';
 import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
 import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 
 interface WorkspaceDirectoryRegistrationModalProps {
 	isOpen: boolean;

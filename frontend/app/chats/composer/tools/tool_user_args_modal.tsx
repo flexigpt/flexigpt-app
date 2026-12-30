@@ -2,13 +2,7 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LuCircleAlert, LuRefreshCcw, LuWrench } from 'react-icons/lu';
 
-import type { JSONObject } from '@/appsdk/jsonschema/spec/json';
-import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
-import { CodeBlock } from '@/appsdk/app/components/markdown/presets/full';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
-import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
-import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import type { JSONObject } from '@/appsdk/app/lib/jsonschema';
 import { focusTextInputAtEnd } from '@/appsdk/app/lib/focus_input';
 import {
 	buildExampleFromDraft7Schema,
@@ -16,6 +10,13 @@ import {
 	getPropertiesFromJSONSchema,
 	getRequiredFromJSONSchema,
 } from '@/appsdk/app/lib/jsonschema_utils';
+import { CodeBlock } from '@/appsdk/app/components/markdown/presets/full';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { ModalBodyLayout, ModalDialogLayout, ModalPanelLayout } from '@/appsdk/app/components/modal/modal_layout';
+import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+
+import type { ToolJSONSchema } from '@/appsdk/tools/spec/tool';
 
 interface ToolUserArgsModalProps {
 	isOpen: boolean;

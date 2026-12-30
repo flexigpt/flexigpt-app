@@ -1,7 +1,8 @@
-import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { DetailsModal } from '@/appsdk/app/components/patterns/details_modal';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
 import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
+
+import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
 import { PluginSource } from '@/appsdk/artifacts/components/plugin_source';
 
 import { toolManagementAPI } from '@/managementsdk/app/spec/managementapi';

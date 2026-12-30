@@ -3,13 +3,15 @@ import { LuArrowRight, LuBookOpen, LuHouse } from 'react-icons/lu';
 
 import { Link } from 'react-router';
 
-import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
-import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
-import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 import { agentAppAPI } from '@/appsdk/app/spec/appapi';
+import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
+import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
+
+import type { AgentCatalogOption } from '@/appsdk/agents/spec/agent_app_interface';
+
+import { modelManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
 import type { ModelManagementSnapshot } from '@/managementsdk/models/spec/model_management_page_interface';
-import { modelManagementPageAPI } from '@/managementsdk/app/spec/managementpageapi';
 
 import type { ProviderSetupState } from '@/home/provider_setup_status_card';
 import { DocsCard } from '@/home/docs_card';

@@ -1,5 +1,6 @@
-import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/features/diff/markdown_diff_diagnostics';
+
+import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
 
 const DEV_NULL = '/dev/null';

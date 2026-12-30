@@ -1,24 +1,28 @@
 import { useState } from 'react';
 import { LuChevronDown, LuChevronUp, LuEye, LuKey, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
 
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
+import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
 import { ActionDeniedAlertModal } from '@/appsdk/app/components/patterns/action_denied_modal';
 import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
 import { InfoGrid } from '@/appsdk/app/components/patterns/info_grid';
 import { InfoRow } from '@/appsdk/app/components/patterns/info_row';
 import { MetadataPill } from '@/appsdk/app/components/patterns/metadata_pill';
 import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { usePendingActions } from '@/appsdk/app/hooks/use_pending_actions';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
-import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { sameArtifactRef } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import { getProviderSDKOption } from '@/appsdk/models/spec/provider_sdk';
+
+import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
+
+import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import type {
 	ModelManagementItem,
 	ModelProviderManagementItem,
 } from '@/managementsdk/models/spec/model_management_interface';
-import { EnabledControl } from '@/managementsdk/app/components/enabled_control';
-import { ManagementPluginCard } from '@/managementsdk/artifacts/components/plugin_card';
 
 import { ModelCard } from '@/models/model_card';
 import { isProviderDefaultModel } from '@/models/model_utils';

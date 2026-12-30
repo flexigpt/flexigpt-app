@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react';
 import { LuBookOpen, LuEye, LuFileText, LuServer, LuZap } from 'react-icons/lu';
 
-import type { WorkspaceContentSelectionState } from '@/appsdk/workspaces/lib/workspace_contents_utils';
+import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
+import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
+
+import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type {
 	WorkspaceArtifactView,
 	WorkspaceMCPServer,
@@ -9,10 +14,8 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/spec/workspace';
-import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
-import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
+import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
+import type { WorkspaceContentSelectionState } from '@/appsdk/workspaces/lib/workspace_contents_utils';
 import {
 	contributionSourceLocators,
 	hasVisibleContext,
@@ -20,7 +23,6 @@ import {
 	normalizeWorkspacePath,
 	workspacePathParts,
 } from '@/appsdk/workspaces/lib/workspace_contents_utils';
-import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 interface WorkspaceContentsProps {
 	plan: WorkspaceRuntimePlan;

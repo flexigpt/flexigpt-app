@@ -1,4 +1,5 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/spec/artifact';
+
 import type { ModelCatalog } from '@/appsdk/models/spec/model_app_interface';
 
 import type {

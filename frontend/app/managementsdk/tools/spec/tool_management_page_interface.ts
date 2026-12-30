@@ -1,4 +1,5 @@
 import type { PluginListItem } from '@/appsdk/artifacts/spec/plugin';
+
 import type { ToolListItem } from '@/appsdk/tools/spec/tool';
 
 /**

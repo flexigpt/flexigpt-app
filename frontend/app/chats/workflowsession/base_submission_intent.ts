@@ -1,5 +1,12 @@
+import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
+
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
+import { ModelDefaultField } from '@/appsdk/models/spec/model';
+import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
+
 import type {
 	ActiveSkillOverride,
 	ArtifactOverride,
@@ -14,21 +21,6 @@ import type {
 } from '@/appsdk/sessions/spec/base';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/spec/base_core';
 import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/sessions/spec/base_mcp';
-import type {
-	WorkspaceConversationResourceSelectionRef,
-	WorkspaceRuntimePlan,
-} from '@/appsdk/workspaces/spec/workspace';
-import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
-import { ModelDefaultField } from '@/appsdk/models/spec/model';
-import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
-import { sessionUserInputFromAttachments } from '@/appsdk/sessions/lib/session_attachment_input';
-import {
-	sessionActiveSkillSelectionsFromOverrides,
-	sessionArtifactSelectionsFromOverrides,
-	sessionMCPSelectionsFromOverrides,
-	sessionToolOverridesFromOverrides,
-} from '@/appsdk/sessions/lib/session_configuration';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
@@ -36,6 +28,18 @@ import {
 	SessionCollectionOverrideMode,
 } from '@/appsdk/sessions/spec/base_core';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
+import { sessionUserInputFromAttachments } from '@/appsdk/sessions/lib/session_attachment_input';
+import {
+	sessionActiveSkillSelectionsFromOverrides,
+	sessionArtifactSelectionsFromOverrides,
+	sessionMCPSelectionsFromOverrides,
+	sessionToolOverridesFromOverrides,
+} from '@/appsdk/sessions/lib/session_configuration';
+
+import type {
+	WorkspaceConversationResourceSelectionRef,
+	WorkspaceRuntimePlan,
+} from '@/appsdk/workspaces/spec/workspace';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { toolIdentityKey } from '@/chats/composer/tools/lib/identity_utils';

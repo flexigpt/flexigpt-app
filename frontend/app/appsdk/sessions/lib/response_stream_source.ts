@@ -1,5 +1,5 @@
-import type { UTF8DeltaResult } from '@/appsdk/sessions/lib/utf8_delta_buffer';
 import type { SessionResponseStreamSource } from '@/appsdk/sessions/spec/response_stream';
+import type { UTF8DeltaResult } from '@/appsdk/sessions/lib/utf8_delta_buffer';
 import { sessionRuntimeDiagnostics } from '@/appsdk/sessions/lib/session_runtime_diagnostics';
 import { UTF8DeltaBuffer } from '@/appsdk/sessions/lib/utf8_delta_buffer';
 

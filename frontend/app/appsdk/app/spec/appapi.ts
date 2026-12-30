@@ -1,22 +1,31 @@
 // oxlint-disable import/no-mutable-exports
+import type { ILogger } from '@/appsdk/logs/spec/log_app_interface';
+
 import type { IAgentAppAPI } from '@/appsdk/agents/spec/agent_app_interface';
+
 import type {
 	IAttachmentAppAPI,
 	IAttachmentsDropAppAPI,
 	ITextAppAPI,
 } from '@/appsdk/contexts/spec/context_app_interface';
-import type { IHostAppAPI } from '@/appsdk/host/spec/host_app_interface';
-import type { IHostEnvironmentAppAPI } from '@/appsdk/host/spec/host_environment';
-import type { ILogger } from '@/appsdk/logs/spec/log_app_interface';
+
 import type { IMCPAppAPI } from '@/appsdk/mcps/spec/mcp_app_interface';
+
 import type { IModelAppAPI } from '@/appsdk/models/spec/model_app_interface';
+
 import type { IDirectToolAppAPI } from '@/appsdk/sessions/spec/direct_tool_app_interface';
 import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/spec/session_app_interface';
 import type { IMCPAppSessionAPI } from '@/appsdk/sessions/spec/session_mcp_app_interface';
 import type { IWorkflowAppAPI } from '@/appsdk/sessions/spec/workflow_app_interface';
+
 import type { ISkillAppAPI } from '@/appsdk/skills/spec/skill_app_interface';
+
 import type { IToolAppAPI } from '@/appsdk/tools/spec/tool_app_interface';
+
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/spec/workspace_app_interface';
+
+import type { IHostAppAPI } from '@/appsdk/host/spec/host_app_interface';
+import type { IHostEnvironmentAppAPI } from '@/appsdk/host/spec/host_environment';
 import { EMPTY_HOST_ENVIRONMENT } from '@/appsdk/host/spec/host_environment';
 
 export interface AppAPIDependencies {

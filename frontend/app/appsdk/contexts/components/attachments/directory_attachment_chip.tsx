@@ -12,8 +12,6 @@ import {
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
-import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -25,14 +23,17 @@ import {
 } from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/appsdk/app/components/patterns/composer_dropdown_selected_panel';
 import { useSearchableMenuState } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
-import { getAttachmentContentBlockModePillClasses } from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+
+import type { AttachmentDraftItem } from '@/appsdk/contexts/spec/attachment';
+import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
+import { AttachmentContentBlockMode, MAX_FILES_PER_DIRECTORY } from '@/appsdk/contexts/spec/attachment';
 import {
 	attachmentDisplayLabel,
 	attachmentIdentityKey,
 	attachmentSourcePath,
 } from '@/appsdk/contexts/lib/attachment_identity';
-import { AttachmentContentBlockMode, MAX_FILES_PER_DIRECTORY } from '@/appsdk/contexts/spec/attachment';
+import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
+import { getAttachmentContentBlockModePillClasses } from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
 
 interface DirectoryFilter {
 	error?: string;

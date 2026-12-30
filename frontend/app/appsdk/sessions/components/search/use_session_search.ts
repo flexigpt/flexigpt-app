@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
+import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
+
 import type { SessionSearchConfig } from '@/appsdk/sessions/components/search/session_search_types';
 import type { SearchSessionListItem } from '@/appsdk/sessions/components/search/session_search_utils';
-import { workflowSessionAppAPI } from '@/appsdk/app/spec/appapi';
 import { createSessionSearchSource } from '@/appsdk/sessions/components/search/session_search_source';
 import {
 	sessionsToSearchResults,

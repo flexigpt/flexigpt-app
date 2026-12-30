@@ -1,11 +1,12 @@
 import type { AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
+
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
+import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
 import {
 	defaultWorkflowAttachmentDestination,
 	workflowAttachmentHandleKey,
 	workflowAttachmentSourceKey,
 } from '@/appsdk/sessions/lib/workflow_attachment_routing';
-import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/spec/workflow_base';
 
 interface WorkflowAttachmentDestinationControlsProps {
 	attachments: AttachmentDraftItem[];

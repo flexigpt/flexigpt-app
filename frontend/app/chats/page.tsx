@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { useSearchParams } from 'react-router';
 
+import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 import { PageFrame } from '@/appsdk/app/components/patterns/page_frame';
 import { TabsWorkspace } from '@/appsdk/app/components/tabs/tabs_bar';
-import { useTitleBarContent } from '@/appsdk/app/hooks/use_title_bar';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { SessionSearchHandle } from '@/chats/search/session_search';

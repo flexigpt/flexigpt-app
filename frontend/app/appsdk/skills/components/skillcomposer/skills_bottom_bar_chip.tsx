@@ -16,13 +16,7 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
-import type { InstructionSourceDetails } from '@/appsdk/skills/components/instruction_source_details_modal';
-import type { SystemInstructionSource } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
-import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
-import type { SkillDetailsSubject } from '@/appsdk/skills/lib/skill_details_subject';
-import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { skillAppAPI } from '@/appsdk/app/spec/appapi';
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -45,17 +39,26 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/appsdk/app/components/searchmenu/searchable_menu_utils';
-import { skillAppAPI } from '@/appsdk/app/spec/appapi';
-import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
-import { InstructionSourceDetailsModal } from '@/appsdk/skills/components/instruction_source_details_modal';
-import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
+import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
+
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
+import { SkillInsert } from '@/appsdk/skills/spec/skill';
+import type { SkillDetailsSubject } from '@/appsdk/skills/lib/skill_details_subject';
 import {
 	skillDetailsSubjectFromComposerSkill,
 	skillDetailsSubjectFromReference,
 } from '@/appsdk/skills/lib/skill_details_subject';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
-import { SkillInsert } from '@/appsdk/skills/spec/skill';
+import type { InstructionSourceDetails } from '@/appsdk/skills/components/instruction_source_details_modal';
+import type { SystemInstructionSource } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
+import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
+import { InstructionSourceDetailsModal } from '@/appsdk/skills/components/instruction_source_details_modal';
+import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {

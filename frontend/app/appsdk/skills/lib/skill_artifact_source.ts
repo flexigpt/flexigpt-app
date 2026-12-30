@@ -1,7 +1,9 @@
-import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
-import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
-import type { ArtifactSkillDetails } from '@/appsdk/skills/spec/skill';
 import { skillAppAPI } from '@/appsdk/app/spec/appapi';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
+import type { ViewArtifactSourceValue } from '@/appsdk/artifacts/components/view_artifact_source';
+
+import type { ArtifactSkillDetails } from '@/appsdk/skills/spec/skill';
 import { canonicalSkillSource as canonicalSkillDocumentSource } from '@/appsdk/skills/lib/skill_source';
 
 export { canonicalSkillSource } from '@/appsdk/skills/lib/skill_source';

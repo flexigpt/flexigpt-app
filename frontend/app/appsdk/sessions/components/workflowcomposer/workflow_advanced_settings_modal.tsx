@@ -1,4 +1,8 @@
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
+import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
+import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+
 import type { SessionInvocationDefaultsOverride } from '@/appsdk/sessions/spec/base';
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import type {
@@ -6,14 +10,11 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
-import { ModalActions } from '@/appsdk/app/components/modal/modal_actions';
-import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
-import { ModalHeader } from '@/appsdk/app/components/modal/modal_header';
+import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
 import { WorkflowDestinationPreferencesModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_destination_preferences_modal';
 import { WorkflowLimitsModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_participant_targets_modal';
-import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
 
 interface WorkflowAdvancedSettingsModalProps {
 	isOpen: boolean;

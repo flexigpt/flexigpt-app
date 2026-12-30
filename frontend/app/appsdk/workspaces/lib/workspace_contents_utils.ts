@@ -1,5 +1,6 @@
-import type { WorkspacePromptContribution, WorkspaceRuntimePlan } from '@/appsdk/workspaces/spec/workspace';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
+
+import type { WorkspacePromptContribution, WorkspaceRuntimePlan } from '@/appsdk/workspaces/spec/workspace';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/spec/workspace';
 
 export interface WorkspaceContentSelectionState {

@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
+import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 import type { MarkdownDiffSource } from '@/appsdk/app/components/markdown/core/contracts';
 import type {
 	DiffApplyController,
@@ -24,7 +25,6 @@ import {
 	sameDiffPathCacheSnapshot,
 } from '@/appsdk/app/components/markdown/features/diff/diff_path_cache';
 import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/features/diff/markdown_diff_diagnostics';
-import { getErrorMessage } from '@/appsdk/app/lib/error_utils';
 
 interface MessageDiffBlock extends MarkdownDiffSource {
 	parsed?: ParsedInteractiveDiff;

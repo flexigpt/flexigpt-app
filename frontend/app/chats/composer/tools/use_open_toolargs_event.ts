@@ -1,5 +1,6 @@
-import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
 import { emitCustomEvent, useEvent } from '@/appsdk/app/hooks/use_event';
+
+import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
 
 const OPEN_TOOL_ARGS_EVENT = 'tool-args:open';
 interface Detail {

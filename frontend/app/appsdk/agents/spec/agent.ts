@@ -8,6 +8,7 @@ import type {
 	CapabilityTarget,
 } from '@/appsdk/artifacts/spec/artifact';
 import type { PluginView } from '@/appsdk/artifacts/spec/plugin';
+
 import type { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/appsdk/mcps/spec/mcp';
 
 export enum AgentImportIssueSeverity {
