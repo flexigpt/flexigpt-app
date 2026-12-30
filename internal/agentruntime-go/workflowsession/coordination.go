@@ -15,7 +15,7 @@ import (
 
 const (
 	maximumCoordinationRecords = 65_536
-	maximumCoordinationBytes   = 32 << 20
+	maximumCoordinationBytes   = 128 << 20
 	workflowSessionCompletion  = "workflowsession-completion"
 )
 

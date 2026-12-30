@@ -8,7 +8,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-const workflowPreparationInputMaximumBytes = 32 << 20
+const workflowPreparationInputMaximumBytes = 128 << 20
 
 type WorkflowAdditionalInputFieldState string
 

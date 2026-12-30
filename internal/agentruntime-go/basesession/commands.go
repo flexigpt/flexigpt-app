@@ -16,7 +16,7 @@ import (
 
 const (
 	toolCallNotFound               = "tool call was not found"
-	maximumCommandFingerprintBytes = 32 << 20
+	maximumCommandFingerprintBytes = 128 << 20
 )
 
 func (r *Runtime) CreateSession(

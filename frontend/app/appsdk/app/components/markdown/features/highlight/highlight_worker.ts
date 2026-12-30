@@ -96,7 +96,7 @@ function getHighlighter(): Promise<Highlighter> {
 }
 
 function isLoaded(highlighter: Highlighter, language: string): boolean {
-	return highlighter.getLoadedLanguages().some(loaded => loaded === language);
+	return highlighter.getLoadedLanguages().includes(language);
 }
 
 function loadLanguage(highlighter: Highlighter, language: BundledLanguage): Promise<void> {

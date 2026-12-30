@@ -18,11 +18,11 @@ import (
 )
 
 const (
-	defaultTurnMaxModelOperations = 32
+	defaultTurnMaxModelOperations = 1024
 	defaultTurnMaxToolAttempts    = 64
-	maxTurnMaxModelOperations     = 256
-	maxTurnMaxToolAttempts        = 512
-	skillSessionCloseTimeout      = 5 * time.Second
+	maxTurnMaxModelOperations     = 2048
+	maxTurnMaxToolAttempts        = 1024
+	skillSessionCloseTimeout      = 60 * time.Second
 )
 
 var (

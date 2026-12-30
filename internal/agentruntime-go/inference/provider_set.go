@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	defaultFlushIntervalMillis  = 32
-	defaultFlushChunkSize       = 256
+	defaultFlushIntervalMillis  = 16
+	defaultFlushChunkSize       = 128
 	emptyCompletionResponseCode = "empty_completion_response"
 )
 

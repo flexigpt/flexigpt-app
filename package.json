@@ -27,7 +27,7 @@
 		"@playwright/test": "^1.66.1",
 		"@types/node": "24.1.0",
 		"browserslist": "^4.30.0",
-		"oxlint": "^1.99.0",
+		"oxlint": "^1.100.0",
 		"oxlint-tsgolint": "^7.1.2000",
 		"typescript": "^7.1.2",
 		"yaml": "^2.9.1"
