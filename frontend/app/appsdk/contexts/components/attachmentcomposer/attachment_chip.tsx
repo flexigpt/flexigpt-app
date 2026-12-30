@@ -4,12 +4,12 @@ import type { AttachmentContentBlockMode, AttachmentDraftItem } from '@/appsdk/c
 import { AttachmentKind } from '@/appsdk/contexts/spec/attachment';
 import { getAttachmentErrorMessage } from '@/appsdk/contexts/lib/attachment_draft_utils';
 import { attachmentDisplayLabel, attachmentSourcePath } from '@/appsdk/contexts/lib/attachment_identity';
-import { AttachmentContentBlockModeMenu } from '@/appsdk/contexts/components/attachments/attachment_mode_menu';
+import { AttachmentContentBlockModeMenu } from '@/appsdk/contexts/components/attachmentcomposer/attachment_mode_menu';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,
 	getAttachmentContentBlockModeTooltip,
-} from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+} from '@/appsdk/contexts/components/attachmentcomposer/attachment_mode_menu_utils';
 
 interface AttachmentChipProps {
 	attachment: AttachmentDraftItem;

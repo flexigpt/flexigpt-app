@@ -21,7 +21,7 @@ import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete
 import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
-import { useAttachmentsDropTarget } from '@/appsdk/contexts/components/use_attachment_drop_target';
+import { useAttachmentsDropTarget } from '@/appsdk/contexts/hooks/use_attachment_drop_target';
 
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 

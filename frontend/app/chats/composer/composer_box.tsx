@@ -9,7 +9,7 @@ import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_uti
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import { AdvancedParamsModal } from '@/appsdk/models/components/advanced_params_modal';
+import { AdvancedParamsModal } from '@/appsdk/models/components/modelcomposer/advanced_params_modal';
 
 import type {
 	Continuation,

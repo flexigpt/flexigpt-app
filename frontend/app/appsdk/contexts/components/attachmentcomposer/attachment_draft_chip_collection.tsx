@@ -29,7 +29,7 @@ import {
 	attachmentIdentityKey,
 	attachmentSourcePath,
 } from '@/appsdk/contexts/lib/attachment_identity';
-import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
+import { AttachmentChip } from '@/appsdk/contexts/components/attachmentcomposer/attachment_chip';
 
 interface SourceAttachmentItem {
 	source: 'attachment';

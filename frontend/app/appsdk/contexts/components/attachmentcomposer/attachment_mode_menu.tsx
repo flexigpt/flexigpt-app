@@ -8,7 +8,7 @@ import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModePillClasses,
 	getAttachmentContentBlockModeTooltip,
-} from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+} from '@/appsdk/contexts/components/attachmentcomposer/attachment_mode_menu_utils';
 
 /**
  * Shared styles for the small "mode" menu on each attachment chip.

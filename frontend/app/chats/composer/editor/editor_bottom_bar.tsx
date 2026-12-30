@@ -7,14 +7,14 @@ import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 
 import type { AttachmentDraftItem, AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/spec/attachment';
 import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
-import { AttachmentPickerChip } from '@/appsdk/contexts/components/attachments/attachment_picker_chip';
+import { AttachmentPickerChip } from '@/appsdk/contexts/components/attachmentcomposer/attachment_picker_chip';
 
 import type { UseComposerMCPResult } from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
 import { MCPBottomBarChip } from '@/appsdk/mcps/components/mcpcomposer/mcp_bottom_bar_chip';
 
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
 import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
-import { WorkflowAttachmentDestinationControls } from '@/appsdk/sessions/components/workflow_attachment_destination_controls';
+import { WorkflowAttachmentDestinationControls } from '@/appsdk/sessions/components/workflowcomposer/workflow_attachment_destination_controls';
 
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';

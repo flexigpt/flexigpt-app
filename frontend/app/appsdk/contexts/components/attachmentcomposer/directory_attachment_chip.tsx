@@ -32,8 +32,8 @@ import {
 	attachmentIdentityKey,
 	attachmentSourcePath,
 } from '@/appsdk/contexts/lib/attachment_identity';
-import { AttachmentChip } from '@/appsdk/contexts/components/attachments/attachment_chip';
-import { getAttachmentContentBlockModePillClasses } from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+import { AttachmentChip } from '@/appsdk/contexts/components/attachmentcomposer/attachment_chip';
+import { getAttachmentContentBlockModePillClasses } from '@/appsdk/contexts/components/attachmentcomposer/attachment_mode_menu_utils';
 
 interface DirectoryFilter {
 	error?: string;

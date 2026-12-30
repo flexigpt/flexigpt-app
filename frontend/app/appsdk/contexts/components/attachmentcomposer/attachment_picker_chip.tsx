@@ -21,7 +21,7 @@ import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import type { AttachmentDraftItem, AttachmentHandle } from '@/appsdk/contexts/spec/attachment';
 import type { DirectoryAttachmentGroup } from '@/appsdk/contexts/spec/attachment_draft';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
-import { UrlAttachmentModal } from '@/appsdk/contexts/components/attachments/attachment_url_modal';
+import { UrlAttachmentModal } from '@/appsdk/contexts/components/attachmentcomposer/attachment_url_modal';
 
 export interface AttachmentPickerChipProps {
 	store: MenuStore;

@@ -11,10 +11,10 @@ import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { ReasoningLevel, ReasoningType } from '@/appsdk/models/spec/inference';
 import { ModelDefaultField } from '@/appsdk/models/spec/model';
 import { modelSupportsTemperatureControl } from '@/appsdk/models/lib/model_option_helpers';
-import { HybridReasoningDropdown } from '@/appsdk/models/components/hybrid_reasoning_dropdown';
-import { ModelDropdown } from '@/appsdk/models/components/model_dropdown';
-import { SingleReasoningDropdown } from '@/appsdk/models/components/reasoning_levels_dropdown';
-import { TemperatureDropdown } from '@/appsdk/models/components/temperature_dropdown';
+import { HybridReasoningDropdown } from '@/appsdk/models/components/modelcomposer/hybrid_reasoning_dropdown';
+import { ModelDropdown } from '@/appsdk/models/components/modelcomposer/model_dropdown';
+import { SingleReasoningDropdown } from '@/appsdk/models/components/modelcomposer/reasoning_levels_dropdown';
+import { TemperatureDropdown } from '@/appsdk/models/components/modelcomposer/temperature_dropdown';
 
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';

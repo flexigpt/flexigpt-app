@@ -21,7 +21,7 @@ import { attachmentHandleKey } from '@/appsdk/contexts/lib/attachment_identity';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModeTooltip,
-} from '@/appsdk/contexts/components/attachments/attachment_mode_menu_utils';
+} from '@/appsdk/contexts/components/attachmentcomposer/attachment_mode_menu_utils';
 
 import { MCPExecutionMode } from '@/appsdk/mcps/spec/mcp';
 

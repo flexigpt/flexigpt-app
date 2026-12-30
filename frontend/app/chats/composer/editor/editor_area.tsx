@@ -22,9 +22,9 @@ import { dedupeArtifactRefs } from '@/appsdk/artifacts/lib/artifact_identity_uti
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import { isAttachmentMissing } from '@/appsdk/contexts/lib/attachment_draft_utils';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
-import { ComposerAttachmentChipCollection } from '@/appsdk/contexts/components/attachments/attachment_draft_chip_collection';
-import { DirectoryChip } from '@/appsdk/contexts/components/attachments/directory_attachment_chip';
-import { useComposerAttachments } from '@/appsdk/contexts/components/attachments/use_attachment_draft';
+import { ComposerAttachmentChipCollection } from '@/appsdk/contexts/components/attachmentcomposer/attachment_draft_chip_collection';
+import { DirectoryChip } from '@/appsdk/contexts/components/attachmentcomposer/directory_attachment_chip';
+import { useComposerAttachments } from '@/appsdk/contexts/components/attachmentcomposer/use_attachment_draft';
 
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
 import { useComposerMCP } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
