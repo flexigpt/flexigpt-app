@@ -210,13 +210,6 @@ func (r *Runtime) discardTurnRuntimeStateLocked(
 		"conversation branch was discarded by an edited user message",
 	)
 
-	for _, operation := range turn.ModelOperations {
-		r.dropModelStreamEventsLocked(
-			turn.SessionID,
-			turn.ID,
-			operation.ID,
-		)
-	}
 	for key, cancel := range r.cancels {
 		if !isTurnDispatchCancelKey(key, turn.ID) {
 			continue

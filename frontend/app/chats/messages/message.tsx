@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { LuCpu, LuTriangleAlert, LuUser, LuWrench } from 'react-icons/lu';
 
 import { MessageDiffScope } from '@/appsdk/app/components/markdown/features/diff/diff_scope';
@@ -39,6 +39,7 @@ interface ChatMessageProps {
 	deferRichRendering: boolean;
 	onEdit?: () => void;
 	streamSource?: SessionResponseStreamSource;
+	onStreamingActivity?: () => void;
 	responseTiming?: AssistantResponseTiming;
 	workflowActivity?: MessageWorkflowActivity;
 	onLoadOperationFacts?: () => Promise<SessionModelOperationFacts | undefined>;
@@ -85,6 +86,9 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (prev.streamSource !== next.streamSource) {
+		return false;
+	}
+	if (prev.onStreamingActivity !== next.onStreamingActivity) {
 		return false;
 	}
 	if (prev.turnContextMessage !== next.turnContextMessage) {
@@ -299,6 +303,7 @@ export const ChatMessage = memo(function ChatMessage({
 	deferRichRendering,
 	onEdit,
 	streamSource,
+	onStreamingActivity,
 	responseTiming,
 	workflowActivity,
 	onInspectWorkflow,
@@ -346,6 +351,12 @@ export const ChatMessage = memo(function ChatMessage({
 	const hasMessageActivity =
 		streamSnapshot.text.length > 0 || streamSnapshot.thinking.length > 0 || baseContent.length > 0 || hasReasoningBytes;
 	const hideEmptyBusyAssistantFooter = !isUser && isBusy && !hasMessageActivity;
+
+	useLayoutEffect(() => {
+		if (hasMessageActivity) {
+			onStreamingActivity?.();
+		}
+	}, [hasMessageActivity, onStreamingActivity]);
 
 	const displayedContent = isBusy && streamSnapshot.text ? streamSnapshot.text : baseContent;
 	const markdownMode = deferRichRendering ? 'deferred' : renderMarkdown ? 'markdown' : 'plain';

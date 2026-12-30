@@ -154,11 +154,11 @@ type ComposerTipStatus = 'Sending request' | 'Preparing request' | 'Waiting for 
 interface ComposerStatusTipInput {
 	pendingInitialResponse?: PendingInitialResponse;
 	pendingSubmission?: ChatTabState['pendingSubmission'];
-	responseMessage?: UIConversationMessage;
-	modelResponse?: UIConversationMessage;
+	modelName?: string;
+	reasoningLabel?: string;
 	streamBusy: boolean;
-	streamBelongsToInitialResponse: boolean;
-	initialResponseHasDurableActivity: boolean;
+	initialResponseHasStarted: boolean;
+	responseMessage?: UIConversationMessage;
 	streamSource?: SessionResponseStreamSource;
 }
 
@@ -180,37 +180,27 @@ function hasResponseReasoning(message?: UIConversationMessage): boolean {
 	);
 }
 
-function hasResponseActivity(message?: UIConversationMessage): boolean {
-	return /\S/.test(message?.uiContent ?? '') || hasResponseReasoning(message);
-}
-
-function latestBusyMessage(
+function latestBusyAssistantMessage(
 	messages: UIConversationMessage[],
-	store: SessionRuntimeStore | undefined,
-	role?: RoleEnum
+	store: SessionRuntimeStore | undefined
 ): UIConversationMessage | undefined {
 	for (let index = messages.length - 1; index >= 0; index -= 1) {
 		const message = messages[index];
-		if (
-			message &&
-			(role === undefined || message.role === role) &&
-			(store?.isResponseBusyForMessage(message.id) ?? false)
-		) {
+		if (message && message.role === RoleEnum.Assistant && (store?.isResponseBusyForMessage(message.id) ?? false)) {
 			return message;
 		}
 	}
-
 	return undefined;
 }
 
 function useComposerStatusTip({
 	pendingInitialResponse,
 	pendingSubmission,
-	responseMessage,
-	modelResponse,
+	modelName,
+	reasoningLabel,
 	streamBusy,
-	streamBelongsToInitialResponse,
-	initialResponseHasDurableActivity,
+	initialResponseHasStarted,
+	responseMessage,
 	streamSource,
 }: ComposerStatusTipInput): ComposerStatusTip {
 	const streamSnapshot = useSessionResponseStreamSnapshot(streamSource, streamBusy);
@@ -218,8 +208,6 @@ function useComposerStatusTip({
 	const hasStreamThinking = /\S/.test(streamSnapshot.thinking);
 	const hasResponseText = hasStreamText || /\S/.test(responseMessage?.uiContent ?? '');
 	const hasResponseThinking = hasStreamThinking || hasResponseReasoning(responseMessage);
-	const initialResponseHasStarted =
-		initialResponseHasDurableActivity || (streamBelongsToInitialResponse && (hasStreamText || hasStreamThinking));
 
 	let status: ComposerTipStatus | undefined;
 	if (!hasResponseText) {
@@ -239,12 +227,8 @@ function useComposerStatusTip({
 	}
 
 	return {
-		modelName:
-			pendingInitialResponse?.modelName?.trim() ||
-			responseMessage?.operationResolution?.model?.used?.displayName?.trim() ||
-			modelResponse?.operationResolution?.model?.used?.displayName?.trim() ||
-			undefined,
-		reasoningLabel: pendingInitialResponse?.reasoningLabel?.trim() || undefined,
+		modelName,
+		reasoningLabel,
 		status,
 		initialResponseHasStarted,
 	};
@@ -621,35 +605,52 @@ export const ConversationArea = memo(
 			forceVisible || Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0)));
 
 		const pendingInitialResponse = tab?.pendingInitialResponse;
-		const activeStreamMessage = latestBusyMessage(messages, store);
-		const activeAssistantResponseMessage = latestBusyMessage(messages, store, RoleEnum.Assistant);
-		const initialResponseAssistantMessage = messages.find(message =>
-			pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, message, store)
+		const initialResponseID = pendingInitialResponse?.localMessageID ?? pendingInitialResponse?.expectedExecutionID;
+		const [startedInitialResponseID, setStartedInitialResponseID] = useState<string>();
+		const [streamingMessageID, setStreamingMessageID] = useState<string>();
+		const initialResponseHasStarted = initialResponseID !== undefined && startedInitialResponseID === initialResponseID;
+		// oxlint-disable-next-line react/preserve-manual-memoization
+		const markStreamingActivity = useCallback(
+			(messageID: string, belongsToInitialResponse: boolean) => {
+				setStreamingMessageID(previous => (previous === messageID ? previous : messageID));
+
+				if (belongsToInitialResponse && initialResponseID) {
+					setStartedInitialResponseID(previous => (previous === initialResponseID ? previous : initialResponseID));
+				}
+			},
+			// oxlint-disable-next-line react/preserve-manual-memoization
+			[initialResponseID]
 		);
+		const trackedStreamingMessage = streamingMessageID
+			? messages.find(message => message.id === streamingMessageID)
+			: undefined;
+		const trackedStreamBusy =
+			trackedStreamingMessage !== undefined && (store?.isResponseBusyForMessage(trackedStreamingMessage.id) ?? false);
+		const busyAssistantMessage = latestBusyAssistantMessage(messages, store);
+		const streamMessage = trackedStreamBusy ? trackedStreamingMessage : busyAssistantMessage;
+		const streamBusy = streamMessage !== undefined;
 		const currentRequestMessage = messages.find(
 			message =>
 				message.id === pendingSubmission?.id ||
 				pendingInitialResponseOwnsUserMessage(pendingInitialResponse, message, store)
 		);
-		const responseMessage = activeAssistantResponseMessage ?? initialResponseAssistantMessage;
-		const activeStreamSource = activeStreamMessage
-			? store?.getStreamSourceForMessage(activeStreamMessage.id)
-			: undefined;
-		const streamBelongsToInitialResponse = Boolean(
-			activeStreamMessage &&
-			(pendingInitialResponseOwnsUserMessage(pendingInitialResponse, activeStreamMessage, store) ||
-				pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, activeStreamMessage, store))
-		);
+		const modelMessage = streamMessage ?? trackedStreamingMessage ?? currentRequestMessage;
+		const tipModelName =
+			pendingInitialResponse?.modelName?.trim() ||
+			modelMessage?.operationResolution?.model?.used?.displayName?.trim() ||
+			undefined;
+		const tipReasoningLabel = pendingInitialResponse?.reasoningLabel?.trim() || undefined;
+		const streamSource = streamMessage ? store?.getStreamSourceForMessage(streamMessage.id) : undefined;
 
 		const composerStatusTip = useComposerStatusTip({
 			pendingInitialResponse,
 			pendingSubmission,
-			responseMessage,
-			modelResponse: currentRequestMessage ?? initialResponseAssistantMessage,
-			streamBusy: activeStreamMessage !== undefined,
-			streamBelongsToInitialResponse,
-			initialResponseHasDurableActivity: hasResponseActivity(initialResponseAssistantMessage),
-			streamSource: activeStreamSource,
+			modelName: tipModelName,
+			reasoningLabel: tipReasoningLabel,
+			streamBusy,
+			initialResponseHasStarted,
+			responseMessage: streamMessage,
+			streamSource,
 		});
 
 		const composerTipDetails = [
@@ -912,6 +913,7 @@ export const ConversationArea = memo(
 			const execution = view.executions.find(e => e.executionID === id);
 			const pending = m.id === pendingSubmission?.id;
 			const ownsInitialResponse = pendingInitialResponseOwnsUserMessage(pendingInitialResponse, m, store);
+			const ownsInitialAssistantResponse = pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, m, store);
 			const waitingForInitialResponse = ownsInitialResponse && !composerStatusTip.initialResponseHasStarted;
 			const streaming = pending || waitingForInitialResponse || (store?.isResponseBusyForMessage(m.id) ?? false);
 
@@ -942,6 +944,13 @@ export const ConversationArea = memo(
 							: undefined
 					}
 					streamSource={store?.getStreamSourceForMessage(m.id)}
+					onStreamingActivity={
+						m.role === RoleEnum.Assistant && streaming
+							? () => {
+									markStreamingActivity(m.id, ownsInitialAssistantResponse);
+								}
+							: undefined
+					}
 					responseTiming={
 						view.responseTimingByMessageID.get(m.id) ??
 						(pending

@@ -450,11 +450,6 @@ func (r *Runtime) finishModelExecution(
 		return
 	}
 
-	r.dropModelStreamEventsLocked(
-		sessionValue.ID,
-		turn.ID,
-		operation.ID,
-	)
 	delete(r.cancels, modelCancelKey(turn.ID, operation.ID))
 	operation.FinishedAt = r.now()
 	turn.ActiveModelOperationID = ""

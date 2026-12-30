@@ -110,7 +110,6 @@ type Runtime struct {
 	directToolPending     map[DirectToolInvocationID]directToolPending
 	waitExpirySequence    uint64
 	cancels               map[string]context.CancelFunc
-	streamEvents          map[modelStreamEventKey]pendingModelStreamEvent
 
 	subscribers      map[uint64]chan RuntimeEvent
 	nextSubscriberID uint64
@@ -167,10 +166,10 @@ func NewRuntime(
 		waitExpiryGenerations: make(map[WaitID]uint64),
 		directToolPending:     make(map[DirectToolInvocationID]directToolPending),
 		cancels:               make(map[string]context.CancelFunc),
-		streamEvents:          make(map[modelStreamEventKey]pendingModelStreamEvent),
-		subscribers:           make(map[uint64]chan RuntimeEvent),
-		lifecycleCtx:          lifecycleCtx,
-		lifecycleCancel:       lifecycleCancel,
+
+		subscribers:     make(map[uint64]chan RuntimeEvent),
+		lifecycleCtx:    lifecycleCtx,
+		lifecycleCancel: lifecycleCancel,
 	}
 
 	runtime.drivers[SequentialChatDriverKind] = NewSequentialChatDriver()
@@ -368,7 +367,6 @@ func (r *Runtime) Close() {
 		}
 	}
 	clear(r.directToolPending)
-	clear(r.streamEvents)
 
 	skillClosures := make([]runtimeWork, 0)
 	for _, sessionValue := range r.sessions {
