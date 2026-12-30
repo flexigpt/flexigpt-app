@@ -24,10 +24,10 @@ import { isAttachmentMissing } from '@/appsdk/contexts/lib/attachment_draft_util
 import { attachmentHandleKey, attachmentIdentityKey } from '@/appsdk/contexts/lib/attachment_identity';
 import { ComposerAttachmentChipCollection } from '@/appsdk/contexts/components/attachmentcomposer/attachment_draft_chip_collection';
 import { DirectoryChip } from '@/appsdk/contexts/components/attachmentcomposer/directory_attachment_chip';
-import { useComposerAttachments } from '@/appsdk/contexts/components/attachmentcomposer/use_attachment_draft';
+import { useComposerAttachments } from '@/appsdk/contexts/components/attachmentcomposer/hooks/use_attachment_draft';
 
 import type { UIMCPConversationContext } from '@/appsdk/mcps/spec/ui_mcp';
-import { useComposerMCP } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
+import { useComposerMCP } from '@/appsdk/mcps/components/mcpcomposer/hooks/use_composer_mcp';
 
 import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/spec/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/spec/base_mcp';
@@ -40,12 +40,12 @@ import {
 } from '@/appsdk/sessions/lib/session_configuration';
 import { workflowAttachmentInputsFromComposer } from '@/appsdk/sessions/lib/workflow_attachment_routing';
 import { SessionDeliveryUnconfirmed } from '@/appsdk/sessions/lib/workflow_session_commands';
-import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
-import type { WorkflowComposerInputControl } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_agent_skill_context';
+import type { WorkflowComposerInputControl } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
 import { WorkflowPreparationNotice } from '@/appsdk/sessions/components/workflowcomposer/workflow_preparation_notice';
 
-import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
-import { useComposerSkills } from '@/appsdk/skills/components/skillcomposer/use_composer_skills';
+import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/hooks/use_system_prompt';
+import { useComposerSkills } from '@/appsdk/skills/components/skillcomposer/hooks/use_composer_skills';
 
 import type { ToolArgsTarget } from '@/appsdk/tools/spec/tool';
 import type {

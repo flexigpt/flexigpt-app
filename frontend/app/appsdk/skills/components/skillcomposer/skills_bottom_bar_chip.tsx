@@ -44,7 +44,7 @@ import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { ArtifactState } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 
-import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_agent_skill_context';
 
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
 import { SkillInsert } from '@/appsdk/skills/spec/skill';
@@ -55,8 +55,8 @@ import {
 } from '@/appsdk/skills/lib/skill_details_subject';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/appsdk/skills/lib/skill_label';
 import type { InstructionSourceDetails } from '@/appsdk/skills/components/instruction_source_details_modal';
+import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/hooks/use_system_prompt';
 import type { SystemInstructionSource } from '@/appsdk/skills/components/skillcomposer/prompt_utils';
-import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
 import { InstructionSourceDetailsModal } from '@/appsdk/skills/components/instruction_source_details_modal';
 import { SkillDetailsModal } from '@/appsdk/skills/components/skill_details_modal';
 

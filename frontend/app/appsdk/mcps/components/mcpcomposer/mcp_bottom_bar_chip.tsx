@@ -76,6 +76,7 @@ import type {
 } from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
 import { MCPOAuthAuthorizationModal } from '@/appsdk/mcps/components/mcp_oauth_authorization_modal';
 import { MCPServerDetailsModal } from '@/appsdk/mcps/components/mcp_server_details_modal';
+import { optionKey } from '@/appsdk/mcps/components/mcpcomposer/hooks/use_composer_mcp';
 import {
 	mcpPromptKey,
 	mcpResourceKey,
@@ -84,7 +85,6 @@ import {
 	mcpToolKey,
 	normalizeMCPArgumentDefinitions,
 } from '@/appsdk/mcps/components/mcpcomposer/mcp_composer_types';
-import { optionKey } from '@/appsdk/mcps/components/mcpcomposer/use_composer_mcp';
 
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
 

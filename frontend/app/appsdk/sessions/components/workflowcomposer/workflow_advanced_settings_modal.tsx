@@ -11,7 +11,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
 import { WorkflowDestinationPreferencesModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_destination_preferences_modal';
 import { WorkflowLimitsModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_participant_targets_modal';

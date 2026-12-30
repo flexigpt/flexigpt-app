@@ -44,7 +44,7 @@ import {
 } from '@/appsdk/models/lib/model_request_preferences';
 import { PreviousMessagesDropdown } from '@/appsdk/models/components/modelcomposer/history_scope_dropdown';
 
-import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
+import type { SessionModelPreferencesController } from '@/appsdk/sessions/hooks/use_session_model_preferences';
 
 interface AdvancedParamsModalProps {
 	isOpen: boolean;

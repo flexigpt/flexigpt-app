@@ -25,7 +25,7 @@ import {
 
 import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/appsdk/sessions/spec/workflow_base';
 import { WorkflowOptionAvailability } from '@/appsdk/sessions/spec/workflow_base';
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
 
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;

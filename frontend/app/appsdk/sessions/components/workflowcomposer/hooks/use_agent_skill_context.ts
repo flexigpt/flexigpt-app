@@ -6,7 +6,7 @@ import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/spec/artifact';
 
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
 
 export interface ComposerAgentSkillContext {
 	key: string;

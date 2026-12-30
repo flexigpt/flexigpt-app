@@ -10,7 +10,7 @@ import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { SessionResponseStreamSource } from '@/appsdk/sessions/spec/response_stream';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
-import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/lib/use_response_stream_snapshot';
+import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/hooks/use_response_stream_snapshot';
 
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/tools/spec/ui_tool';
 

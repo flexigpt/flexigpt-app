@@ -15,11 +15,11 @@ import type { UseComposerMCPResult } from '@/appsdk/mcps/components/mcpcomposer/
 import { MCPBottomBarChip } from '@/appsdk/mcps/components/mcpcomposer/mcp_bottom_bar_chip';
 
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/spec/workflow_base';
-import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/use_agent_skill_context';
+import type { ComposerAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_agent_skill_context';
 import { WorkflowAttachmentDestinationControls } from '@/appsdk/sessions/components/workflowcomposer/workflow_attachment_destination_controls';
 
 import type { ComposerSkillCatalogItem } from '@/appsdk/skills/spec/skill_app_interface';
-import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/use_system_prompt';
+import type { SystemPromptController } from '@/appsdk/skills/components/skillcomposer/hooks/use_system_prompt';
 import { SkillTemplateBottomBarChip } from '@/appsdk/skills/components/skillcomposer/skill_template_bottom_bar_chip';
 import { SkillsBottomBarChip } from '@/appsdk/skills/components/skillcomposer/skills_bottom_bar_chip';
 

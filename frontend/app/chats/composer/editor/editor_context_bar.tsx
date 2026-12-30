@@ -18,8 +18,8 @@ import { TemperatureDropdown } from '@/appsdk/models/components/modelcomposer/te
 
 import type { SessionID } from '@/appsdk/sessions/spec/base_core';
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/spec/workflow_base';
-import type { SessionModelPreferencesController } from '@/appsdk/sessions/lib/use_session_model_preferences';
-import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import type { SessionModelPreferencesController } from '@/appsdk/sessions/hooks/use_session_model_preferences';
+import type { WorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
 import { AgentSelector } from '@/appsdk/sessions/components/workflowcomposer/agent_selector';
 import { WorkflowSelector } from '@/appsdk/sessions/components/workflowcomposer/workflows_bottom_bar_chip';
 

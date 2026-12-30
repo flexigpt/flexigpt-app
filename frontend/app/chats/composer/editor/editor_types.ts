@@ -19,9 +19,9 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/spec/workflow_base';
-import type { WorkflowSessionDraftSnapshot } from '@/appsdk/sessions/components/workflowcomposer/use_workflow_draft';
+import type { WorkflowSessionDraftSnapshot } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
 
-import type { ComposerSkillSelectionSnapshot } from '@/appsdk/skills/components/skillcomposer/use_composer_skills';
+import type { ComposerSkillSelectionSnapshot } from '@/appsdk/skills/components/skillcomposer/hooks/use_composer_skills';
 
 import type {
 	UISelectedToolStoreChoice,
