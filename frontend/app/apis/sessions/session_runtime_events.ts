@@ -2,6 +2,7 @@ import { Events } from '@wailsio/runtime';
 
 import type { UIWorkflowSessionInvalidation } from '@/appsdk/sessions/spec/ui_workflow';
 import type { SessionRuntimeEvent } from '@/appsdk/sessions/spec/workflow';
+import { SessionRuntimeEventKind } from '@/appsdk/sessions/spec/base';
 
 import { apiDiagnostics } from '@/apis/api_diagnostics';
 import { workflowSessionRuntimeEventFromWails } from '@/apis/sessions/workflowsession_projection';
@@ -61,6 +62,16 @@ function dispatch(raw: unknown): void {
 			sessionID: sessionIdentity(value),
 		});
 		invalidate({ sessionID: sessionIdentity(value), reason: 'invalid-event' });
+		return;
+	}
+
+	if (event.kind === SessionRuntimeEventKind.ResyncRequired) {
+		// Runtime has declared a delivery gap. Do not let reducers continue
+		// from stale action revisions or partial stream state. The existing
+		// invalidation contract causes the owning screen to read one fresh
+		// Session snapshot and resume from its current event cursor.
+		apiDiagnostics.count('runtimeSessionResyncRequired');
+		invalidate({ sessionID: event.sessionID, reason: 'listener-reattached' });
 		return;
 	}
 

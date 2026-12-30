@@ -47,6 +47,7 @@ import {
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/spec/workflow_base';
 import type { ComposerScopeTarget } from '@/appsdk/sessions/lib/runtime_presentation';
 import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
+import { useComposerCommandBusy, withComposerCommand } from '@/appsdk/sessions/lib/composer_command_lock';
 import { scopedRuntimeActions } from '@/appsdk/sessions/lib/runtime_action_scope';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
 import { controlRuntimeResponse } from '@/appsdk/sessions/lib/runtime_commands';
@@ -63,6 +64,11 @@ import { useSessionRuntimeSnapshot } from '@/appsdk/sessions/lib/session_runtime
 import { workflowAttachmentHandleKey } from '@/appsdk/sessions/lib/workflow_attachment_routing';
 import { SessionActionChanged } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/hooks/use_response_stream_snapshot';
+import {
+	ConversationActionButton,
+	conversationUtilityActionButtonClasses,
+	WorkflowRuntimeControls,
+} from '@/appsdk/sessions/components/runtime/workflow_runtime_controls';
 import { workflowPrimaryTextFromData } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
@@ -83,17 +89,11 @@ import { useScrollRestore } from '@/chats/conversation/use_conversation_scroll';
 import { WorkflowExecutionDetailsModal } from '@/chats/conversation/workflow_execution_details';
 import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/conversation/workflow_historical_settings_comparison';
 import { WorkflowActivityCard } from '@/chats/conversation/workflow_milestone';
-import {
-	ConversationActionButton,
-	conversationUtilityActionButtonClasses,
-	WorkflowRuntimeControls,
-} from '@/chats/conversation/workflow_runtime_controls';
 import { WorkflowTriggersModal } from '@/chats/conversation/workflow_triggers_modal';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
 import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_workflow_activity';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
-import { useComposerCommandBusy, withComposerCommand } from '@/chats/workflowsession/composer_command_lock';
 import { manualPlan, pendingComposer } from '@/chats/workflowsession/manual_action_plan';
 import {
 	ComposerReviewNeeded,

@@ -11,8 +11,8 @@ import {
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/spec/workflow';
+import { conversationUtilityActionButtonClasses } from '@/appsdk/sessions/components/runtime/workflow_runtime_controls';
 
-import { conversationUtilityActionButtonClasses } from '@/chats/conversation/workflow_runtime_controls';
 import { humanizeWorkflowState } from '@/chats/workflowsession/session_labels';
 
 interface ConversationDetailsMenuProps {

@@ -1,0 +1,100 @@
+import type { DiagramRenderFailure, SelectionContext } from '@/diagrams/spec';
+
+function escapeRegExp(value: string): string {
+	return value.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function selectionForSource(
+	source: string,
+	id: string,
+	label: string,
+	patterns: readonly RegExp[]
+): SelectionContext {
+	const lines = source.split('\n');
+
+	for (const expression of patterns) {
+		const matches: number[] = [];
+
+		for (const [index, line] of lines.entries()) {
+			expression.lastIndex = 0;
+
+			if (expression.test(line)) {
+				matches.push(index);
+			}
+
+			if (matches.length > 1) {
+				break;
+			}
+		}
+
+		if (matches.length === 1) {
+			const index = matches[0];
+
+			return {
+				id,
+				label: label || id,
+				lineRange: [index + 1, index + 1],
+				snippet: lines[index].trim().slice(0, 2000),
+			};
+		}
+	}
+
+	// Ambiguous labels must not cause an incorrect source jump.
+	return {
+		id,
+		label: label || id,
+		snippet: label || id,
+	};
+}
+
+export function identifierPatterns(id: string, label?: string): RegExp[] {
+	const escaped = escapeRegExp(id);
+
+	return [
+		new RegExp(`(?:^|\\s)${escaped}\\s*(?:\\[|\\(|\\{|:|=)`),
+		new RegExp(`^\\s*${escaped}(?:\\s|$)`),
+		...(label && label !== id ? [new RegExp(escapeRegExp(label))] : []),
+	];
+}
+
+export function elementLabel(element: Element): string {
+	const values = [...element.querySelectorAll('text')].map(item => item.textContent?.trim() ?? '').filter(Boolean);
+
+	return values.join(' ').replaceAll(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+export function selectionForJSONID(source: string, id: string, label: string): SelectionContext {
+	const escaped = escapeRegExp(JSON.stringify(id));
+
+	return selectionForSource(source, id, label, [new RegExp(`"id"\\s*:\\s*${escaped}`)]);
+}
+
+export function selectionForXMLID(source: string, id: string, label: string): SelectionContext {
+	const escaped = escapeRegExp(id);
+
+	return selectionForSource(source, id, label, [new RegExp(`<mxCell\\b[^>]*\\bid\\s*=\\s*["']${escaped}["']`)]);
+}
+
+export function diagramRenderFailure(cause: unknown): DiagramRenderFailure {
+	const message =
+		cause instanceof Error
+			? cause.message
+			: typeof cause === 'string'
+				? cause
+				: cause && typeof cause === 'object' && 'message' in cause && typeof cause.message === 'string'
+					? cause.message
+					: 'The diagram could not be rendered.';
+
+	const match =
+		/\bline\s*[:=]?\s*(\d+)(?:\s*[,;:]\s*(?:column\s*)?(\d+))?/i.exec(message) ??
+		/(?:^|\s|\S+\.d2:)(\d+):(\d+)(?::|\s)/m.exec(message);
+
+	const line = match ? Number(match[1]) : undefined;
+	const column = match?.[2] ? Number(match[2]) : undefined;
+
+	return {
+		message,
+		...(line && Number.isSafeInteger(line) ? { line } : {}),
+		...(column && Number.isSafeInteger(column) ? { column } : {}),
+	};
+}

@@ -1,5 +1,51 @@
 # Proposal: Unified Offline Diagramming Studio
 
+## Implementation record
+
+The Diagrammer application is a separate consumer of the App SDK.
+Its frontend entry point is `frontend/app/diagrams/page.tsx`.
+
+The following design decisions apply to the frontend implementation:
+
+- The explicit Session owner is `diagrammer`.
+- New Sessions are created through the owner-aware `createSession` command.
+- Session ownership is validated again after runtime hydration.
+- Diagram tabs are independent and have no automatic eviction policy.
+- Browser storage contains allowlisted tab and command identities only.
+- Working source is saved as a framed next-turn user input.
+- Completed, durable assistant messages are version candidates.
+- Local rendering determines whether a candidate is a valid diagram version.
+- Historical previews do not replace the editable working copy.
+- An explicit restore creates a new working copy without deleting history.
+- Manual-source comparison is independent of the unsaved-changes flag.
+- Format conversion and repair explicitly include the relevant source.
+- Format instructions are bundled local Markdown resources.
+- Diagrammer does not require an installed Skill or MCP server.
+- Shared SVG presentation and CodeMirror editing belong to the App SDK.
+- The Chat Mermaid enlargement surface uses the shared SVG viewport.
+
+### Source delivery status
+
+- [x] Frontend workspace and shared component source authored.
+- [x] Session submission and version projection source authored.
+- [x] Local Mermaid and Graphviz renderer integration authored.
+- [x] D2 and Excalidraw integration source authored.
+- [x] Restricted local PlantUML sequence rendering authored.
+- [x] Basic local Draw.io geometry rendering authored.
+- [x] Deterministic protocol and tab tests authored.
+- [ ] Repository patches applied.
+- [ ] Desktop route and navigation registration integrated.
+- [ ] Session owner and pending-input behavior verified against the backend.
+- [ ] D2 worker and WebAssembly distribution verified.
+- [ ] Excalidraw offline font and shape identity behavior verified.
+- [ ] Complete PlantUML engine integrated.
+- [ ] Full Draw.io stencil and routing compatibility integrated.
+- [ ] Exact source mapping for all diagram families verified.
+- [ ] Production Wails offline rendering verified.
+- [ ] Type checking, lint, tests and desktop acceptance checks passed.
+
+Source delivery does not constitute runtime verification.
+
 In this proposal, I outline the architecture, symmetric collapsible layout, and concrete LLM protocol for an offline-first, multi-format Diagramming Studio inside our Wails (Go + React/TypeScript) desktop app.
 
 The studio mirrors our existing Chat UI's muscle memory while reusing shared primitives already available in common, including the tab workspace, session search, collapsible edge panels, interactive SVG viewport, and most core domain capabilities. The center diagram canvas has three independently collapsible surfaces: Code Panel (Left), Version Timeline (Right), and AI Composer (Bottom). We support Mermaid, D2, PlantUML, Graphviz, Excalidraw, and Draw.io with zero Docker, zero external servers, and zero MCP dependencies.

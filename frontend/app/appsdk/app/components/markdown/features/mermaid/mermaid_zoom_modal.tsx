@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 
-import { ModalBackdrop } from '@/appsdk/app/components/modal/modal_backdrop';
-import { ModalDialog } from '@/appsdk/app/components/modal/modal_dialog';
+import { useIsDarkTheme } from '@/appsdk/app/hooks/use_host_theme';
+import { ModalDialogLayout } from '@/appsdk/app/components/modal/modal_layout';
 import { useModalDialogController } from '@/appsdk/app/components/modal/use_dialog_controller';
+import { InteractiveSvgViewport } from '@/appsdk/app/components/svg/interactive_svg_viewport';
 
 interface MermaidZoomModalProps {
 	isOpen: boolean;
@@ -13,30 +14,33 @@ interface MermaidZoomModalProps {
 
 function MermaidZoomModalContent({ imageSrc, surfaceStyle }: Omit<MermaidZoomModalProps, 'isOpen' | 'onClose'>) {
 	const { requestClose } = useModalDialogController();
+	const dark = useIsDarkTheme();
+
+	const theme =
+		surfaceStyle?.colorScheme === 'dark'
+			? 'dark'
+			: surfaceStyle?.colorScheme === 'light'
+				? 'light'
+				: dark
+					? 'dark'
+					: 'light';
 
 	return (
-		<>
-			<button
-				type="button"
-				className="modal-box app-bg-mermaid flex h-[90vh] max-w-[90vw] cursor-zoom-out items-center justify-center border-0"
-				style={surfaceStyle}
-				aria-label="Close enlarged Mermaid diagram"
-				onClick={() => {
+		<div
+			className="modal-box app-bg-mermaid h-[90dvh] max-h-[90dvh] w-[90vw] max-w-[90vw] overflow-hidden rounded-2xl p-0"
+			style={surfaceStyle}
+		>
+			<InteractiveSvgViewport
+				imageSrc={imageSrc}
+				theme={theme}
+				label="Mermaid diagram"
+				filePrefix="diagram"
+				allowExpand={false}
+				onClose={() => {
 					requestClose();
 				}}
-			>
-				<img
-					src={imageSrc}
-					alt=""
-					aria-hidden="true"
-					decoding="async"
-					draggable={false}
-					className="pointer-events-none block size-auto max-h-[80vh] max-w-[86vw] object-contain"
-				/>
-			</button>
-
-			<ModalBackdrop enabled={true} />
-		</>
+			/>
+		</div>
 	);
 }
 
@@ -46,13 +50,8 @@ export function MermaidZoomModal(props: MermaidZoomModalProps) {
 	}
 
 	return (
-		<ModalDialog
-			isOpen={props.isOpen}
-			onClose={props.onClose}
-			aria-label="Enlarged Mermaid diagram"
-			data-local-shortcuts="true"
-		>
+		<ModalDialogLayout isOpen onClose={props.onClose} aria-label="Enlarged Mermaid diagram" data-local-shortcuts="true">
 			<MermaidZoomModalContent imageSrc={props.imageSrc} surfaceStyle={props.surfaceStyle} />
-		</ModalDialog>
+		</ModalDialogLayout>
 	);
 }

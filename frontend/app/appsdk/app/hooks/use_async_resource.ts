@@ -95,7 +95,7 @@ export function useAsyncResource<T>(
 			if (!shouldIgnore) {
 				setState(previous => ({
 					...previous,
-					abortError,
+					error: abortError,
 					phase: 'error',
 				}));
 			}

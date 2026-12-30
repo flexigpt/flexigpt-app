@@ -13,6 +13,7 @@ import (
 const (
 	baseTurnBindingVersion   = "base-turn/v1"
 	baseTurnRetryDelay       = time.Second
+	baseTurnSubscriberBuffer = 4096
 	baseTurnCancelledMessage = "Base Turn admission was cancelled before it was accepted"
 )
 
@@ -80,7 +81,7 @@ func (r *Runtime) BindBaseTurns(service BaseTurnService) error {
 		return errors.New("workflow Base Turn service is unavailable")
 	}
 
-	events, unsubscribe := service.Subscribe(256)
+	events, unsubscribe := service.Subscribe(baseTurnSubscriberBuffer)
 	done := make(chan struct{})
 
 	r.mu.Lock()
@@ -110,14 +111,13 @@ func (r *Runtime) BindBaseTurns(service BaseTurnService) error {
 		currentUnsubscribe := unsubscribe
 		//nolint:gocritic // Need the defer reassign.
 		defer func() { currentUnsubscribe() }()
-		ticker := time.NewTicker(baseTurnRetryDelay)
-		defer ticker.Stop()
 		for {
 			var event basesession.RuntimeEvent
+			//nolint:staticcheck // Select is ok.
 			select {
 			case next, open := <-events:
 				if !open {
-					nextEvents, nextUnsubscribe := service.Subscribe(256)
+					nextEvents, nextUnsubscribe := service.Subscribe(baseTurnSubscriberBuffer)
 					r.mu.Lock()
 					if r.closed || r.baseTurnGeneration != generation {
 						r.mu.Unlock()
@@ -134,10 +134,16 @@ func (r *Runtime) BindBaseTurns(service BaseTurnService) error {
 						)
 					}
 					r.mu.Unlock()
+					// The old subscriber overflowed or was otherwise lost.
+					// Reconcile asynchronously after reconnecting. Do not
+					// perform a full Base snapshot scan in this reader loop.
+					r.scheduleBaseTurnReconciliation(
+						context.Background(),
+						"",
+					)
 					continue
 				}
 				event = next
-			case <-ticker.C:
 			}
 			r.mu.RLock()
 			current := r.baseTurnGeneration == generation && !r.closed
@@ -162,9 +168,74 @@ func (r *Runtime) scheduleBaseTurnReconciliation(
 	if r == nil {
 		return
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	if r.baseTurnReconcileVersions == nil {
+		r.baseTurnReconcileVersions = make(
+			map[basesession.SessionID]uint64,
+		)
+	}
+	if r.baseTurnReconcileRunning == nil {
+		r.baseTurnReconcileRunning = make(
+			map[basesession.SessionID]bool,
+		)
+	}
+
+	r.baseTurnReconcileVersions[sessionID]++
+	if r.baseTurnReconcileRunning[sessionID] {
+		r.mu.Unlock()
+		return
+	}
+	r.baseTurnReconcileRunning[sessionID] = true
+	r.mu.Unlock()
+
 	r.launchAsync("WorkflowSession Base Turn reconciliation", func() {
-		r.reconcileReferencedBaseTurns(context.WithoutCancel(ctx), sessionID)
+		r.runBaseTurnReconciliation(
+			context.WithoutCancel(ctx),
+			sessionID,
+		)
 	}, nil)
+}
+
+// runBaseTurnReconciliation processes the newest requested Base view and
+// repeats only when a newer request arrived during the prior scan. This keeps
+// the Base event reader independent from snapshot and persistence latency.
+func (r *Runtime) runBaseTurnReconciliation(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) {
+	for {
+		r.mu.RLock()
+		if r.closed {
+			r.mu.RUnlock()
+			return
+		}
+		generation := r.baseTurnReconcileVersions[sessionID]
+		r.mu.RUnlock()
+
+		r.reconcileReferencedBaseTurns(ctx, sessionID)
+
+		r.mu.Lock()
+		if r.closed {
+			delete(r.baseTurnReconcileRunning, sessionID)
+			r.mu.Unlock()
+			return
+		}
+		if r.baseTurnReconcileVersions[sessionID] == generation {
+			delete(r.baseTurnReconcileVersions, sessionID)
+			delete(r.baseTurnReconcileRunning, sessionID)
+			r.mu.Unlock()
+			return
+		}
+		r.mu.Unlock()
+	}
 }
 
 func (r *Runtime) handleBaseTurnEvent(
@@ -204,7 +275,10 @@ func (r *Runtime) handleBaseTurnEvent(
 	if event.Kind != basesession.RuntimeEventModelOutputAppended {
 		r.forwardBaseTurnState(ctx, event)
 	}
-	r.reconcileReferencedBaseTurns(ctx, event.SessionID, event.TurnID)
+	// Reconciliation can read snapshots, settle WorkItems, write Workflow
+	// state, and schedule additional work. Coalesce it outside the Base
+	// subscriber reader so model stream delivery cannot fill its buffer.
+	r.scheduleBaseTurnReconciliation(ctx, event.SessionID)
 }
 
 func (r *Runtime) reconcileReferencedBaseTurns(

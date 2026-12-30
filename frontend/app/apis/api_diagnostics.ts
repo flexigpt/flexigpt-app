@@ -19,6 +19,7 @@ const apiCounters = [
 
 	// Session management observers.
 	'runtimeSessionEventsForwarded',
+	'runtimeSessionResyncRequired',
 ] as const;
 
 /**

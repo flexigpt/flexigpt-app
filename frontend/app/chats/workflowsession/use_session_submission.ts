@@ -23,6 +23,7 @@ import {
 } from '@/appsdk/sessions/spec/ui_workflow';
 import { WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
 import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
+import { withComposerCommand } from '@/appsdk/sessions/lib/composer_command_lock';
 import { controlRuntimeResponse, waitForRuntimeValue } from '@/appsdk/sessions/lib/runtime_commands';
 import {
 	foregroundOwnsInput,
@@ -61,7 +62,6 @@ import {
 	pendingChatSubmissionExpectsDurableMessage,
 	pendingChatSubmissionIsAcknowledged,
 } from '@/chats/tabs/tabs_model';
-import { withComposerCommand } from '@/chats/workflowsession/composer_command_lock';
 import { continueWithResults } from '@/chats/workflowsession/run_response_batch';
 import { isChatActionTransition, reportChatFailure } from '@/chats/workflowsession/workflow_commands';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';

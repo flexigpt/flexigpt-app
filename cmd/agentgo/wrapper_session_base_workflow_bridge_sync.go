@@ -8,7 +8,6 @@ import (
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
-	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 const baseWorkflowSyncRetryInterval = time.Second
@@ -74,9 +73,11 @@ func (b *baseWorkflowSessionBridge) queueBaseSession(
 		return
 	}
 
-	// A checkpoint view can contain slices and maps. The asynchronous worker
-	// must not retain data that a caller can subsequently change.
-	value := jsonutil.CloneJSONInValue(session)
+	// BaseSession checkpoint views already contain a detached CloneSession
+	// value. HandleCheckpoint owns this value after the durable checkpoint
+	// returns, so retaining it avoids a second full JSON clone on every
+	// checkpoint. The pending map still coalesces to the newest revision.
+	value := session
 	b.latest[session.ID] = revision
 	b.pending[session.ID] = baseWorkflowSyncRequest{session: &value}
 	b.wakeSynchronizerLocked()

@@ -78,6 +78,11 @@ const appsdkImportPattern = {
 		'!mermaid',
 		'!shiki',
 
+		'!@codemirror',
+		'!@codemirror/**',
+		'!dompurify',
+		'!@lezer/highlight',
+
 		'!@/appsdk/**',
 	],
 	message: 'Files under @/appsdk can only import a restricted set of imports.',

@@ -60,6 +60,8 @@ type Runtime struct {
 	baseTurnGeneration        uint64
 	baseTurnAdmissions        map[baseTurnAdmissionKey]struct{}
 	baseTurnControlDeliveries map[baseTurnControlDeliveryKey]struct{}
+	baseTurnReconcileVersions map[basesession.SessionID]uint64
+	baseTurnReconcileRunning  map[basesession.SessionID]bool
 
 	lifecycleCtx    context.Context
 	lifecycleCancel context.CancelFunc
@@ -102,6 +104,8 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 		closedExecutionBindings:   map[ExecutionID]struct{}{},
 		baseTurnAdmissions:        map[baseTurnAdmissionKey]struct{}{},
 		baseTurnControlDeliveries: map[baseTurnControlDeliveryKey]struct{}{},
+		baseTurnReconcileVersions: map[basesession.SessionID]uint64{},
+		baseTurnReconcileRunning:  map[basesession.SessionID]bool{},
 		lifecycleCtx:              lifecycleCtx,
 		lifecycleCancel:           lifecycleCancel,
 		publicEventStreamID:       uuidutil.NewUUIDv7(),
@@ -221,6 +225,8 @@ func (r *Runtime) Close() {
 	clear(r.closedExecutionBindings)
 	clear(r.baseTurnAdmissions)
 	clear(r.baseTurnControlDeliveries)
+	clear(r.baseTurnReconcileVersions)
+	clear(r.baseTurnReconcileRunning)
 	r.mu.Unlock()
 
 	r.asyncMu.Lock()

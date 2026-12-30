@@ -1001,6 +1001,16 @@ func (r *Runtime) publishEvent(ctx context.Context, event RuntimeEvent) {
 		select {
 		case subscriber <- event:
 		default:
+			// Stream deltas are advisory. A later model-completion event
+			// contains the complete authoritative text and thinking values.
+			//
+			// Do not disconnect a critical Base-to-Workflow subscriber only
+			// because it briefly falls behind a fast provider stream. Normal
+			// lifecycle events still use the disconnect-and-resync path below.
+			if event.Kind == RuntimeEventModelOutputAppended {
+				continue
+			}
+
 			delete(r.subscribers, id)
 			close(subscriber)
 			droppedSubscribers++

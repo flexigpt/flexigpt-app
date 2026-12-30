@@ -4,18 +4,15 @@ import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
 import { artifactRefKey } from '@/appsdk/artifacts/lib/artifact_identity_utils';
 
 import type { UIModelOption } from '@/appsdk/models/spec/ui_model';
-import { ModelDefaultField } from '@/appsdk/models/spec/model';
 import { UIModelSelectionSource } from '@/appsdk/models/spec/ui_model';
 
 import type {
 	ActiveSkillOverride,
 	ArtifactOverride,
 	InstructionOverride,
-	ModelDefaultsOverride,
 	SessionCollectionPolicies,
 	SessionCollectionPolicy,
 	SessionConfiguration,
-	SessionHistorySelection,
 	ToolOverride,
 	UserInput,
 } from '@/appsdk/sessions/spec/base';
@@ -28,6 +25,11 @@ import {
 	SessionCollectionOverrideMode,
 } from '@/appsdk/sessions/spec/base_core';
 import { MCPToolExposure } from '@/appsdk/sessions/spec/base_mcp';
+import {
+	composerModelSelection,
+	historySelectionFromModel,
+	modelOverridesFromComposer,
+} from '@/appsdk/sessions/lib/composer_model_configuration';
 import { sessionUserInputFromAttachments } from '@/appsdk/sessions/lib/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
@@ -62,45 +64,6 @@ function artifactSelection(ref: ArtifactRef, revision?: number, digest?: string)
 		artifactID: ref.artifactID,
 		...(revision === undefined ? {} : { expectedRevision: revision }),
 		...(digest?.trim() ? { expectedDigest: digest } : {}),
-	};
-}
-
-function historySelectionFromModel(model: UIModelOption): SessionHistorySelection | undefined {
-	const includePreviousMessages = model.includePreviousMessages;
-
-	if (includePreviousMessages === undefined) {
-		return undefined;
-	}
-
-	return includePreviousMessages === 'all' ? { all: true } : { includePreviousUserTurns: includePreviousMessages };
-}
-
-function modelOverridesFromComposer(
-	model: UIModelOption,
-	includeModelDefault: boolean | undefined
-): ModelDefaultsOverride {
-	const defaults = model.requestPatch?.defaults;
-	const clear = new Set(model.requestPatch?.clear);
-
-	if (includeModelDefault === false) {
-		clear.add(ModelDefaultField.SystemPrompt);
-	} else if (includeModelDefault === true) {
-		clear.delete(ModelDefaultField.SystemPrompt);
-	}
-
-	return {
-		...(defaults?.stream === undefined ? {} : { stream: defaults.stream }),
-		...(defaults?.maxPromptTokens === undefined ? {} : { maxPromptTokens: defaults.maxPromptTokens }),
-		...(defaults?.maxOutputTokens === undefined ? {} : { maxOutputTokens: defaults.maxOutputTokens }),
-		...(defaults?.temperature === undefined ? {} : { temperature: defaults.temperature }),
-		...(defaults?.systemPrompt === undefined ? {} : { systemPrompt: defaults.systemPrompt }),
-		...(defaults?.timeoutMS === undefined ? {} : { timeoutMS: defaults.timeoutMS }),
-		...(defaults?.reasoning ? { reasoning: structuredClone(defaults.reasoning) } : {}),
-		...(defaults?.cacheControl ? { cacheControl: structuredClone(defaults.cacheControl) } : {}),
-		...(defaults?.output ? { output: structuredClone(defaults.output) } : {}),
-		...(defaults?.stopSequences ? { stopSequences: [...defaults.stopSequences] } : {}),
-		...(defaults?.adapterParameters ? { adapterParameters: structuredClone(defaults.adapterParameters) } : {}),
-		...(clear.size > 0 ? { clear: [...clear] } : {}),
 	};
 }
 
@@ -562,9 +525,7 @@ export async function buildBaseSessionSubmissionIntent(
 	// then retained Session intent, then the current model-option value.
 	const history =
 		payload.historySelection ?? payload.preservedConfiguration?.history ?? historySelectionFromModel(model);
-	const selectedModelArtifact = model.model
-		? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
-		: undefined;
+	const selectedModelArtifact = composerModelSelection(model);
 
 	const configuration: SessionConfiguration = {
 		...(payload.preservedConfiguration?.agent ? { agent: structuredClone(payload.preservedConfiguration.agent) } : {}),
