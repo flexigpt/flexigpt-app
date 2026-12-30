@@ -154,9 +154,10 @@ type ComposerTipStatus = 'Sending request' | 'Preparing request' | 'Waiting for 
 interface ComposerStatusTipInput {
 	pendingInitialResponse?: PendingInitialResponse;
 	pendingSubmission?: ChatTabState['pendingSubmission'];
-	activeResponse?: UIConversationMessage;
-	activeResponseBusy: boolean;
-	activeResponseIsInitialResponse: boolean;
+	responseMessage?: UIConversationMessage;
+	modelResponse?: UIConversationMessage;
+	streamBusy: boolean;
+	streamBelongsToInitialResponse: boolean;
 	initialResponseHasDurableActivity: boolean;
 	streamSource?: SessionResponseStreamSource;
 }
@@ -183,41 +184,65 @@ function hasResponseActivity(message?: UIConversationMessage): boolean {
 	return /\S/.test(message?.uiContent ?? '') || hasResponseReasoning(message);
 }
 
-function useComposerStatusTip({
-	pendingInitialResponse,
-	pendingSubmission,
-	activeResponse,
-	activeResponseBusy,
-	activeResponseIsInitialResponse,
-	initialResponseHasDurableActivity,
-	streamSource,
-}: ComposerStatusTipInput): ComposerStatusTip {
-	const streamSnapshot = useSessionResponseStreamSnapshot(streamSource, activeResponseBusy);
-	const hasResponseText = /\S/.test(streamSnapshot.text) || /\S/.test(activeResponse?.uiContent ?? '');
-	const hasResponseThinking = /\S/.test(streamSnapshot.thinking) || hasResponseReasoning(activeResponse);
-	const hasAssistantActivity = hasResponseText || hasResponseThinking;
-	const initialResponseHasStarted =
-		initialResponseHasDurableActivity || (activeResponseIsInitialResponse && hasAssistantActivity);
-
-	let status: ComposerTipStatus | undefined;
-	if (!hasAssistantActivity && !initialResponseHasStarted) {
-		if (pendingSubmission?.stage === 'sending') {
-			status = 'Sending request';
-		} else if (pendingInitialResponse) {
-			status = initialResponseStatusLabel(pendingInitialResponse);
-		} else if (pendingSubmission || activeResponseBusy) {
-			status = 'Waiting for response';
+function latestBusyMessage(
+	messages: UIConversationMessage[],
+	store: SessionRuntimeStore | undefined,
+	role?: RoleEnum
+): UIConversationMessage | undefined {
+	for (let index = messages.length - 1; index >= 0; index -= 1) {
+		const message = messages[index];
+		if (
+			message &&
+			(role === undefined || message.role === role) &&
+			(store?.isResponseBusyForMessage(message.id) ?? false)
+		) {
+			return message;
 		}
 	}
 
-	if (activeResponseBusy && !hasResponseText && hasResponseThinking) {
-		status = 'Thinking';
+	return undefined;
+}
+
+function useComposerStatusTip({
+	pendingInitialResponse,
+	pendingSubmission,
+	responseMessage,
+	modelResponse,
+	streamBusy,
+	streamBelongsToInitialResponse,
+	initialResponseHasDurableActivity,
+	streamSource,
+}: ComposerStatusTipInput): ComposerStatusTip {
+	const streamSnapshot = useSessionResponseStreamSnapshot(streamSource, streamBusy);
+	const hasStreamText = /\S/.test(streamSnapshot.text);
+	const hasStreamThinking = /\S/.test(streamSnapshot.thinking);
+	const hasResponseText = hasStreamText || /\S/.test(responseMessage?.uiContent ?? '');
+	const hasResponseThinking = hasStreamThinking || hasResponseReasoning(responseMessage);
+	const initialResponseHasStarted =
+		initialResponseHasDurableActivity || (streamBelongsToInitialResponse && (hasStreamText || hasStreamThinking));
+
+	let status: ComposerTipStatus | undefined;
+	if (!hasResponseText) {
+		if (streamBusy && hasResponseThinking) {
+			status = 'Thinking';
+		} else if (!initialResponseHasStarted) {
+			if (pendingSubmission?.stage === 'sending') {
+				status = 'Sending request';
+			} else if (pendingInitialResponse) {
+				status = initialResponseStatusLabel(pendingInitialResponse);
+			} else if (pendingSubmission || streamBusy) {
+				status = 'Waiting for response';
+			}
+		} else if (streamBusy) {
+			status = 'Waiting for response';
+		}
 	}
 
 	return {
 		modelName:
 			pendingInitialResponse?.modelName?.trim() ||
-			activeResponse?.operationResolution?.model?.used?.displayName?.trim() ||
+			responseMessage?.operationResolution?.model?.used?.displayName?.trim() ||
+			modelResponse?.operationResolution?.model?.used?.displayName?.trim() ||
 			undefined,
 		reasoningLabel: pendingInitialResponse?.reasoningLabel?.trim() || undefined,
 		status,
@@ -546,11 +571,11 @@ export const ConversationArea = memo(
 
 		const committedMessages = store ? view.conversation.messages : (tab?.conversation.messages ?? []);
 		const pendingSubmission = tab?.pendingSubmission;
-		const activePendingSubmission =
+		const pendingSubmissionForProjection =
 			pendingSubmission && !pendingChatSubmissionIsAcknowledged(pendingSubmission, committedMessages)
 				? pendingSubmission
 				: undefined;
-		const messages = projectMessagesWithPendingSubmission(committedMessages, activePendingSubmission);
+		const messages = projectMessagesWithPendingSubmission(committedMessages, pendingSubmissionForProjection);
 		const executionIDForMessage = (messageID: string) => store?.getExecutionIDForMessage(messageID);
 		const timeline = projectRuntimeConversationTimeline(view, messages, executionIDForMessage);
 		const scroll = useScrollRestore({
@@ -596,35 +621,37 @@ export const ConversationArea = memo(
 			forceVisible || Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0)));
 
 		const pendingInitialResponse = tab?.pendingInitialResponse;
-		const activeResponseMessage = (() => {
-			for (let index = messages.length - 1; index >= 0; index -= 1) {
-				const message = messages[index];
-				if (message?.role === RoleEnum.Assistant && (store?.isResponseBusyForMessage(message.id) ?? false)) {
-					return message;
-				}
-			}
-
-			return undefined;
-		})();
+		const activeStreamMessage = latestBusyMessage(messages, store);
+		const activeAssistantResponseMessage = latestBusyMessage(messages, store, RoleEnum.Assistant);
 		const initialResponseAssistantMessage = messages.find(message =>
 			pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, message, store)
 		);
-		const activeResponseStreamSource = activeResponseMessage
-			? store?.getStreamSourceForMessage(activeResponseMessage.id)
+		const currentRequestMessage = messages.find(
+			message =>
+				message.id === pendingSubmission?.id ||
+				pendingInitialResponseOwnsUserMessage(pendingInitialResponse, message, store)
+		);
+		const responseMessage = activeAssistantResponseMessage ?? initialResponseAssistantMessage;
+		const activeStreamSource = activeStreamMessage
+			? store?.getStreamSourceForMessage(activeStreamMessage.id)
 			: undefined;
-		const activeResponseIsInitialResponse =
-			activeResponseMessage !== undefined &&
-			pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, activeResponseMessage, store);
+		const streamBelongsToInitialResponse = Boolean(
+			activeStreamMessage &&
+			(pendingInitialResponseOwnsUserMessage(pendingInitialResponse, activeStreamMessage, store) ||
+				pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, activeStreamMessage, store))
+		);
 
 		const composerStatusTip = useComposerStatusTip({
 			pendingInitialResponse,
-			pendingSubmission: activePendingSubmission,
-			activeResponse: activeResponseMessage,
-			activeResponseBusy: activeResponseMessage !== undefined,
-			activeResponseIsInitialResponse,
+			pendingSubmission,
+			responseMessage,
+			modelResponse: currentRequestMessage ?? initialResponseAssistantMessage,
+			streamBusy: activeStreamMessage !== undefined,
+			streamBelongsToInitialResponse,
 			initialResponseHasDurableActivity: hasResponseActivity(initialResponseAssistantMessage),
-			streamSource: activeResponseStreamSource,
+			streamSource: activeStreamSource,
 		});
+
 		const composerTipDetails = [
 			composerStatusTip.modelName,
 			composerStatusTip.reasoningLabel,
@@ -883,7 +910,7 @@ export const ConversationArea = memo(
 			const next = messages[item.messageIndex + 1];
 			const id = store?.getExecutionIDForMessage(m.id);
 			const execution = view.executions.find(e => e.executionID === id);
-			const pending = m.id === activePendingSubmission?.id;
+			const pending = m.id === pendingSubmission?.id;
 			const ownsInitialResponse = pendingInitialResponseOwnsUserMessage(pendingInitialResponse, m, store);
 			const waitingForInitialResponse = ownsInitialResponse && !composerStatusTip.initialResponseHasStarted;
 			const streaming = pending || waitingForInitialResponse || (store?.isResponseBusyForMessage(m.id) ?? false);
@@ -1335,7 +1362,7 @@ export const ConversationArea = memo(
 					<div
 						ref={scroll.setScrollContainerRef}
 						onScroll={scroll.handleScroll}
-						className="col-start-1 row-start-1 size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain pt-4 pb-1"
+						className="col-start-1 row-start-1 size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain pt-4 pb-2"
 						style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none' }}
 					>
 						<div className="mx-auto w-19/20 pb-4">
@@ -1462,7 +1489,7 @@ export const ConversationArea = memo(
 							}
 						}}
 						endActions={
-							<div className="flex gap-2">
+							<>
 								{triggers && tab?.sessionID && (
 									<ConversationActionButton
 										label="Manage Workflow triggers"
@@ -1476,7 +1503,7 @@ export const ConversationArea = memo(
 								)}
 								{triggers && <WorkflowRuntimeControls {...controls} group="workflow" disabled={locked} />}
 								<WorkflowRuntimeControls {...controls} disabled={locked} />
-							</div>
+							</>
 						}
 					>
 						<div className="min-w-0">
