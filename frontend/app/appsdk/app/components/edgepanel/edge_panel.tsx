@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { forwardRef, useId, useLayoutEffect, useRef } from 'react';
 import { LuChevronsDown, LuChevronsLeft, LuChevronsRight, LuChevronsUp } from 'react-icons/lu';
 
+import type { HoverTipPlacement } from '@/appsdk/app/components/patterns/hover_tip';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 /** @public */
@@ -34,6 +35,28 @@ export interface EdgePanelProps {
 	closeIcon?: ReactNode;
 
 	toggleDisabled?: boolean;
+
+	/**
+	 * Optional status tip attached to the opener tab. It replaces the ordinary
+	 * open/close hover label while it is shown.
+	 */
+	toggleTip?: ReactNode;
+
+	/**
+	 * Controls the optional status tip. It defaults to `!open`, so the tip is
+	 * shown while the sleeve is closed and hidden while it is open.
+	 */
+	toggleTipOpen?: boolean;
+
+	/**
+	 * Overrides the edge-specific placement used by the optional status tip.
+	 */
+	toggleTipPlacement?: HoverTipPlacement;
+
+	/**
+	 * Classes applied only while the optional status tip is shown.
+	 */
+	toggleTipClassName?: string;
 
 	/**
 	 * Bottom panels: left and right projecting action tabs.
@@ -141,10 +164,16 @@ function DefaultPanelIcon({ edge, open }: { edge: EdgePanelEdge; open: boolean }
 	}
 }
 
-const tipPlacements = {
+const toggleLabelTipPlacements = {
 	bottom: 'top',
 	left: 'right',
 	right: 'left',
+} as const;
+
+const toggleStatusTipPlacements = {
+	bottom: 'top',
+	left: 'bottom-start',
+	right: 'bottom-end',
 } as const;
 
 /**
@@ -167,6 +196,10 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 		openIcon,
 		closeIcon,
 		toggleDisabled = false,
+		toggleTip,
+		toggleTipOpen,
+		toggleTipPlacement,
+		toggleTipClassName = '',
 		startActions,
 		endActions,
 		startOrientation,
@@ -197,6 +230,17 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 	const toggleLabel = open ? (closeLabel ?? `Collapse ${label}`) : (openLabel ?? `Open ${label}`);
 
 	const toggleIcon = open ? closeIcon : openIcon;
+	const hasToggleTip =
+		toggleTip !== null &&
+		toggleTip !== undefined &&
+		toggleTip !== false &&
+		toggleTip !== true &&
+		!(typeof toggleTip === 'string' && toggleTip.trim() === '');
+	const showToggleTip = hasToggleTip && (toggleTipOpen ?? !open);
+	const toggleTipContent = showToggleTip ? toggleTip : toggleLabel;
+	const resolvedToggleTipPlacement = showToggleTip
+		? (toggleTipPlacement ?? toggleStatusTipPlacements[edge])
+		: toggleLabelTipPlacements[edge];
 
 	const frameStyle: CSSProperties = bottom
 		? {
@@ -233,8 +277,11 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 			)}
 		>
 			<HoverTip
-				content={toggleLabel}
-				placement={tipPlacements[edge]}
+				content={toggleTipContent}
+				placement={resolvedToggleTipPlacement}
+				gutter={showToggleTip ? 4 : 8}
+				forceVisible={showToggleTip}
+				tooltipClassName={showToggleTip ? toggleTipClassName : ''}
 				wrapperClassName="inline-flex size-full items-center justify-center"
 			>
 				<button

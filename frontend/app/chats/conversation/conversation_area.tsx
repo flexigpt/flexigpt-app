@@ -1263,6 +1263,29 @@ export const ConversationArea = memo(
 							<div ref={scroll.setScrollFooterRef} className="h-px" aria-hidden="true" />
 						</div>
 					</div>
+					<div className="bg-base-200/95 z-30 col-start-1 row-start-1 mt-3 mr-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 self-start justify-self-end overflow-y-auto rounded-2xl p-1">
+						<fieldset className="flex flex-col gap-1" aria-label="Conversation actions">
+							<ConversationDetailsMenu
+								executions={[...view.executions]}
+								onInspectExecution={id => {
+									if (store) {
+										setDetails({ store, id });
+									}
+								}}
+							/>
+							<HoverTip content="Export conversation" placement="left">
+								<DownloadButton
+									language="json"
+									size={20}
+									valueFetcher={getConversationForExport}
+									fileprefix="conversation"
+									className={conversationUtilityActionButtonClasses}
+									disabled={!tab?.sessionID || !view.hydrated}
+									aria-label="Export conversation"
+								/>
+							</HoverTip>
+						</fieldset>
+					</div>
 					<div className="bg-base-200/95 z-30 col-start-1 row-start-1 mr-3 mb-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 place-self-end overflow-y-auto rounded-2xl p-1">
 						<nav className="flex flex-col" aria-label={workflowSessionLabels.navigation}>
 							<ButtonScrollToTop
@@ -1299,21 +1322,6 @@ export const ConversationArea = memo(
 							/>
 						</nav>
 					</div>
-					{!visible && pendingInitialResponse ? (
-						<output
-							className="bg-base-100/95 border-base-300 pointer-events-none z-30 col-start-1 row-start-1 mr-16 mb-5 flex max-w-[min(30rem,calc(100%-5rem))] min-w-0 items-center gap-1.5 place-self-end overflow-hidden rounded-full border px-2 py-1 text-xs shadow-lg backdrop-blur-sm"
-							aria-live="polite"
-							aria-label={collapsedRequestDetails.join(', ')}
-							title={collapsedRequestDetails.join('\n')}
-						>
-							{pendingInitialResponse.modelName ? (
-								<span className="min-w-0 truncate font-medium">{pendingInitialResponse.modelName}</span>
-							) : null}
-							{pendingInitialResponse.reasoningLabel ? (
-								<span className="text-base-content/60 shrink-0">{pendingInitialResponse.reasoningLabel}</span>
-							) : null}
-						</output>
-					) : null}
 					<EdgePanel
 						edge="bottom"
 						mode="docked"
@@ -1326,6 +1334,27 @@ export const ConversationArea = memo(
 						closeLabel="Hide composer"
 						openIcon={<LuSquarePen size={22} />}
 						toggleDisabled={!tab || forceVisible}
+						toggleTip={
+							pendingInitialResponse ? (
+								<output
+									className="flex max-w-full min-w-0 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap"
+									aria-live="polite"
+									aria-label={collapsedRequestDetails.join(', ')}
+									title={collapsedRequestDetails.join('\n')}
+								>
+									<span className="text-base-content/70 shrink-0">
+										{initialResponseStatusLabel(pendingInitialResponse)}
+									</span>
+									{pendingInitialResponse.modelName ? (
+										<span className="min-w-0 truncate font-medium">{pendingInitialResponse.modelName}</span>
+									) : null}
+									{pendingInitialResponse.reasoningLabel ? (
+										<span className="text-base-content/60 shrink-0">{pendingInitialResponse.reasoningLabel}</span>
+									) : null}
+								</output>
+							) : undefined
+						}
+						toggleTipClassName="bg-base-100/95 border-base-300 pointer-events-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-lg backdrop-blur-sm"
 						onOpenChange={next => {
 							if (next) {
 								focus(selectedTabId);
@@ -1333,29 +1362,6 @@ export const ConversationArea = memo(
 								setVisible(selectedTabId, false);
 							}
 						}}
-						startActions={
-							<>
-								<ConversationDetailsMenu
-									executions={[...view.executions]}
-									onInspectExecution={id => {
-										if (store) {
-											setDetails({ store, id });
-										}
-									}}
-								/>
-								<HoverTip content="Export conversation" placement="top">
-									<DownloadButton
-										language="json"
-										size={18}
-										valueFetcher={getConversationForExport}
-										fileprefix="conversation"
-										className={conversationUtilityActionButtonClasses}
-										disabled={!tab?.sessionID || !view.hydrated}
-										aria-label="Export conversation"
-									/>
-								</HoverTip>
-							</>
-						}
 						endActions={
 							<>
 								{triggers && tab?.sessionID && (

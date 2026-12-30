@@ -1,9 +1,9 @@
 import type { FocusEventHandler, KeyboardEventHandler, MouseEventHandler, ReactNode } from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { Tooltip, useTooltipStore } from '@ariakit/react';
 
-type HoverTipPlacement =
+export type HoverTipPlacement =
 	| 'top'
 	| 'top-start'
 	| 'top-end'
@@ -27,6 +27,12 @@ interface HoverTipProps {
 	hideDelay?: number;
 	disabled?: boolean;
 	suspended?: boolean;
+	/**
+	 * Keeps the tip visible while true. Pointer and focus trigger handling pauses
+	 * until it becomes false.
+	 */
+	forceVisible?: boolean;
+
 	wrapperClassName?: string;
 	wrapperElement?: 'span' | 'div';
 	tooltipClassName?: string;
@@ -83,24 +89,28 @@ export function HoverTip({
 	hideDelay = 100,
 	disabled = false,
 	suspended = false,
+	forceVisible = false,
 	wrapperClassName = 'inline-flex max-w-full',
 	wrapperElement = 'span',
 	tooltipClassName = '',
 }: HoverTipProps) {
 	const tooltip = useTooltipStore({ placement });
-	const Wrapper = wrapperElement ?? 'span';
+	const Wrapper = wrapperElement;
 	const hasContent =
 		content !== null &&
 		content !== undefined &&
 		content !== false &&
 		content !== true &&
 		!(typeof content === 'string' && content.trim() === '');
+	const forceOpen = forceVisible && hasContent && !disabled && !suspended;
 	const showTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const isAnchorHoveredRef = useRef(false);
 	const isTooltipHoveredRef = useRef(false);
 	const isFocusWithinRef = useRef(false);
 	const suppressFocusUntilRef = useRef(0);
+	const anchorRef = useRef<HTMLElement | null>(null);
+	const wasForceVisibleRef = useRef(false);
 
 	const cancelScheduledShow = useCallback(() => {
 		if (showTimerRef.current === null) {
@@ -124,6 +134,36 @@ export function HoverTip({
 		tooltip.hide();
 		tooltip.setAnchorElement(null);
 	}, [cancelScheduledHide, cancelScheduledShow, tooltip]);
+
+	const setAnchorRef = useCallback((element: HTMLElement | null) => {
+		anchorRef.current = element;
+	}, []);
+
+	useLayoutEffect(() => {
+		if (forceOpen) {
+			const anchor = anchorRef.current;
+			if (!anchor) {
+				return;
+			}
+
+			cancelScheduledShow();
+			cancelScheduledHide();
+			tooltip.setAnchorElement(anchor);
+			tooltip.show();
+			wasForceVisibleRef.current = true;
+			return;
+		}
+
+		if (!wasForceVisibleRef.current) {
+			return;
+		}
+
+		wasForceVisibleRef.current = false;
+		isAnchorHoveredRef.current = false;
+		isTooltipHoveredRef.current = false;
+		isFocusWithinRef.current = false;
+		hideTip();
+	}, [cancelScheduledHide, cancelScheduledShow, forceOpen, hideTip, tooltip]);
 
 	const scheduleHideIfInactive = useCallback(() => {
 		if (isAnchorHoveredRef.current || isTooltipHoveredRef.current || isFocusWithinRef.current) {
@@ -257,14 +297,15 @@ export function HoverTip({
 	return (
 		<>
 			<Wrapper
+				ref={setAnchorRef}
 				className={wrapperClassName}
-				onMouseEnter={suspended ? undefined : showForCurrentTarget}
-				onMouseLeave={suspended ? undefined : hideAfterMouseLeave}
-				onFocusCapture={suspended ? undefined : showForFocusedTarget}
-				onBlurCapture={suspended ? undefined : hideOnBlurCapture}
-				onPointerDownCapture={suspended ? undefined : hideForPointerInteraction}
-				onClickCapture={suspended ? undefined : hideTip}
-				onKeyDownCapture={suspended ? undefined : hideOnEscape}
+				onMouseEnter={forceOpen || suspended ? undefined : showForCurrentTarget}
+				onMouseLeave={forceOpen || suspended ? undefined : hideAfterMouseLeave}
+				onFocusCapture={forceOpen || suspended ? undefined : showForFocusedTarget}
+				onBlurCapture={forceOpen || suspended ? undefined : hideOnBlurCapture}
+				onPointerDownCapture={forceOpen || suspended ? undefined : hideForPointerInteraction}
+				onClickCapture={forceOpen || suspended ? undefined : hideTip}
+				onKeyDownCapture={forceOpen || suspended ? undefined : hideOnEscape}
 			>
 				{children}
 			</Wrapper>
@@ -274,8 +315,8 @@ export function HoverTip({
 					gutter={gutter}
 					overflowPadding={overflowPadding}
 					portal
-					onMouseEnter={keepTipVisible}
-					onMouseLeave={hideAfterTooltipLeave}
+					onMouseEnter={forceOpen ? undefined : keepTipVisible}
+					onMouseLeave={forceOpen ? undefined : hideAfterTooltipLeave}
 					className={`bg-base-100 text-base-content border-base-300 pointer-events-auto z-1000 max-w-72 rounded-xl border px-2.5 py-1.5 text-[11px]/4 whitespace-normal shadow-lg ${tooltipClassName}`}
 				>
 					{content}
