@@ -9,17 +9,6 @@
   - [ ] test workspace
   - [ ] test all management pages again properly
 
-- [ ] commonization
-  - [x] integrate session owner thing in chats
-  - [x] remove sidebar and do a nav
-  - [x] session search with owner type etc shoudl be common
-  - [x] the composer and other open close sliders should have a common frame. where we say that it is left or right or bottom and then the opener i.e fast forward chevron type cna be in center for bottomm and top for side ones. and then these can have actions on left, right top bottom etc this wil lbe used in diagrammer too.
-  - [x] how to get details component for apps is a question mark still.
-
-  - [ ] move remaining components in mcp workspaces workflows agents and tools to common
-
-  - [ ] the model name and level thing shoudl be as a hovertip near composer sleeve tab. for bottom it can be on top and for side it can be sit below it (soem other tip i think that consumer wil provide as needed).
-
 - [ ] backend
   - [ ] when my workspace was unavailable due to fs full issue (and the repo moved elsewhere), a simple skills refresh and hydration errored saying fs was unavialble and then keep erroring. i had to manually create the said dir and then the refresh worked. and still the dir was popualted again. see how to make it more robust.
 

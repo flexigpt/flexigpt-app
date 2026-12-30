@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { memo, useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { LuCpu, LuTriangleAlert, LuUser, LuWrench } from 'react-icons/lu';
 
 import { MessageDiffScope } from '@/appsdk/app/components/markdown/features/diff/diff_scope';
@@ -16,7 +16,6 @@ import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice 
 
 import type { ToolDetailsState } from '@/chats/composer/editor/composer_tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
-import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { ToolDetailsModal } from '@/chats/composer/editor/composer_tool_details_modal';
 import { useMessageDiffSource } from '@/chats/conversation/conversation_diff_sources';
@@ -40,11 +39,7 @@ interface ChatMessageProps {
 	deferRichRendering: boolean;
 	onEdit?: () => void;
 	streamSource?: SessionResponseStreamSource;
-	showStreamingState?: boolean;
-	hideStreamingFooterUntilActivity?: boolean;
-	onStreamingActivity?: () => void;
 	responseTiming?: AssistantResponseTiming;
-	streamingContext?: MessageStreamingContext;
 	workflowActivity?: MessageWorkflowActivity;
 	onLoadOperationFacts?: () => Promise<SessionModelOperationFacts | undefined>;
 	onInspectWorkflow?: () => void;
@@ -54,17 +49,6 @@ interface ChatMessageProps {
 	 * remain on their own input-side presentation row.
 	 */
 	turnContextMessage?: UIConversationMessage;
-}
-
-function stringArraysEqual(left?: string[], right?: string[]): boolean {
-	if (left === right) {
-		return true;
-	}
-	if (!left || !right || left.length !== right.length) {
-		return false;
-	}
-
-	return left.every((value, index) => value === right[index]);
 }
 
 function workflowActivitiesEqual(left?: MessageWorkflowActivity, right?: MessageWorkflowActivity): boolean {
@@ -101,23 +85,6 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (prev.streamSource !== next.streamSource) {
-		return false;
-	}
-	if (prev.showStreamingState !== next.showStreamingState) {
-		return false;
-	}
-	if (prev.hideStreamingFooterUntilActivity !== next.hideStreamingFooterUntilActivity) {
-		return false;
-	}
-	if (prev.onStreamingActivity !== next.onStreamingActivity) {
-		return false;
-	}
-	if (
-		prev.streamingContext?.statusLabel !== next.streamingContext?.statusLabel ||
-		prev.streamingContext?.workflowName !== next.streamingContext?.workflowName ||
-		prev.streamingContext?.modelName !== next.streamingContext?.modelName ||
-		!stringArraysEqual(prev.streamingContext?.settings, next.streamingContext?.settings)
-	) {
 		return false;
 	}
 	if (prev.turnContextMessage !== next.turnContextMessage) {
@@ -332,11 +299,7 @@ export const ChatMessage = memo(function ChatMessage({
 	deferRichRendering,
 	onEdit,
 	streamSource,
-	showStreamingState = true,
-	hideStreamingFooterUntilActivity = false,
-	onStreamingActivity,
 	responseTiming,
-	streamingContext,
 	workflowActivity,
 	onInspectWorkflow,
 	onLoadOperationFacts,
@@ -372,10 +335,7 @@ export const ChatMessage = memo(function ChatMessage({
 	const bubbleExtra = ['border border-base-content/10', isEditing ? 'ring-2 ring-primary/70' : '']
 		.filter(Boolean)
 		.join(' ');
-
 	const baseContent = message.uiContent ?? '';
-	const hasStreamTextBytes = streamSnapshot.text.length > 0;
-	const hasStreamThinkingBytes = streamSnapshot.thinking.length > 0;
 	const hasReasoningBytes =
 		message.uiReasoningContents?.some(reasoning => {
 			return (
@@ -383,20 +343,9 @@ export const ChatMessage = memo(function ChatMessage({
 				(reasoning?.thinking ?? []).some(value => (value ?? '').length > 0)
 			);
 		}) ?? false;
-	const hasStreamingActivity =
-		hasStreamTextBytes || hasStreamThinkingBytes || baseContent.length > 0 || hasReasoningBytes;
-	const hideStreamingFooter = isBusy && hideStreamingFooterUntilActivity && !hasStreamingActivity;
-
-	/*
-	 * The parent uses this signal to move the waiting indicator from the
-	 * pending user message to the assistant message before the browser paints
-	 * the first streamed text or reasoning chunk.
-	 */
-	useLayoutEffect(() => {
-		if (hasStreamingActivity) {
-			onStreamingActivity?.();
-		}
-	}, [hasStreamingActivity, onStreamingActivity]);
+	const hasMessageActivity =
+		streamSnapshot.text.length > 0 || streamSnapshot.thinking.length > 0 || baseContent.length > 0 || hasReasoningBytes;
+	const hideEmptyBusyAssistantFooter = !isUser && isBusy && !hasMessageActivity;
 
 	const displayedContent = isBusy && streamSnapshot.text ? streamSnapshot.text : baseContent;
 	const markdownMode = deferRichRendering ? 'deferred' : renderMarkdown ? 'markdown' : 'plain';
@@ -721,7 +670,7 @@ export const ChatMessage = memo(function ChatMessage({
 					</>
 				)}
 
-				{!hideStreamingFooter ? (
+				{!hideEmptyBusyAssistantFooter ? (
 					<>
 						{/* Row 2 ── footer bar */}
 						<div className={`${sideColSpan} flex justify-end`}>
@@ -747,10 +696,6 @@ export const ChatMessage = memo(function ChatMessage({
 									reasoningContents={message.uiReasoningContents}
 									isBusy={isBusy}
 									bodyPresent={showBodyWithMedia}
-									streamText={hasStreamTextBytes || hasAnyContent ? ' ' : ''}
-									streamThinking={hasStreamThinkingBytes || hasAnyReasoning ? ' ' : ''}
-									streamingContext={streamingContext}
-									showStreamingState={showStreamingState}
 									disableMarkdown={!renderMarkdown}
 									onDisableMarkdownChange={handleDisableMarkdownChange}
 									usage={message.usage}

@@ -27,6 +27,7 @@ import { useAttachmentsDropTarget } from '@/appsdk/contexts/hooks/use_attachment
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
 
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
+import type { SessionResponseStreamSource } from '@/appsdk/sessions/spec/response_stream';
 import type { UIConversationMessage } from '@/appsdk/sessions/spec/ui_conversation';
 import type {
 	WorkflowEntryDescription,
@@ -61,6 +62,7 @@ import {
 import { useSessionRuntimeSnapshot } from '@/appsdk/sessions/lib/session_runtime_store';
 import { workflowAttachmentHandleKey } from '@/appsdk/sessions/lib/workflow_attachment_routing';
 import { SessionActionChanged } from '@/appsdk/sessions/lib/workflow_session_commands';
+import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/hooks/use_response_stream_snapshot';
 import { workflowPrimaryTextFromData } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
@@ -143,8 +145,111 @@ function pendingInitialResponseOwnsAssistantMessage(
 	return store?.getExecutionIDForMessage(message.id) === executionID;
 }
 
-function initialResponseStatusLabel(pending: PendingInitialResponse): string {
+function initialResponseStatusLabel(pending: PendingInitialResponse): ComposerTipStatus {
 	return pending.phase === 'preparing' ? 'Preparing request' : 'Waiting for response';
+}
+
+type ComposerTipStatus = 'Sending request' | 'Preparing request' | 'Waiting for response' | 'Thinking';
+
+interface ComposerStatusTipInput {
+	pendingInitialResponse?: PendingInitialResponse;
+	pendingSubmission?: ChatTabState['pendingSubmission'];
+	activeResponse?: UIConversationMessage;
+	activeResponseBusy: boolean;
+	activeResponseIsInitialResponse: boolean;
+	initialResponseHasDurableActivity: boolean;
+	streamSource?: SessionResponseStreamSource;
+}
+
+interface ComposerStatusTip {
+	modelName?: string;
+	reasoningLabel?: string;
+	status?: ComposerTipStatus;
+	initialResponseHasStarted: boolean;
+}
+
+function hasResponseReasoning(message?: UIConversationMessage): boolean {
+	return (
+		message?.uiReasoningContents?.some(reasoning => {
+			return (
+				(reasoning?.summary ?? []).some(value => /\S/.test(value ?? '')) ||
+				(reasoning?.thinking ?? []).some(value => /\S/.test(value ?? ''))
+			);
+		}) ?? false
+	);
+}
+
+function hasResponseActivity(message?: UIConversationMessage): boolean {
+	return /\S/.test(message?.uiContent ?? '') || hasResponseReasoning(message);
+}
+
+function useComposerStatusTip({
+	pendingInitialResponse,
+	pendingSubmission,
+	activeResponse,
+	activeResponseBusy,
+	activeResponseIsInitialResponse,
+	initialResponseHasDurableActivity,
+	streamSource,
+}: ComposerStatusTipInput): ComposerStatusTip {
+	const streamSnapshot = useSessionResponseStreamSnapshot(streamSource, activeResponseBusy);
+	const hasResponseText = /\S/.test(streamSnapshot.text) || /\S/.test(activeResponse?.uiContent ?? '');
+	const hasResponseThinking = /\S/.test(streamSnapshot.thinking) || hasResponseReasoning(activeResponse);
+	const hasAssistantActivity = hasResponseText || hasResponseThinking;
+	const initialResponseHasStarted =
+		initialResponseHasDurableActivity || (activeResponseIsInitialResponse && hasAssistantActivity);
+
+	let status: ComposerTipStatus | undefined;
+	if (!hasAssistantActivity && !initialResponseHasStarted) {
+		if (pendingSubmission?.stage === 'sending') {
+			status = 'Sending request';
+		} else if (pendingInitialResponse) {
+			status = initialResponseStatusLabel(pendingInitialResponse);
+		} else if (pendingSubmission || activeResponseBusy) {
+			status = 'Waiting for response';
+		}
+	}
+
+	if (activeResponseBusy && !hasResponseText && hasResponseThinking) {
+		status = 'Thinking';
+	}
+
+	return {
+		modelName:
+			pendingInitialResponse?.modelName?.trim() ||
+			activeResponse?.operationResolution?.model?.used?.displayName?.trim() ||
+			undefined,
+		reasoningLabel: pendingInitialResponse?.reasoningLabel?.trim() || undefined,
+		status,
+		initialResponseHasStarted,
+	};
+}
+
+function projectMessagesWithPendingSubmission(
+	committedMessages: UIConversationMessage[],
+	pendingSubmission: ChatTabState['pendingSubmission']
+): UIConversationMessage[] {
+	if (!pendingSubmission) {
+		return committedMessages;
+	}
+
+	const pendingMessage: UIConversationMessage = {
+		id: pendingSubmission.id,
+		createdAt: pendingSubmission.createdAt,
+		role: RoleEnum.User,
+		status: Status.InProgress,
+		uiContent: pendingSubmission.text,
+	};
+
+	if (pendingSubmission.replacesMessageID) {
+		const index = committedMessages.findIndex(message => message.id === pendingSubmission.replacesMessageID);
+		return [
+			...committedMessages.slice(0, index < 0 ? pendingSubmission.authoritativeMessageCount : index),
+			pendingMessage,
+		];
+	}
+
+	return [...committedMessages, pendingMessage];
 }
 
 export interface ConversationAreaHandle {
@@ -390,21 +495,25 @@ export const ConversationArea = memo(
 		const triggers =
 			view.triggers.some(t => String(t.state) !== 'removed') || (triggerInfo?.key === key && triggerInfo.declared);
 		const inspected = details?.store === store ? view.executions.find(e => e.executionID === details?.id) : undefined;
+
 		const owner = useCallback(() => {
 			const t = tabsRef.current.find(v => v.tabId === selectedTabId);
+			const currentStore = t?.runtimeStore;
+
 			if (
-				!store ||
+				!t ||
+				!currentStore ||
 				selected.current !== selectedTabId ||
-				t?.runtimeStore !== store ||
-				t.sessionID !== store.sessionID ||
-				!store.getSnapshot().hydrated ||
-				store.getSnapshot().needsResync ||
+				t.sessionID !== currentStore.sessionID ||
+				!currentStore.getSnapshot().hydrated ||
+				currentStore.getSnapshot().needsResync ||
 				closed(t)
 			) {
 				throw new SessionActionChanged();
 			}
-			return store;
-		}, [selectedTabId, store, tabsRef]);
+			return currentStore;
+		}, [selectedTabId, tabsRef]);
+
 		const current = () => {
 			const s = owner();
 			const ownerTab = tabsRef.current.find(t => t.tabId === selectedTabId);
@@ -424,46 +533,26 @@ export const ConversationArea = memo(
 					.then(perform)
 					.catch((error: unknown) => {
 						reportChatFailure('chat.action.failed', error, { tabID: selectedTabId });
-						if (
-							!isChatActionTransition(error) &&
-							tabsRef.current.find(t => t.tabId === selectedTabId)?.runtimeStore === store
-						) {
-							setIssue({ id: selectedTabId, store, message });
+						const currentStore = tabsRef.current.find(t => t.tabId === selectedTabId)?.runtimeStore;
+
+						if (!isChatActionTransition(error) && selected.current === selectedTabId && currentStore) {
+							setIssue({ id: selectedTabId, store: currentStore, message });
 							setVisible(selectedTabId, true);
 						}
 					});
 			},
-			[selectedTabId, setVisible, store, tabsRef]
+			[selectedTabId, setVisible, tabsRef, setIssue]
 		);
 
-		const messages = useMemo(() => {
-			const committed = store ? view.conversation.messages : (tab?.conversation.messages ?? []);
-			const p = tab?.pendingSubmission;
-			if (!p || pendingChatSubmissionIsAcknowledged(p, committed)) {
-				return committed;
-			}
-			const row: UIConversationMessage = {
-				id: p.id,
-				createdAt: p.createdAt,
-				role: RoleEnum.User,
-				status: Status.InProgress,
-				uiContent: p.text,
-			};
-			if (p.replacesMessageID) {
-				const i = committed.findIndex(m => m.id === p.replacesMessageID);
-				return [...committed.slice(0, i < 0 ? p.authoritativeMessageCount : i), row];
-			}
-			return [...committed, row];
-			// oxlint-disable-next-line react/preserve-manual-memoization
-		}, [store, tab?.conversation.messages, tab?.pendingSubmission, view.conversation.messages]);
-		const executionIDForMessage = useCallback(
-			(messageID: string) => store?.getExecutionIDForMessage(messageID),
-			[store]
-		);
-		const timeline = useMemo(
-			() => projectRuntimeConversationTimeline(view, messages, executionIDForMessage),
-			[executionIDForMessage, messages, view]
-		);
+		const committedMessages = store ? view.conversation.messages : (tab?.conversation.messages ?? []);
+		const pendingSubmission = tab?.pendingSubmission;
+		const activePendingSubmission =
+			pendingSubmission && !pendingChatSubmissionIsAcknowledged(pendingSubmission, committedMessages)
+				? pendingSubmission
+				: undefined;
+		const messages = projectMessagesWithPendingSubmission(committedMessages, activePendingSubmission);
+		const executionIDForMessage = (messageID: string) => store?.getExecutionIDForMessage(messageID);
+		const timeline = projectRuntimeConversationTimeline(view, messages, executionIDForMessage);
 		const scroll = useScrollRestore({
 			selectedTabId,
 			selectedTabIdRef: selected,
@@ -507,24 +596,40 @@ export const ConversationArea = memo(
 			forceVisible || Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0)));
 
 		const pendingInitialResponse = tab?.pendingInitialResponse;
-		const initialResponseID = pendingInitialResponse?.localMessageID ?? pendingInitialResponse?.expectedExecutionID;
-		const [startedInitialResponseID, setStartedInitialResponseID] = useState<string>();
-		const initialResponseHasStarted = initialResponseID !== undefined && startedInitialResponseID === initialResponseID;
-		const markInitialResponseStarted = useCallback(() => {
-			if (!initialResponseID) {
-				return;
+		const activeResponseMessage = (() => {
+			for (let index = messages.length - 1; index >= 0; index -= 1) {
+				const message = messages[index];
+				if (message?.role === RoleEnum.Assistant && (store?.isResponseBusyForMessage(message.id) ?? false)) {
+					return message;
+				}
 			}
 
-			setStartedInitialResponseID(previous => (previous === initialResponseID ? previous : initialResponseID));
-		}, [initialResponseID]);
+			return undefined;
+		})();
+		const initialResponseAssistantMessage = messages.find(message =>
+			pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, message, store)
+		);
+		const activeResponseStreamSource = activeResponseMessage
+			? store?.getStreamSourceForMessage(activeResponseMessage.id)
+			: undefined;
+		const activeResponseIsInitialResponse =
+			activeResponseMessage !== undefined &&
+			pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, activeResponseMessage, store);
 
-		const collapsedRequestDetails = pendingInitialResponse
-			? [
-					initialResponseStatusLabel(pendingInitialResponse),
-					pendingInitialResponse.modelName,
-					pendingInitialResponse.reasoningLabel,
-				].filter((value): value is string => Boolean(value))
-			: [];
+		const composerStatusTip = useComposerStatusTip({
+			pendingInitialResponse,
+			pendingSubmission: activePendingSubmission,
+			activeResponse: activeResponseMessage,
+			activeResponseBusy: activeResponseMessage !== undefined,
+			activeResponseIsInitialResponse,
+			initialResponseHasDurableActivity: hasResponseActivity(initialResponseAssistantMessage),
+			streamSource: activeResponseStreamSource,
+		});
+		const composerTipDetails = [
+			composerStatusTip.modelName,
+			composerStatusTip.reasoningLabel,
+			composerStatusTip.status,
+		].filter((value): value is string => Boolean(value));
 
 		const { loadExternalMessageForTab } = inputs;
 		useEffect(() => {
@@ -693,42 +798,57 @@ export const ConversationArea = memo(
 		);
 		const loadFacts = useCallback(
 			async (id: string) => {
-				if (!store || store.getSnapshot().needsResync) {
+				const factsStore = tabsRef.current.find(t => t.tabId === selectedTabId)?.runtimeStore;
+				if (!factsStore || factsStore.getSnapshot().needsResync) {
 					return undefined;
 				}
-				const request = store.getResponseOperationFactsRequestForMessage(id);
+
+				const request = factsStore.getResponseOperationFactsRequestForMessage(id);
 				if (!request) {
 					return undefined;
 				}
-				const cached = store.getResponseOperationFacts(request);
+
+				const cached = factsStore.getResponseOperationFacts(request);
 				if (cached) {
 					return cached.operation;
 				}
+
 				const opKey = workflowResponseOperationFactsKey(request.target, request.operationID);
-				const pending = loads.current.get(store) ?? new Map<string, Promise<SessionModelOperationFacts | undefined>>();
-				loads.current.set(store, pending);
+				const pending =
+					loads.current.get(factsStore) ?? new Map<string, Promise<SessionModelOperationFacts | undefined>>();
+				loads.current.set(factsStore, pending);
+
 				const existing = pending.get(opKey);
 				if (existing) {
 					return existing;
 				}
+
 				const job = api
 					.getWorkflowResponseOperationFacts(request)
 					.then(facts => {
-						const latest = store.getResponseOperationFactsRequestForMessage(id);
+						const latestStore = tabsRef.current.find(t => t.tabId === selectedTabId)?.runtimeStore;
+						const latest = latestStore?.getResponseOperationFactsRequestForMessage(id);
+
 						if (!latest || workflowResponseOperationFactsKey(latest.target, latest.operationID) !== opKey) {
 							return undefined;
 						}
-						store.applyResponseOperationFacts(facts);
+
+						if (latestStore !== factsStore) {
+							return undefined;
+						}
+
+						factsStore.applyResponseOperationFacts(facts);
 						return facts.operation;
 					})
 					.catch((error: unknown) => {
 						throw reportChatFailure('chat.message-details.failed', error);
 					})
 					.finally(() => pending.delete(opKey));
+
 				pending.set(opKey, job);
 				return job;
 			},
-			[store]
+			[selectedTabId, tabsRef]
 		);
 
 		const beginEdit = submission.beginEditMessageForTab;
@@ -763,16 +883,14 @@ export const ConversationArea = memo(
 			const next = messages[item.messageIndex + 1];
 			const id = store?.getExecutionIDForMessage(m.id);
 			const execution = view.executions.find(e => e.executionID === id);
-			const pending = m.id === tab?.pendingSubmission?.id;
+			const pending = m.id === activePendingSubmission?.id;
 			const ownsInitialResponse = pendingInitialResponseOwnsUserMessage(pendingInitialResponse, m, store);
-			const ownsInitialAssistantResponse = pendingInitialResponseOwnsAssistantMessage(pendingInitialResponse, m, store);
-			const waitingForInitialResponse = ownsInitialResponse && !initialResponseHasStarted;
+			const waitingForInitialResponse = ownsInitialResponse && !composerStatusTip.initialResponseHasStarted;
 			const streaming = pending || waitingForInitialResponse || (store?.isResponseBusyForMessage(m.id) ?? false);
 
 			/*
-			 * ChatMessage owns the SessionResponseStreamSource subscription. Keep an
-			 * initially empty assistant row mounted until the durable message
-			 * projection receives its first content.
+			 * Keep an initially empty assistant row mounted until the durable
+			 * message projection receives its first content.
 			 */
 			const deferRichRendering = deferred && !streaming;
 
@@ -797,9 +915,6 @@ export const ConversationArea = memo(
 							: undefined
 					}
 					streamSource={store?.getStreamSourceForMessage(m.id)}
-					showStreamingState={!ownsInitialResponse || !initialResponseHasStarted}
-					hideStreamingFooterUntilActivity={ownsInitialAssistantResponse && !initialResponseHasStarted}
-					onStreamingActivity={ownsInitialAssistantResponse ? markInitialResponseStarted : undefined}
 					responseTiming={
 						view.responseTimingByMessageID.get(m.id) ??
 						(pending
@@ -807,26 +922,6 @@ export const ConversationArea = memo(
 							: waitingForInitialResponse && pendingInitialResponse
 								? { startedAt: pendingInitialResponse.startedAt }
 								: undefined)
-					}
-					streamingContext={
-						waitingForInitialResponse && pendingInitialResponse
-							? {
-									statusLabel: initialResponseStatusLabel(pendingInitialResponse),
-									workflowName: execution?.workflow?.workflowName,
-									modelName: pendingInitialResponse.modelName,
-									settings: pendingInitialResponse.reasoningLabel ? [pendingInitialResponse.reasoningLabel] : undefined,
-								}
-							: pending
-								? {
-										statusLabel:
-											tab?.pendingSubmission?.stage === 'sending' ? 'Sending message' : 'Waiting for response',
-									}
-								: streaming
-									? {
-											workflowName: execution?.workflow?.workflowName,
-											modelName: m.operationResolution?.model?.used?.displayName,
-										}
-									: undefined
 					}
 					workflowActivity={execution ? messageWorkflowActivityFromExecution(execution) : undefined}
 				/>
@@ -1335,25 +1430,29 @@ export const ConversationArea = memo(
 						openIcon={<LuSquarePen size={22} />}
 						toggleDisabled={!tab || forceVisible}
 						toggleTip={
-							pendingInitialResponse ? (
+							composerTipDetails.length > 0 ? (
 								<output
 									className="flex max-w-full min-w-0 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap"
-									aria-live="polite"
-									aria-label={collapsedRequestDetails.join(', ')}
-									title={collapsedRequestDetails.join('\n')}
+									aria-live={composerStatusTip.status ? 'polite' : undefined}
+									aria-label={composerTipDetails.join(', ')}
+									title={composerTipDetails.join('\n')}
 								>
-									<span className="text-base-content/70 shrink-0">
-										{initialResponseStatusLabel(pendingInitialResponse)}
-									</span>
-									{pendingInitialResponse.modelName ? (
-										<span className="min-w-0 truncate font-medium">{pendingInitialResponse.modelName}</span>
+									{composerStatusTip.modelName ? (
+										<span className="min-w-0 truncate font-medium">{composerStatusTip.modelName}</span>
 									) : null}
-									{pendingInitialResponse.reasoningLabel ? (
-										<span className="text-base-content/60 shrink-0">{pendingInitialResponse.reasoningLabel}</span>
+									{composerStatusTip.reasoningLabel ? (
+										<span className="text-base-content/60 shrink-0">{composerStatusTip.reasoningLabel}</span>
+									) : null}
+									{composerStatusTip.status ? (
+										<>
+											<span className="text-base-content/70 shrink-0">{composerStatusTip.status}</span>
+											<span className="loading loading-dots loading-sm shrink-0" aria-hidden="true" />
+										</>
 									) : null}
 								</output>
 							) : undefined
 						}
+						toggleTipOpen={Boolean(composerStatusTip.status) || !visible}
 						toggleTipClassName="bg-base-100/95 border-base-300 pointer-events-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-lg backdrop-blur-sm"
 						onOpenChange={next => {
 							if (next) {
@@ -1363,7 +1462,7 @@ export const ConversationArea = memo(
 							}
 						}}
 						endActions={
-							<>
+							<div className="flex gap-2">
 								{triggers && tab?.sessionID && (
 									<ConversationActionButton
 										label="Manage Workflow triggers"
@@ -1377,7 +1476,7 @@ export const ConversationArea = memo(
 								)}
 								{triggers && <WorkflowRuntimeControls {...controls} group="workflow" disabled={locked} />}
 								<WorkflowRuntimeControls {...controls} disabled={locked} />
-							</>
+							</div>
 						}
 					>
 						<div className="min-w-0">

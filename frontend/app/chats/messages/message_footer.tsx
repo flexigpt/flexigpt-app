@@ -11,10 +11,8 @@ import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/spec/infe
 
 import type { SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 
-import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
-import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
 import { getDebugDetailsMarkdown } from '@/chats/workflowsession/completion_output_projection';
 
 export interface AssistantResponseTiming {
@@ -31,10 +29,6 @@ interface MessageFooterAreaProps {
 	reasoningContents?: ReasoningContent[];
 	isBusy: boolean;
 	bodyPresent: boolean;
-	streamText?: string;
-	streamThinking?: string;
-	streamingContext?: MessageStreamingContext;
-	showStreamingState?: boolean;
 	disableMarkdown: boolean;
 	onDisableMarkdownChange: (checked: boolean) => void;
 	usage?: InferenceUsage;
@@ -158,10 +152,6 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	onEdit,
 	reasoningContents,
 	isBusy,
-	streamText,
-	streamThinking,
-	streamingContext,
-	showStreamingState = true,
 	disableMarkdown,
 	onDisableMarkdownChange,
 	usage,
@@ -242,13 +232,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 						{hasContextChips ? <div className="flex min-w-max shrink-0 items-center gap-1">{contextChips}</div> : null}
 
 						<div className="flex min-w-max shrink-0 items-center gap-3">
-							{isBusy && showStreamingState ? (
-								<MessageStreamingStatus
-									streamText={streamText}
-									streamThinking={streamThinking}
-									context={streamingContext}
-								/>
-							) : hasUsage && usage ? (
+							{hasUsage && usage ? (
 								<HoverTip content={usageTooltip} placement="top" wrapperElement="div">
 									<div className="flex items-center bg-transparent p-0 text-xs">
 										<div className="flex items-center">
@@ -260,9 +244,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 								</HoverTip>
 							) : null}
 
-							{(!isUser || isBusy) && (!isBusy || showStreamingState) ? (
-								<AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} />
-							) : null}
+							{!isUser || isBusy ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
 						</div>
 					</div>
 

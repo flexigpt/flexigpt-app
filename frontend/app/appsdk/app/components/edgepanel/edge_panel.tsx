@@ -279,7 +279,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 			<HoverTip
 				content={toggleTipContent}
 				placement={resolvedToggleTipPlacement}
-				gutter={showToggleTip ? 4 : 8}
+				gutter={showToggleTip ? 10 : 8}
 				forceVisible={showToggleTip}
 				tooltipClassName={showToggleTip ? toggleTipClassName : ''}
 				wrapperClassName="inline-flex size-full items-center justify-center"

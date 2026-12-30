@@ -132,7 +132,7 @@ export function WorkflowRuntimeControls({
 	}
 
 	return (
-		<>
+		<div className="flex gap-2">
 			{canStop ? (
 				<ConversationActionButton
 					label={executionActive ? 'Stop workflow execution' : 'Stop response'}
@@ -160,6 +160,6 @@ export function WorkflowRuntimeControls({
 					<LuZap size={20} />
 				</ConversationActionButton>
 			) : null}
-		</>
+		</div>
 	);
 }

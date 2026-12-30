@@ -1201,3 +1201,12 @@
   - [x] then it opens with some message as pending actions or waiting for actions etc
   - [x] then a assistant bubble flashes
   - [x] then composer stays open only
+
+- [x] commonization
+  - [x] integrate session owner thing in chats
+  - [x] remove sidebar and do a nav
+  - [x] session search with owner type etc shoudl be common
+  - [x] the composer and other open close sliders should have a common frame. where we say that it is left or right or bottom and then the opener i.e fast forward chevron type cna be in center for bottomm and top for side ones. and then these can have actions on left, right top bottom etc this wil lbe used in diagrammer too.
+  - [x] how to get details component for apps is a question mark still.
+  - [x] move remaining components in mcp workspaces workflows agents and tools to common
+  - [x] the model name and level thing should be as a hovertip near composer sleeve tab. for bottom it can be on top and for side it can be sit below it (soem other tip i think that consumer wil provide as needed).
