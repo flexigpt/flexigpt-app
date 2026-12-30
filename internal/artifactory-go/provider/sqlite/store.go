@@ -42,6 +42,13 @@ var schemaV1RequiredTables = []string{
 	"artifact_secret_cleanup",
 }
 
+var sourceHealthColumns = []string{
+	"health_status TEXT NOT NULL DEFAULT 'unknown' CHECK (health_status IN ('unknown', 'current', 'unavailable'))",
+	"health_source_revision INTEGER NOT NULL DEFAULT 0",
+	"health_observed_at INTEGER",
+	"health_diagnostics_json BLOB NOT NULL DEFAULT '[]'",
+}
+
 func Open(
 	ctx context.Context,
 	path string,
@@ -118,6 +125,9 @@ func initializeSchema(
 		); err != nil {
 			return err
 		}
+		if err := ensureSourceHealthColumnsTx(ctx, tx); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(
 			ctx,
 			localStateSchema,
@@ -158,6 +168,16 @@ func verifySchemaV1Tx(
 			)
 		}
 	}
+	for _, definition := range sourceHealthColumns {
+		name := strings.Fields(definition)[0]
+		exists, err := columnExistsTx(ctx, tx, "artifact_sources", name)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return fmt.Errorf("%w: Artifact Store source health schema is incomplete", storeSpec.ErrUnsupported)
+		}
+	}
 	return nil
 }
 
@@ -177,6 +197,74 @@ func tableExistsTx(
 		name,
 	).Scan(&exists)
 	return exists != 0, err
+}
+
+func ensureSourceHealthColumnsTx(
+	ctx context.Context,
+	tx *sql.Tx,
+) error {
+	for _, definition := range sourceHealthColumns {
+		name := strings.Fields(definition)[0]
+		exists, err := columnExistsTx(ctx, tx, "artifact_sources", name)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		if _, err := tx.ExecContext(
+			ctx,
+			`ALTER TABLE artifact_sources ADD COLUMN `+definition,
+		); err != nil {
+			return fmt.Errorf(
+				"add Artifact Store source health column %q: %w",
+				name,
+				err,
+			)
+		}
+	}
+	return nil
+}
+
+func columnExistsTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	table string,
+	column string,
+) (bool, error) {
+	rows, err := tx.QueryContext(
+		ctx,
+		`PRAGMA table_info(`+table+`)`,
+	)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			cid        int
+			name       string
+			kind       string
+			notNull    int
+			defaultRaw sql.NullString
+			primaryKey int
+		)
+		if err := rows.Scan(
+			&cid,
+			&name,
+			&kind,
+			&notNull,
+			&defaultRaw,
+			&primaryKey,
+		); err != nil {
+			return false, err
+		}
+		if name == column {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 func dataSourceName(path string) string {

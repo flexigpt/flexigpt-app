@@ -144,6 +144,40 @@ func (w *WorkspaceStoreWrapper) GetWorkspaceDirectory(
 	)
 }
 
+func (w *WorkspaceStoreWrapper) RelocateWorkspaceDirectory(
+	request workspaceAPI.WorkspaceDirectoryRelocationRequest,
+) (workspaceAPI.WorkspaceDirectoryView, error) {
+	return withWorkspaceStore(
+		w,
+		func(api *workspaceAPI.Service) (
+			workspaceAPI.WorkspaceDirectoryView,
+			error,
+		) {
+			return api.RelocateWorkspaceDirectory(
+				context.Background(),
+				request,
+			)
+		},
+	)
+}
+
+func (w *WorkspaceStoreWrapper) RestoreWorkspaceDirectory(
+	request workspaceAPI.WorkspaceDirectoryRestoreRequest,
+) (workspaceAPI.WorkspaceDirectoryView, error) {
+	return withWorkspaceStore(
+		w,
+		func(api *workspaceAPI.Service) (
+			workspaceAPI.WorkspaceDirectoryView,
+			error,
+		) {
+			return api.RestoreWorkspaceDirectory(
+				context.Background(),
+				request,
+			)
+		},
+	)
+}
+
 // GetDefaultWorkspace returns nil when no default Workspace is configured.
 // It does not choose a fallback Workspace.
 func (w *WorkspaceStoreWrapper) GetDefaultWorkspace() (

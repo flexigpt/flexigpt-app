@@ -13,6 +13,7 @@ import (
 	sourceModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/source/model"
 	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
 	"github.com/flexigpt/flexigpt-app/internal/clockutil"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type rootReader interface {
@@ -92,10 +93,6 @@ func (s *Service) Ensure(
 	if err != nil {
 		return sourceModel.Summary{}, false, err
 	}
-	normalizedConfig, err := s.registry.NormalizeConfig(ctx, draft.Kind, draft.Config)
-	if err != nil {
-		return sourceModel.Summary{}, false, err
-	}
 	if err := draft.Discovery.Normalized().Validate(); err != nil {
 		return sourceModel.Summary{}, false, err
 	}
@@ -107,6 +104,36 @@ func (s *Service) Ensure(
 				storeSpec.ErrRetired,
 				existing.ID,
 			)
+		}
+
+		// Reusing a known Source must remain possible when its physical root
+		// is temporarily absent. This exact canonical-config fast path avoids
+		// asking a driver to stat a root merely to rediscover the same Source.
+		//
+		// New Source registration still passes through driver normalization,
+		// which retains the required existing-target validation.
+		rawConfig, canonicalErr := jsonutil.CanonicalizeObject(
+			draft.Config,
+			storeSpec.MaxConfigBytes,
+		)
+		if canonicalErr == nil &&
+			sameEnsuredSource(
+				existing,
+				rootID,
+				rootValue.StorageKey,
+				draft,
+				json.RawMessage(rawConfig),
+			) {
+			return existing.Summary(), false, nil
+		}
+
+		normalizedConfig, normalizeErr := s.registry.NormalizeConfig(
+			ctx,
+			draft.Kind,
+			draft.Config,
+		)
+		if normalizeErr != nil {
+			return sourceModel.Summary{}, false, normalizeErr
 		}
 		if !sameEnsuredSource(existing, rootID, rootValue.StorageKey, draft, normalizedConfig) {
 			return sourceModel.Summary{}, false, fmt.Errorf(

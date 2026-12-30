@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	definitionModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/definition/model"
@@ -28,6 +29,7 @@ type Service struct {
 	compiled     ingest.CompiledDocumentRegistrar
 	synchronizer ArtifactSynchronizer
 	publisher    Repository
+	health       HealthReporter
 	clock        clockutil.Clock
 	policy       root.Policy
 }
@@ -49,6 +51,13 @@ func NewService(
 		timeClock == nil {
 		return nil, fmt.Errorf("%w: Source refresh service dependencies are incomplete", storeSpec.ErrInvalid)
 	}
+	health, supported := publisher.(HealthReporter)
+	if !supported {
+		return nil, fmt.Errorf(
+			"%w: Source refresh publisher does not report Source health",
+			storeSpec.ErrInvalid,
+		)
+	}
 	return &Service{
 		sources:      sources,
 		artifacts:    artifacts,
@@ -57,6 +66,7 @@ func NewService(
 		compiled:     compiled,
 		synchronizer: synchronizer,
 		publisher:    publisher,
+		health:       health,
 		clock:        timeClock,
 		policy:       policy,
 	}, nil
@@ -125,16 +135,22 @@ func (s *Service) RefreshSource(
 		)
 	}
 	var expectedRefreshRevision uint64
-	previous, stateErr := s.states.GetRefreshState(ctx, rootID, sourceID)
+	var previous *refreshModel.State
+	previousState, stateErr := s.states.GetRefreshState(ctx, rootID, sourceID)
 	switch {
 	case stateErr == nil:
-		expectedRefreshRevision = previous.Revision
+		value := previousState.Clone()
+		previous = &value
+		expectedRefreshRevision = previousState.Revision
 	case errors.Is(stateErr, storeSpec.ErrRefreshStateNotFound):
 	default:
 		return refreshModel.RefreshSourceResult{}, stateErr
 	}
-	snapshot, err := s.sources.Open(ctx, value)
+	snapshot, err := source.OpenDiscoverySnapshot(ctx, s.sources, value)
 	if err != nil {
+		if errors.Is(err, storeSpec.ErrSourceUnavailable) {
+			return s.unavailableRefreshResult(ctx, value, previous)
+		}
 		return refreshModel.RefreshSourceResult{}, err
 	}
 	snapshotOpen := true
@@ -149,6 +165,9 @@ func (s *Service) RefreshSource(
 	sourceGeneration := snapshot.Generation()
 	discovered, err := s.discovery.Discover(ctx, value, snapshot)
 	if err != nil {
+		if errors.Is(err, storeSpec.ErrSourceUnavailable) {
+			return s.unavailableRefreshResult(ctx, value, previous)
+		}
 		return refreshModel.RefreshSourceResult{}, err
 	}
 	existing, err := s.artifacts.ListBySource(ctx, rootID, sourceID)
@@ -167,11 +186,17 @@ func (s *Service) RefreshSource(
 		return refreshModel.RefreshSourceResult{}, err
 	}
 	if err := snapshot.Confirm(ctx); err != nil {
+		if errors.Is(err, storeSpec.ErrSourceUnavailable) {
+			return s.unavailableRefreshResult(ctx, value, previous)
+		}
 		return refreshModel.RefreshSourceResult{}, err
 	}
 	closeErr := snapshot.Close()
 	snapshotOpen = false
 	if closeErr != nil {
+		if errors.Is(closeErr, storeSpec.ErrSourceUnavailable) {
+			return s.unavailableRefreshResult(ctx, value, previous)
+		}
 		return refreshModel.RefreshSourceResult{}, closeErr
 	}
 	discoveryFingerprint, err := value.Discovery.Fingerprint()
@@ -212,7 +237,16 @@ func (s *Service) RefreshSource(
 		)
 	}
 	result := refreshModel.RefreshSourceResult{
-		State:       published,
+		RootID:   rootID,
+		SourceID: sourceID,
+		Outcome:  refreshModel.RefreshOutcomeRefreshed,
+		State:    &published,
+		HasState: true,
+		Health: sourceModel.SourceHealth{
+			Status:           sourceModel.SourceHealthStatusCurrent,
+			ObservedRevision: value.Revision,
+			ObservedAt:       pointerRefreshTime(published.RefreshedAt),
+		},
 		Diagnostics: append([]diagnostic.Diagnostic(nil), publication.Diagnostics...),
 		Candidates:  discovered.Candidates,
 	}
@@ -292,7 +326,7 @@ func (s *Service) inspectSourceGeneration(
 	value sourceModel.Source,
 	result refreshModel.Inspection,
 ) (refreshModel.Inspection, error) {
-	snapshot, err := s.sources.Open(ctx, value)
+	snapshot, err := source.OpenDiscoverySnapshot(ctx, s.sources, value)
 	if err != nil {
 		return refreshModel.Inspection{}, err
 	}
@@ -304,6 +338,58 @@ func (s *Service) inspectSourceGeneration(
 	}
 	result.SourceGenerationChanged = result.State.SourceGeneration != generation
 	return result.Clone(), nil
+}
+
+func (s *Service) unavailableRefreshResult(
+	ctx context.Context,
+	value sourceModel.Source,
+	previous *refreshModel.State,
+) (refreshModel.RefreshSourceResult, error) {
+	if s == nil || s.health == nil {
+		return refreshModel.RefreshSourceResult{}, storeSpec.ErrClosed
+	}
+
+	observedAt := clockutil.NowUTC(s.clock)
+	health := sourceModel.SourceHealth{
+		Status:           sourceModel.SourceHealthStatusUnavailable,
+		ObservedRevision: value.Revision,
+		ObservedAt:       &observedAt,
+		Diagnostics: []diagnostic.Diagnostic{{
+			Severity: diagnostic.SeverityWarning,
+			Code:     "artifact.source-unavailable",
+			Message:  "the Source could not be read; committed Artifacts remain last-known state",
+		}},
+	}
+	if err := s.health.RecordSourceHealth(
+		context.WithoutCancel(ctx),
+		value.RootID,
+		value.ID,
+		health,
+	); err != nil {
+		return refreshModel.RefreshSourceResult{}, err
+	}
+
+	result := refreshModel.RefreshSourceResult{
+		RootID:      value.RootID,
+		SourceID:    value.ID,
+		Outcome:     refreshModel.RefreshOutcomeSourceUnavailable,
+		Health:      health,
+		Diagnostics: diagnostic.Clone(health.Diagnostics),
+	}
+	if previous != nil {
+		sc := previous.Clone()
+		result.State = &sc
+		result.HasState = true
+	}
+	if err := result.Validate(); err != nil {
+		return refreshModel.RefreshSourceResult{}, err
+	}
+	return result.Clone(), nil
+}
+
+func pointerRefreshTime(value time.Time) *time.Time {
+	copyValue := value.UTC()
+	return &copyValue
 }
 
 func definitionsFromObservations(observations []ingest.Observation) ([]definitionModel.Definition, error) {

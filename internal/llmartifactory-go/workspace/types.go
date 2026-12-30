@@ -34,6 +34,7 @@ type WorkspaceDirectoryView struct {
 	Ref             WorkspaceDirectoryRef         `json:"ref"`
 	Root            rootModel.Root                `json:"root"`
 	DirectorySource sourceModel.Summary           `json:"directorySource"`
+	PolicyHealth    sourceModel.SourceHealth      `json:"policyHealth"`
 	Enabled         bool                          `json:"enabled"`
 	PolicyID        string                        `json:"policyID"`
 	PolicyVersion   string                        `json:"policyVersion"`
@@ -53,12 +54,29 @@ type WorkspaceDirectoryListItem struct {
 
 	Enabled bool `json:"enabled"`
 
-	DirectorySourceID       sourceModel.SourceID `json:"directorySourceID"`
-	DirectorySourceRevision uint64               `json:"directorySourceRevision"`
+	DirectorySourceID       sourceModel.SourceID     `json:"directorySourceID"`
+	DirectorySourceRevision uint64                   `json:"directorySourceRevision"`
+	DirectoryHealth         sourceModel.SourceHealth `json:"directoryHealth"`
+	PolicyHealth            sourceModel.SourceHealth `json:"policyHealth"`
 
 	PolicyID      string            `json:"policyID"`
 	PolicyVersion string            `json:"policyVersion"`
 	PolicyDigest  cryptoutil.Digest `json:"policyDigest"`
+}
+
+// WorkspaceDirectoryRelocationRequest moves an existing Workspace directory
+// Source while preserving the Root and all source-backed Artifact identities.
+type WorkspaceDirectoryRelocationRequest struct {
+	Directory                 WorkspaceDirectoryRef `json:"directory"`
+	ExpectedDirectoryRevision uint64                `json:"expectedDirectoryRevision"`
+	Path                      string                `json:"path"`
+}
+
+// WorkspaceDirectoryRestoreRequest explicitly restores a previously removed
+// Workspace directory. Normal registration never removes a removal tombstone.
+type WorkspaceDirectoryRestoreRequest struct {
+	Directory WorkspaceDirectoryRef `json:"directory"`
+	Path      string                `json:"path"`
 }
 
 type WorkspacePageRequest struct {

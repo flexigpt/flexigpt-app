@@ -10,12 +10,35 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec/diagnostic"
 )
 
+type RefreshOutcome string
+
+const (
+	RefreshOutcomeRefreshed         RefreshOutcome = "refreshed"
+	RefreshOutcomeSourceUnavailable RefreshOutcome = "source-unavailable"
+)
+
+func (o RefreshOutcome) normalized() RefreshOutcome {
+	if o == "" {
+		return RefreshOutcomeRefreshed
+	}
+	return o
+}
+
 // RefreshSourceResult is the Store-owned result of one Source refresh.
 //
 // It belongs outside basespec/source because Artifact imports SourceBinding
 // from basespec/source. Keeping result values here avoids an import cycle.
 type RefreshSourceResult struct {
-	State                 State                      `json:"state"`
+	RootID   rootModel.RootID     `json:"rootID"`
+	SourceID sourceModel.SourceID `json:"sourceID"`
+	Outcome  RefreshOutcome       `json:"outcome"`
+
+	// State remains the most recent successfully published refresh state.
+	// It is absent when a Source has never refreshed successfully.
+	State    *State `json:"state,omitempty"`
+	HasState bool   `json:"hasState,omitempty"`
+
+	Health                sourceModel.SourceHealth   `json:"health"`
 	CreatedArtifacts      []artifactModel.ArtifactID `json:"createdArtifacts,omitempty"`
 	UpdatedArtifacts      []artifactModel.ArtifactID `json:"updatedArtifacts,omitempty"`
 	MissingArtifacts      []artifactModel.ArtifactID `json:"missingArtifacts,omitempty"`
@@ -25,13 +48,65 @@ type RefreshSourceResult struct {
 	Candidates            int                        `json:"candidates"`
 }
 
+func (r RefreshSourceResult) IsRefreshed() bool {
+	return r.Outcome.normalized() == RefreshOutcomeRefreshed
+}
+
 func (r RefreshSourceResult) Validate() error {
-	if err := r.State.Validate(); err != nil {
+	rootID, sourceID := r.sourceIdentity()
+	if err := rootID.Validate(); err != nil {
 		return err
+	}
+	if err := sourceID.Validate(); err != nil {
+		return err
+	}
+	if err := r.Health.Normalized().Validate(); err != nil {
+		return fmt.Errorf("source refresh health: %w", err)
+	}
+
+	switch r.Outcome.normalized() {
+	case RefreshOutcomeRefreshed:
+		if !r.hasPublishedState() {
+			return fmt.Errorf(
+				"%w: successful Source refresh has no published state",
+				storeSpec.ErrInvalid,
+			)
+		}
+		if err := r.State.Validate(); err != nil {
+			return err
+		}
+		if r.State.RootID != rootID || r.State.SourceID != sourceID {
+			return fmt.Errorf(
+				"%w: source refresh state identity differs from result identity",
+				storeSpec.ErrInvalid,
+			)
+		}
+
+	case RefreshOutcomeSourceUnavailable:
+		if r.Health.Normalized().Status != sourceModel.SourceHealthStatusUnavailable {
+			return fmt.Errorf(
+				"%w: unavailable Source refresh has another health status",
+				storeSpec.ErrInvalid,
+			)
+		}
+		if r.hasPublishedState() {
+			if err := r.State.Validate(); err != nil {
+				return err
+			}
+			if r.State.RootID != rootID || r.State.SourceID != sourceID {
+				return fmt.Errorf(
+					"%w: prior Source refresh state identity differs from result identity",
+					storeSpec.ErrInvalid,
+				)
+			}
+		}
+
+	default:
+		return fmt.Errorf("%w: unsupported Source refresh outcome %q", storeSpec.ErrInvalid, r.Outcome)
 	}
 	if r.Candidates < 0 {
 		return fmt.Errorf(
-			"%w: Source refresh candidate count cannot be negative",
+			"%w: source refresh candidate count cannot be negative",
 			storeSpec.ErrInvalid,
 		)
 	}
@@ -108,7 +183,9 @@ func (r RefreshSourceResult) Validate() error {
 
 func (r RefreshSourceResult) Clone() RefreshSourceResult {
 	output := r
-	output.State = r.State.Clone()
+	sc := r.State.Clone()
+	output.State = &sc
+	output.Health = r.Health.Clone()
 	output.CreatedArtifacts = append(
 		[]artifactModel.ArtifactID(nil),
 		r.CreatedArtifacts...,
@@ -156,20 +233,21 @@ func (r RefreshRootResult) Validate() error {
 				err,
 			)
 		}
-		if result.State.RootID != r.RootID {
+		resultRootID, resultSourceID := result.sourceIdentity()
+		if resultRootID != r.RootID {
 			return fmt.Errorf(
 				"%w: Source refresh belongs to another Root",
 				storeSpec.ErrInvalid,
 			)
 		}
-		if _, duplicate := seen[result.State.SourceID]; duplicate {
+		if _, duplicate := seen[resultSourceID]; duplicate {
 			return fmt.Errorf(
 				"%w: Root refresh repeats Source %q",
 				storeSpec.ErrInvalid,
-				result.State.SourceID,
+				resultSourceID,
 			)
 		}
-		seen[result.State.SourceID] = struct{}{}
+		seen[resultSourceID] = struct{}{}
 	}
 	return nil
 }
@@ -185,4 +263,25 @@ func (r RefreshRootResult) Clone() RefreshRootResult {
 	}
 	output.Diagnostics = diagnostic.Clone(r.Diagnostics)
 	return output
+}
+
+func (r RefreshSourceResult) sourceIdentity() (
+	rootModel.RootID,
+	sourceModel.SourceID,
+) {
+	rootID := r.RootID
+	sourceID := r.SourceID
+	if rootID == "" {
+		rootID = r.State.RootID
+	}
+	if sourceID == "" {
+		sourceID = r.State.SourceID
+	}
+	return rootID, sourceID
+}
+
+func (r RefreshSourceResult) hasPublishedState() bool {
+	return r.HasState ||
+		r.State.RootID != "" ||
+		r.State.SourceID != ""
 }

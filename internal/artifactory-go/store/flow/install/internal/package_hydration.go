@@ -2,10 +2,13 @@ package internal
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	installModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/flow/install/model"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root"
+	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
+	sourceModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/source/model"
 	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
 )
 
@@ -53,6 +56,8 @@ func (c *Service) PrepareTopologyPackageHydrations(
 		map[installModel.PackageHydrationKey]installModel.PackageHydration,
 		len(desired),
 	)
+	sourceCurrent := make(map[string]bool)
+	sourceChecked := make(map[string]struct{})
 	for _, desiredValue := range desired {
 		if _, found := installers[desiredValue.Key.InstallerName]; !found {
 			return installModel.PackageHydrationPreparation{}, fmt.Errorf(
@@ -89,7 +94,26 @@ func (c *Service) PrepareTopologyPackageHydrations(
 			)
 			continue
 		}
-		if equalTopologyPackageHydration(persistedValue, desiredValue) {
+		if !equalTopologyPackageHydration(persistedValue, desiredValue) {
+			continue
+		}
+
+		key := string(desiredValue.RootID) + "\x00" +
+			string(desiredValue.SourceID)
+		current, checked := sourceCurrent[key]
+		if _, found := sourceChecked[key]; !found {
+			current, err = c.compiledSourceContentCurrent(
+				ctx,
+				desiredValue.RootID,
+				desiredValue.SourceID,
+			)
+			if err != nil {
+				return installModel.PackageHydrationPreparation{}, err
+			}
+			sourceCurrent[key] = current
+			sourceChecked[key] = struct{}{}
+		}
+		if checked || current {
 			preparation.Current[persistedValue.Key] = true
 		}
 	}
@@ -100,6 +124,30 @@ func (c *Service) PrepareTopologyPackageHydrations(
 	}
 	preparation.Stale = stale
 	return preparation.Clone(), nil
+}
+
+func (c *Service) compiledSourceContentCurrent(
+	ctx context.Context,
+	rootID rootModel.RootID,
+	sourceID sourceModel.SourceID,
+) (bool, error) {
+	inspection, err := c.Refresh.InspectSource(ctx, rootID, sourceID)
+	if err == nil {
+		return inspection.IsContentCurrent(), nil
+	}
+
+	switch {
+	case errors.Is(err, storeSpec.ErrSourceUnavailable),
+		errors.Is(err, storeSpec.ErrSourceNotFound),
+		errors.Is(err, storeSpec.ErrRootNotFound),
+		errors.Is(err, storeSpec.ErrRefreshStateNotFound):
+		// A matching hydration marker is insufficient when the source cannot
+		// be inspected. Force a complete source batch repair after topology
+		// reconciliation recreates or reuses the managed Source.
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 func (c *Service) CommitTopologyPackageHydration(

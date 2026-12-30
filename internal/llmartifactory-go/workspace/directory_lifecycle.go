@@ -21,6 +21,8 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/uuidutil"
 )
 
+const defaultWorkspaceDirectoryName = "Workspace directory"
+
 type workspaceSourceSet struct {
 	Directory    sourceModel.Summary
 	Policy       sourceModel.Summary
@@ -179,14 +181,14 @@ func (a *Service) ensureWorkspaceRoot(
 		displayName,
 		storeSpec.MaxDisplayNameBytes,
 	); err != nil {
-		displayName = "Workspace directory"
+		displayName = defaultWorkspaceDirectoryName
 	}
 
 	created, err := a.roots.Create(ctx, rootModel.RootDraft{
 		ID:          rootModel.RootID(uuidutil.NewUUIDv7()),
 		StorageKey:  a.workspaceRootStorageKey(rootPath),
 		DisplayName: displayName,
-		Description: "Workspace directory",
+		Description: defaultWorkspaceDirectoryName,
 	})
 	if err == nil {
 		return created, true, nil
@@ -210,10 +212,6 @@ func (a *Service) defaultWorkspaceRecord(
 	ctx context.Context,
 	values workspaceSourceSet,
 ) (artifactModel.Artifact, bool, error) {
-	if err := a.purgeRetiredWorkspaceSources(ctx, values.Directory.RootID); err != nil {
-		return artifactModel.Artifact{}, false, err
-	}
-
 	entries, err := a.cat.ListBySource(
 		ctx,
 		values.Policy.RootID,
@@ -332,59 +330,6 @@ func (a *Service) purgeWorkspaceSourceArtifacts(
 		}
 	}
 	return nil
-}
-
-func (a *Service) refreshEffectiveWorkspaces(
-	ctx context.Context,
-	rootID rootModel.RootID,
-) error {
-	values, err := a.workspaceSources.required(ctx, rootID)
-	if err != nil {
-		return err
-	}
-	if !values.Directory.Enabled || !values.Policy.Enabled {
-		return nil
-	}
-
-	intent, err := a.listManifestIntent(ctx, rootID, values.Directory.ID)
-	if err != nil {
-		return err
-	}
-	physical, err := a.listPhysicalWorkspaces(
-		ctx,
-		rootID,
-		values.Directory.ID,
-	)
-	if err != nil {
-		return err
-	}
-
-	if len(physical) != 0 {
-		for _, record := range physical {
-			if err := a.refresher.Refresh(
-				ctx,
-				record.Ref(),
-			); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if len(intent) != 0 {
-		return nil
-	}
-
-	record, found, err := a.defaultWorkspaceRecord(ctx, values)
-	if err != nil || !found {
-		return err
-	}
-	if record.State != artifactModel.StateAvailable {
-		return nil
-	}
-	return a.refresher.Refresh(
-		ctx,
-		record.Ref(),
-	)
 }
 
 func (a *Service) requireEffectiveWorkspace(

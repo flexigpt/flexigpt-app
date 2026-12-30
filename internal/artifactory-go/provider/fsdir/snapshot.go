@@ -20,6 +20,7 @@ type snapshot struct {
 	root            string
 	generation      string
 	traversalPolicy normalizedTraversalPolicy
+	discovery       *sourceModel.DiscoverySpec
 	closed          atomic.Bool
 }
 
@@ -54,7 +55,7 @@ func (s *snapshot) Stat(
 		)
 	}
 	if err != nil {
-		return sourceModel.Entry{}, err
+		return sourceModel.Entry{}, classifyFilesystemAccessError(err)
 	}
 	return entryFromInfo(locator, info), nil
 }
@@ -86,7 +87,7 @@ func (s *snapshot) ReadDir(
 		)
 	}
 	if err != nil {
-		return nil, err
+		return nil, classifyFilesystemAccessError(err)
 	}
 
 	output := make([]sourceModel.Entry, 0, len(values))
@@ -100,7 +101,14 @@ func (s *snapshot) ReadDir(
 		}
 		info, err := os.Stat(filepath.Join(p, value.Name()))
 		if err != nil {
-			return nil, err
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, fmt.Errorf(
+					"%w: source directory changed while reading %q",
+					storeSpec.ErrSourceUnavailable,
+					child,
+				)
+			}
+			return nil, classifyFilesystemAccessError(err)
 		}
 		if info.IsDir() &&
 			(s.traversalPolicy.shouldSkipDirectory(info.Name()) ||
@@ -178,7 +186,7 @@ func (s *snapshot) Open(
 		)
 	}
 	if err != nil {
-		return nil, err
+		return nil, classifyFilesystemAccessError(err)
 	}
 	info, statErr := file.Stat()
 	if statErr != nil {
@@ -201,7 +209,15 @@ func (s *snapshot) Confirm(ctx context.Context) error {
 	if err := s.ensureOpen(); err != nil {
 		return err
 	}
-	current, err := fingerprint(ctx, s.root, s.traversalPolicy)
+	var (
+		current string
+		err     error
+	)
+	if s.discovery != nil {
+		current, err = fingerprintDiscovery(ctx, s.root, s.traversalPolicy, *s.discovery)
+	} else {
+		current, err = fingerprint(ctx, s.root, s.traversalPolicy)
+	}
 	if err != nil {
 		return err
 	}
@@ -246,7 +262,7 @@ func resolveNativePath(
 ) (string, error) {
 	rootInfo, err := os.Stat(root)
 	if err != nil {
-		return "", err
+		return "", classifyFilesystemAccessError(err)
 	}
 	if !rootInfo.IsDir() {
 		return "", fmt.Errorf(
@@ -272,7 +288,7 @@ func resolveNativePath(
 			locator,
 		)
 	} else if err != nil {
-		return "", err
+		return "", classifyFilesystemAccessError(err)
 	}
 	return p, nil
 }

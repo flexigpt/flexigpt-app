@@ -17,6 +17,7 @@ type Summary struct {
 	DisplayName    string               `json:"displayName"`
 	Enabled        bool                 `json:"enabled"`
 	Discovery      DiscoverySpec        `json:"discovery"`
+	Health         SourceHealth         `json:"health"`
 	Revision       uint64               `json:"revision"`
 	CreatedAt      time.Time            `json:"createdAt"`
 	ModifiedAt     time.Time            `json:"modifiedAt"`
@@ -50,6 +51,9 @@ func (s Summary) Validate() error {
 	if err := s.Discovery.Validate(); err != nil {
 		return fmt.Errorf("source discovery: %w", err)
 	}
+	if err := s.Health.Effective(s.Revision).Validate(); err != nil {
+		return fmt.Errorf("source health: %w", err)
+	}
 	if s.Revision == 0 {
 		return fmt.Errorf("%w: source revision must be greater than zero", storeSpec.ErrInvalid)
 	}
@@ -75,6 +79,7 @@ func (s Summary) Validate() error {
 func (s Summary) Clone() Summary {
 	output := s
 	output.Discovery = s.Discovery.Clone()
+	output.Health = s.Health.Clone()
 	if s.RetiredAt != nil {
 		retiredAt := *s.RetiredAt
 		output.RetiredAt = &retiredAt

@@ -10,7 +10,7 @@
   - [ ] test all management pages again properly
 
 - [ ] backend
-  - [ ] when my workspace was unavailable due to fs full issue (and the repo moved elsewhere), a simple skills refresh and hydration errored saying fs was unavialble and then keep erroring. i had to manually create the said dir and then the refresh worked. and still the dir was popualted again. see how to make it more robust.
+  - [x] when my workspace was unavailable due to fs full issue (and the repo moved elsewhere), a simple skills refresh and hydration errored saying fs was unavialble and then keep erroring. i had to manually create the said dir and then the refresh worked. and still the dir was popualted again. see how to make it more robust.
 
 ## M-n
 

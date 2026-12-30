@@ -25,6 +25,16 @@ type Driver interface {
 	) (Snapshot, error)
 }
 
+// DiscoveryOpener is an optional Source capability for a discovery-scoped
+// snapshot. Its generation covers configured declaration candidates rather
+// than unrelated source files. Ordinary resource reads continue to use Opener.
+type DiscoveryOpener interface {
+	OpenDiscovery(
+		ctx context.Context,
+		value sourceModel.Source,
+	) (Snapshot, error)
+}
+
 type Opener interface {
 	Open(
 		ctx context.Context,

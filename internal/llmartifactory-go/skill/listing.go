@@ -71,6 +71,8 @@ func (a *Service) skillListItem(
 		Enabled:          entry.Enabled,
 		Revision:         entry.Revision,
 		DefinitionDigest: digest,
+		SourceID:         entry.Source.ID,
+		SourceHealth:     entry.Source.Health.Clone(),
 		BuiltIn:          entry.Ref().RootID == a.support.BuiltinRoot,
 		Managed:          managed,
 	}

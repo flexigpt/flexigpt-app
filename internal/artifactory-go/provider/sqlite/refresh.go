@@ -150,6 +150,22 @@ func (p *Publisher) Publish(
 		}
 	}
 
+	observedAt := publication.RefreshedAt.UTC()
+	if err := updateSourceHealthTx(
+		ctx,
+		tx,
+		publication.RootID,
+		publication.SourceID,
+		publication.ExpectedSourceRevision,
+		sourceModel.SourceHealth{
+			Status:           sourceModel.SourceHealthStatusCurrent,
+			ObservedRevision: publication.ExpectedSourceRevision,
+			ObservedAt:       &observedAt,
+		},
+	); err != nil {
+		return refreshModel.State{}, err
+	}
+
 	diagnostics, err := encodeJSON(publication.Diagnostics)
 	if err != nil {
 		return refreshModel.State{}, err

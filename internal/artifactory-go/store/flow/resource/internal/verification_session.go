@@ -544,16 +544,9 @@ func (s *Service) resolveVerifiedLocalPathInSession(
 			sourceID: resolved.Source.ID,
 		},
 		func(current *verificationSessionSource) error {
-			// Source revision can advance for metadata-only operations. The
-			// source generation is the physical witness associated with the
-			// resolved Artifact.
-			if current.snapshot.Generation() !=
-				resolved.RefreshState.SourceGeneration {
-				return fmt.Errorf(
-					"%w: Source changed after Artifact resolution",
-					storeSpec.ErrRefreshRequired,
-				)
-			}
+			// Resource sessions can use a complete source snapshot while
+			// refresh state can use discovery-scoped evidence. Exact source
+			// bytes for the selected Artifact remain the validity boundary.
 
 			content, err := readVerificationSessionEntry(
 				ctx,

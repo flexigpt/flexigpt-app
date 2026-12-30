@@ -49,6 +49,9 @@ type SkillListItem struct {
 	Revision         uint64              `json:"revision"`
 	DefinitionDigest cryptoutil.Digest   `json:"definitionDigest,omitempty"`
 
+	SourceID     sourceModel.SourceID     `json:"sourceID"`
+	SourceHealth sourceModel.SourceHealth `json:"sourceHealth"`
+
 	BuiltIn bool `json:"builtIn"`
 	Managed bool `json:"managed"`
 }

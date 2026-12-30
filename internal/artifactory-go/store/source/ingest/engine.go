@@ -1004,7 +1004,11 @@ func collectCandidates(
 	for _, root := range sp.DirectoryRoots {
 		rootEntry, err := statEntry(ctx, snapshot, root.Root)
 		if errors.Is(err, storeSpec.ErrNotFound) {
-			continue
+			return nil, fmt.Errorf(
+				"%w: discovery directory %q is unavailable",
+				storeSpec.ErrSourceUnavailable,
+				root.Root,
+			)
 		}
 		if err != nil {
 			return nil, err
@@ -1031,6 +1035,13 @@ func collectCandidates(
 				snapshot,
 				directory,
 			)
+			if errors.Is(err, storeSpec.ErrNotFound) {
+				return fmt.Errorf(
+					"%w: discovery directory %q is unavailable",
+					storeSpec.ErrSourceUnavailable,
+					directory,
+				)
+			}
 			if err != nil {
 				return err
 			}

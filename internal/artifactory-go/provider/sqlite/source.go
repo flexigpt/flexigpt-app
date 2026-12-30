@@ -9,11 +9,13 @@ import (
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	sourceModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/source/model"
 	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
+	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec/diagnostic"
 )
 
 const sourceColumns = `
 	id, root_id, root_storage_key, storage_key,
 	kind, display_name, enabled, config_json, discovery_json,
+	health_status, health_source_revision, health_observed_at, health_diagnostics_json,
 	revision, created_at, modified_at, retired_at`
 
 func (s *Store) createSource(ctx context.Context, value sourceModel.Source) error {
@@ -312,9 +314,11 @@ type scanner interface{ Scan(dest ...any) error }
 
 func scanSource(row scanner) (sourceModel.Source, error) {
 	var id, rootID, rootStorageKey, storageKey, kind, displayName string
+	var healthStatus string
 	var enabled int
-	var config, discoveryRaw []byte
-	var revision uint64
+	var config, discoveryRaw, healthDiagnosticsRaw []byte
+	var healthSourceRevision, revision uint64
+	var healthObservedAt sql.NullInt64
 	var createdAt, modifiedAt int64
 	var retiredAt sql.NullInt64
 	if err := row.Scan(
@@ -327,6 +331,10 @@ func scanSource(row scanner) (sourceModel.Source, error) {
 		&enabled,
 		&config,
 		&discoveryRaw,
+		&healthStatus,
+		&healthSourceRevision,
+		&healthObservedAt,
+		&healthDiagnosticsRaw,
 		&revision,
 		&createdAt,
 		&modifiedAt,
@@ -338,6 +346,19 @@ func scanSource(row scanner) (sourceModel.Source, error) {
 	if err := decodeJSON(discoveryRaw, &discovery); err != nil {
 		return sourceModel.Source{}, err
 	}
+	var healthDiagnostics []diagnostic.Diagnostic
+	if err := decodeJSON(healthDiagnosticsRaw, &healthDiagnostics); err != nil {
+		return sourceModel.Source{}, err
+	}
+	health := sourceModel.SourceHealth{
+		Status:           sourceModel.SourceHealthStatus(healthStatus),
+		ObservedRevision: healthSourceRevision,
+		ObservedAt:       parseNullableTime(healthObservedAt),
+		Diagnostics:      healthDiagnostics,
+	}.Effective(revision)
+	if err := health.Validate(); err != nil {
+		return sourceModel.Source{}, fmt.Errorf("invalid persisted Source health %q: %w", id, err)
+	}
 	value := sourceModel.Source{
 		ID:             sourceModel.SourceID(id),
 		RootID:         rootModel.RootID(rootID),
@@ -348,6 +369,7 @@ func scanSource(row scanner) (sourceModel.Source, error) {
 		Enabled:        enabled != 0,
 		Config:         append([]byte(nil), config...),
 		Discovery:      discovery,
+		Health:         health,
 		Revision:       revision,
 		CreatedAt:      parseTime(createdAt),
 		ModifiedAt:     parseTime(modifiedAt),

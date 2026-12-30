@@ -16,6 +16,7 @@ import (
 type runtime struct {
 	reader     Reader
 	opener     driver.Opener
+	discovery  driver.DiscoveryOpener
 	localPaths driver.LocalPathResolver
 	localKinds driver.LocalPathCapability
 }
@@ -27,6 +28,9 @@ func NewRuntime(reader Reader, opener driver.Opener) (Runtime, error) {
 	value := &runtime{reader: reader, opener: opener}
 	if resolver, supported := opener.(driver.LocalPathResolver); supported {
 		value.localPaths = resolver
+	}
+	if discovery, supported := opener.(driver.DiscoveryOpener); supported {
+		value.discovery = discovery
 	}
 	if capabilities, supported := opener.(driver.LocalPathCapability); supported {
 		value.localKinds = capabilities
@@ -104,7 +108,8 @@ func ReadVerifiedSnapshotEntry(
 	if maximumBytes <= 0 || maximumBytes > storeSpec.MaxScanBytes {
 		return nil, "", fmt.Errorf("%w: verified source read limit is invalid", storeSpec.ErrInvalid)
 	}
-	snapshot, err := runtime.Open(ctx, value)
+
+	snapshot, err := OpenDiscoverySnapshot(ctx, runtime, value)
 	if err != nil {
 		return nil, "", err
 	}
@@ -192,18 +197,37 @@ func (r *runtime) List(ctx context.Context, rootID rootModel.RootID) ([]sourceMo
 	return output, nil
 }
 
-func (r *runtime) Open(ctx context.Context, value sourceModel.Source) (driver.Snapshot, error) {
-	snapshot, err := r.opener.Open(ctx, value.Clone())
-	if err != nil {
-		return nil, err
+// OpenDiscoverySnapshot obtains a snapshot whose generation is comparable to
+// refresh-state generation when the runtime supports discovery-scoped source
+// evidence. Existing Runtime implementations safely fall back to Open.
+func OpenDiscoverySnapshot(
+	ctx context.Context,
+	runtime Runtime,
+	value sourceModel.Source,
+) (driver.Snapshot, error) {
+	if scoped, supported := runtime.(interface {
+		OpenDiscovery(ctx context.Context, src sourceModel.Source) (driver.Snapshot, error)
+	}); supported {
+		return scoped.OpenDiscovery(ctx, value)
 	}
-	if err := validateSnapshot(snapshot); err != nil {
-		if snapshot != nil {
-			_ = snapshot.Close()
-		}
-		return nil, err
+	return runtime.Open(ctx, value)
+}
+
+func (r *runtime) Open(
+	ctx context.Context,
+	value sourceModel.Source,
+) (driver.Snapshot, error) {
+	return r.openSnapshot(ctx, value, r.opener.Open)
+}
+
+func (r *runtime) OpenDiscovery(
+	ctx context.Context,
+	value sourceModel.Source,
+) (driver.Snapshot, error) {
+	if r.discovery == nil {
+		return r.Open(ctx, value)
 	}
-	return snapshot, nil
+	return r.openSnapshot(ctx, value, r.discovery.OpenDiscovery)
 }
 
 func (r *runtime) ResolveLocalPath(
@@ -219,6 +243,24 @@ func (r *runtime) ResolveLocalPath(
 
 func (r *runtime) SupportsLocalPath(kind sourceModel.SourceKind) bool {
 	return r.localKinds != nil && r.localKinds.SupportsLocalPath(kind)
+}
+
+func (r *runtime) openSnapshot(
+	ctx context.Context,
+	value sourceModel.Source,
+	open func(context.Context, sourceModel.Source) (driver.Snapshot, error),
+) (driver.Snapshot, error) {
+	snapshot, err := open(ctx, value.Clone())
+	if err != nil {
+		return nil, err
+	}
+	if err := validateSnapshot(snapshot); err != nil {
+		if snapshot != nil {
+			_ = snapshot.Close()
+		}
+		return nil, err
+	}
+	return snapshot, nil
 }
 
 func validateSnapshot(snapshot driver.Snapshot) error {

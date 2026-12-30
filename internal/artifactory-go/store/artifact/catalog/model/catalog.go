@@ -64,6 +64,8 @@ type SourceMetadata struct {
 	Kind       sourceModel.SourceKind
 	StorageKey storeSpec.StorageKey
 	Enabled    bool
+	Revision   uint64
+	Health     sourceModel.SourceHealth
 }
 
 // Entry is one committed Artifact catalog row.
@@ -110,6 +112,7 @@ func (e Entry) Clone() Entry {
 		value := *e.Definition
 		output.Definition = &value
 	}
+	output.Source.Health = e.Source.Health.Clone()
 	if e.Document != nil {
 		value := e.Document.Clone()
 		output.Document = &value

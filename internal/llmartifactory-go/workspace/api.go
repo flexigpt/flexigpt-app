@@ -316,10 +316,86 @@ func (a *Service) RegisterWorkspaceDirectory(ctx context.Context, p string) (Wor
 	if _, _, err := a.ensureWorkspaceSources(ctx, rootValue.ID, rootPath); err != nil {
 		return WorkspaceDirectoryView{}, err
 	}
-	if err := a.refreshEffectiveWorkspaces(ctx, rootValue.ID); err != nil {
+	return a.buildDirectoryView(ctx, rootValue.ID)
+}
+
+// RelocateWorkspaceDirectory changes only the physical root of an existing
+// Workspace directory Source. It deliberately keeps Root, Source, Artifact,
+// and local-state identities stable.
+func (a *Service) RelocateWorkspaceDirectory(
+	ctx context.Context,
+	request WorkspaceDirectoryRelocationRequest,
+) (WorkspaceDirectoryView, error) {
+	if err := request.Directory.RootID.Validate(); err != nil {
 		return WorkspaceDirectoryView{}, err
 	}
-	return a.buildDirectoryView(ctx, rootValue.ID)
+	if request.ExpectedDirectoryRevision == 0 {
+		return WorkspaceDirectoryView{}, fmt.Errorf(
+			"%w: expected Workspace directory Source revision is required",
+			storeSpec.ErrInvalid,
+		)
+	}
+	rootPath, err := normalizeWorkspaceDirectoryPath(request.Path)
+	if err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	values, err := a.workspaceSources.required(ctx, request.Directory.RootID)
+	if err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	if values.Directory.Revision != request.ExpectedDirectoryRevision {
+		return WorkspaceDirectoryView{}, storeSpec.ErrConflict
+	}
+
+	config, err := json.Marshal(struct {
+		RootPath string `json:"rootPath"`
+	}{RootPath: rootPath})
+	if err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	if _, err := a.sources.Update(
+		ctx,
+		request.Directory.RootID,
+		values.Directory.ID,
+		sourceModel.Update{
+			ExpectedRevision: values.Directory.Revision,
+			DisplayName:      values.Directory.DisplayName,
+			Enabled:          values.Directory.Enabled,
+			Config:           config,
+		},
+	); err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	return a.RefreshWorkspaceDirectory(ctx, request.Directory)
+}
+
+// RestoreWorkspaceDirectory explicitly clears retired workspace-source
+// tombstones, then creates fresh Source records for the supplied path.
+func (a *Service) RestoreWorkspaceDirectory(
+	ctx context.Context,
+	request WorkspaceDirectoryRestoreRequest,
+) (WorkspaceDirectoryView, error) {
+	if err := request.Directory.RootID.Validate(); err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	rootPath, err := normalizeWorkspaceDirectoryPath(request.Path)
+	if err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	if _, err := a.roots.Get(ctx, request.Directory.RootID); err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	if err := a.purgeRetiredWorkspaceSources(ctx, request.Directory.RootID); err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	if _, _, err := a.ensureWorkspaceSources(
+		ctx,
+		request.Directory.RootID,
+		rootPath,
+	); err != nil {
+		return WorkspaceDirectoryView{}, err
+	}
+	return a.buildDirectoryView(ctx, request.Directory.RootID)
 }
 
 func (a *Service) GetWorkspaceDirectory(
@@ -353,9 +429,6 @@ func (a *Service) RefreshWorkspaceDirectory(
 		if _, err := a.discovery.RefreshSource(ctx, ref.RootID, summary.ID); err != nil {
 			return WorkspaceDirectoryView{}, err
 		}
-	}
-	if err := a.refreshEffectiveWorkspaces(ctx, ref.RootID); err != nil {
-		return WorkspaceDirectoryView{}, err
 	}
 	return a.buildDirectoryView(ctx, ref.RootID)
 }
@@ -470,15 +543,9 @@ func (a *Service) RemoveWorkspaceDirectory(
 		); err != nil {
 			return err
 		}
-		if err := a.sources.Purge(
-			ctx,
-			ref.RootID,
-			sourceValue.ID,
-			sourceValue.Revision,
-		); err != nil {
-			return err
-		}
 	}
+	// Keep retired Source rows as durable Workspace removal tombstones.
+	// RestoreWorkspaceDirectory is the only path that purges them.
 	return nil
 }
 
@@ -561,6 +628,8 @@ func (a *Service) workspaceDirectoryListItem(
 		Enabled:                 values.Directory.Enabled && values.Policy.Enabled,
 		DirectorySourceID:       values.Directory.ID,
 		DirectorySourceRevision: values.Directory.Revision,
+		DirectoryHealth:         values.Directory.Health.Clone(),
+		PolicyHealth:            values.Policy.Health.Clone(),
 		PolicyID:                a.policy.ID,
 		PolicyVersion:           a.policy.Version,
 		PolicyDigest:            a.policy.Digest,
@@ -572,10 +641,6 @@ func (a *Service) ensureWorkspaceSources(
 	rootID rootModel.RootID,
 	rootPath string,
 ) (dir, policy sourceModel.Summary, err error) {
-	if err := a.purgeRetiredWorkspaceSources(ctx, rootID); err != nil {
-		return sourceModel.Summary{}, sourceModel.Summary{}, err
-	}
-
 	directoryDiscovery, err := a.defaultDiscovery()
 	if err != nil {
 		return sourceModel.Summary{}, sourceModel.Summary{}, err
@@ -757,6 +822,15 @@ func (a *Service) effectiveWorkspaces(
 	if !policy.Enabled {
 		return []WorkspaceDirectoryWorkspace{}, nil, nil
 	}
+	if directory.Health.Status != sourceModel.SourceHealthStatusCurrent ||
+		policy.Health.Status != sourceModel.SourceHealthStatusCurrent {
+		return a.degradedEffectiveWorkspaces(
+			ctx,
+			rootID,
+			directory,
+			policy,
+		)
+	}
 	intent, err := a.listManifestIntent(ctx, rootID, directory.ID)
 	if err != nil {
 		return nil, nil, err
@@ -879,6 +953,90 @@ func (a *Service) effectiveWorkspaces(
 	return output, diagnostics, nil
 }
 
+func (a *Service) degradedEffectiveWorkspaces(
+	ctx context.Context,
+	rootID rootModel.RootID,
+	directory sourceModel.Summary,
+	policy sourceModel.Summary,
+) ([]WorkspaceDirectoryWorkspace, []diagnostic.Diagnostic, error) {
+	diagnostics := make([]diagnostic.Diagnostic, 0, 2)
+	for _, item := range []struct {
+		name   string
+		health sourceModel.SourceHealth
+	}{
+		{name: defaultWorkspaceDirectoryName, health: directory.Health},
+		{name: "Workspace policy", health: policy.Health},
+	} {
+		if item.health.Status == sourceModel.SourceHealthStatusCurrent {
+			continue
+		}
+		diagnostics = diagnostic.Append(
+			diagnostics,
+			workspaceSourceHealthDiagnostic(item.name, item.health),
+		)
+	}
+
+	physical, err := a.listPhysicalWorkspaces(ctx, rootID, directory.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	output := make([]WorkspaceDirectoryWorkspace, 0, len(physical))
+	for _, record := range physical {
+		if !record.Enabled {
+			continue
+		}
+		workspace, err := a.workspaceForRef(ctx, record.Ref())
+		if err != nil {
+			if isRecoverableWorkspaceListingFailure(err) {
+				diagnostics = diagnostic.Append(
+					diagnostics,
+					workspaceListingDiagnostic(
+						record,
+						"workspace.manifest-invalid",
+						err,
+					),
+				)
+				continue
+			}
+			return nil, nil, err
+		}
+		if !workspace.Artifact.Enabled {
+			continue
+		}
+		output = append(output, WorkspaceDirectoryWorkspace{
+			Workspace:       workspace.View(),
+			Origin:          WorkspaceDirectoryOriginManifest,
+			ManifestLocator: record.Binding.Locator,
+		})
+	}
+	return output, diagnostics, nil
+}
+
+func workspaceSourceHealthDiagnostic(
+	name string,
+	health sourceModel.SourceHealth,
+) diagnostic.Diagnostic {
+	code := "workspace.source-unknown"
+	message := name + " has not completed an initial refresh"
+	switch health.Status {
+	case sourceModel.SourceHealthStatusUnavailable:
+		code = "workspace.source-unavailable"
+		message = name + " is unavailable; showing last indexed Artifacts"
+	case sourceModel.SourceHealthStatusStale:
+		code = "workspace.source-stale"
+		message = name + " changed after its last successful refresh"
+	default:
+	}
+	if len(health.Diagnostics) != 0 {
+		message = health.Diagnostics[0].Message
+	}
+	return diagnostic.Diagnostic{
+		Severity: diagnostic.SeverityWarning,
+		Code:     code,
+		Message:  message,
+	}
+}
+
 func invalidWorkspaceManifestDiagnostics(
 	intent []storeSpec.Locator,
 	physical []artifactModel.Artifact,
@@ -961,6 +1119,7 @@ func (a *Service) buildDirectoryView(ctx context.Context, rootID rootModel.RootI
 		Ref:             WorkspaceDirectoryRef{RootID: rootID},
 		Root:            rootValue,
 		DirectorySource: values.Directory,
+		PolicyHealth:    values.Policy.Health.Clone(),
 		Enabled:         enabled,
 		PolicyID:        a.policy.ID,
 		PolicyVersion:   a.policy.Version,

@@ -219,12 +219,19 @@ func (c *Service) HydrateCompiledPackages(
 			return err
 		}
 
-		if _, err := c.Refresh.RefreshSource(
+		refreshed, err := c.Refresh.RefreshSource(
 			ctx,
 			key.rootID,
 			key.sourceID,
-		); err != nil {
+		)
+		if err != nil {
 			return err
+		}
+		if !refreshed.IsRefreshed() {
+			return fmt.Errorf(
+				"%w: compiled package Source is unavailable after repair",
+				storeSpec.ErrSourceUnavailable,
+			)
 		}
 
 		for _, packageValue := range batch.verify {

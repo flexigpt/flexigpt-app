@@ -83,6 +83,27 @@ func (r *Registry) Open(
 	return snapshot, nil
 }
 
+// OpenDiscovery returns a scoped snapshot when the selected adapter supports
+// one. Drivers without that optional capability retain normal snapshot
+// semantics.
+func (r *Registry) OpenDiscovery(
+	ctx context.Context,
+	value sourceModel.Source,
+) (driver.Snapshot, error) {
+	adapter, exists := r.adapter(value.Kind)
+	if !exists {
+		return nil, fmt.Errorf(
+			"%w: source adapter %q",
+			storeSpec.ErrSourceUnavailable,
+			value.Kind,
+		)
+	}
+	if scoped, supported := adapter.(driver.DiscoveryOpener); supported {
+		return scoped.OpenDiscovery(ctx, value.Clone())
+	}
+	return r.Open(ctx, value)
+}
+
 func (r *Registry) SupportsLocalPath(kind sourceModel.SourceKind) bool {
 	adapter, exists := r.adapter(kind)
 	if !exists {

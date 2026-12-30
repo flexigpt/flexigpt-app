@@ -189,12 +189,19 @@ func (s *Service) Publish(
 		}
 	}
 
-	if _, err := s.dependencies.Refresh.RefreshSource(
+	refreshed, err := s.dependencies.Refresh.RefreshSource(
 		ctx,
 		request.RootID,
 		request.Binding.SourceID,
-	); err != nil {
+	)
+	if err != nil {
 		return managepackageModel.PublishResult{}, err
+	}
+	if !refreshed.IsRefreshed() {
+		return managepackageModel.PublishResult{}, fmt.Errorf(
+			"%w: managed Source is unavailable after package publication",
+			storeSpec.ErrSourceUnavailable,
+		)
 	}
 
 	resolved, err := s.dependencies.Artifacts.FindByOrigin(
@@ -450,12 +457,19 @@ func (s *Service) removeValidated(
 	}
 
 	if !removed.Source.Discovery.Empty() {
-		if _, err := s.dependencies.Refresh.RefreshSource(
+		refreshed, err := s.dependencies.Refresh.RefreshSource(
 			ctx,
 			request.RootID,
 			request.SourceID,
-		); err != nil {
+		)
+		if err != nil {
 			return err
+		}
+		if !refreshed.IsRefreshed() {
+			return fmt.Errorf(
+				"%w: managed Source is unavailable after package removal",
+				storeSpec.ErrSourceUnavailable,
+			)
 		}
 	}
 

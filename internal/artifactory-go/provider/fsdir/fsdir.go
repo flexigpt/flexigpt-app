@@ -105,6 +105,42 @@ func (a *Adapter) Open(
 	}, nil
 }
 
+// OpenDiscovery opens a snapshot whose generation includes only configured
+// declaration candidates. Unrelated source files therefore cannot make a
+// declaration refresh fail because they are too large or cannot be read.
+func (a *Adapter) OpenDiscovery(
+	ctx context.Context,
+	value sourceModel.Source,
+) (driver.Snapshot, error) {
+	if value.Discovery.Empty() {
+		return a.Open(ctx, value)
+	}
+
+	config, err := decodeConfig(value.Config)
+	if err != nil {
+		return nil, err
+	}
+	discovery := value.Discovery.Effective()
+	if err := discovery.Validate(); err != nil {
+		return nil, err
+	}
+	generation, err := fingerprintDiscovery(
+		ctx,
+		config.RootPath,
+		a.traversalPolicy,
+		discovery,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &snapshot{
+		root:            config.RootPath,
+		generation:      generation,
+		traversalPolicy: a.traversalPolicy,
+		discovery:       &discovery,
+	}, nil
+}
+
 // ResolveLocalPath returns the existing native path for a locator inside this
 // filesystem source. It is used only by trusted runtime integrations after a
 // consumer has approved a selected record.
@@ -361,4 +397,394 @@ func fingerprint(ctx context.Context, root string, policy normalizedTraversalPol
 		totalBytes += written
 	}
 	return string(hash.Digest()), nil
+}
+
+type discoveryFingerprintCandidate struct {
+	locator storeSpec.Locator
+	size    int64
+}
+
+func fingerprintDiscovery(
+	ctx context.Context,
+	root string,
+	policy normalizedTraversalPolicy,
+	discovery sourceModel.DiscoverySpec,
+) (_ string, returnErr error) {
+	defer func() {
+		returnErr = classifyFilesystemAccessError(returnErr)
+	}()
+
+	specification := discovery.Effective()
+	if err := specification.Validate(); err != nil {
+		return "", err
+	}
+
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		return "", err
+	}
+	if !rootInfo.IsDir() {
+		return "", fmt.Errorf(
+			"%w: filesystem source root is no longer a directory",
+			storeSpec.ErrSourceUnavailable,
+		)
+	}
+
+	candidates := make(map[storeSpec.Locator]discoveryFingerprintCandidate)
+	markers := make([]string, 0)
+	addCandidate := func(locator storeSpec.Locator, size int64) error {
+		if size < 0 {
+			return fmt.Errorf(
+				"%w: source entry %q has a negative size",
+				storeSpec.ErrInvalid,
+				locator,
+			)
+		}
+		if current, found := candidates[locator]; found {
+			if current.size != size {
+				return fmt.Errorf(
+					"%w: source entry %q changed during discovery fingerprinting",
+					storeSpec.ErrConflict,
+					locator,
+				)
+			}
+			return nil
+		}
+		if len(candidates) >= specification.MaxCandidates {
+			return fmt.Errorf(
+				"%w: discovery exceeds %d candidates",
+				storeSpec.ErrInvalid,
+				specification.MaxCandidates,
+			)
+		}
+		candidates[locator] = discoveryFingerprintCandidate{
+			locator: locator,
+			size:    size,
+		}
+		return nil
+	}
+
+	for _, locator := range specification.ExplicitLocators {
+		location, err := resolveWithinRoot(root, locator)
+		if err != nil {
+			return "", err
+		}
+		info, err := os.Stat(location)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			markers = append(markers, "missing:"+string(locator))
+			continue
+		case err != nil:
+			return "", err
+		case !info.Mode().IsRegular():
+			markers = append(
+				markers,
+				fmt.Sprintf(
+					"nonregular:%s:%d:%d",
+					locator,
+					info.Mode(),
+					info.Size(),
+				),
+			)
+			continue
+		}
+		if err := addCandidate(locator, info.Size()); err != nil {
+			return "", err
+		}
+	}
+
+	visited := 0
+	for _, scope := range specification.DirectoryRoots {
+		if err := fingerprintDiscoveryDirectory(
+			ctx,
+			root,
+			scope,
+			policy,
+			specification.MaxEntries,
+			specification.MaxDepth,
+			&visited,
+			addCandidate,
+		); err != nil {
+			return "", err
+		}
+	}
+
+	orderedMarkers := append([]string(nil), markers...)
+	sort.Strings(orderedMarkers)
+	orderedCandidates := make(
+		[]discoveryFingerprintCandidate,
+		0,
+		len(candidates),
+	)
+	for _, candidate := range candidates {
+		orderedCandidates = append(orderedCandidates, candidate)
+	}
+	sort.Slice(orderedCandidates, func(left, right int) bool {
+		return orderedCandidates[left].locator < orderedCandidates[right].locator
+	})
+
+	hash := cryptoutil.NewDigestWriter()
+	_, _ = io.WriteString(hash, "artifact-fs-discovery/v1\x00")
+	for _, marker := range orderedMarkers {
+		_, _ = fmt.Fprintf(hash, "marker\x00%s\x00", marker)
+	}
+
+	var totalBytes int64
+	for _, candidate := range orderedCandidates {
+		_, _ = fmt.Fprintf(
+			hash,
+			"file\x00%s\x00%d\x00",
+			candidate.locator,
+			candidate.size,
+		)
+
+		if candidate.size > specification.MaxCandidateBytes {
+			_, _ = io.WriteString(hash, "oversized\x00")
+			continue
+		}
+		if candidate.size > specification.MaxTotalBytes-totalBytes {
+			return "", fmt.Errorf(
+				"%w: discovery exceeds total byte limit",
+				storeSpec.ErrInvalid,
+			)
+		}
+
+		location := filepath.Join(
+			root,
+			filepath.FromSlash(string(candidate.locator)),
+		)
+		file, err := os.Open(location)
+		if err != nil {
+			return "", err
+		}
+		info, statErr := file.Stat()
+		if statErr != nil {
+			_ = file.Close()
+			return "", statErr
+		}
+		if !info.Mode().IsRegular() || info.Size() != candidate.size {
+			_ = file.Close()
+			return "", fmt.Errorf(
+				"%w: source entry %q changed during discovery fingerprinting",
+				storeSpec.ErrConflict,
+				candidate.locator,
+			)
+		}
+
+		written, copyErr := io.Copy(
+			hash,
+			io.LimitReader(file, candidate.size+1),
+		)
+		closeErr := file.Close()
+		if copyErr != nil {
+			return "", copyErr
+		}
+		if closeErr != nil {
+			return "", closeErr
+		}
+		if written != candidate.size {
+			return "", fmt.Errorf(
+				"%w: source entry %q changed during discovery fingerprinting",
+				storeSpec.ErrConflict,
+				candidate.locator,
+			)
+		}
+		_, _ = hash.Write([]byte{0})
+		totalBytes += written
+	}
+
+	return string(hash.Digest()), nil
+}
+
+func fingerprintDiscoveryDirectory(
+	ctx context.Context,
+	root string,
+	scope sourceModel.DirectoryRoot,
+	policy normalizedTraversalPolicy,
+	maximumEntries int,
+	maximumDepth int,
+	visited *int,
+	addCandidate func(storeSpec.Locator, int64) error,
+) (returnErr error) {
+	location, err := resolveWithinRoot(root, scope.Root)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(location)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf(
+			"%w: discovery directory %q is unavailable",
+			storeSpec.ErrSourceUnavailable,
+			scope.Root,
+		)
+	case err != nil:
+		return err
+	case !info.IsDir():
+		return fmt.Errorf(
+			"%w: discovery root %q is not a directory",
+			storeSpec.ErrInvalid,
+			scope.Root,
+		)
+	}
+
+	selection, err := storeSpec.NewPathSelection(
+		scope.IncludePatterns,
+		scope.ExcludePatterns,
+	)
+	if err != nil {
+		return err
+	}
+
+	var walk func(string, storeSpec.Locator, int) error
+	walk = func(
+		directoryPath string,
+		directoryLocator storeSpec.Locator,
+		depth int,
+	) (walkErr error) {
+		directory, err := os.Open(directoryPath)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			walkErr = errors.Join(walkErr, directory.Close())
+		}()
+
+		for {
+			children, readErr := directory.ReadDir(directoryReadBatchSize)
+			for _, child := range children {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				(*visited)++
+				if *visited > maximumEntries {
+					return fmt.Errorf(
+						"%w: discovery exceeds %d entries",
+						storeSpec.ErrInvalid,
+						maximumEntries,
+					)
+				}
+
+				childLocator, err := joinLocator(
+					directoryLocator,
+					child.Name(),
+				)
+				if err != nil {
+					return err
+				}
+				nextDepth := depth + 1
+				if nextDepth > maximumDepth {
+					return fmt.Errorf(
+						"%w: discovery exceeds depth %d at %q",
+						storeSpec.ErrInvalid,
+						maximumDepth,
+						childLocator,
+					)
+				}
+
+				childPath := filepath.Join(directoryPath, child.Name())
+				childInfo, err := os.Stat(childPath)
+				switch {
+				case errors.Is(err, os.ErrNotExist):
+					return fmt.Errorf(
+						"%w: discovery directory changed while scanning %q",
+						storeSpec.ErrSourceUnavailable,
+						childLocator,
+					)
+				case err != nil:
+					return err
+				}
+
+				if childInfo.IsDir() {
+					if policy.shouldSkipDirectory(childInfo.Name()) ||
+						policy.isGitSubmoduleDirectory(childPath) {
+						continue
+					}
+					if scope.Recursive {
+						if err := walk(
+							childPath,
+							childLocator,
+							nextDepth,
+						); err != nil {
+							return err
+						}
+					}
+					continue
+				}
+				if !childInfo.Mode().IsRegular() {
+					continue
+				}
+
+				relative, found := discoveryFingerprintRelative(
+					scope.Root,
+					childLocator,
+				)
+				if !found {
+					return fmt.Errorf(
+						"%w: discovery entry %q escapes root %q",
+						storeSpec.ErrInvalid,
+						childLocator,
+						scope.Root,
+					)
+				}
+				matched, err := selection.Match(relative)
+				if err != nil {
+					return err
+				}
+				if !matched {
+					continue
+				}
+				if err := addCandidate(
+					childLocator,
+					childInfo.Size(),
+				); err != nil {
+					return err
+				}
+			}
+			if readErr == io.EOF {
+				return nil
+			}
+			if readErr != nil {
+				return readErr
+			}
+		}
+	}
+
+	return walk(location, scope.Root, 0)
+}
+
+func discoveryFingerprintRelative(
+	root storeSpec.Locator,
+	locator storeSpec.Locator,
+) (string, bool) {
+	if root == "." {
+		return string(locator), true
+	}
+	relative, found := strings.CutPrefix(
+		string(locator),
+		string(root)+"/",
+	)
+	return relative, found && relative != ""
+}
+
+func classifyFilesystemAccessError(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, context.Canceled),
+		errors.Is(err, context.DeadlineExceeded),
+		errors.Is(err, storeSpec.ErrSourceUnavailable),
+		errors.Is(err, storeSpec.ErrConflict),
+		errors.Is(err, storeSpec.ErrInvalid),
+		errors.Is(err, storeSpec.ErrNotFound),
+		errors.Is(err, storeSpec.ErrClosed):
+		return err
+	default:
+		return fmt.Errorf(
+			"%w: filesystem source access: %w",
+			storeSpec.ErrSourceUnavailable,
+			err,
+		)
+	}
 }

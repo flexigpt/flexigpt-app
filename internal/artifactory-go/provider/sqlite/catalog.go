@@ -13,6 +13,7 @@ import (
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	sourceModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/source/model"
 	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
+	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec/diagnostic"
 	"github.com/flexigpt/flexigpt-app/internal/cryptoutil"
 )
 
@@ -33,6 +34,11 @@ const artifactCatalogColumns = `
 	s.kind,
 	s.storage_key,
 	s.enabled,
+	s.revision,
+	s.health_status,
+	s.health_source_revision,
+	s.health_observed_at,
+	s.health_diagnostics_json,
 
 	d.digest,
 	d.schema_id,
@@ -344,6 +350,11 @@ func scanArtifactCatalogEntry(
 
 		sourceKind, sourceStorageKey string
 		sourceEnabled                int
+		sourceRevision               uint64
+		sourceHealthStatus           string
+		sourceHealthRevision         uint64
+		sourceHealthObservedAt       sql.NullInt64
+		sourceHealthDiagnosticsRaw   []byte
 
 		definitionDigest, schemaID, schemaVersion sql.NullString
 		description                               sql.NullString
@@ -365,12 +376,34 @@ func scanArtifactCatalogEntry(
 		&sourceKind,
 		&sourceStorageKey,
 		&sourceEnabled,
+		&sourceRevision,
+		&sourceHealthStatus,
+		&sourceHealthRevision,
+		&sourceHealthObservedAt,
+		&sourceHealthDiagnosticsRaw,
 		&definitionDigest,
 		&schemaID,
 		&schemaVersion,
 		&description,
 	); err != nil {
 		return catalogModel.Entry{}, err
+	}
+
+	var sourceHealthDiagnostics []diagnostic.Diagnostic
+	if err := decodeJSON(
+		sourceHealthDiagnosticsRaw,
+		&sourceHealthDiagnostics,
+	); err != nil {
+		return catalogModel.Entry{}, err
+	}
+	health := sourceModel.SourceHealth{
+		Status:           sourceModel.SourceHealthStatus(sourceHealthStatus),
+		ObservedRevision: sourceHealthRevision,
+		ObservedAt:       parseNullableTime(sourceHealthObservedAt),
+		Diagnostics:      sourceHealthDiagnostics,
+	}.Effective(sourceRevision)
+	if err := health.Validate(); err != nil {
+		return catalogModel.Entry{}, fmt.Errorf("invalid persisted catalog Source health: %w", err)
 	}
 
 	value := catalogModel.Entry{
@@ -393,6 +426,8 @@ func scanArtifactCatalogEntry(
 			Kind:       sourceModel.SourceKind(sourceKind),
 			StorageKey: storeSpec.StorageKey(sourceStorageKey),
 			Enabled:    sourceEnabled != 0,
+			Revision:   sourceRevision,
+			Health:     health,
 		},
 	}
 	if definitionDigest.Valid {

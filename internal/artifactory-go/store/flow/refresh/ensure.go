@@ -26,8 +26,18 @@ func EnsureSourceCurrent(
 		return err
 	}
 
-	_, err = refreshes.RefreshSource(ctx, rootID, sourceID)
-	return err
+	result, err := refreshes.RefreshSource(ctx, rootID, sourceID)
+	if err != nil {
+		return err
+	}
+	if !result.IsRefreshed() {
+		return fmt.Errorf(
+			"%w: Source %q is unavailable",
+			storeSpec.ErrSourceUnavailable,
+			sourceID,
+		)
+	}
+	return nil
 }
 
 // EnsureSourceContentCurrent refreshes only when the physical Source
@@ -48,8 +58,18 @@ func EnsureSourceContentCurrent(
 		return err
 	}
 
-	_, err = refreshes.RefreshSource(ctx, rootID, sourceID)
-	return err
+	result, err := refreshes.RefreshSource(ctx, rootID, sourceID)
+	if err != nil {
+		return err
+	}
+	if !result.IsRefreshed() {
+		return fmt.Errorf(
+			"%w: Source %q is unavailable",
+			storeSpec.ErrSourceUnavailable,
+			sourceID,
+		)
+	}
+	return nil
 }
 
 type DiscoveryReconciler func(
@@ -136,5 +156,8 @@ func EnsureAndRefreshSource(
 	); err != nil {
 		return sourceModel.Summary{}, err
 	}
-	return summary, nil
+
+	// A degraded unavailable refresh is represented in persisted Source health
+	// rather than as a synthetic successful catalog generation.
+	return sources.Get(ctx, request.RootID, summary.ID)
 }

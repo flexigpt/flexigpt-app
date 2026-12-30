@@ -33,6 +33,18 @@ type StateReader interface {
 	) (refreshModel.State, error)
 }
 
+// HealthReporter records a physical Source observation that did not produce a
+// new catalog generation. It must not alter Artifact state or successful
+// refresh-state evidence.
+type HealthReporter interface {
+	RecordSourceHealth(
+		ctx context.Context,
+		rootID rootModel.RootID,
+		sourceID sourceModel.SourceID,
+		health sourceModel.SourceHealth,
+	) error
+}
+
 type ArtifactReader interface {
 	ListBySource(
 		ctx context.Context,

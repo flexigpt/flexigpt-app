@@ -114,10 +114,17 @@ CREATE TABLE artifact_sources (
 	enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
 	config_json BLOB NOT NULL,
 	discovery_json BLOB NOT NULL,
+	health_status TEXT NOT NULL DEFAULT 'unknown' CHECK (
+		health_status IN ('unknown', 'current', 'unavailable')
+	),
+	health_source_revision INTEGER NOT NULL DEFAULT 0,
+	health_observed_at INTEGER,
+	health_diagnostics_json BLOB NOT NULL DEFAULT '[]',
 	revision INTEGER NOT NULL CHECK (revision > 0),
 	created_at INTEGER NOT NULL,
 	modified_at INTEGER NOT NULL,
 	retired_at INTEGER,
+
 	UNIQUE (root_id, id),
 	UNIQUE (root_id, storage_key)
 );
