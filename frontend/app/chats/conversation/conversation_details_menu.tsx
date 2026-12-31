@@ -26,12 +26,12 @@ export function ConversationDetailsMenu({ executions, onInspectExecution }: Conv
 
 	return (
 		<>
-			<HoverTip content="Conversation details and actions" placement="top">
+			<HoverTip content="View conversation details" placement="top">
 				<MenuButton
 					store={menu}
 					className={conversationUtilityActionButtonClasses}
 					disabled={!hasActions}
-					aria-label="Conversation details and actions"
+					aria-label="View conversation details"
 				>
 					<LuInfo size={20} />
 				</MenuButton>

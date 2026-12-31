@@ -1,6 +1,6 @@
 import type { SubmitEventHandler } from 'react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { LuCrosshair, LuHistory, LuSend, LuX } from 'react-icons/lu';
+import { LuCrosshair, LuHistory, LuSend, LuTriangleAlert, LuX } from 'react-icons/lu';
 
 import { useMenuStore } from '@ariakit/react';
 
@@ -26,6 +26,7 @@ import { SessionModelControls } from '@/appsdk/sessions/components/modelcomposer
 
 import type { DiagramSession, DiagramSessionSnapshot } from '@/diagrams/session/diagram_session';
 import type { DiagramRenderFailure, DiagramSource } from '@/diagrams/spec';
+import { diagramWarningSurfaceClassName } from '@/diagrams/components/diagram_surface_styles';
 import { DiagramFormatPicker } from '@/diagrams/composer/format_picker';
 import { FORMAT_DEFINITIONS } from '@/diagrams/lib/formats';
 import { diagramHasManualChanges, diagramSessionLocked } from '@/diagrams/session/diagram_session';
@@ -67,7 +68,7 @@ function HistoryControl({
 
 	return (
 		<>
-			<HoverTip content="Choose conversation history">
+			<HoverTip content="Choose diagram request history">
 				<button
 					type="button"
 					className={actionTriggerChipButtonClasses}
@@ -90,7 +91,7 @@ function HistoryControl({
 				onClose={() => {
 					setOpen(false);
 				}}
-				title="Conversation history"
+				title="Diagram request history"
 				confirmLabel="Apply"
 				onConfirm={() => {
 					onChange(draft);
@@ -183,6 +184,10 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 
 	const invalidAttachments = invalidDiagramAttachments(attachments.attachments);
 	const converting = Boolean(state.targetFormat && state.targetFormat !== state.working.format);
+	const composerNotices = [
+		...(invalidAttachments ? ['Remove unreadable or oversized attachments before sending.'] : []),
+		...(state.history.protocolError ? [state.history.protocolError] : []),
+	];
 
 	const fullRequired =
 		preferences.includePreviousMessages === 0 ||
@@ -341,8 +346,8 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 
 			<form ref={formRef} onSubmit={submit} noValidate className="mx-1 flex min-h-0 min-w-0 flex-col">
 				<div className="bg-base-100 border-base-200 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border">
-					<div className="flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 pt-1 text-xs">
-						<div className="flex min-w-0 items-center gap-1">
+					{(target || converting) && (
+						<div className="flex min-w-0 flex-wrap items-center gap-1 px-2 pt-1 text-xs">
 							{target ? (
 								<div className="bg-base-200 flex min-w-0 items-center gap-1 rounded-2xl px-2 py-0.5">
 									<LuCrosshair size={13} />
@@ -368,28 +373,7 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 
 							{converting ? <span className="text-base-content/60">Conversion creates a new version.</span> : null}
 						</div>
-
-						<HoverTip
-							content={
-								fullRequired
-									? 'The full source is required for this request.'
-									: 'Include the current source in addition to the selected history.'
-							}
-						>
-							<label className="flex shrink-0 items-center gap-1.5 p-1">
-								<input
-									type="checkbox"
-									className="toggle toggle-xs"
-									checked={fullRequired || sendFull}
-									disabled={fullRequired || locked}
-									onChange={event => {
-										setSendFull(event.currentTarget.checked);
-									}}
-								/>
-								Send full
-							</label>
-						</HoverTip>
-					</div>
+					)}
 
 					<textarea
 						ref={input}
@@ -411,15 +395,17 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 						onKeyDown={onKeyDown}
 					/>
 
-					{invalidAttachments ? (
-						<div className="text-warning border-base-content/10 border-t px-3 py-2 text-xs">
-							Remove unreadable or oversized attachments before sending.
-						</div>
-					) : null}
-
-					{state.history.protocolError ? (
-						<div className="text-warning border-base-content/10 border-t px-3 py-2 text-xs">
-							{state.history.protocolError}
+					{composerNotices.length > 0 ? (
+						<div className="space-y-1 px-2 pt-1 pb-2" aria-label="Diagram request notices">
+							{composerNotices.map((notice, index) => (
+								<output
+									key={`${notice}:${index}`}
+									className={`${diagramWarningSurfaceClassName} flex items-start gap-2 px-2 py-1.5 text-xs`}
+								>
+									<LuTriangleAlert className="text-warning mt-px shrink-0" size={14} aria-hidden="true" />
+									<span className="min-w-0 wrap-break-word">{notice}</span>
+								</output>
+							))}
 						</div>
 					) : null}
 
@@ -444,6 +430,29 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 								}}
 							/>
 						</div>
+
+						<HoverTip
+							placement="top"
+							content={
+								fullRequired
+									? 'The full source is required for this request.'
+									: 'Include the full source in this request.'
+							}
+						>
+							<label className="flex shrink-0 items-center gap-1.5 p-1 whitespace-nowrap">
+								<input
+									type="checkbox"
+									className="toggle toggle-xs"
+									aria-label="Include full diagram source"
+									checked={fullRequired || sendFull}
+									disabled={fullRequired || locked}
+									onChange={event => {
+										setSendFull(event.currentTarget.checked);
+									}}
+								/>
+								<span>Send full</span>
+							</label>
+						</HoverTip>
 
 						<HoverTip content={converting ? 'Convert diagram' : 'Send request'} placement="left">
 							<button

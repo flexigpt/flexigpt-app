@@ -8,19 +8,26 @@ import {
 	useState,
 	useSyncExternalStore,
 } from 'react';
-import { LuSquarePen, LuX } from 'react-icons/lu';
+import { LuSquarePen, LuTriangleAlert, LuX } from 'react-icons/lu';
 
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { useMediaQuery } from '@/appsdk/app/hooks/use_media_query';
 import type { SourceCodeEditorHandle } from '@/appsdk/app/components/codeeditor/source_code_editor';
 import { EdgePanel } from '@/appsdk/app/components/edgepanel/edge_panel';
+import { useBottomEdgePanelOverlayTail } from '@/appsdk/app/components/edgepanel/use_edge_panel_overlay_tail';
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 import { ResourceError } from '@/appsdk/app/components/patterns/resource_error';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 
+import { ModelEdgePanelStatusTip } from '@/appsdk/models/components/model_edge_panel_status_tip';
+
 import { SessionTurnState } from '@/appsdk/sessions/spec/base';
-import { WorkflowExecutionOutcomeKind, WorkflowResponseControlKind } from '@/appsdk/sessions/spec/workflow';
+import {
+	WorkflowExecutionOutcomeKind,
+	WorkflowExecutionState,
+	WorkflowResponseControlKind,
+} from '@/appsdk/sessions/spec/workflow';
 import { scopedRuntimeActions } from '@/appsdk/sessions/lib/runtime_action_scope';
 import { runRuntimeCommand } from '@/appsdk/sessions/lib/runtime_command_retry';
 import { controlRuntimeResponse } from '@/appsdk/sessions/lib/runtime_commands';
@@ -39,7 +46,8 @@ import type { DiagramComposerHandle } from '@/diagrams/composer/diagram_composer
 import type { DiagramSession, DiagramSessionSnapshot } from '@/diagrams/session/diagram_session';
 import type { DiagramRenderFailure, DiagramSource } from '@/diagrams/spec';
 import { DiagramCanvas } from '@/diagrams/components/diagram_canvas';
-import { DiagramCodePanel } from '@/diagrams/components/diagram_code_panel';
+import { DiagramCodeActions, DiagramCodePanel } from '@/diagrams/components/diagram_code_panel';
+import { diagramErrorSurfaceClassName, diagramSurfaceClassName } from '@/diagrams/components/diagram_surface_styles';
 import { DiagramTimeline } from '@/diagrams/components/diagram_timeline';
 import { DiagramComposer } from '@/diagrams/composer/diagram_composer';
 import { diagramSourceDirty } from '@/diagrams/session/diagram_session';
@@ -64,6 +72,20 @@ interface InvalidEdit {
 	error: DiagramRenderFailure;
 }
 
+function selectedModelReasoningLabel(model: unknown): string | undefined {
+	if (!model || typeof model !== 'object') {
+		return undefined;
+	}
+
+	const value = (model as { reasoningLabel?: unknown }).reasoningLabel;
+
+	if (typeof value !== 'string') {
+		return undefined;
+	}
+
+	return value.trim() || undefined;
+}
+
 export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorkspaceProps>(function DiagramWorkspace(
 	{ document, active, onStateChange },
 	ref
@@ -73,10 +95,13 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	const runtime = useSessionRuntimeSnapshot(state.store);
 	const preferences = useSessionModelPreferencesState();
 
-	const modelName = preferences.selectedModel.modelDisplayName || preferences.selectedModel.logicalName;
+	const modelName =
+		preferences.selectedModel.modelDisplayName?.trim() ||
+		preferences.selectedModel.logicalName?.trim() ||
+		'Loading models…';
+	const modelReasoningLabel = selectedModelReasoningLabel(preferences.selectedModel);
 
 	const narrow = useMediaQuery('(max-width: 1050px)');
-	const [previousNarrow, setPreviousNarrow] = useState(narrow);
 
 	const [leftOpen, setLeftOpen] = useState(!narrow);
 	const [rightOpen, setRightOpen] = useState(!narrow);
@@ -84,17 +109,37 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 
 	const [attachmentDraft, setAttachmentDraft] = useState(false);
 	const [stopOpen, setStopOpen] = useState(false);
+	const [codeImporting, setCodeImporting] = useState(false);
 	const [invalidEdit, setInvalidEdit] = useState<InvalidEdit>();
 
 	const editor = useRef<SourceCodeEditorHandle>(null);
 	const composer = useRef<DiagramComposerHandle>(null);
+	const composerPanelRef = useRef<HTMLDivElement | null>(null);
+
 	const activeRef = useRef(active);
+
+	// Collapse docked side sleeves before a narrow overlay layout paints.
+	// This preserves the existing behavior without scheduling state changes
+	// during render.
+	useLayoutEffect(() => {
+		if (!narrow) {
+			return;
+		}
+
+		// oxlint-disable-next-line react/set-state-in-effect
+		setLeftOpen(false);
+		setRightOpen(false);
+	}, [narrow]);
 
 	const empty = !state.working.source.trim() && state.history.versions.length === 0 && !state.history.invalid;
 
 	const composerOpen = composerOverride ?? Boolean(empty || state.prompt.trim());
 
+	const composerOverlaySheetTail = useBottomEdgePanelOverlayTail(composerPanelRef, `${active}:${composerOpen}`);
+
 	const response = selectedRuntimeResponse(runtime);
+	const sidePanelWidth = narrow ? 'min(28rem, 83vw)' : 'clamp(19rem, 29vw, 34rem)';
+
 	const executionID = foregroundOwner(runtime);
 
 	const execution = runtime.executions.find(item => item.executionID === executionID);
@@ -129,15 +174,6 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	useLayoutEffect(() => {
 		onStateChange(state, attachmentDraft);
 	}, [attachmentDraft, onStateChange, state]);
-
-	if (previousNarrow !== narrow) {
-		setPreviousNarrow(narrow);
-
-		if (narrow) {
-			setLeftOpen(false);
-			setRightOpen(false);
-		}
-	}
 
 	useEffect(() => {
 		if (!state.selection || !leftOpen || !active) {
@@ -383,15 +419,26 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 			? 'Sending request'
 			: state.validating
 				? 'Validating diagram'
-				: state.modelBusy
-					? stream.text
-						? 'Responding'
-						: stream.thinking
-							? 'Thinking'
-							: 'Waiting for response'
-					: state.awaitingExecutionID
-						? 'Waiting for response'
-						: undefined;
+				: response?.state === SessionTurnState.Paused
+					? 'Response paused'
+					: execution?.state === WorkflowExecutionState.Paused
+						? 'Workflow paused'
+						: state.modelBusy
+							? /\S/.test(stream.text)
+								? 'Responding'
+								: /\S/.test(stream.thinking)
+									? 'Thinking'
+									: response
+										? 'Response active'
+										: 'Waiting for response'
+							: state.awaitingExecutionID
+								? 'Waiting for response'
+								: undefined;
+	const progressIsActive =
+		progress !== undefined &&
+		progress !== 'Delivery not confirmed' &&
+		progress !== 'Workflow paused' &&
+		progress !== 'Response paused';
 
 	const latestExecution = runtime.executions.at(-1);
 
@@ -401,6 +448,7 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 			: undefined;
 
 	const message = state.error ?? state.notice ?? executionFailure;
+	const messageIsError = state.error !== undefined || (state.notice === undefined && executionFailure !== undefined);
 
 	if (state.phase === 'loading' && !state.store && !state.busy) {
 		return (
@@ -430,14 +478,18 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 			<EdgePanel
 				edge="left"
 				mode={narrow ? 'overlay' : 'docked'}
+				chromeMode="overlay"
 				label="Diagram code"
 				openLabel="Open code panel"
 				closeLabel="Collapse code panel"
 				openIcon={<LuSquarePen size={20} />}
 				open={leftOpen}
-				sideWidth={narrow ? 'min(28rem, 83vw)' : 'clamp(19rem, 29vw, 34rem)'}
+				sideWidth={sidePanelWidth}
 				sideHeight="calc(100% - 1rem)"
 				bodyClassName="p-1"
+				startActions={<DiagramCodeActions document={document} state={state} onImportingChange={setCodeImporting} />}
+				startActionsLabel="Diagram source actions"
+				startOrientation="vertical"
 				onOpenChange={next => {
 					if (next) {
 						openCode(state.selection?.lineRange);
@@ -446,14 +498,19 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 					}
 				}}
 			>
-				<DiagramCodePanel document={document} state={state} editorRef={editor} />
+				<DiagramCodePanel document={document} state={state} editorRef={editor} importing={codeImporting} />
 			</EdgePanel>
 
 			<div
 				className="relative grid h-full min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden"
 				style={{ gridTemplateRows: 'minmax(0, 1fr) fit-content(75%)' }}
 			>
-				<div className="relative col-start-1 row-start-1 min-h-0 min-w-0 overflow-hidden p-2">
+				<div
+					className="relative col-start-1 row-start-1 box-border min-h-0 min-w-0 overflow-hidden p-2"
+					style={
+						composerOverlaySheetTail > 0 ? { paddingBottom: `calc(0.5rem + ${composerOverlaySheetTail}px)` } : undefined
+					}
+				>
 					<DiagramCanvas
 						document={document}
 						state={state}
@@ -475,9 +532,15 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 
 					{message ? (
 						<div
-							role={state.error || executionFailure ? 'alert' : 'status'}
-							className="bg-base-100/95 border-base-content/10 absolute inset-x-4 bottom-4 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs shadow-sm"
+							role={messageIsError ? 'alert' : 'status'}
+							style={
+								composerOverlaySheetTail > 0 ? { bottom: `calc(1rem + ${composerOverlaySheetTail}px)` } : undefined
+							}
+							className={`${messageIsError ? diagramErrorSurfaceClassName : diagramSurfaceClassName} absolute inset-x-4 bottom-4 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-2 px-3 py-2 text-xs shadow-sm`}
 						>
+							{messageIsError ? (
+								<LuTriangleAlert className="text-error mt-px shrink-0" size={14} aria-hidden="true" />
+							) : null}
 							<span className="min-w-0 flex-1 wrap-break-word">{message}</span>
 
 							{state.recovery ? (
@@ -521,8 +584,10 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 				</div>
 
 				<EdgePanel
+					ref={composerPanelRef}
 					edge="bottom"
 					mode={narrow ? 'overlay' : 'docked'}
+					chromeMode="overlay"
 					maxExtent={narrow ? '75%' : '100%'}
 					className="col-start-1 row-start-2"
 					bodyClassName="pt-1"
@@ -532,21 +597,17 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 					open={composerOpen}
 					toggleTipOnRail
 					toggleTip={
-						modelName || progress ? (
-							<output className="flex max-w-full items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap">
-								<span className="min-w-0 truncate font-medium">{modelName}</span>
-
-								{progress ? (
-									<>
-										<span className="text-base-content/70 shrink-0">{progress}</span>
-										<span className="loading loading-dots loading-sm shrink-0" />
-									</>
-								) : null}
-							</output>
-						) : undefined
+						<ModelEdgePanelStatusTip
+							modelName={modelName}
+							detail={modelReasoningLabel}
+							status={progress}
+							showActivityIndicator={progressIsActive}
+						/>
 					}
 					toggleTipOpen={!composerOpen || Boolean(progress)}
-					toggleTipClassName="bg-base-100/95 border-base-300 pointer-events-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-lg backdrop-blur-sm"
+					endActionsLabel="Diagram generation controls"
+					toggleTipClassName="bg-base-200 border-base-300 pointer-events-none select-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-xs"
+
 					endActions={runtimeControls}
 					onOpenChange={next => {
 						if (next) {
@@ -577,16 +638,16 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 			<EdgePanel
 				edge="right"
 				mode={narrow ? 'overlay' : 'docked'}
+				chromeMode="overlay"
 				label="Diagram versions"
 				openLabel="Open version timeline"
 				closeLabel="Collapse version timeline"
 				open={rightOpen}
-				sideWidth={narrow ? 'min(22rem, 83vw)' : 'clamp(14rem, 18vw, 21rem)'}
+				sideWidth={sidePanelWidth}
 				sideHeight="calc(100% - 1rem)"
 				bodyClassName="p-1"
 				onOpenChange={next => {
 					setRightOpen(next);
-
 					if (next && narrow) {
 						setLeftOpen(false);
 						setComposerOverride(false);

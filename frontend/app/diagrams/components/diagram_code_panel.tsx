@@ -1,13 +1,13 @@
 import type { RefObject } from 'react';
-import { useRef, useState } from 'react';
-import { LuSave, LuUpload } from 'react-icons/lu';
+import { useEffect, useRef, useState } from 'react';
+import { LuRotateCcw, LuSave, LuUpload } from 'react-icons/lu';
 
 import type { SourceCodeEditorHandle } from '@/appsdk/app/components/codeeditor/source_code_editor';
 import { SourceCodeEditor } from '@/appsdk/app/components/codeeditor/source_code_editor';
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 import { CopyButton } from '@/appsdk/app/components/patterns/copy_button';
 import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';
-import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
+import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import type { DiagramSession, DiagramSessionSnapshot } from '@/diagrams/session/diagram_session';
 import type { DiagramSource } from '@/diagrams/spec';
@@ -24,11 +24,19 @@ interface DiagramCodePanelProps {
 	document: DiagramSession;
 	state: DiagramSessionSnapshot;
 	editorRef: RefObject<SourceCodeEditorHandle | null>;
+	importing?: boolean;
 }
 
-export function DiagramCodePanel({ document, state, editorRef }: DiagramCodePanelProps) {
-	const fileInput = useRef<HTMLInputElement>(null);
+interface DiagramCodeActionsProps {
+	document: DiagramSession;
+	state: DiagramSessionSnapshot;
+	onImportingChange?: (importing: boolean) => void;
+}
 
+const CODE_ACTION_BUTTON_CLASSES = 'btn btn-ghost btn-xs btn-circle size-8 min-h-0 p-0';
+
+export function DiagramCodeActions({ document, state, onImportingChange }: DiagramCodeActionsProps) {
+	const fileInput = useRef<HTMLInputElement>(null);
 	const [pendingImport, setPendingImport] = useState<DiagramSource>();
 	const [importing, setImporting] = useState(false);
 
@@ -36,25 +44,28 @@ export function DiagramCodePanel({ document, state, editorRef }: DiagramCodePane
 	const definition = FORMAT_DEFINITIONS[shown.format];
 	const locked = diagramSessionLocked(state);
 	const historical = Boolean(state.historicalID);
-
-	const versionIndex = state.history.versions.findIndex(version => version.id === state.historicalID);
-
 	const dirty = diagramSourceDirty(state);
+	const saveDisabled = locked || importing || (!dirty && state.persisted) || (!shown.source && !state.persisted);
 
-	const save = () => {
-		if (!locked && !historical && !importing) {
-			void document.save();
-		}
+	const setImportState = (next: boolean) => {
+		setImporting(next);
+		onImportingChange?.(next);
 	};
+
+	useEffect(() => {
+		return () => {
+			onImportingChange?.(false);
+		};
+	}, [onImportingChange]);
 
 	const handleImport = async (file: File) => {
 		const captured = document.getSnapshot();
 
-		if (diagramSessionLocked(captured)) {
+		if (importing || diagramSessionLocked(captured) || captured.historicalID) {
 			return;
 		}
 
-		setImporting(true);
+		setImportState(true);
 
 		try {
 			const imported = await importDiagramFile(file);
@@ -72,116 +83,112 @@ export function DiagramCodePanel({ document, state, editorRef }: DiagramCodePane
 		} catch (cause) {
 			document.reportError(cause);
 		} finally {
-			setImporting(false);
+			setImportState(false);
 		}
 	};
 
 	return (
-		<section className="flex size-full min-h-0 min-w-0 flex-col gap-1">
-			<div className="flex shrink-0 flex-wrap items-center justify-between gap-1 p-1">
-				<div className="flex min-w-0 items-center gap-1.5 text-xs">
-					<span className="font-medium">{historical ? `Code (v${versionIndex + 1})` : 'Code'}</span>
+		<>
+			<div className="flex flex-col items-center gap-1">
+				<HoverTip content="Copy diagram source" placement="right">
+					<span className="inline-flex">
+						<CopyButton
+							size={15}
+							value={shown.source}
+							className={CODE_ACTION_BUTTON_CLASSES}
+							aria-label="Copy diagram source"
+							disabled={!shown.source}
+						/>
+					</span>
+				</HoverTip>
 
-					<StatusBadge>{definition.label}</StatusBadge>
+				{!historical ? (
+					<HoverTip content="Import diagram source" placement="right">
+						<span className="inline-flex">
+							<button
+								type="button"
+								className={CODE_ACTION_BUTTON_CLASSES}
+								disabled={locked || importing}
+								aria-label="Import diagram source"
+								onClick={() => {
+									fileInput.current?.click();
+								}}
+							>
+								<LuUpload size={15} />
+							</button>
+						</span>
+					</HoverTip>
+				) : null}
 
-					{!historical && dirty ? <span className="text-warning text-xs">Modified</span> : null}
-				</div>
+				<HoverTip content="Export diagram source" placement="right">
+					<span className="inline-flex">
+						<DownloadButton
+							size={15}
+							className={CODE_ACTION_BUTTON_CLASSES}
+							disabled={!shown.source}
+							aria-label="Export diagram source"
+							valueFetcher={async () => ({
+								content: shown.source,
+								fileName: `${diagramFileStem(state.title)}.${definition.extension}`,
+								extension: definition.extension,
+								filterDisplayName: `${definition.label} source`,
+							})}
+							onDownloadError={cause => {
+								document.reportError(cause);
+							}}
+						/>
+					</span>
+				</HoverTip>
 
-				<div className="flex shrink-0 items-center gap-0.5">
-					<CopyButton
-						size={14}
-						value={shown.source}
-						className="btn btn-ghost btn-xs rounded-lg"
-						aria-label="Copy diagram source"
-						disabled={!shown.source}
-					/>
-
-					<button
-						type="button"
-						className="btn btn-ghost btn-xs rounded-lg"
-						disabled={locked || historical || importing}
-						onClick={() => fileInput.current?.click()}
-					>
-						<LuUpload size={14} />
-						Import
-					</button>
-
-					<DownloadButton
-						size={14}
-						label="Export"
-						className="btn btn-ghost btn-xs rounded-lg"
-						disabled={!shown.source}
-						aria-label="Export diagram source"
-						valueFetcher={async () => ({
-							content: shown.source,
-							fileName: `${diagramFileStem(state.title)}.${definition.extension}`,
-							extension: definition.extension,
-							filterDisplayName: `${definition.label} source`,
-						})}
-						onDownloadError={cause => {
-							document.reportError(cause);
-						}}
-					/>
-
-					<button
-						type="button"
-						className="btn btn-neutral btn-xs rounded-lg"
-						disabled={
-							locked || historical || importing || (!dirty && state.persisted) || (!shown.source && !state.persisted)
-						}
-						onClick={save}
-					>
-						<LuSave size={14} />
-						Save
-					</button>
-				</div>
-
-				<input
-					ref={fileInput}
-					type="file"
-					className="hidden"
-					accept={DIAGRAM_FILE_ACCEPT}
-					onChange={event => {
-						const file = event.currentTarget.files?.[0];
-
-						event.currentTarget.value = '';
-
-						if (file) {
-							void handleImport(file);
-						}
-					}}
-				/>
+				{historical ? (
+					<HoverTip content="Show working copy" placement="right">
+						<span className="inline-flex">
+							<button
+								type="button"
+								className={CODE_ACTION_BUTTON_CLASSES}
+								aria-label="Show working copy"
+								onClick={() => {
+									document.viewVersion();
+								}}
+							>
+								<LuRotateCcw size={15} />
+							</button>
+						</span>
+					</HoverTip>
+				) : (
+					<HoverTip content="Save diagram source" placement="right">
+						<span className="inline-flex">
+							<button
+								type="button"
+								className={CODE_ACTION_BUTTON_CLASSES}
+								disabled={saveDisabled}
+								aria-label="Save diagram source"
+								onClick={() => {
+									void document.save();
+								}}
+							>
+								<LuSave size={15} />
+							</button>
+						</span>
+					</HoverTip>
+				)}
 			</div>
 
-			{historical ? (
-				<div className="bg-base-100 flex items-center justify-between gap-2 rounded-xl px-2 py-1 text-xs">
-					<span>Historical source</span>
+			<input
+				ref={fileInput}
+				type="file"
+				className="hidden"
+				accept={DIAGRAM_FILE_ACCEPT}
+				onChange={event => {
+					const file = event.currentTarget.files?.[0];
 
-					<button
-						type="button"
-						className="btn btn-ghost btn-xs rounded-lg"
-						onClick={() => {
-							document.viewVersion();
-						}}
-					>
-						Working copy
-					</button>
-				</div>
-			) : null}
+					event.currentTarget.value = '';
 
-			<div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-				<SourceCodeEditor
-					ref={editorRef}
-					value={shown.source}
-					onChange={source => {
-						document.setSource(source);
-					}}
-					onSave={save}
-					readOnly={locked || historical || importing}
-					language={diagramEditorLanguage(shown.format)}
-					ariaLabel={`${definition.label} diagram source`}
-				/>
-			</div>
+					if (file) {
+						void handleImport(file);
+					}
+				}}
+			/>
 
 			<ModalConfirmDialog
 				isOpen={pendingImport !== undefined}
@@ -196,9 +203,41 @@ export function DiagramCodePanel({ document, state, editorRef }: DiagramCodePane
 				onConfirm={() => {
 					if (pendingImport) {
 						document.replaceWorking(pendingImport);
+						setPendingImport(undefined);
 					}
 				}}
 			/>
+		</>
+	);
+}
+
+export function DiagramCodePanel({ document, state, editorRef, importing = false }: DiagramCodePanelProps) {
+	const shown = displayedDiagram(state);
+	const definition = FORMAT_DEFINITIONS[shown.format];
+	const locked = diagramSessionLocked(state);
+	const historical = Boolean(state.historicalID);
+
+	const save = () => {
+		if (!locked && !historical && !importing) {
+			void document.save();
+		}
+	};
+
+	return (
+		<section className="flex size-full min-h-0 min-w-0 flex-col">
+			<div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+				<SourceCodeEditor
+					ref={editorRef}
+					value={shown.source}
+					onChange={source => {
+						document.setSource(source);
+					}}
+					onSave={save}
+					readOnly={locked || historical || importing}
+					language={diagramEditorLanguage(shown.format)}
+					ariaLabel={`${definition.label} diagram source`}
+				/>
+			</div>
 		</section>
 	);
 }

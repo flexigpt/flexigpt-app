@@ -21,7 +21,8 @@ export interface EdgePanelProps {
 	edge: EdgePanelEdge;
 
 	/**
-	 * Overlay panels anchor to a positioned workspace.
+	 * Overlay panels anchor to a positioned workspace. When used as grid items,
+	 * they span that workspace instead of a collapsed edge grid track.
 	 * Docked panels participate in their parent's normal layout.
 	 */
 	mode?: EdgePanelMode;
@@ -275,6 +276,13 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 				maxWidth: maxExtent ?? '90%',
 			};
 
+	if (mode === 'overlay') {
+		// An absolutely positioned grid item otherwise uses its assigned grid
+		// area as its containing block. An edge row can collapse to zero.
+		frameStyle.gridColumn = '1 / -1';
+		frameStyle.gridRow = '1 / -1';
+	}
+
 	const revealStyle: CSSProperties | undefined = bottom
 		? undefined
 		: {
@@ -401,6 +409,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 					aria-hidden={!open}
 					inert={!open}
 					data-edge-panel-body
+					data-edge-panel-surface
 					className="sdk-edge-panel__viewport"
 				>
 					<div

@@ -16,6 +16,7 @@ import { LuChevronDown, LuChevronUp, LuClock, LuSquarePen } from 'react-icons/lu
 import { workflowSessionAppAPI as api } from '@/appsdk/app/spec/appapi';
 import { omitManyKeys } from '@/appsdk/app/lib/obj_utils';
 import { EdgePanel } from '@/appsdk/app/components/edgepanel/edge_panel';
+import { useBottomEdgePanelOverlayTail } from '@/appsdk/app/components/edgepanel/use_edge_panel_overlay_tail';
 import { disposeDiffApplyControllerCaches } from '@/appsdk/app/components/markdown/features/diff/diff_apply_controller';
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/appsdk/app/components/patterns/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/appsdk/app/components/patterns/delete_confirmation_modal';
@@ -25,6 +26,7 @@ import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 import { useAttachmentsDropTarget } from '@/appsdk/contexts/hooks/use_attachment_drop_target';
 
 import { RoleEnum, Status } from '@/appsdk/models/spec/inference';
+import { ModelEdgePanelStatusTip } from '@/appsdk/models/components/model_edge_panel_status_tip';
 
 import type { SessionConfiguration, SessionModelOperationFacts } from '@/appsdk/sessions/spec/base';
 import type { SessionResponseStreamSource } from '@/appsdk/sessions/spec/response_stream';
@@ -233,24 +235,15 @@ function ComposerStatusTip({
 		}
 	}
 
-	const details = [modelName, reasoningLabel, status].filter(Boolean);
 	const paused = status === 'Workflow paused' || status === 'Response paused';
 
 	return (
-		<output
-			className="flex max-w-full min-w-0 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap"
-			aria-live={status ? 'polite' : 'off'}
-			aria-label={details.join(', ')}
-		>
-			<span className="min-w-0 truncate font-medium">{modelName}</span>
-			{reasoningLabel ? <span className="text-base-content/60 min-w-0 truncate">{reasoningLabel}</span> : null}
-			{status ? (
-				<>
-					<span className="text-base-content/70 shrink-0">{status}</span>
-					{!paused && <span className="loading loading-dots loading-sm shrink-0" aria-hidden="true" />}
-				</>
-			) : null}
-		</output>
+		<ModelEdgePanelStatusTip
+			modelName={modelName}
+			detail={reasoningLabel}
+			status={status}
+			showActivityIndicator={status !== undefined && !paused}
+		/>
 	);
 }
 
@@ -425,7 +418,6 @@ export const ConversationArea = memo(
 		const selected = useRef(selectedTabId);
 		const [visibility, setVisibility] = useState<Record<string, boolean>>({});
 		const composerPanelRef = useRef<HTMLDivElement | null>(null);
-		const [composerOverlaySheetTail, setComposerOverlaySheetTail] = useState(0);
 		const [composerModelStatusByTab, setComposerModelStatusByTab] = useState<
 			Partial<Record<string, ComposerModelStatusPresentation>>
 		>({});
@@ -639,53 +631,7 @@ export const ConversationArea = memo(
 		const visible =
 			forceVisible || Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0)));
 
-		/*
-		 * In desktop overlay-chrome mode, the sleeve rail overlaps the
-		 * conversation sheet. Give that sheet a real trailing padding area
-		 * equal to the visible sleeve body, so a message behind an opaque
-		 * puller can be scrolled fully above it.
-		 *
-		 * The chrome height is the lower bound while the sleeve is closed.
-		 * When the sleeve is open, the body surface normally supplies the
-		 * larger paper-like trailing area.
-		 */
-		useLayoutEffect(() => {
-			const panel = composerPanelRef.current;
-			const chrome = panel?.querySelector<HTMLElement>('[data-edge-panel-chrome]');
-			const surface = panel?.querySelector<HTMLElement>('[data-edge-panel-body]');
-
-			if (typeof window === 'undefined' || !chrome || !surface) {
-				setComposerOverlaySheetTail(cur => (cur === 0 ? cur : 0));
-				return;
-			}
-
-			let active = true;
-			const update = () => {
-				if (!active) {
-					return;
-				}
-
-				const chromeIsOverlay = window.getComputedStyle(chrome).position === 'absolute';
-				const chromeHeight = Math.ceil(chrome.getBoundingClientRect().height);
-				const surfaceHeight = Math.ceil(surface.getBoundingClientRect().height);
-				const next = chromeIsOverlay ? Math.max(surfaceHeight, chromeHeight) : 0;
-
-				setComposerOverlaySheetTail(cur => (cur === next ? cur : next));
-			};
-
-			const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
-
-			observer?.observe(chrome);
-			observer?.observe(surface);
-			window.addEventListener('resize', update);
-			update();
-
-			return () => {
-				active = false;
-				observer?.disconnect();
-				window.removeEventListener('resize', update);
-			};
-		}, [selectedTabId, visible]);
+		const composerOverlaySheetTail = useBottomEdgePanelOverlayTail(composerPanelRef, `${selectedTabId}:${visible}`);
 
 		const pendingInitialResponse = tab?.pendingInitialResponse;
 		const initialResponseID = pendingInitialResponse?.localMessageID ?? pendingInitialResponse?.expectedExecutionID;
@@ -1556,38 +1502,54 @@ export const ConversationArea = memo(
 					</div>
 					<div className="bg-base-200 z-30 col-start-1 row-start-1 mr-3 mb-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 place-self-end overflow-y-auto rounded-2xl p-1">
 						<nav className="flex flex-col" aria-label={workflowSessionLabels.navigation}>
-							<ButtonScrollToTop
-								show
-								iconSize={20}
-								onScrollToTop={scroll.scrollActiveToTop}
-								disabled={scroll.isAtTop}
-								className={conversationUtilityActionButtonClasses}
-							/>
-							<button
-								type="button"
-								className={conversationUtilityActionButtonClasses}
-								disabled={!scroll.canJumpToPreviousMessage}
-								onClick={scroll.scrollActiveToPreviousMessage}
-								aria-label="Previous message"
-							>
-								<LuChevronUp size={20} />
-							</button>
-							<button
-								type="button"
-								className={conversationUtilityActionButtonClasses}
-								disabled={!scroll.canJumpToNextMessage}
-								onClick={scroll.scrollActiveToNextMessage}
-								aria-label="Next message"
-							>
-								<LuChevronDown size={20} />
-							</button>
-							<ButtonScrollToBottom
-								show
-								iconSize={20}
-								onScrollToBottom={scroll.scrollActiveToBottom}
-								disabled={scroll.isAtBottom}
-								className={conversationUtilityActionButtonClasses}
-							/>
+							<HoverTip content="Scroll to top" placement="left">
+								<span className="inline-flex">
+									<ButtonScrollToTop
+										show
+										iconSize={20}
+										onScrollToTop={scroll.scrollActiveToTop}
+										disabled={scroll.isAtTop}
+										className={conversationUtilityActionButtonClasses}
+									/>
+								</span>
+							</HoverTip>
+							<HoverTip content="Previous message" placement="left">
+								<span className="inline-flex">
+									<button
+										type="button"
+										className={conversationUtilityActionButtonClasses}
+										disabled={!scroll.canJumpToPreviousMessage}
+										onClick={scroll.scrollActiveToPreviousMessage}
+										aria-label="Previous message"
+									>
+										<LuChevronUp size={20} />
+									</button>
+								</span>
+							</HoverTip>
+							<HoverTip content="Next message" placement="left">
+								<span className="inline-flex">
+									<button
+										type="button"
+										className={conversationUtilityActionButtonClasses}
+										disabled={!scroll.canJumpToNextMessage}
+										onClick={scroll.scrollActiveToNextMessage}
+										aria-label="Next message"
+									>
+										<LuChevronDown size={20} />
+									</button>
+								</span>
+							</HoverTip>
+							<HoverTip content="Scroll to bottom" placement="left">
+								<span className="inline-flex">
+									<ButtonScrollToBottom
+										show
+										iconSize={20}
+										onScrollToBottom={scroll.scrollActiveToBottom}
+										disabled={scroll.isAtBottom}
+										className={conversationUtilityActionButtonClasses}
+									/>
+								</span>
+							</HoverTip>
 						</nav>
 					</div>
 					<EdgePanel
@@ -1631,7 +1593,7 @@ export const ConversationArea = memo(
 							<>
 								{triggers && tab?.sessionID && (
 									<ConversationActionButton
-										label="Manage Workflow triggers"
+										label="Manage workflow triggers"
 										disabled={locked}
 										onClick={() => {
 											setTriggerSession(tab.sessionID);
@@ -1644,6 +1606,7 @@ export const ConversationArea = memo(
 								<WorkflowRuntimeControls {...controls} disabled={locked} />
 							</>
 						}
+						endActionsLabel="Conversation workflow controls"
 					>
 						<div className="min-w-0">
 							{tabs

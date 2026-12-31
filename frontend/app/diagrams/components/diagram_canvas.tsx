@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LuCrosshair, LuPencil, LuSquarePen, LuX } from 'react-icons/lu';
+import { LuCrosshair, LuPencil, LuSquarePen, LuTriangleAlert, LuX } from 'react-icons/lu';
 
 import { useIsDarkTheme } from '@/appsdk/app/hooks/use_host_theme';
 import type { SvgTheme } from '@/appsdk/app/components/svg/svg_asset';
@@ -8,6 +8,7 @@ import { InteractiveSvgViewport } from '@/appsdk/app/components/svg/interactive_
 import type { DiagramSession, DiagramSessionSnapshot } from '@/diagrams/session/diagram_session';
 import type { DiagramPreview, DiagramRenderFailure, DiagramSource, SelectionContext } from '@/diagrams/spec';
 import { diagramAdapter, renderDiagram } from '@/diagrams/adapters/registry';
+import { diagramSurfaceClassName, diagramWarningSurfaceClassName } from '@/diagrams/components/diagram_surface_styles';
 import { diagramFileStem } from '@/diagrams/lib/formats';
 import { diagramRenderFailure } from '@/diagrams/lib/selection';
 import { diagramSessionLocked, displayedDiagram } from '@/diagrams/session/diagram_session';
@@ -136,7 +137,7 @@ export function DiagramCanvas({ document, state, onAskAI, onEditCode, onRepair, 
 						document.selectTarget(selection);
 					}}
 					renderSelection={(selection, { closeExpanded }) => (
-						<div className="bg-base-100 text-base-content border-base-content/15 flex max-w-full items-center gap-1 rounded-2xl border p-1 text-xs shadow-xl">
+						<div className={`${diagramSurfaceClassName} flex max-w-full items-center gap-1 p-1 text-xs shadow-sm`}>
 							<LuCrosshair size={14} className="ml-1 shrink-0" />
 
 							<span className="max-w-36 truncate px-1" title={selection.label}>
@@ -212,7 +213,7 @@ export function DiagramCanvas({ document, state, onAskAI, onEditCode, onRepair, 
 			)}
 
 			{rendering && currentPreview ? (
-				<output className="bg-base-100/90 absolute bottom-3 left-3 rounded-xl px-3 py-1 text-xs shadow-sm">
+				<output className={`${diagramSurfaceClassName} absolute bottom-3 left-3 px-3 py-1 text-xs shadow-sm`}>
 					Rendering...
 				</output>
 			) : null}
@@ -220,12 +221,15 @@ export function DiagramCanvas({ document, state, onAskAI, onEditCode, onRepair, 
 			{error ? (
 				<div
 					role="alert"
-					className="bg-base-100/95 border-warning/40 absolute inset-x-4 top-16 z-10 mx-auto max-w-2xl rounded-2xl border p-3 text-xs shadow-lg"
+					className={`${diagramWarningSurfaceClassName} absolute inset-x-4 top-16 z-10 mx-auto max-w-2xl p-3 text-xs shadow-sm`}
 				>
-					<div className="font-medium">
-						{generatedFailure
-							? 'The generated diagram could not be rendered.'
-							: 'The working source could not be rendered.'}
+					<div className="text-warning flex items-start gap-2 font-medium">
+						<LuTriangleAlert className="mt-px shrink-0" size={14} aria-hidden="true" />
+						<span>
+							{generatedFailure
+								? 'The generated diagram could not be rendered.'
+								: 'The working source could not be rendered.'}
+						</span>
 					</div>
 
 					<pre className="app-scrollbar-thin text-error mt-2 max-h-32 overflow-auto font-mono wrap-break-word whitespace-pre-wrap">

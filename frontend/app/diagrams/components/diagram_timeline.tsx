@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LuCheck, LuHistory, LuRotateCcw } from 'react-icons/lu';
+import { LuCheck, LuHistory, LuRotateCcw, LuTriangleAlert } from 'react-icons/lu';
 
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
@@ -7,6 +7,7 @@ import { StatusBadge } from '@/appsdk/app/components/patterns/status_badge';
 
 import type { DiagramSession, DiagramSessionSnapshot } from '@/diagrams/session/diagram_session';
 import type { DiagramVersion } from '@/diagrams/spec';
+import { diagramSurfaceClassName, diagramWarningSurfaceClassName } from '@/diagrams/components/diagram_surface_styles';
 import { FORMAT_DEFINITIONS } from '@/diagrams/lib/formats';
 import { diagramSessionLocked, diagramSourceDirty } from '@/diagrams/session/diagram_session';
 
@@ -14,6 +15,12 @@ interface DiagramTimelineProps {
 	document: DiagramSession;
 	state: DiagramSessionSnapshot;
 	onSelected?: () => void;
+}
+
+function timelineCardClassName(selected: boolean): string {
+	return selected
+		? 'border-primary/30 bg-primary/10 rounded-xl border p-2 transition-colors'
+		: `${diagramSurfaceClassName} p-2 transition-colors hover:bg-base-200`;
 }
 
 export function DiagramTimeline({ document, state, onSelected }: DiagramTimelineProps) {
@@ -45,9 +52,7 @@ export function DiagramTimeline({ document, state, onSelected }: DiagramTimeline
 						select();
 					}}
 					aria-pressed={!state.historicalID}
-					className={`flex w-full items-center justify-between gap-2 rounded-xl border p-2 text-left text-xs ${
-						!state.historicalID ? 'bg-base-100 border-primary/30' : 'border-base-content/10 hover:bg-base-100'
-					}`}
+					className={`flex w-full items-center justify-between gap-2 text-left text-xs ${timelineCardClassName(!state.historicalID)}`}
 				>
 					<span>Working copy</span>
 					{diagramSourceDirty(state) ? (
@@ -66,12 +71,7 @@ export function DiagramTimeline({ document, state, onSelected }: DiagramTimeline
 					const latest = index === versions.length - 1;
 
 					return (
-						<article
-							key={version.id}
-							className={`rounded-xl border p-2 ${
-								selected ? 'border-primary/35 bg-base-100' : 'border-base-content/10 hover:bg-base-100/60'
-							}`}
-						>
+						<article key={version.id} className={timelineCardClassName(selected)}>
 							<button
 								type="button"
 								className="flex w-full items-center gap-2 text-left text-xs"
@@ -129,8 +129,9 @@ export function DiagramTimeline({ document, state, onSelected }: DiagramTimeline
 				) : null}
 
 				{state.history.invalid ? (
-					<div className="border-warning/30 bg-warning/10 rounded-xl border p-2 text-xs">
-						The last generated source requires correction.
+					<div className={`${diagramWarningSurfaceClassName} flex items-start gap-2 p-2 text-xs`}>
+						<LuTriangleAlert className="text-warning mt-0.5 shrink-0" size={14} aria-hidden="true" />
+						<span className="min-w-0 wrap-break-word">The last generated source requires correction.</span>
 					</div>
 				) : null}
 			</div>
