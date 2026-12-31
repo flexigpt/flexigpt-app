@@ -212,7 +212,10 @@ function findElementByGeometry(
 	return best?.element ?? null;
 }
 
-function findElementJsonLineRange(source: string, id: string): [number, number] | undefined {
+function findElementJsonRange(
+	source: string,
+	id: string
+): { lineRange: [number, number]; charRange: [number, number] } | undefined {
 	const idNeedle = JSON.stringify(id);
 	const idPattern = new RegExp(`^"id"\\s*:\\s*${idNeedle.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[\\s,}])`);
 
@@ -221,8 +224,9 @@ function findElementJsonLineRange(source: string, id: string): [number, number] 
 	let line = 1;
 	let braceDepth = 0;
 	let currentObjectStartLine: number | undefined;
+	let currentObjectStartOffset: number | undefined;
 	let matchedCurrentObject = false;
-	const matches: [number, number][] = [];
+	const matches: { lineRange: [number, number]; charRange: [number, number] }[] = [];
 
 	for (let i = 0; i < source.length; i += 1) {
 		const ch = source[i];
@@ -258,12 +262,22 @@ function findElementJsonLineRange(source: string, id: string): [number, number] 
 			braceDepth += 1;
 			if (braceDepth === 2) {
 				currentObjectStartLine = line;
+				currentObjectStartOffset = i;
 				matchedCurrentObject = false;
 			}
 		} else if (ch === '}') {
-			if (braceDepth === 2 && matchedCurrentObject && currentObjectStartLine !== undefined) {
-				matches.push([currentObjectStartLine, line]);
+			if (
+				braceDepth === 2 &&
+				matchedCurrentObject &&
+				currentObjectStartLine !== undefined &&
+				currentObjectStartOffset !== undefined
+			) {
+				matches.push({
+					lineRange: [currentObjectStartLine, line],
+					charRange: [currentObjectStartOffset, i + 1],
+				});
 				currentObjectStartLine = undefined;
+				currentObjectStartOffset = undefined;
 				matchedCurrentObject = false;
 			}
 			braceDepth = Math.max(0, braceDepth - 1);
@@ -300,12 +314,16 @@ function selectionForExcalidrawElement(
 	}
 
 	const label = displayLabelForElement(entry, elements);
-	const lineRange = findElementJsonLineRange(source, entry.id) ?? selectionForJSONID(source, entry.id, label).lineRange;
+	const jsonRange = findElementJsonRange(source, entry.id);
+	const fallback = jsonRange ? undefined : selectionForJSONID(source, entry.id, label);
+	const lineRange = jsonRange?.lineRange ?? fallback?.lineRange;
+	const charRange = jsonRange?.charRange ?? fallback?.charRange;
 
 	return {
 		id: entry.id,
 		label,
 		...(lineRange ? { lineRange } : {}),
+		...(charRange ? { charRange } : {}),
 		snippet: JSON.stringify(semanticElement(entry)).slice(0, 2000),
 	};
 }

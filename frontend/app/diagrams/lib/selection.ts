@@ -16,14 +16,28 @@ export function selectionForSource(
 ): SelectionContext {
 	const lines = source.split('\n');
 
+	const lineStarts: number[] = [];
+	let offset = 0;
+
+	for (const line of lines) {
+		lineStarts.push(offset);
+		offset += line.length + 1;
+	}
+
 	for (const expression of patterns) {
-		const matches: number[] = [];
+		const matches: { index: number; start: number; end: number }[] = [];
 
 		for (const [index, line] of lines.entries()) {
 			expression.lastIndex = 0;
+			const hit = expression.exec(line);
 
-			if (expression.test(line)) {
-				matches.push(index);
+			if (hit) {
+				const raw = hit[0];
+				const leading = raw.length - raw.trimStart().length;
+				const trimmedLen = raw.trim().length;
+				const start = lineStarts[index] + hit.index + leading;
+
+				matches.push({ index, start, end: start + Math.max(1, trimmedLen) });
 			}
 
 			if (matches.length > 1) {
@@ -32,12 +46,13 @@ export function selectionForSource(
 		}
 
 		if (matches.length === 1) {
-			const index = matches[0];
+			const { index, start, end } = matches[0];
 
 			return {
 				id,
 				label: label || id,
 				lineRange: [index + 1, index + 1],
+				charRange: [start, end],
 				snippet: lines[index].trim().slice(0, 2000),
 			};
 		}
@@ -71,12 +86,6 @@ export function selectionForJSONID(source: string, id: string, label: string): S
 	const escaped = escapeRegExp(JSON.stringify(id));
 
 	return selectionForSource(source, id, label, [new RegExp(`"id"\\s*:\\s*${escaped}`)]);
-}
-
-export function selectionForXMLID(source: string, id: string, label: string): SelectionContext {
-	const escaped = escapeRegExp(id);
-
-	return selectionForSource(source, id, label, [new RegExp(`<mxCell\\b[^>]*\\bid\\s*=\\s*["']${escaped}["']`)]);
 }
 
 export function diagramRenderFailure(cause: unknown): DiagramRenderFailure {

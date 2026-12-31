@@ -7,14 +7,12 @@ import { drawioAdapter } from '@/diagrams/adapters/drawio';
 import { excalidrawAdapter } from '@/diagrams/adapters/excalidraw';
 import { graphvizAdapter } from '@/diagrams/adapters/graphviz';
 import { mermaidAdapter } from '@/diagrams/adapters/mermaid';
-import { plantumlAdapter } from '@/diagrams/adapters/plantuml';
 import { assertDiagramSize } from '@/diagrams/lib/formats';
 
 const adapters: Readonly<Record<DiagramFormat, DiagramAdapter>> = Object.freeze({
 	mermaid: mermaidAdapter,
 	d2: d2Adapter,
 	graphviz: graphvizAdapter,
-	plantuml: plantumlAdapter,
 	excalidraw: excalidrawAdapter,
 	drawio: drawioAdapter,
 });

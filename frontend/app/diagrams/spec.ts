@@ -5,7 +5,7 @@ export const NEW_DIAGRAM_TITLE = 'New diagram';
 
 export const MAX_DIAGRAM_SOURCE_BYTES = 2 * 1024 * 1024;
 
-export const DIAGRAM_FORMATS = ['mermaid', 'd2', 'plantuml', 'graphviz', 'excalidraw', 'drawio'] as const;
+export const DIAGRAM_FORMATS = ['mermaid', 'd2', 'graphviz', 'excalidraw', 'drawio'] as const;
 
 export type DiagramFormat = (typeof DIAGRAM_FORMATS)[number];
 
@@ -25,6 +25,7 @@ export interface SelectionContext {
 	id: string;
 	label: string;
 	lineRange?: [number, number];
+	charRange?: [number, number];
 	snippet: string;
 }
 

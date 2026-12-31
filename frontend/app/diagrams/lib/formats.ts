@@ -23,11 +23,6 @@ export const FORMAT_DEFINITIONS: Record<DiagramFormat, FormatDefinition> = {
 		extension: 'd2',
 		extensions: ['d2'],
 	},
-	plantuml: {
-		label: 'PlantUML',
-		extension: 'puml',
-		extensions: ['puml', 'plantuml', 'pu', 'iuml'],
-	},
 	graphviz: {
 		label: 'Graphviz',
 		extension: 'dot',
@@ -84,10 +79,6 @@ function detectDiagramFormat(fileName: string, source: string): DiagramFormat {
 		return 'drawio';
 	}
 
-	if (/^@startuml\b/i.test(text)) {
-		return 'plantuml';
-	}
-
 	const mermaidHead = text.replace(/^(?:%%[^\n]*\n|\s)+/, '');
 
 	if (
@@ -140,7 +131,6 @@ export async function importDiagramFile(file: File): Promise<DiagramSource> {
 
 const DIAGRAM_TOKENS: readonly [RegExp, string][] = [
 	[/^"(?:\\.|[^"\\])*"/, 'string'],
-	[/^(?:@startuml|@enduml)\b/i, 'keyword'],
 	[
 		/^(?:graph|digraph|strict|subgraph|flowchart|sequenceDiagram|classDiagram|erDiagram|stateDiagram|pie|gantt|mindmap|timeline|gitGraph|kanban|section|commit|branch|merge|participant|actor|class|node|edge|direction|style|shape|classes|vars|layers|scenarios|steps|sql_table|near|label|end|loop|alt|else|opt|note|title|activate|deactivate)\b/i,
 		'keyword',
@@ -172,7 +162,6 @@ function syntaxForDiagram(format: DiagramFormat): Extension {
 			if (
 				(format === 'mermaid' && stream.match('%%')) ||
 				(format === 'd2' && stream.match('#')) ||
-				(format === 'plantuml' && stream.match("'")) ||
 				(format === 'graphviz' && stream.match('//'))
 			) {
 				stream.skipToEnd();
@@ -199,7 +188,6 @@ function syntaxForDiagram(format: DiagramFormat): Extension {
 const editorLanguages: Record<DiagramFormat, Extension> = {
 	mermaid: syntaxForDiagram('mermaid'),
 	d2: syntaxForDiagram('d2'),
-	plantuml: syntaxForDiagram('plantuml'),
 	graphviz: syntaxForDiagram('graphviz'),
 	excalidraw: json(),
 	drawio: xml(),

@@ -18,7 +18,7 @@ interface DiagramCanvasProps {
 	document: DiagramSession;
 	state: DiagramSessionSnapshot;
 	onAskAI: () => void;
-	onEditCode: (range?: [number, number], error?: boolean) => void;
+	onEditCode: (range?: [number, number], error?: boolean, charRange?: [number, number]) => void;
 	onRepair: (source: DiagramSource, error: DiagramRenderFailure) => void;
 	onEditInvalid: (source: DiagramSource, error: DiagramRenderFailure) => void;
 }
@@ -169,7 +169,7 @@ export function DiagramCanvas({ document, state, onAskAI, onEditCode, onRepair, 
 								className="btn btn-ghost btn-xs rounded-lg"
 								onClick={() => {
 									closeExpanded();
-									onEditCode(selection.lineRange);
+									onEditCode(selection.lineRange, false, selection.charRange);
 								}}
 							>
 								Edit code

@@ -42,6 +42,7 @@
 		"@excalidraw/excalidraw": "^0.18.1",
 		"@fontsource-variable/inter": "^5.3.2",
 		"@lezer/highlight": "^1.2.5",
+		"@maxgraph/core": "^0.25.4",
 		"@platejs/basic-nodes": "^53.0.0",
 		"@platejs/basic-styles": "^53.6.3",
 		"@platejs/floating": "^53.0.0",

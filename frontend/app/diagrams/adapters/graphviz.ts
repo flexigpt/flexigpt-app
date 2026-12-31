@@ -8,6 +8,7 @@ async function loadViz() {
 
 interface DotRange {
 	lineRange: [number, number];
+	charRange: [number, number];
 	snippet: string;
 }
 
@@ -46,121 +47,140 @@ interface DotToken {
 	value: string;
 	line: number;
 	endLine: number;
+	start: number;
+	end: number;
 }
 
 function tokenizeDot(source: string): DotToken[] {
 	const tokens: DotToken[] = [];
-	let i = 0;
+	let index = 0;
 	let line = 1;
 	const len = source.length;
 
-	while (i < len) {
-		const ch = source[i];
+	while (index < len) {
+		const ch = source[index];
 
 		if (ch === '\n') {
 			line += 1;
-			i += 1;
+			index += 1;
 			continue;
 		}
 
 		if (/\s/.test(ch)) {
-			i += 1;
+			index += 1;
 			continue;
 		}
 
 		// Line comments (// or #)
-		if ((ch === '/' && source[i + 1] === '/') || ch === '#') {
-			while (i < len && source[i] !== '\n') {
-				i += 1;
+		if ((ch === '/' && source[index + 1] === '/') || ch === '#') {
+			while (index < len && source[index] !== '\n') {
+				index += 1;
 			}
 			continue;
 		}
 
 		// Block comments /* ... */
-		if (ch === '/' && source[i + 1] === '*') {
-			i += 2;
-			while (i < len && !(source[i] === '*' && source[i + 1] === '/')) {
-				if (source[i] === '\n') {
+		if (ch === '/' && source[index + 1] === '*') {
+			index += 2;
+			while (index < len && !(source[index] === '*' && source[index + 1] === '/')) {
+				if (source[index] === '\n') {
 					line += 1;
 				}
-				i += 1;
+				index += 1;
 			}
-			i += 2;
+			index += 2;
 			continue;
 		}
 
 		// Quoted string
 		if (ch === '"') {
 			const startLine = line;
-			i += 1;
+			const tokenStart = index;
+			index += 1;
 			let value = '';
-			while (i < len && source[i] !== '"') {
-				if (source[i] === '\\' && i + 1 < len) {
-					if (source[i + 1] === '\n') {
+			while (index < len && source[index] !== '"') {
+				if (source[index] === '\\' && index + 1 < len) {
+					if (source[index + 1] === '\n') {
 						line += 1;
 					} else {
-						value += source[i + 1];
+						value += source[index + 1];
 					}
-					i += 2;
+					index += 2;
 					continue;
 				}
-				if (source[i] === '\n') {
+				if (source[index] === '\n') {
 					line += 1;
 				}
-				value += source[i];
-				i += 1;
+				value += source[index];
+				index += 1;
 			}
-			i += 1;
-			tokens.push({ kind: 'id', value, line: startLine, endLine: line });
+			index += 1;
+			tokens.push({ kind: 'id', value, line: startLine, endLine: line, start: tokenStart, end: index });
 			continue;
 		}
 
 		// HTML-like label <...>
 		if (ch === '<') {
 			const startLine = line;
+			const tokenStart = index;
 			let depth = 1;
-			i += 1;
-			const start = i;
-			while (i < len && depth > 0) {
-				if (source[i] === '\n') {
+			index += 1;
+			const start = index;
+			while (index < len && depth > 0) {
+				if (source[index] === '\n') {
 					line += 1;
-				} else if (source[i] === '<') {
+				} else if (source[index] === '<') {
 					depth += 1;
-				} else if (source[i] === '>') {
+				} else if (source[index] === '>') {
 					depth -= 1;
 				}
-				i += 1;
+				index += 1;
 			}
-			tokens.push({ kind: 'id', value: source.slice(start, Math.max(start, i - 1)), line: startLine, endLine: line });
+			tokens.push({
+				kind: 'id',
+				value: source.slice(start, Math.max(start, index - 1)),
+				line: startLine,
+				endLine: line,
+				start: tokenStart,
+				end: index,
+			});
 			continue;
 		}
 
 		// Edge operators -> or --
-		if ((ch === '-' && source[i + 1] === '>') || (ch === '-' && source[i + 1] === '-')) {
-			tokens.push({ kind: 'op', value: source.slice(i, i + 2), line, endLine: line });
-			i += 2;
+		if ((ch === '-' && source[index + 1] === '>') || (ch === '-' && source[index + 1] === '-')) {
+			tokens.push({
+				kind: 'op',
+				value: source.slice(index, index + 2),
+				line,
+				endLine: line,
+				start: index,
+				end: index + 2,
+			});
+			index += 2;
 			continue;
 		}
 
 		if ('{}[];,=:'.includes(ch)) {
-			tokens.push({ kind: 'punct', value: ch, line, endLine: line });
-			i += 1;
+			tokens.push({ kind: 'punct', value: ch, line, endLine: line, start: index, end: index + 1 });
+
+			index += 1;
 			continue;
 		}
 
-		const start = i;
+		const start = index;
 		while (
-			i < len &&
-			!/[\s{}[\];,=:"/<#]/.test(source[i]) &&
-			!(source[i] === '-' && (source[i + 1] === '>' || source[i + 1] === '-'))
+			index < len &&
+			!/[\s{}[\];,=:"/<#]/.test(source[index]) &&
+			!(source[index] === '-' && (source[index + 1] === '>' || source[index + 1] === '-'))
 		) {
-			i += 1;
+			index += 1;
 		}
 
-		if (i > start) {
-			tokens.push({ kind: 'id', value: source.slice(start, i), line, endLine: line });
+		if (index > start) {
+			tokens.push({ kind: 'id', value: source.slice(start, index), line, endLine: line, start, end: index });
 		} else {
-			i += 1;
+			index += 1;
 		}
 	}
 
@@ -190,16 +210,13 @@ function indexDotSource(source: string): DotIndex {
 		clusters: new Map(),
 	};
 
-	const makeRange = (startLine: number, endLine: number): DotRange => {
+	const makeRange = (startLine: number, endLine: number, startOffset: number, endOffset: number): DotRange => {
 		const first = Math.max(1, Math.min(lines.length, startLine));
 		const last = Math.max(first, Math.min(lines.length, endLine));
 		return {
 			lineRange: [first, last],
-			snippet: lines
-				.slice(first - 1, last)
-				.join('\n')
-				.trim()
-				.slice(0, 2000),
+			charRange: [startOffset, Math.max(startOffset, endOffset)],
+			snippet: source.slice(startOffset, Math.max(startOffset, endOffset)).trim().slice(0, 2000),
 		};
 	};
 
@@ -220,34 +237,39 @@ function indexDotSource(source: string): DotIndex {
 		return p;
 	};
 
-	const readNodeId = (pos: number): { id: string; next: number; endLine: number } | null => {
+	const readNodeId = (pos: number): { id: string; next: number; endLine: number; endOffset: number } | null => {
 		if (pos >= tokens.length || tokens[pos].kind !== 'id') {
 			return null;
 		}
 		const id = tokens[pos].value;
 		let endLine = tokens[pos].endLine;
+		let endOffset = tokens[pos].end;
+
 		let next = pos + 1;
 		// Consume optional :port(:compass)
 		while (next + 1 < tokens.length && tokens[next].kind === 'punct' && tokens[next].value === ':') {
 			endLine = tokens[next + 1].endLine;
+			endOffset = tokens[next + 1].end;
+
 			next += 2;
 		}
-		return { id, next, endLine };
+		return { id, next, endLine, endOffset };
 	};
 
-	const findMatchingBraceEnd = (openBraceIdx: number): number => {
+	const findMatchingBraceEnd = (openBraceIndex: number): { endLine: number; endOffset: number } => {
 		let depth = 0;
-		for (let p = openBraceIdx; p < tokens.length; p += 1) {
+		for (let p = openBraceIndex; p < tokens.length; p += 1) {
 			if (tokens[p].kind === 'punct' && tokens[p].value === '{') {
 				depth += 1;
 			} else if (tokens[p].kind === 'punct' && tokens[p].value === '}') {
 				depth -= 1;
 				if (depth === 0) {
-					return tokens[p].endLine;
+					return { endLine: tokens[p].endLine, endOffset: tokens[p].end };
 				}
 			}
 		}
-		return tokens.at(-1)?.endLine ?? tokens[openBraceIdx].endLine;
+		const tail = tokens.at(-1) ?? tokens[openBraceIndex];
+		return { endLine: tail.endLine, endOffset: tail.end };
 	};
 
 	// Advance past graph header: [strict] (graph|digraph) [name] {
@@ -272,7 +294,8 @@ function indexDotSource(source: string): DotIndex {
 			const braceIdx = name ? i + 2 : i + 1;
 			if (tokens[braceIdx]?.kind === 'punct' && tokens[braceIdx].value === '{') {
 				if (name) {
-					pushRange(index.clusters, name, makeRange(startLine, findMatchingBraceEnd(braceIdx)));
+					const end = findMatchingBraceEnd(braceIdx);
+					pushRange(index.clusters, name, makeRange(startLine, end.endLine, tok.start, end.endOffset));
 				}
 				i = braceIdx + 1;
 				continue;
@@ -301,7 +324,10 @@ function indexDotSource(source: string): DotIndex {
 		}
 
 		const startLine = tok.line;
+		const startOffset = tok.start;
 		let endLine = first.endLine;
+		let endOffset = first.endOffset;
+
 		let cursor = first.next;
 
 		// Edge chain: a -> b -> c [attrs]
@@ -319,16 +345,19 @@ function indexDotSource(source: string): DotIndex {
 				chain.push({ from: prev, op, to: nextNode.id });
 				prev = nextNode.id;
 				endLine = nextNode.endLine;
+
+				endOffset = nextNode.endOffset;
 				cursor = nextNode.next;
 			}
 
 			while (tokens[cursor]?.kind === 'punct' && tokens[cursor].value === '[') {
 				const nextPos = skipBracketList(cursor);
 				endLine = tokens[nextPos - 1]?.endLine ?? endLine;
+				endOffset = tokens[nextPos - 1]?.end ?? endOffset;
 				cursor = nextPos;
 			}
 
-			const range = makeRange(startLine, endLine);
+			const range = makeRange(startLine, endLine, startOffset, endOffset);
 			for (const edge of chain) {
 				pushRange(index.edges, `${edge.from}${edge.op}${edge.to}`, range);
 				if (!index.nodes.has(edge.from)) {
@@ -346,10 +375,11 @@ function indexDotSource(source: string): DotIndex {
 		while (tokens[cursor]?.kind === 'punct' && tokens[cursor].value === '[') {
 			const nextPos = skipBracketList(cursor);
 			endLine = tokens[nextPos - 1]?.endLine ?? endLine;
+			endOffset = tokens[nextPos - 1]?.end ?? endOffset;
 			cursor = nextPos;
 		}
 
-		pushRange(index.nodes, first.id, makeRange(startLine, endLine));
+		pushRange(index.nodes, first.id, makeRange(startLine, endLine, startOffset, endOffset));
 		i = cursor;
 	}
 
@@ -449,7 +479,13 @@ export const graphvizAdapter: DiagramAdapter = {
 		if (group.classList.contains('cluster')) {
 			const range = pickDotRange(dotIndex.clusters.get(id), label);
 			if (range) {
-				return { id, label, lineRange: range.lineRange, snippet: range.snippet } satisfies SelectionContext;
+				return {
+					id,
+					label,
+					lineRange: range.lineRange,
+					charRange: range.charRange,
+					snippet: range.snippet,
+				} satisfies SelectionContext;
 			}
 		} else if (group.classList.contains('edge')) {
 			// Strip optional :port(:compass) from Graphviz edge titles like "a:p1->b:p2".
@@ -459,12 +495,24 @@ export const graphvizAdapter: DiagramAdapter = {
 				: id;
 			const range = pickDotRange(dotIndex.edges.get(normalizedKey) ?? dotIndex.edges.get(id), label);
 			if (range) {
-				return { id, label, lineRange: range.lineRange, snippet: range.snippet } satisfies SelectionContext;
+				return {
+					id,
+					label,
+					lineRange: range.lineRange,
+					charRange: range.charRange,
+					snippet: range.snippet,
+				} satisfies SelectionContext;
 			}
 		} else {
 			const range = pickDotRange(dotIndex.nodes.get(id), label);
 			if (range) {
-				return { id, label, lineRange: range.lineRange, snippet: range.snippet } satisfies SelectionContext;
+				return {
+					id,
+					label,
+					lineRange: range.lineRange,
+					charRange: range.charRange,
+					snippet: range.snippet,
+				} satisfies SelectionContext;
 			}
 		}
 

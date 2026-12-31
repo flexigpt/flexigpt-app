@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/prefer-dom-node-dataset
 import type { CSSProperties, ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LuExpand, LuMaximize, LuMinus, LuMoon, LuPlus, LuSun, LuX } from 'react-icons/lu';
@@ -29,6 +30,19 @@ interface SelectionAnchor<T> {
 	asset: SvgAsset | undefined;
 	x: number;
 	y: number;
+}
+
+interface HitCandidate<T> {
+	selection: T;
+	anchor: Element;
+	distance: number;
+}
+
+interface ClickCycleState {
+	clientX: number;
+	clientY: number;
+	asset: SvgAsset | undefined;
+	index: number;
 }
 
 export interface InteractiveSvgViewportProps<T = never> {
@@ -76,8 +90,42 @@ const VIEWPORT_DOCUMENT = [
 	'<style>',
 	'html,body{width:100%;height:100%;margin:0;overflow:hidden}',
 	'body>svg{width:100%!important;height:100%!important;display:block}',
+	'[data-svg-hover]{filter:drop-shadow(0 0 2.5px rgba(59,130,246,0.9))}',
+	'[data-svg-selected]{filter:drop-shadow(0 0 3.5px rgba(37,99,235,0.95))}',
 	'</style></head><body></body></html>',
 ].join('');
+
+const RING_DIRECTIONS: readonly (readonly [number, number])[] = [
+	[1, 0],
+	[Math.SQRT1_2, Math.SQRT1_2],
+	[0, 1],
+	[-Math.SQRT1_2, Math.SQRT1_2],
+	[-1, 0],
+	[-Math.SQRT1_2, -Math.SQRT1_2],
+	[0, -1],
+	[Math.SQRT1_2, -Math.SQRT1_2],
+];
+
+const DEFAULT_ANCHOR_SELECTOR = '[data-cell-id], [data-id], g.node, g.edge, g.cluster, g.entity';
+
+function elementArea(element: Element): number {
+	const rect = element.getBoundingClientRect();
+	return Math.max(1, rect.width * rect.height);
+}
+
+function nearestSvgElement(element: Element): SVGElement | null {
+	let current: Element | null = element;
+
+	while (current) {
+		if (current.namespaceURI === 'http://www.w3.org/2000/svg') {
+			return current as SVGElement;
+		}
+
+		current = current.parentElement;
+	}
+
+	return null;
+}
 
 function clampScale(scale: number): number {
 	return Math.max(0.1, Math.min(16, scale));
@@ -119,10 +167,38 @@ function ViewportSurface<T>({
 	const surface = useRef<HTMLDivElement>(null);
 	const frame = useRef<HTMLIFrameElement>(null);
 	const drag = useRef<DragState | null>(null);
+	const hoveredElement = useRef<Element | null>(null);
+	const selectedElementRef = useRef<Element | null>(null);
+	const hoverFrame = useRef<number | null>(null);
+	const hoverPoint = useRef<{ clientX: number; clientY: number } | null>(null);
+	const clickCycle = useRef<ClickCycleState | null>(null);
 
 	const [transform, setTransform] = useState(INITIAL_TRANSFORM);
 	const [hit, setHit] = useState<SelectionAnchor<T>>();
 	const [downloadError, setDownloadError] = useState<string>();
+	const [hoveringSelectable, setHoveringSelectable] = useState(false);
+
+	const clearHoverHighlight = useCallback(() => {
+		if (hoverFrame.current !== null) {
+			window.cancelAnimationFrame(hoverFrame.current);
+			hoverFrame.current = null;
+		}
+
+		hoverPoint.current = null;
+		if (hoveredElement.current) {
+			hoveredElement.current.removeAttribute('data-svg-hover');
+			hoveredElement.current = null;
+		}
+
+		setHoveringSelectable(false);
+	}, []);
+
+	const clearSelectedHighlight = useCallback(() => {
+		if (selectedElementRef.current) {
+			selectedElementRef.current.removeAttribute('data-svg-selected');
+			selectedElementRef.current = null;
+		}
+	}, []);
 
 	const installSvg = useCallback(() => {
 		const target = frame.current?.contentDocument;
@@ -130,6 +206,18 @@ function ViewportSurface<T>({
 		if (!asset || !target?.body) {
 			return;
 		}
+		if (hoverFrame.current !== null) {
+			window.cancelAnimationFrame(hoverFrame.current);
+			hoverFrame.current = null;
+		}
+
+		hoverPoint.current = null;
+		hoveredElement.current?.removeAttribute('data-svg-hover');
+		selectedElementRef.current?.removeAttribute('data-svg-selected');
+		hoveredElement.current = null;
+		selectedElementRef.current = null;
+		clickCycle.current = null;
+		setHoveringSelectable(false);
 
 		const parsed = new DOMParser().parseFromString(asset.markup, 'image/svg+xml');
 
@@ -146,13 +234,37 @@ function ViewportSurface<T>({
 		installSvg();
 	}, [installSvg]);
 
+	useEffect(() => {
+		if (!selection) {
+			clearSelectedHighlight();
+			clickCycle.current = null;
+		}
+	}, [selection, clearSelectedHighlight]);
+
+	useEffect(() => {
+		if (disabled || dimmed) {
+			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+			clearHoverHighlight();
+		}
+	}, [clearHoverHighlight, dimmed, disabled]);
+
+	useEffect(() => {
+		return () => {
+			if (hoverFrame.current !== null) {
+				window.cancelAnimationFrame(hoverFrame.current);
+			}
+		};
+	}, []);
+
 	const anchor = hit && hit.asset === asset && Object.is(hit.selection, selection) ? hit : undefined;
 
 	const fit = useCallback(() => {
+		clickCycle.current = null;
 		setTransform(INITIAL_TRANSFORM);
 	}, []);
 
 	const zoom = useCallback((factor: number, x = 0, y = 0) => {
+		clickCycle.current = null;
 		setTransform(previous => {
 			const scale = clampScale(previous.scale * factor);
 			const ratio = scale / previous.scale;
@@ -195,6 +307,153 @@ function ViewportSurface<T>({
 		};
 	}, [zoom]);
 
+	const collectCandidates = useCallback(
+		(clientX: number, clientY: number): HitCandidate<T>[] => {
+			const element = frame.current;
+			const document = element?.contentDocument;
+
+			if (!element || !document || !resolveSelection || element.clientWidth <= 0 || element.clientHeight <= 0) {
+				return [];
+			}
+
+			const rect = element.getBoundingClientRect();
+
+			if (rect.width <= 0 || rect.height <= 0) {
+				return [];
+			}
+
+			const scaleX = element.clientWidth / rect.width;
+			const scaleY = element.clientHeight / rect.height;
+			const cx = (clientX - rect.left) * scaleX;
+			const cy = (clientY - rect.top) * scaleY;
+
+			const visitedRaw = new Set<Element>();
+			const seenAnchors = new Set<Element>();
+			const candidates: HitCandidate<T>[] = [];
+
+			const probePoint = (px: number, py: number, distance: number) => {
+				const stack =
+					typeof document.elementsFromPoint === 'function'
+						? document.elementsFromPoint(px, py)
+						: [document.elementFromPoint(px, py)].filter((item): item is Element => item !== null);
+
+				for (const raw of stack) {
+					const target = nearestSvgElement(raw);
+
+					if (!target || visitedRaw.has(raw)) {
+						continue;
+					}
+
+					visitedRaw.add(raw);
+
+					const resolved = resolveSelection(target);
+
+					if (!resolved) {
+						continue;
+					}
+
+					const resolvedAnchor = resolveAnchor?.(target, resolved) ?? target.closest(DEFAULT_ANCHOR_SELECTOR) ?? target;
+
+					if (seenAnchors.has(resolvedAnchor)) {
+						continue;
+					}
+
+					seenAnchors.add(resolvedAnchor);
+					candidates.push({
+						selection: resolved,
+						anchor: resolvedAnchor,
+						distance,
+					});
+				}
+			};
+
+			probePoint(cx, cy, 0);
+
+			const probeRing = (screenRadius: number) => {
+				for (const [dx, dy] of RING_DIRECTIONS) {
+					probePoint(cx + dx * screenRadius * scaleX, cy + dy * screenRadius * scaleY, screenRadius);
+				}
+			};
+
+			probeRing(4);
+
+			if (candidates.length === 0) {
+				probeRing(8);
+			}
+
+			if (candidates.length > 1 && candidates[0].distance === 0) {
+				const primary = candidates[0];
+				const primaryRect = primary.anchor.getBoundingClientRect();
+				const primaryArea = elementArea(primary.anchor);
+
+				const nearChildIndex = candidates.findIndex((candidate, index) => {
+					if (index === 0 || candidate.distance === 0 || candidate.distance > 5) {
+						return false;
+					}
+
+					if (candidate.anchor.contains(primary.anchor)) {
+						return false;
+					}
+
+					const rec = candidate.anchor.getBoundingClientRect();
+					const enclosed =
+						rec.left >= primaryRect.left - 4 &&
+						rec.right <= primaryRect.right + 4 &&
+						rec.top >= primaryRect.top - 4 &&
+						rec.bottom <= primaryRect.bottom + 4;
+
+					return (
+						(primary.anchor.contains(candidate.anchor) || enclosed) && primaryArea > elementArea(candidate.anchor) * 4
+					);
+				});
+
+				if (nearChildIndex > 0) {
+					const [promoted] = candidates.splice(nearChildIndex, 1);
+					candidates.unshift(promoted);
+				}
+			}
+
+			return candidates;
+		},
+		[resolveAnchor, resolveSelection]
+	);
+
+	const scheduleHoverProbe = (clientX: number, clientY: number) => {
+		if (drag.current || disabled || dimmed || !asset || !resolveSelection) {
+			clearHoverHighlight();
+			return;
+		}
+
+		hoverPoint.current = { clientX, clientY };
+
+		if (hoverFrame.current !== null) {
+			return;
+		}
+
+		hoverFrame.current = window.requestAnimationFrame(() => {
+			hoverFrame.current = null;
+
+			const point = hoverPoint.current;
+
+			if (!point || drag.current) {
+				return;
+			}
+
+			const nextAnchor = collectCandidates(point.clientX, point.clientY)[0]?.anchor ?? null;
+
+			if (hoveredElement.current !== nextAnchor) {
+				hoveredElement.current?.removeAttribute('data-svg-hover');
+				hoveredElement.current = nextAnchor;
+
+				if (nextAnchor) {
+					nextAnchor.setAttribute('data-svg-hover', 'true');
+				}
+			}
+
+			setHoveringSelectable(Boolean(nextAnchor));
+		});
+	};
+
 	const beginDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0 || !event.isPrimary) {
 			return;
@@ -214,7 +473,12 @@ function ViewportSurface<T>({
 	const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
 		const current = drag.current;
 
-		if (!current || current.pointerID !== event.pointerId) {
+		if (!current) {
+			scheduleHoverProbe(event.clientX, event.clientY);
+			return;
+		}
+
+		if (current.pointerID !== event.pointerId) {
 			return;
 		}
 
@@ -226,6 +490,8 @@ function ViewportSurface<T>({
 		}
 
 		current.moved = true;
+		clickCycle.current = null;
+		clearHoverHighlight();
 
 		setTransform({
 			...current.transform,
@@ -252,52 +518,49 @@ function ViewportSurface<T>({
 		}
 
 		const element = frame.current;
-		const document = element?.contentDocument;
 
-		if (!element || !document) {
+		if (!element || element.clientWidth <= 0 || element.clientHeight <= 0) {
 			return;
 		}
-
-		const rect = element.getBoundingClientRect();
-
-		if (rect.width <= 0 || rect.height <= 0) {
-			return;
-		}
-
-		const x = ((event.clientX - rect.left) * element.clientWidth) / rect.width;
-		const y = ((event.clientY - rect.top) * element.clientHeight) / rect.height;
-
-		const target = document.elementFromPoint(x, y);
-
-		if (!target || target.namespaceURI !== 'http://www.w3.org/2000/svg') {
+		const candidates = collectCandidates(event.clientX, event.clientY);
+		if (candidates.length === 0) {
+			clickCycle.current = null;
+			clearSelectedHighlight();
 			setHit(undefined);
 			onSelectionChange(null);
 			return;
 		}
 
-		const resolved = resolveSelection(target as SVGElement);
+		const previousCycle = clickCycle.current;
+		const sameSpot =
+			previousCycle !== null &&
+			previousCycle.asset === asset &&
+			Math.hypot(event.clientX - previousCycle.clientX, event.clientY - previousCycle.clientY) <= 6;
+		const chosenIndex = sameSpot && candidates.length > 1 ? (previousCycle.index + 1) % candidates.length : 0;
+		const chosen = candidates[chosenIndex];
 
-		if (!resolved) {
-			setHit(undefined);
-			onSelectionChange(null);
-			return;
-		}
-
-		const selectedElement =
-			resolveAnchor?.(target as SVGElement, resolved) ??
-			target.closest('[data-cell-id], [data-id], g.node, g.edge, g.cluster, g.entity') ??
-			target;
-
-		const bounds = selectedElement.getBoundingClientRect();
-
-		setHit({
-			selection: resolved,
+		clickCycle.current = {
+			clientX: event.clientX,
+			clientY: event.clientY,
 			asset,
-			x: (bounds.left + bounds.width / 2) / element.clientWidth,
-			y: bounds.top / element.clientHeight,
+			index: chosenIndex,
+		};
+
+		clearSelectedHighlight();
+		selectedElementRef.current = chosen.anchor;
+		chosen.anchor.setAttribute('data-svg-selected', 'true');
+
+		const bounds = chosen.anchor.getBoundingClientRect();
+		const x = Math.max(0, Math.min(1, (bounds.left + bounds.width / 2) / element.clientWidth));
+		const y = Math.max(0, Math.min(1, bounds.top / element.clientHeight));
+		setHit({
+			selection: chosen.selection,
+			asset,
+			x,
+			y,
 		});
 
-		onSelectionChange(resolved);
+		onSelectionChange(chosen.selection);
 	};
 
 	const downloadFailure = (cause: unknown) => {
@@ -339,13 +602,18 @@ function ViewportSurface<T>({
 			</div>
 
 			<div
-				className="absolute inset-0 cursor-grab touch-none select-none active:cursor-grabbing"
+				className={`absolute inset-0 touch-none select-none active:cursor-grabbing ${
+					hoveringSelectable ? 'cursor-pointer' : 'cursor-grab'
+				}`}
 				aria-hidden="true"
 				onPointerDown={beginDrag}
 				onPointerMove={moveDrag}
 				onPointerUp={finishDrag}
+				onPointerLeave={clearHoverHighlight}
 				onPointerCancel={() => {
 					drag.current = null;
+					clickCycle.current = null;
+					clearHoverHighlight();
 				}}
 				onDoubleClick={fit}
 			/>

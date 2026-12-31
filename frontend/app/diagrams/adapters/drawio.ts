@@ -1,27 +1,169 @@
+// oxlint-disable unicorn/prefer-dom-node-dataset
 import { Inflate } from 'fflate';
 
 import type { DiagramAdapter, SelectionContext } from '@/diagrams/spec';
-import { elementLabel, selectionForXMLID } from '@/diagrams/lib/selection';
+import { elementLabel } from '@/diagrams/lib/selection';
 import { MAX_DIAGRAM_SOURCE_BYTES } from '@/diagrams/spec';
 
-interface Point {
-	x: number;
-	y: number;
-}
-
-interface Shape {
-	id: string;
-	parentID: string;
-	label: string;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	depth: number;
-	style: Map<string, string>;
-}
-
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const DRAWIO_CACHE_LIMIT = 8;
+const PAGE_GAP = 40;
+const VIEW_PADDING = 24;
+
+interface DrawioCellInfo {
+	label: string;
+	snippet: string;
+}
+
+interface DrawioCellRange {
+	lineRange: [number, number];
+	charRange: [number, number];
+	snippet: string;
+}
+
+interface DrawioPage {
+	index: number;
+	id: string;
+	name: string;
+	attributes: readonly (readonly [string, string])[];
+	modelRange?: [number, number];
+	model: XMLDocument;
+	cells: ReadonlyMap<string, DrawioCellInfo>;
+	rangeCache: Map<string, DrawioCellRange | null>;
+}
+
+interface DrawioDocument {
+	standaloneModel: boolean;
+	rootAttributes: readonly (readonly [string, string])[];
+	pages: readonly DrawioPage[];
+}
+
+interface RenderedPage {
+	page: DrawioPage;
+	svg: SVGSVGElement;
+	bounds: {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+	};
+}
+
+interface MaxGraphRectangle {
+	x?: number;
+	y?: number;
+	width?: number;
+	height?: number;
+}
+
+interface MaxGraphModel {
+	beginUpdate?: () => void;
+	endUpdate?: () => void;
+	getRoot?: () => unknown;
+	getChildCount?: (cell: unknown) => number;
+	getChildAt?: (cell: unknown, index: number) => unknown;
+}
+
+interface MaxGraphView {
+	getState?: (cell: unknown) => unknown;
+	validate?: () => void;
+	getGraphBounds?: () => MaxGraphRectangle;
+	graphBounds?: MaxGraphRectangle;
+}
+
+interface MaxGraphStylesheet {
+	getDefaultVertexStyle?: () => unknown;
+	getDefaultEdgeStyle?: () => unknown;
+}
+
+interface MaxGraphGraph {
+	getDataModel?: () => MaxGraphModel | undefined;
+	getModel?: () => MaxGraphModel | undefined;
+	getView?: () => MaxGraphView | undefined;
+	getGraphBounds?: () => MaxGraphRectangle;
+	getStylesheet?: () => MaxGraphStylesheet | undefined;
+	view?: MaxGraphView;
+	refresh?: () => void;
+	destroy?: () => void;
+	setEnabled?: (enabled: boolean) => void;
+	setPanning?: (enabled: boolean) => void;
+	setTooltips?: (enabled: boolean) => void;
+	setCellsEditable?: (enabled: boolean) => void;
+	setCellsMovable?: (enabled: boolean) => void;
+	setCellsResizable?: (enabled: boolean) => void;
+	setCellsBendable?: (enabled: boolean) => void;
+}
+
+interface MaxGraphCodec {
+	decode(node: Node, into: unknown): unknown;
+}
+
+interface MaxGraphModule {
+	Graph: new (container: HTMLElement) => MaxGraphGraph;
+	Codec: new (document?: XMLDocument) => MaxGraphCodec;
+	Stencil?: new (description: Element) => unknown;
+	StencilRegistry?: {
+		addStencil?: (name: string, stencil: unknown) => void;
+	};
+}
+
+interface MaxGraphCandidate extends Partial<MaxGraphModule> {
+	default?: Partial<MaxGraphModule> & {
+		mxCodec?: MaxGraphModule['Codec'];
+	};
+	mxCodec?: MaxGraphModule['Codec'];
+}
+
+let maxGraphPromise: Promise<MaxGraphModule> | undefined;
+
+const drawioDocumentCache = new Map<string, DrawioDocument>();
+
+function assertDrawioSourceSize(source: string): void {
+	if (new TextEncoder().encode(source).byteLength > MAX_DIAGRAM_SOURCE_BYTES) {
+		throw new Error('The Draw.io source exceeds the 2 MiB source limit.');
+	}
+}
+
+async function loadMaxGraph(): Promise<MaxGraphModule> {
+	if (maxGraphPromise) {
+		return maxGraphPromise;
+	}
+
+	// oxlint-disable-next-line no-restricted-imports
+	const request = import('@maxgraph/core').then(loaded => {
+		const candidate = loaded as unknown as MaxGraphCandidate;
+		const graph = candidate.Graph ?? candidate.default?.Graph;
+		const codec = candidate.Codec ?? candidate.mxCodec ?? candidate.default?.Codec ?? candidate.default?.mxCodec;
+
+		if (typeof graph !== 'function' || typeof codec !== 'function') {
+			throw new TypeError('The installed @maxgraph/core package does not expose Graph and Codec.');
+		}
+
+		return {
+			Graph: graph as MaxGraphModule['Graph'],
+			Codec: codec as MaxGraphModule['Codec'],
+			...((candidate.Stencil ?? candidate.default?.Stencil)
+				? { Stencil: (candidate.Stencil ?? candidate.default?.Stencil) as MaxGraphModule['Stencil'] }
+				: {}),
+			...((candidate.StencilRegistry ?? candidate.default?.StencilRegistry)
+				? {
+						StencilRegistry: (candidate.StencilRegistry ??
+							candidate.default?.StencilRegistry) as MaxGraphModule['StencilRegistry'],
+					}
+				: {}),
+		};
+	});
+
+	maxGraphPromise = request;
+
+	void request.catch(() => {
+		if (maxGraphPromise === request) {
+			maxGraphPromise = undefined;
+		}
+	});
+
+	return request;
+}
 
 function parseXml(source: string): XMLDocument {
 	if (/<!DOCTYPE|<!ENTITY/i.test(source)) {
@@ -29,7 +171,6 @@ function parseXml(source: string): XMLDocument {
 	}
 
 	const parsed = new DOMParser().parseFromString(source, 'application/xml');
-
 	const error = parsed.querySelector('parsererror');
 
 	if (error) {
@@ -39,10 +180,26 @@ function parseXml(source: string): XMLDocument {
 	return parsed;
 }
 
-function decodeCompressedDiagram(source: string): string {
-	const binary = atob(source.replaceAll(/\s/g, ''));
-	const data = Uint8Array.from(binary, character => character.charCodeAt(0));
+function parseGraphModel(source: string): XMLDocument {
+	const parsed = parseXml(source);
 
+	if (parsed.documentElement.localName !== 'mxGraphModel') {
+		throw new Error('A Draw.io page must contain an mxGraphModel element.');
+	}
+
+	return parsed;
+}
+
+function decodeCompressedDiagram(source: string): string {
+	let binary: string;
+
+	try {
+		binary = atob(source.replaceAll(/\s/g, ''));
+	} catch {
+		throw new Error('The compressed Draw.io page is not valid base64.');
+	}
+
+	const data = Uint8Array.from(binary, character => character.charCodeAt(0));
 	const chunks: Uint8Array[] = [];
 	let size = 0;
 
@@ -58,12 +215,10 @@ function decodeCompressedDiagram(source: string): string {
 
 	for (let offset = 0; offset < data.length; offset += 4096) {
 		const end = Math.min(offset + 4096, data.length);
-
 		inflater.push(data.subarray(offset, end), end === data.length);
 	}
 
 	const inflated = new Uint8Array(size);
-
 	let offset = 0;
 
 	for (const chunk of chunks) {
@@ -71,143 +226,31 @@ function decodeCompressedDiagram(source: string): string {
 		offset += chunk.length;
 	}
 
-	const decoded = decodeURIComponent(new TextDecoder('utf-8', { fatal: true }).decode(inflated));
+	let decoded: string;
 
-	if (new TextEncoder().encode(decoded).length > MAX_DIAGRAM_SOURCE_BYTES) {
-		throw new Error('The decoded Draw.io document is too large.');
+	try {
+		decoded = decodeURIComponent(new TextDecoder('utf-8', { fatal: true }).decode(inflated));
+	} catch {
+		throw new Error('The compressed Draw.io page is not valid UTF-8 URL-encoded XML.');
 	}
+
+	assertDrawioSourceSize(decoded);
 
 	return decoded;
 }
 
-function readModel(source: string): Element {
-	const parsed = parseXml(source);
-
-	if (parsed.documentElement.localName === 'mxGraphModel') {
-		return parsed.documentElement;
-	}
-
-	if (parsed.documentElement.localName !== 'mxfile') {
-		throw new Error('Expected an mxfile or mxGraphModel document.');
-	}
-
-	const pages = parsed.querySelectorAll('diagram');
-
-	if (pages.length !== 1) {
-		throw new Error('This renderer requires a single Draw.io diagram page.');
-	}
-
-	const nested = pages[0].querySelector('mxGraphModel');
-
-	if (nested) {
-		return nested;
-	}
-
-	const text = pages[0].textContent?.trim();
-
-	if (!text) {
-		throw new Error('The Draw.io page contains no graph model.');
-	}
-
-	const decoded = text.startsWith('<') ? text : decodeCompressedDiagram(text);
-
-	const model = parseXml(decoded).documentElement;
-
-	if (model.localName !== 'mxGraphModel') {
-		throw new Error('The Draw.io page contains an invalid graph model.');
-	}
-
-	return model;
-}
-
-function numericAttribute(element: Element, name: string, fallback = 0): number {
-	const raw = element.getAttribute(name);
-
-	if (raw === null) {
-		return fallback;
-	}
-
-	const value = Number(raw);
-
-	if (!Number.isFinite(value) || Math.abs(value) > 100_000) {
-		throw new Error(`Invalid Draw.io geometry attribute: ${name}.`);
-	}
-
-	return value;
-}
-
-function cellStyle(value: string): Map<string, string> {
-	const styles = new Map<string, string>();
-
-	for (const entry of value.split(';')) {
-		if (!entry) {
-			continue;
-		}
-
-		const equal = entry.indexOf('=');
-
-		if (equal < 0) {
-			styles.set(entry, '1');
-		} else {
-			styles.set(entry.slice(0, equal), entry.slice(equal + 1));
-		}
-	}
-
-	return styles;
-}
-
-function plainLabel(value: string): string {
-	return value
-		.replaceAll(/<br\s*\/?>/gi, '\n')
-		.replaceAll(/<[^>]*>/g, '')
-		.replaceAll('&nbsp;', ' ')
-		.trim()
-		.slice(0, 2000);
-}
-
-function color(value: string | undefined, fallback: string): string {
-	return value && /^(?:#[a-f0-9]{3,8}|none|transparent)$/i.test(value) ? value : fallback;
-}
-
-function center(shape: Shape): Point {
-	return {
-		x: shape.x + shape.width / 2,
-		y: shape.y + shape.height / 2,
-	};
-}
-
-function boundary(shape: Shape, toward: Point): Point {
-	const origin = center(shape);
-	const dx = toward.x - origin.x;
-	const dy = toward.y - origin.y;
-
-	if (!dx && !dy) {
-		return origin;
-	}
-
-	const scale = Math.min(
-		shape.width / 2 / (Math.abs(dx) || Number.EPSILON),
-		shape.height / 2 / (Math.abs(dy) || Number.EPSILON)
-	);
-
-	return {
-		x: origin.x + dx * scale,
-		y: origin.y + dy * scale,
-	};
+function attributesOf(element: Element): readonly (readonly [string, string])[] {
+	return [...element.attributes].map(attribute => [attribute.name, attribute.value] as const);
 }
 
 function cellWrapper(cell: Element): Element | null {
 	const parent = cell.parentElement;
+
 	if (!parent) {
 		return null;
 	}
 
-	const name = parent.localName;
-	return name === 'UserObject' || name === 'object' ? parent : null;
-}
-
-function cellIdentity(cell: Element): string | null {
-	return cell.getAttribute('id') ?? cellWrapper(cell)?.getAttribute('id') ?? null;
+	return parent.localName === 'UserObject' || parent.localName === 'object' ? parent : null;
 }
 
 function cellRawValue(cell: Element): string {
@@ -215,370 +258,1050 @@ function cellRawValue(cell: Element): string {
 	return wrapper?.getAttribute('label') ?? cell.getAttribute('value') ?? '';
 }
 
-function findXmlCellRange(source: string, id: string): { lineRange: [number, number]; snippet: string } | null {
-	const escaped = id.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const openPattern = new RegExp(`<(mxCell|UserObject|object)\\b[^>]*\\bid\\s*=\\s*["']${escaped}["'][^>]*>`, 'g');
-	const matches = [...source.matchAll(openPattern)];
+function plainLabel(value: string): string {
+	return value
+		.replaceAll(/<br\s*\/?>/gi, '\n')
+		.replaceAll(/<[^>]*>/g, '')
+		.replaceAll('&nbsp;', ' ')
+		.replaceAll(/\s+/g, ' ')
+		.trim()
+		.slice(0, 2000);
+}
 
-	if (matches.length !== 1) {
-		return null;
-	}
+function indexCells(model: XMLDocument): Map<string, DrawioCellInfo> {
+	const cells = new Map<string, DrawioCellInfo>();
 
-	const match = matches[0];
-	const startIndex = match.index;
-	const tagName = match[1];
-	const openTag = match[0];
-	let endIndex = startIndex + openTag.length;
+	for (const cell of model.querySelectorAll('mxCell')) {
+		const wrapper = cellWrapper(cell);
+		const owner = wrapper ?? cell;
+		const label = plainLabel(cellRawValue(cell));
+		const snippet = new XMLSerializer().serializeToString(owner).slice(0, 2000);
+		const identifiers = [cell.getAttribute('id'), wrapper?.getAttribute('id')].filter((value): value is string =>
+			Boolean(value)
+		);
 
-	if (!openTag.endsWith('/>')) {
-		const closeTag = `</${tagName}>`;
-		const closeIndex = source.indexOf(closeTag, endIndex);
-		if (closeIndex >= 0) {
-			endIndex = closeIndex + closeTag.length;
-		}
-	}
-
-	const lineAt = (offset: number): number => {
-		let line = 1;
-		for (let i = 0; i < offset; i += 1) {
-			if (source.charCodeAt(i) === 10) {
-				line += 1;
+		for (const id of identifiers) {
+			if (!cells.has(id)) {
+				cells.set(id, { label, snippet });
 			}
 		}
-		return line;
-	};
+	}
 
-	const startLine = lineAt(startIndex);
-	const endLine = lineAt(Math.max(startIndex, endIndex - 1));
+	return cells;
+}
+
+function sourceModelRanges(source: string): [number, number][] {
+	const ranges: [number, number][] = [];
+	const expression = /<mxGraphModel\b[\s\S]*?<\/mxGraphModel\s*>/gi;
+
+	for (const match of source.matchAll(expression)) {
+		if (match.index !== undefined) {
+			ranges.push([match.index, match.index + match[0].length]);
+		}
+	}
+
+	return ranges;
+}
+
+function createPage(input: {
+	index: number;
+	id: string;
+	name: string;
+	attributes: readonly (readonly [string, string])[];
+	modelSource: string;
+	modelRange?: [number, number];
+}): DrawioPage {
+	const model = parseGraphModel(input.modelSource);
 
 	return {
-		lineRange: [startLine, Math.max(startLine, endLine)],
-		snippet: source.slice(startIndex, endIndex).trim().slice(0, 2000),
+		index: input.index,
+		id: input.id,
+		name: input.name,
+		attributes: input.attributes,
+		...(input.modelRange ? { modelRange: input.modelRange } : {}),
+		model,
+		cells: indexCells(model),
+		rangeCache: new Map(),
 	};
 }
 
-function serializedCellSnippet(source: string, id: string): string | undefined {
-	try {
-		const model = readModel(source);
-		for (const cell of model.querySelectorAll('mxCell')) {
-			if (cellIdentity(cell) === id) {
-				const node = cellWrapper(cell) ?? cell;
-				return new XMLSerializer().serializeToString(node).slice(0, 2000);
-			}
+function pagePayload(diagram: Element): { modelSource: string; embeddedModel: boolean } {
+	const embedded = [...diagram.children].find(child => child.localName === 'mxGraphModel');
+
+	if (embedded) {
+		return {
+			modelSource: new XMLSerializer().serializeToString(embedded),
+			embeddedModel: true,
+		};
+	}
+
+	const content = diagram.textContent?.trim();
+
+	if (!content) {
+		throw new Error('The Draw.io page contains no graph model.');
+	}
+
+	return {
+		modelSource: content.startsWith('<') ? content : decodeCompressedDiagram(content),
+		embeddedModel: false,
+	};
+}
+
+function cacheDrawioDocument(source: string, document: DrawioDocument): void {
+	if (drawioDocumentCache.has(source)) {
+		drawioDocumentCache.delete(source);
+	}
+
+	drawioDocumentCache.set(source, document);
+
+	while (drawioDocumentCache.size > DRAWIO_CACHE_LIMIT) {
+		const oldest = drawioDocumentCache.keys().next().value;
+
+		if (oldest === undefined) {
+			break;
 		}
-	} catch {
-		// Best-effort fallback for compressed mxfile sources.
+
+		drawioDocumentCache.delete(oldest);
+	}
+}
+
+function readDrawioDocument(source: string): DrawioDocument {
+	const cached = drawioDocumentCache.get(source);
+
+	if (cached) {
+		drawioDocumentCache.delete(source);
+		drawioDocumentCache.set(source, cached);
+		return cached;
+	}
+
+	assertDrawioSourceSize(source);
+
+	const parsed = parseXml(source);
+	const root = parsed.documentElement;
+	let result: DrawioDocument;
+
+	if (root.localName === 'mxGraphModel') {
+		const ranges = sourceModelRanges(source);
+
+		result = {
+			standaloneModel: true,
+			rootAttributes: attributesOf(root),
+			pages: [
+				createPage({
+					index: 0,
+					id: 'page-1',
+					name: 'Page 1',
+					attributes: [],
+					modelSource: new XMLSerializer().serializeToString(root),
+					...(ranges.length === 1 ? { modelRange: ranges[0] } : {}),
+				}),
+			],
+		};
+	} else if (root.localName === 'mxfile') {
+		const diagrams = [...root.children].filter(child => child.localName === 'diagram');
+
+		if (diagrams.length === 0) {
+			throw new Error('The Draw.io file contains no diagram pages.');
+		}
+
+		const payloads = diagrams.map(p => {
+			return pagePayload(p);
+		});
+		const embeddedCount = payloads.filter(payload => payload.embeddedModel).length;
+		const modelRanges = sourceModelRanges(source);
+		const canMapEmbeddedRanges = modelRanges.length === embeddedCount;
+		let rangeIndex = 0;
+
+		result = {
+			standaloneModel: false,
+			rootAttributes: attributesOf(root),
+			pages: diagrams.map((diagram, index) => {
+				const payload = payloads[index];
+
+				return createPage({
+					index,
+					id: diagram.getAttribute('id') || `page-${index + 1}`,
+					name: diagram.getAttribute('name') || `Page ${index + 1}`,
+					attributes: attributesOf(diagram),
+					modelSource: payload.modelSource,
+					...(payload.embeddedModel && canMapEmbeddedRanges ? { modelRange: modelRanges[rangeIndex++] } : {}),
+				});
+			}),
+		};
+	} else {
+		throw new Error('Expected an mxGraphModel or mxfile Draw.io document.');
+	}
+
+	cacheDrawioDocument(source, result);
+
+	return result;
+}
+
+interface XmlTag {
+	name: string;
+	lowerName: string;
+	start: number;
+	end: number;
+	closing: boolean;
+	selfClosing: boolean;
+	raw: string;
+}
+
+function isXmlNameCharacter(character: string): boolean {
+	return /[A-Za-z0-9_.:-]/.test(character);
+}
+
+function nextXmlTag(source: string, from: number, limit: number): XmlTag | null {
+	let cursor = from;
+
+	while (cursor < limit) {
+		const start = source.indexOf('<', cursor);
+
+		if (start < 0 || start >= limit) {
+			return null;
+		}
+
+		if (source.startsWith('<!--', start)) {
+			const end = source.indexOf('-->', start + 4);
+			cursor = end < 0 ? limit : end + 3;
+			continue;
+		}
+
+		if (source.startsWith('<![CDATA[', start)) {
+			const end = source.indexOf(']]>', start + 9);
+			cursor = end < 0 ? limit : end + 3;
+			continue;
+		}
+
+		if (source.startsWith('<?', start)) {
+			const end = source.indexOf('?>', start + 2);
+			cursor = end < 0 ? limit : end + 2;
+			continue;
+		}
+
+		if (source.startsWith('<!', start)) {
+			const end = source.indexOf('>', start + 2);
+			cursor = end < 0 ? limit : end + 1;
+			continue;
+		}
+
+		let offset = start + 1;
+		let closing = false;
+
+		if (source[offset] === '/') {
+			closing = true;
+			offset += 1;
+		}
+
+		if (!/[A-Za-z_]/.test(source[offset] ?? '')) {
+			cursor = start + 1;
+			continue;
+		}
+
+		const nameStart = offset;
+
+		while (offset < limit && isXmlNameCharacter(source[offset])) {
+			offset += 1;
+		}
+
+		const name = source.slice(nameStart, offset);
+		let quote: string | undefined;
+
+		while (offset < limit) {
+			const character = source[offset];
+
+			if (quote) {
+				if (character === quote) {
+					quote = undefined;
+				}
+			} else if (character === '"' || character === "'") {
+				quote = character;
+			} else if (character === '>') {
+				const end = offset + 1;
+				const raw = source.slice(start, end);
+
+				return {
+					name,
+					lowerName: name.toLowerCase(),
+					start,
+					end,
+					closing,
+					selfClosing: !closing && /\/\s*>$/.test(raw),
+					raw,
+				};
+			}
+
+			offset += 1;
+		}
+
+		return null;
+	}
+
+	return null;
+}
+
+function decodeXmlAttribute(value: string): string {
+	return value
+		.replaceAll('&quot;', '"')
+		.replaceAll('&apos;', "'")
+		.replaceAll('&lt;', '<')
+		.replaceAll('&gt;', '>')
+		.replaceAll('&amp;', '&');
+}
+
+function tagAttribute(tag: XmlTag, expectedName: string): string | undefined {
+	if (tag.closing) {
+		return undefined;
+	}
+
+	let cursor = 1;
+
+	while (/\s/.test(tag.raw[cursor] ?? '')) {
+		cursor += 1;
+	}
+
+	while (cursor < tag.raw.length && isXmlNameCharacter(tag.raw[cursor])) {
+		cursor += 1;
+	}
+
+	while (cursor < tag.raw.length - 1) {
+		while (/\s/.test(tag.raw[cursor] ?? '')) {
+			cursor += 1;
+		}
+
+		if (tag.raw[cursor] === '/' || tag.raw[cursor] === '>') {
+			return undefined;
+		}
+
+		const nameStart = cursor;
+
+		while (cursor < tag.raw.length && isXmlNameCharacter(tag.raw[cursor])) {
+			cursor += 1;
+		}
+
+		if (nameStart === cursor) {
+			cursor += 1;
+			continue;
+		}
+
+		const name = tag.raw.slice(nameStart, cursor);
+
+		while (/\s/.test(tag.raw[cursor] ?? '')) {
+			cursor += 1;
+		}
+
+		if (tag.raw[cursor] !== '=') {
+			continue;
+		}
+
+		cursor += 1;
+
+		while (/\s/.test(tag.raw[cursor] ?? '')) {
+			cursor += 1;
+		}
+
+		// oxlint-disable-next-line no-useless-assignment
+		let value = '';
+
+		if (tag.raw[cursor] === '"' || tag.raw[cursor] === "'") {
+			const quote = tag.raw[cursor];
+			cursor += 1;
+			const valueStart = cursor;
+
+			while (cursor < tag.raw.length && tag.raw[cursor] !== quote) {
+				cursor += 1;
+			}
+
+			value = tag.raw.slice(valueStart, cursor);
+			cursor += 1;
+		} else {
+			const valueStart = cursor;
+
+			while (cursor < tag.raw.length && !/\s|\/|>/.test(tag.raw[cursor])) {
+				cursor += 1;
+			}
+
+			value = tag.raw.slice(valueStart, cursor);
+		}
+
+		if (name.toLowerCase() === expectedName.toLowerCase()) {
+			return decodeXmlAttribute(value);
+		}
 	}
 
 	return undefined;
 }
 
-function resolveAbsolutePositions(shapes: Map<string, Shape>): void {
-	const resolved = new Set<string>();
-
-	const resolve = (shape: Shape, visiting: Set<string>): { dx: number; dy: number; depth: number } => {
-		if (resolved.has(shape.id)) {
-			return { dx: shape.x, dy: shape.y, depth: shape.depth };
-		}
-
-		if (visiting.has(shape.id)) {
-			return { dx: shape.x, dy: shape.y, depth: 0 };
-		}
-
-		const parent = shapes.get(shape.parentID);
-		if (parent) {
-			visiting.add(shape.id);
-			const parentPos = resolve(parent, visiting);
-			shape.x += parentPos.dx;
-			shape.y += parentPos.dy;
-			shape.depth = parentPos.depth + 1;
-		}
-
-		resolved.add(shape.id);
-		return { dx: shape.x, dy: shape.y, depth: shape.depth };
-	};
-
-	for (const shape of shapes.values()) {
-		resolve(shape, new Set());
+function findMatchingTagEnd(source: string, open: XmlTag, limit: number): number {
+	if (open.selfClosing) {
+		return open.end;
 	}
+
+	let depth = 1;
+	let cursor = open.end;
+
+	while (cursor < limit) {
+		const tag = nextXmlTag(source, cursor, limit);
+
+		if (!tag) {
+			return open.end;
+		}
+
+		cursor = tag.end;
+
+		if (tag.lowerName !== open.lowerName) {
+			continue;
+		}
+
+		if (tag.closing) {
+			depth -= 1;
+
+			if (depth === 0) {
+				return tag.end;
+			}
+		} else if (!tag.selfClosing) {
+			depth += 1;
+		}
+	}
+
+	return open.end;
 }
 
-function renderModel(model: Element, dark: boolean): string {
-	const cells = [...model.querySelectorAll('mxCell')];
+function lineAt(source: string, offset: number): number {
+	let line = 1;
 
-	if (cells.length === 0 || cells.length > 5000) {
-		throw new Error('The Draw.io cell list is empty or too large.');
+	for (let index = 0; index < offset; index += 1) {
+		if (source.charCodeAt(index) === 10) {
+			line += 1;
+		}
 	}
 
-	const shapes = new Map<string, Shape>();
-	const edges: Element[] = [];
+	return line;
+}
 
-	for (const cell of cells) {
-		const id = cellIdentity(cell);
+function findXmlCellRange(source: string, id: string, scope?: [number, number]): DrawioCellRange | null {
+	const start = scope?.[0] ?? 0;
+	const end = scope?.[1] ?? source.length;
+	const matches: { start: number; end: number }[] = [];
+	let cursor = start;
 
-		if (!id) {
-			throw new Error('Every Draw.io cell requires an ID.');
+	while (cursor < end) {
+		const tag = nextXmlTag(source, cursor, end);
+
+		if (!tag) {
+			break;
 		}
 
-		if (cell.getAttribute('edge') === '1') {
-			edges.push(cell);
+		cursor = tag.end;
+
+		if (tag.closing || !['mxcell', 'userobject', 'object'].includes(tag.lowerName) || tagAttribute(tag, 'id') !== id) {
 			continue;
 		}
 
-		if (cell.getAttribute('vertex') !== '1') {
-			continue;
-		}
-		// Skip edge-attached label cells (connectable="0") so they don't throw on relative geometry.
-		if (cell.getAttribute('connectable') === '0') {
-			continue;
-		}
-		const geometry = cell.querySelector('mxGeometry');
-
-		if (!geometry) {
-			throw new Error(`Draw.io cell "${id}" has no geometry.`);
-		}
-
-		const style = cellStyle(cell.getAttribute('style') ?? '');
-
-		if (style.has('image') || style.get('shape') === 'image') {
-			throw new Error('Draw.io image cells are not supported.');
-		}
-
-		const width = numericAttribute(geometry, 'width', 120);
-		const height = numericAttribute(geometry, 'height', 50);
-
-		if (width <= 0 || height <= 0 || shapes.has(id)) {
-			throw new Error(`Invalid Draw.io vertex "${id}".`);
-		}
-
-		shapes.set(id, {
-			id,
-			parentID: cell.getAttribute('parent') ?? '',
-			label: plainLabel(cellRawValue(cell)),
-			x: numericAttribute(geometry, 'x'),
-			y: numericAttribute(geometry, 'y'),
-			width,
-			height,
-			depth: 0,
-			style,
+		matches.push({
+			start: tag.start,
+			end: findMatchingTagEnd(source, tag, end),
 		});
 	}
 
-	if (shapes.size === 0) {
-		throw new Error('The Draw.io document has no supported vertices.');
+	const outerMatches = matches.filter(
+		candidate =>
+			!matches.some(
+				other =>
+					other !== candidate &&
+					other.start <= candidate.start &&
+					other.end >= candidate.end &&
+					(other.start < candidate.start || other.end > candidate.end)
+			)
+	);
+
+	if (outerMatches.length !== 1) {
+		return null;
 	}
 
-	resolveAbsolutePositions(shapes);
+	const match = outerMatches[0];
+	const startLine = lineAt(source, match.start);
+	const endLine = lineAt(source, Math.max(match.start, match.end - 1));
 
-	const elements = [...shapes.values()].toSorted((left, right) => left.depth - right.depth);
+	return {
+		lineRange: [startLine, Math.max(startLine, endLine)],
+		charRange: [match.start, match.end],
+		snippet: source.slice(match.start, match.end).trim().slice(0, 2000),
+	};
+}
 
-	const minX = Math.min(...elements.map(item => item.x)) - 32;
-	const minY = Math.min(...elements.map(item => item.y)) - 32;
-	const maxX = Math.max(...elements.map(item => item.x + item.width)) + 32;
-	const maxY = Math.max(...elements.map(item => item.y + item.height)) + 32;
-
-	const foreground = dark ? '#e5e7eb' : '#252a34';
-	const fill = dark ? '#343943' : '#f2f5fa';
-
-	const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
-
-	svg.setAttribute('viewBox', `${minX} ${minY} ${maxX - minX} ${maxY - minY}`);
-
-	const defs = document.createElementNS(SVG_NAMESPACE, 'defs');
-	const marker = document.createElementNS(SVG_NAMESPACE, 'marker');
-
-	marker.setAttribute('id', 'arrow');
-	marker.setAttribute('viewBox', '0 0 10 10');
-	marker.setAttribute('refX', '9');
-	marker.setAttribute('refY', '5');
-	marker.setAttribute('markerWidth', '6');
-	marker.setAttribute('markerHeight', '6');
-	marker.setAttribute('orient', 'auto-start-reverse');
-
-	const arrow = document.createElementNS(SVG_NAMESPACE, 'path');
-
-	arrow.setAttribute('d', 'M 0 0 L 10 5 L 0 10 Z');
-	arrow.setAttribute('fill', foreground);
-
-	marker.append(arrow);
-	defs.append(marker);
-	svg.append(defs);
-
-	function addLabel(parent: Element, label: string, x: number, y: number) {
-		if (!label) {
-			return;
-		}
-
-		const lines = label.split('\n');
-
-		for (const [index, line] of lines.entries()) {
-			const text = document.createElementNS(SVG_NAMESPACE, 'text');
-
-			text.setAttribute('x', String(x));
-			text.setAttribute('y', String(y + (index - (lines.length - 1) / 2) * 16));
-			text.setAttribute('text-anchor', 'middle');
-			text.setAttribute('dominant-baseline', 'middle');
-			text.setAttribute('font-family', 'Arial, sans-serif');
-			text.setAttribute('font-size', '13');
-			text.setAttribute('fill', foreground);
-			text.textContent = line;
-
-			parent.append(text);
-		}
+function cellRangeFor(page: DrawioPage, source: string, id: string): DrawioCellRange | undefined {
+	if (page.rangeCache.has(id)) {
+		return page.rangeCache.get(id) ?? undefined;
 	}
 
-	for (const edge of edges) {
-		const from = shapes.get(edge.getAttribute('source') ?? '');
-		const to = shapes.get(edge.getAttribute('target') ?? '');
+	const range = page.modelRange ? findXmlCellRange(source, id, page.modelRange) : null;
 
-		if (!from || !to) {
-			throw new Error('Draw.io edges must reference supported source and target vertices.');
-		}
+	page.rangeCache.set(id, range);
 
-		const waypoints = [...edge.querySelectorAll('mxGeometry > Array[as="points"] > mxPoint')].map(point => ({
-			x: numericAttribute(point, 'x'),
-			y: numericAttribute(point, 'y'),
-		}));
+	return range ?? undefined;
+}
 
-		const start = boundary(from, waypoints[0] ?? center(to));
-		const end = boundary(to, waypoints.at(-1) ?? center(from));
-		const points = [start, ...waypoints, end];
-		const group = document.createElementNS(SVG_NAMESPACE, 'g');
-		const path = document.createElementNS(SVG_NAMESPACE, 'path');
+function graphModel(graph: MaxGraphGraph): MaxGraphModel {
+	const model = graph.getDataModel?.() ?? graph.getModel?.();
 
-		group.dataset.cellId = cellIdentity(edge) ?? '';
-
-		const style = cellStyle(edge.getAttribute('style') ?? '');
-
-		path.setAttribute('d', points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' '));
-		path.setAttribute('stroke', color(style.get('strokeColor'), foreground));
-		path.setAttribute('stroke-width', '1.5');
-		path.setAttribute('fill', 'none');
-
-		if (style.get('endArrow') !== 'none') {
-			path.setAttribute('marker-end', 'url(#arrow)');
-		}
-
-		if (style.get('dashed') === '1') {
-			path.setAttribute('stroke-dasharray', '5 4');
-		}
-
-		group.append(path);
-
-		const midIndex = Math.floor(points.length / 2);
-		const labelX = (points[midIndex - 1].x + points[midIndex].x) / 2;
-		const labelY = (points[midIndex - 1].y + points[midIndex].y) / 2 - 10;
-
-		addLabel(group, plainLabel(cellRawValue(edge)), labelX, labelY);
-
-		svg.append(group);
+	if (!model) {
+		throw new Error('MaxGraph did not expose a graph data model.');
 	}
 
-	for (const shape of elements) {
-		const group = document.createElementNS(SVG_NAMESPACE, 'g');
+	return model;
+}
 
-		group.dataset.cellId = shape.id;
-
-		const middle = center(shape);
-		const type = shape.style.get('shape');
-
-		let geometry: SVGElement;
-
-		if (shape.style.has('ellipse') || type === 'ellipse') {
-			geometry = document.createElementNS(SVG_NAMESPACE, 'ellipse');
-
-			geometry.setAttribute('cx', String(middle.x));
-			geometry.setAttribute('cy', String(middle.y));
-			geometry.setAttribute('rx', String(shape.width / 2));
-			geometry.setAttribute('ry', String(shape.height / 2));
-		} else if (shape.style.has('rhombus') || type === 'rhombus') {
-			geometry = document.createElementNS(SVG_NAMESPACE, 'polygon');
-
-			geometry.setAttribute(
-				'points',
-				[
-					`${middle.x},${shape.y}`,
-					`${shape.x + shape.width},${middle.y}`,
-					`${middle.x},${shape.y + shape.height}`,
-					`${shape.x},${middle.y}`,
-				].join(' ')
-			);
-		} else {
-			geometry = document.createElementNS(SVG_NAMESPACE, 'rect');
-
-			geometry.setAttribute('x', String(shape.x));
-			geometry.setAttribute('y', String(shape.y));
-			geometry.setAttribute('width', String(shape.width));
-			geometry.setAttribute('height', String(shape.height));
-
-			if (shape.style.get('rounded') === '1') {
-				geometry.setAttribute('rx', '10');
+function setMissingStyleValues(style: unknown, defaults: Record<string, string>): void {
+	if (style instanceof Map) {
+		for (const [key, value] of Object.entries(defaults)) {
+			if (!style.has(key)) {
+				style.set(key, value);
 			}
 		}
 
-		geometry.setAttribute('fill', color(shape.style.get('fillColor'), shape.style.has('text') ? 'none' : fill));
-
-		geometry.setAttribute(
-			'stroke',
-			color(shape.style.get('strokeColor'), shape.style.has('text') ? 'none' : foreground)
-		);
-
-		geometry.setAttribute('stroke-width', '1.5');
-
-		group.append(geometry);
-
-		addLabel(group, shape.label, middle.x, middle.y);
-
-		svg.append(group);
+		return;
 	}
 
-	return new XMLSerializer().serializeToString(svg);
+	if (!style || typeof style !== 'object') {
+		return;
+	}
+
+	const record = style as Record<string, unknown>;
+
+	for (const [key, value] of Object.entries(defaults)) {
+		if (record[key] === undefined) {
+			record[key] = value;
+		}
+	}
+}
+
+function configureGraph(graph: MaxGraphGraph, dark: boolean): void {
+	graph.setEnabled?.(false);
+	graph.setPanning?.(false);
+	graph.setTooltips?.(false);
+	graph.setCellsEditable?.(false);
+	graph.setCellsMovable?.(false);
+	graph.setCellsResizable?.(false);
+	graph.setCellsBendable?.(false);
+
+	const mutable = graph as unknown as Record<string, unknown>;
+
+	mutable.dialect = 'svg';
+	mutable.pageVisible = false;
+	mutable.gridEnabled = false;
+	mutable.background = 'none';
+	mutable.border = 0;
+
+	const stylesheet = graph.getStylesheet?.();
+	const foreground = dark ? '#e5e7eb' : '#252a34';
+	const fill = dark ? '#343943' : '#ffffff';
+
+	setMissingStyleValues(stylesheet?.getDefaultVertexStyle?.(), {
+		fontColor: foreground,
+		strokeColor: foreground,
+		fillColor: fill,
+	});
+	setMissingStyleValues(stylesheet?.getDefaultEdgeStyle?.(), {
+		fontColor: foreground,
+		strokeColor: foreground,
+	});
+}
+
+function registerEmbeddedStencils(page: DrawioPage, maxGraph: MaxGraphModule): void {
+	if (!maxGraph.Stencil || !maxGraph.StencilRegistry?.addStencil) {
+		return;
+	}
+
+	for (const shape of page.model.querySelectorAll('shapes > shape[name]')) {
+		const name = shape.getAttribute('name');
+
+		if (!name) {
+			continue;
+		}
+
+		try {
+			maxGraph.StencilRegistry.addStencil(name, new maxGraph.Stencil(shape));
+		} catch {
+			// A malformed optional custom stencil must not stop built-in shape rendering.
+		}
+	}
+}
+
+function decodePageIntoGraph(page: DrawioPage, graph: MaxGraphGraph, maxGraph: MaxGraphModule): void {
+	const model = graphModel(graph);
+
+	registerEmbeddedStencils(page, maxGraph);
+
+	model.beginUpdate?.();
+
+	try {
+		const codec = new maxGraph.Codec(page.model);
+		(codec as unknown as { allowEval?: boolean }).allowEval = false;
+		codec.decode(page.model.documentElement, model);
+	} finally {
+		model.endUpdate?.();
+	}
+
+	graph.refresh?.();
+	(graph.getView?.() ?? graph.view)?.validate?.();
+}
+
+function finiteNumber(value: unknown, fallback: number): number {
+	return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function positiveDimension(value: string | null): number | undefined {
+	if (value === null) {
+		return undefined;
+	}
+
+	const parsed = Number(value);
+
+	return Number.isFinite(parsed) && parsed > 0 && parsed <= 100_000 ? parsed : undefined;
+}
+
+function pageBounds(page: DrawioPage, graph: MaxGraphGraph): RenderedPage['bounds'] {
+	const view = graph.getView?.() ?? graph.view;
+	const raw = graph.getGraphBounds?.() ?? view?.getGraphBounds?.() ?? view?.graphBounds;
+	let left = finiteNumber(raw?.x, 0);
+	let top = finiteNumber(raw?.y, 0);
+	let right = left + Math.max(1, finiteNumber(raw?.width, 1));
+	let bottom = top + Math.max(1, finiteNumber(raw?.height, 1));
+	const root = page.model.documentElement;
+
+	if (root.getAttribute('page') === '1') {
+		const scale = positiveDimension(root.getAttribute('pageScale')) ?? 1;
+		const width = positiveDimension(root.getAttribute('pageWidth'));
+		const height = positiveDimension(root.getAttribute('pageHeight'));
+
+		if (width) {
+			left = Math.min(left, 0);
+			right = Math.max(right, width * scale);
+		}
+
+		if (height) {
+			top = Math.min(top, 0);
+			bottom = Math.max(bottom, height * scale);
+		}
+	}
+
+	return {
+		x: left - VIEW_PADDING,
+		y: top - VIEW_PADDING,
+		width: Math.max(1, right - left + VIEW_PADDING * 2),
+		height: Math.max(1, bottom - top + VIEW_PADDING * 2),
+	};
+}
+
+function asElement(value: unknown): Element | undefined {
+	return value && typeof value === 'object' && (value as { nodeType?: unknown }).nodeType === 1
+		? (value as Element)
+		: undefined;
+}
+
+function maxGraphCellID(cell: unknown): string | undefined {
+	if (!cell || typeof cell !== 'object') {
+		return undefined;
+	}
+
+	const typed = cell as {
+		getId?: () => unknown;
+		id?: unknown;
+	};
+	const value = typed.getId?.() ?? typed.id;
+
+	return typeof value === 'string' && value ? value : typeof value === 'number' ? String(value) : undefined;
+}
+
+function walkMaxGraphCells(model: MaxGraphModel, visit: (cell: unknown) => void): void {
+	const root = model.getRoot?.();
+
+	if (!root) {
+		return;
+	}
+
+	const seen = new Set<unknown>();
+
+	const walk = (cell: unknown) => {
+		if (seen.has(cell)) {
+			return;
+		}
+
+		seen.add(cell);
+		visit(cell);
+
+		const count = Math.max(0, model.getChildCount?.(cell) ?? 0);
+
+		for (let index = 0; index < count; index += 1) {
+			walk(model.getChildAt?.(cell, index));
+		}
+	};
+
+	walk(root);
+}
+
+function stampCellIDs(page: DrawioPage, graph: MaxGraphGraph): void {
+	const model = graphModel(graph);
+	const view = graph.getView?.() ?? graph.view;
+
+	if (!view?.getState) {
+		return;
+	}
+
+	walkMaxGraphCells(model, cell => {
+		const id = maxGraphCellID(cell);
+
+		if (!id || id === '0' || id === '1') {
+			return;
+		}
+
+		const state = view.getState?.(cell) as
+			| {
+					shape?: { node?: unknown };
+					text?: { node?: unknown };
+					control?: { node?: unknown };
+			  }
+			| undefined;
+
+		if (!state) {
+			return;
+		}
+
+		const label = page.cells.get(id)?.label;
+
+		const mark = (node: unknown, primary: boolean): boolean => {
+			const element = asElement(node);
+
+			if (!element) {
+				return false;
+			}
+
+			element.setAttribute('data-cell-id', id);
+			element.setAttribute('data-drawio-page', String(page.index));
+
+			if (label) {
+				element.setAttribute('data-cell-label', label);
+			}
+
+			if (primary) {
+				element.setAttribute('data-cell-primary', 'true');
+			}
+
+			return true;
+		};
+
+		const markedShape = mark(state.shape?.node, true);
+		const markedText = mark(state.text?.node, !markedShape);
+
+		if (!markedShape && !markedText) {
+			mark(state.control?.node, true);
+		} else {
+			mark(state.control?.node, false);
+		}
+	});
+}
+
+function sanitizeRenderedSvg(svg: SVGSVGElement): void {
+	for (const node of svg.querySelectorAll('script, iframe, object, embed')) {
+		node.remove();
+	}
+
+	for (const element of [svg, ...svg.querySelectorAll('*')]) {
+		// oxlint-disable-next-line unicorn/no-useless-spread
+		for (const attribute of [...element.attributes]) {
+			if (/^on/i.test(attribute.name)) {
+				element.removeAttribute(attribute.name);
+				continue;
+			}
+
+			if (/^(?:xlink:)?href$/i.test(attribute.name) && /^\s*(?:javascript|vbscript):/i.test(attribute.value)) {
+				element.removeAttribute(attribute.name);
+				continue;
+			}
+
+			if (attribute.name === 'style' && /url\(\s*['"]?\s*javascript:/i.test(attribute.value)) {
+				element.removeAttribute('style');
+			}
+		}
+	}
+}
+
+function namespacedSvgIDs(svg: SVGSVGElement, prefix: string): void {
+	const elements = [svg, ...svg.querySelectorAll('*')];
+	const identifiers = new Map<string, string>();
+
+	for (const element of elements) {
+		const id = element.getAttribute('id');
+
+		if (id) {
+			identifiers.set(id, `${prefix}${id}`);
+		}
+	}
+
+	if (identifiers.size === 0) {
+		return;
+	}
+
+	const replaceReferences = (value: string): string =>
+		value.replaceAll(/url\(\s*(['"]?)#([^)"'\s]+)\1\s*\)/g, (whole, quote: string, fragment: string) => {
+			const replacement = identifiers.get(fragment);
+			return replacement ? `url(${quote}#${replacement}${quote})` : whole;
+		});
+
+	for (const element of elements) {
+		const originalID = element.getAttribute('id');
+
+		if (originalID && identifiers.has(originalID)) {
+			element.setAttribute('id', identifiers.get(originalID) as string);
+		}
+
+		// oxlint-disable-next-line unicorn/no-useless-spread
+		for (const attribute of [...element.attributes]) {
+			if (attribute.name === 'id') {
+				continue;
+			}
+
+			let value = replaceReferences(attribute.value);
+
+			if (/(?:^|:)href$/i.test(attribute.name) && value.startsWith('#')) {
+				const replacement = identifiers.get(value.slice(1));
+
+				if (replacement) {
+					value = `#${replacement}`;
+				}
+			}
+
+			if (value !== attribute.value) {
+				element.setAttribute(attribute.name, value);
+			}
+		}
+	}
+}
+
+function renderPage(page: DrawioPage, maxGraph: MaxGraphModule, dark: boolean): RenderedPage {
+	if (typeof document === 'undefined' || !document.body) {
+		throw new Error('Draw.io rendering requires a browser document.');
+	}
+
+	const host = document.createElement('div');
+	host.setAttribute('aria-hidden', 'true');
+	host.style.cssText =
+		'position:fixed;left:-100000px;top:0;width:2048px;height:2048px;overflow:hidden;pointer-events:none;opacity:0;';
+
+	document.body.append(host);
+
+	let graph: MaxGraphGraph | undefined;
+
+	try {
+		graph = new maxGraph.Graph(host);
+		configureGraph(graph, dark);
+		decodePageIntoGraph(page, graph, maxGraph);
+		stampCellIDs(page, graph);
+
+		const sourceSvg =
+			[...host.querySelectorAll<SVGSVGElement>('svg')].find(svg => svg.parentElement === host) ??
+			host.querySelector<SVGSVGElement>('svg');
+
+		if (!sourceSvg) {
+			throw new Error('MaxGraph did not produce SVG output.');
+		}
+
+		const bounds = pageBounds(page, graph);
+		const svg = sourceSvg.cloneNode(true) as SVGSVGElement;
+
+		svg.removeAttribute('style');
+		svg.setAttribute('xmlns', SVG_NAMESPACE);
+		svg.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`);
+		svg.setAttribute('width', String(bounds.width));
+		svg.setAttribute('height', String(bounds.height));
+		svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+		svg.setAttribute('overflow', 'visible');
+
+		sanitizeRenderedSvg(svg);
+
+		return {
+			page,
+			svg,
+			bounds,
+		};
+	} finally {
+		try {
+			graph?.destroy?.();
+		} catch {
+			// Cleanup must not hide the primary rendering result or error.
+		}
+
+		host.remove();
+	}
+}
+
+function combinePages(rendered: readonly RenderedPage[]): string {
+	if (rendered.length === 1) {
+		return new XMLSerializer().serializeToString(rendered[0].svg);
+	}
+
+	const width = Math.max(...rendered.map(page => page.bounds.width)) + PAGE_GAP * 2;
+	let height = PAGE_GAP;
+
+	const outer = document.createElementNS(SVG_NAMESPACE, 'svg');
+
+	outer.setAttribute('xmlns', SVG_NAMESPACE);
+	outer.setAttribute('data-drawio-pages', String(rendered.length));
+	outer.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
+	for (const entry of rendered) {
+		const { bounds, page, svg } = entry;
+
+		namespacedSvgIDs(svg, `drawio-page-${page.index}-`);
+
+		svg.setAttribute('x', String(PAGE_GAP + (width - PAGE_GAP * 2 - bounds.width) / 2));
+		svg.setAttribute('y', String(height));
+		svg.setAttribute('width', String(bounds.width));
+		svg.setAttribute('height', String(bounds.height));
+		svg.setAttribute('data-drawio-page-name', page.name);
+
+		outer.append(svg);
+
+		height += bounds.height + PAGE_GAP;
+	}
+
+	outer.setAttribute('viewBox', `0 0 ${width} ${height}`);
+	outer.setAttribute('width', String(width));
+	outer.setAttribute('height', String(height));
+
+	return new XMLSerializer().serializeToString(outer);
+}
+
+function attributeSelectorValue(value: string): string {
+	return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\a ').replaceAll('\r', '\\d ');
+}
+
+function resolveDrawioAnchor(target: SVGElement): Element | null {
+	const selected = target.closest<SVGElement>('[data-cell-id]');
+
+	if (!selected) {
+		return null;
+	}
+
+	const id = selected.getAttribute('data-cell-id');
+	const page = selected.getAttribute('data-drawio-page');
+	const svg = selected.ownerSVGElement;
+
+	if (!id || !page || !svg) {
+		return selected;
+	}
+
+	try {
+		return (
+			svg.querySelector<SVGElement>(
+				`[data-cell-primary="true"][data-cell-id="${attributeSelectorValue(id)}"][data-drawio-page="${attributeSelectorValue(page)}"]`
+			) ?? selected
+		);
+	} catch {
+		return selected;
+	}
+}
+
+function pageForElement(document: DrawioDocument, element: SVGElement): DrawioPage | undefined {
+	const rawIndex = element.getAttribute('data-drawio-page');
+	const index = rawIndex === null ? Number.NaN : Number(rawIndex);
+
+	if (Number.isSafeInteger(index) && index >= 0) {
+		return document.pages[index];
+	}
+
+	return document.pages.length === 1 ? document.pages[0] : undefined;
+}
+
+function sanitizeDrawioForLlm(source: string): string {
+	if (!source.trim()) {
+		return '';
+	}
+
+	const drawio = readDrawioDocument(source);
+
+	if (drawio.standaloneModel) {
+		return new XMLSerializer().serializeToString(drawio.pages[0].model.documentElement);
+	}
+
+	const output = document.implementation.createDocument('', 'mxfile', null);
+	const root = output.documentElement;
+
+	for (const [name, value] of drawio.rootAttributes) {
+		if (name.toLowerCase() !== 'compressed') {
+			root.setAttribute(name, value);
+		}
+	}
+
+	for (const page of drawio.pages) {
+		const diagram = output.createElement('diagram');
+
+		for (const [name, value] of page.attributes) {
+			diagram.setAttribute(name, value);
+		}
+
+		if (!diagram.hasAttribute('id')) {
+			diagram.setAttribute('id', page.id);
+		}
+
+		if (!diagram.hasAttribute('name')) {
+			diagram.setAttribute('name', page.name);
+		}
+
+		diagram.append(output.importNode(page.model.documentElement, true));
+		root.append(diagram);
+	}
+
+	return new XMLSerializer().serializeToString(output);
 }
 
 export const drawioAdapter: DiagramAdapter = {
 	format: 'drawio',
 
 	async renderSvg(source, theme) {
-		return renderModel(readModel(source), theme === 'dark');
+		const drawio = readDrawioDocument(source);
+		const maxGraph = await loadMaxGraph();
+		const rendered = drawio.pages.map(page => renderPage(page, maxGraph, theme === 'dark'));
+
+		return combinePages(rendered);
 	},
 
 	resolveAnchor(target) {
-		return target.closest('[data-cell-id]');
+		return resolveDrawioAnchor(target);
 	},
 
 	resolveClick(target, source) {
 		const element = target.closest<SVGElement>('[data-cell-id]');
-		const id = element?.dataset.cellId;
+		const id = element?.getAttribute('data-cell-id');
 
 		if (!element || !id) {
 			return null;
 		}
 
-		const label = elementLabel(element) || id;
-		const xmlMatch = findXmlCellRange(source, id);
+		const drawio = readDrawioDocument(source);
+		const page = pageForElement(drawio, element);
 
-		if (xmlMatch) {
-			return {
-				id,
-				label,
-				lineRange: xmlMatch.lineRange,
-				snippet: xmlMatch.snippet,
-			} satisfies SelectionContext;
+		if (!page) {
+			return null;
 		}
-		const fallback = selectionForXMLID(source, id, label);
+
+		const range = cellRangeFor(page, source, id);
+		const info = page.cells.get(id);
+		const label = info?.label || element.getAttribute('data-cell-label') || elementLabel(element) || id;
+
 		return {
-			...fallback,
-			snippet: fallback.lineRange ? fallback.snippet : (serializedCellSnippet(source, id) ?? fallback.snippet),
-		};
+			id,
+			label,
+			...(range
+				? {
+						lineRange: range.lineRange,
+						charRange: range.charRange,
+					}
+				: {}),
+			snippet: range?.snippet ?? info?.snippet ?? label,
+		} satisfies SelectionContext;
 	},
 
-	sanitizeForLlm(source) {
-		if (!source.trim()) {
-			return '';
-		}
-
-		const model = readModel(source);
-
-		return new XMLSerializer().serializeToString(model);
-	},
+	sanitizeForLlm: sanitizeDrawioForLlm,
 };

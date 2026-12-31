@@ -226,10 +226,14 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 			return;
 		}
 
-		const range = state.selection.lineRange;
+		const { charRange, lineRange } = state.selection;
 
-		if (range) {
-			editor.current?.revealLines(range[0], range[1]);
+		if (charRange) {
+			editor.current?.revealRange(charRange[0], charRange[1]);
+		} else if (lineRange) {
+			editor.current?.revealLines(lineRange[0], lineRange[1]);
+		} else {
+			editor.current?.clearHighlight();
 		}
 	}, [active, leftOpen, state.selection]);
 
@@ -269,7 +273,7 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	}, [narrow]);
 
 	const openCode = useCallback(
-		(range?: [number, number], error = false) => {
+		(range?: [number, number], error = false, charRange?: [number, number]) => {
 			setLeftOpen(true);
 
 			if (narrow) {
@@ -284,7 +288,9 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 
 				editor.current?.requestMeasure();
 
-				if (range) {
+				if (charRange) {
+					editor.current?.revealRange(charRange[0], charRange[1], { focus: true, error });
+				} else if (range) {
 					editor.current?.revealLines(range[0], range[1], {
 						focus: true,
 						error,
@@ -537,7 +543,7 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 				startOrientation="vertical"
 				onOpenChange={next => {
 					if (next) {
-						openCode(state.selection?.lineRange);
+						openCode(state.selection?.lineRange, false, state.selection?.charRange);
 					} else {
 						setLeftOpen(false);
 					}

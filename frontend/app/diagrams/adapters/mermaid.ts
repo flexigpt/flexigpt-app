@@ -6,6 +6,7 @@ import { elementLabel, identifierPatterns, selectionForSource } from '@/diagrams
 
 interface AstRange {
 	lineRange: [number, number];
+	charRange?: [number, number];
 	snippet: string;
 }
 
@@ -57,7 +58,7 @@ function rangeFromOffsets(source: string, start: number, end: number): AstRange 
 	const lineRange: [number, number] = [first, last];
 	const snippet = source.slice(start, end).trim() || linesSnippet(source, lineRange);
 
-	return { lineRange, snippet };
+	return { lineRange, charRange: [start, end], snippet };
 }
 
 function extractOffsetPair(value: unknown): [number, number] | null {
@@ -369,6 +370,7 @@ export const mermaidAdapter: DiagramAdapter = {
 						id: pieAstMatch.astId,
 						label: pie.label,
 						lineRange: pieAstMatch.range.lineRange,
+						...(pieAstMatch.range.charRange ? { charRange: pieAstMatch.range.charRange } : {}),
 						snippet: pieAstMatch.range.snippet,
 					};
 				}
@@ -402,6 +404,7 @@ export const mermaidAdapter: DiagramAdapter = {
 				id: id || label,
 				label,
 				lineRange: astMatch.range.lineRange,
+				...(astMatch.range.charRange ? { charRange: astMatch.range.charRange } : {}),
 				snippet: astMatch.range.snippet,
 			} satisfies SelectionContext;
 		}

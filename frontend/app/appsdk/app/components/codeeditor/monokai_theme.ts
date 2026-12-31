@@ -59,7 +59,21 @@ const editorTheme = EditorView.theme(
 			backgroundColor: '#5b513b',
 			boxShadow: 'inset 3px 0 #e6db74',
 		},
+		'.cm-source-highlight-bar': {
+			boxShadow: 'inset 3px 0 #e6db74',
+		},
 
+		'.cm-source-token-highlight': {
+			backgroundColor: 'rgba(230, 219, 116, 0.28)',
+			outline: '1px solid #e6db74',
+			borderRadius: '2px',
+		},
+
+		'.cm-source-token-error': {
+			backgroundColor: 'rgba(249, 38, 114, 0.28)',
+			outline: '1px solid #f92672',
+			borderRadius: '2px',
+		},
 		'.cm-source-error': {
 			backgroundColor: '#582f38',
 			boxShadow: 'inset 3px 0 #f92672',

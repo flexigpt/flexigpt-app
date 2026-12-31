@@ -13,6 +13,7 @@ type D2Compiled = Awaited<ReturnType<D2Engine['compile']>>;
 
 interface D2SourceRange {
 	lineRange: [number, number];
+	charRange?: [number, number];
 	snippet: string;
 }
 
@@ -53,6 +54,18 @@ function linesSnippet(lines: readonly string[], lineRange: [number, number]): st
 		.join('\n')
 		.trim()
 		.slice(0, 2000);
+}
+
+function computeLineStarts(source: string): number[] {
+	const starts = [0];
+
+	for (let index = 0; index < source.length; index += 1) {
+		if (source.charCodeAt(index) === 10) {
+			starts.push(index + 1);
+		}
+	}
+
+	return starts;
 }
 
 function decodeShapeID(value: string): string | undefined {
@@ -121,8 +134,11 @@ function stripD2Comment(line: string): string {
 	return line;
 }
 
-function splitOutsideQuotes(input: string, separator: string): string[] {
-	const parts: string[] = [];
+function splitOutsideQuotesWithOffsets(
+	input: string,
+	separator: string
+): { text: string; start: number; end: number }[] {
+	const parts: { text: string; start: number; end: number }[] = [];
 	let quote: string | null = null;
 	let start = 0;
 
@@ -144,13 +160,17 @@ function splitOutsideQuotes(input: string, separator: string): string[] {
 		}
 
 		if (ch === separator) {
-			parts.push(input.slice(start, i));
+			parts.push({ text: input.slice(start, i), start, end: i });
 			start = i + 1;
 		}
 	}
 
-	parts.push(input.slice(start));
+	parts.push({ text: input.slice(start), start, end: input.length });
 	return parts;
+}
+
+function splitOutsideQuotes(input: string, separator: string): string[] {
+	return splitOutsideQuotesWithOffsets(input, separator).map(part => part.text);
 }
 
 function normalizePath(path: string, scope: readonly string[]): string {
@@ -208,6 +228,7 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 	}
 
 	const lines = source.split(/\r?\n/);
+	const lineStarts = computeLineStarts(source);
 	const out = new Map<string, D2SourceRange>();
 
 	if (compiled) {
@@ -215,7 +236,7 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 	}
 
 	const scope: string[] = [];
-	const openBlocks: { key: string; startLine: number }[] = [];
+	const openBlocks: { key: string; startLine: number; startOffset: number }[] = [];
 	const edgeCounts = new Map<string, number>();
 	let blockStringFence: string | null = null;
 
@@ -245,22 +266,37 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 			const closed = openBlocks.pop();
 			if (closed && closed.key) {
 				const lineRange: [number, number] = [closed.startLine, lineNumber];
-				out.set(closed.key, { lineRange, snippet: linesSnippet(lines, lineRange) });
+				const closeOffset = lineStarts[i] + rawLine.indexOf('}') + 1;
+
+				out.set(closed.key, {
+					lineRange,
+					charRange: [closed.startOffset, Math.max(closed.startOffset, closeOffset)],
+					snippet: linesSnippet(lines, lineRange),
+				});
 			}
 			continue;
 		}
 
-		const opensBlock = cleaned.endsWith('{');
-		const body = opensBlock ? cleaned.slice(0, -1).trim() : cleaned;
-		const statements = splitOutsideQuotes(body, ';')
-			.map(part => part.trim())
-			.filter(Boolean);
-
+		const uncommented = stripD2Comment(rawLine);
+		const trimmedRight = uncommented.trimEnd();
+		const opensBlock = trimmedRight.endsWith('{');
+		const body = opensBlock ? trimmedRight.slice(0, -1) : trimmedRight;
+		const statements = splitOutsideQuotesWithOffsets(body, ';').filter(part => part.text.trim().length > 0);
 		let lastBlockKey = '';
+		let lastBlockStartOffset = lineStarts[i];
 
-		for (const stmt of statements) {
-			const colonIdx = splitOutsideQuotes(stmt, ':')[0].length;
-			const lhs = (colonIdx < stmt.length ? stmt.slice(0, colonIdx) : stmt).trim();
+		for (const part of statements) {
+			const statement = part.text.trim();
+			const leadingWhitespace = part.text.length - part.text.trimStart().length;
+			const statementStart = lineStarts[i] + part.start + leadingWhitespace;
+			const statementEnd = statementStart + statement.length;
+			const statementRange: D2SourceRange = {
+				lineRange: [lineNumber, lineNumber],
+				charRange: [statementStart, statementEnd],
+				snippet: statement.slice(0, 2000),
+			};
+			const colonIdx = splitOutsideQuotes(statement, ':')[0].length;
+			const lhs = (colonIdx < statement.length ? statement.slice(0, colonIdx) : statement).trim();
 
 			if (CONNECTION_OPERATOR_PATTERN.test(lhs)) {
 				const tokens = lhs.split(/(\s*(?:<->|<--|-->|<-|->|--)\s*)/);
@@ -280,17 +316,17 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 
 					const edgeKey = `${baseKey}[${count}]`;
 					lastBlockKey = edgeKey;
+					lastBlockStartOffset = statementStart;
 
 					if (!out.has(edgeKey)) {
-						const lineRange: [number, number] = [lineNumber, lineNumber];
-						out.set(edgeKey, { lineRange, snippet: linesSnippet(lines, lineRange) });
+						out.set(edgeKey, statementRange);
 					}
 
 					for (const endpoint of [left, right]) {
 						const fullEndpoint = `${prefix}${endpoint}`;
+
 						if (!out.has(fullEndpoint)) {
-							const lineRange: [number, number] = [lineNumber, lineNumber];
-							out.set(fullEndpoint, { lineRange, snippet: linesSnippet(lines, lineRange) });
+							out.set(fullEndpoint, statementRange);
 						}
 					}
 				}
@@ -299,17 +335,17 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 
 			const key = normalizePath(lhs, scope);
 			lastBlockKey = key;
+			lastBlockStartOffset = statementStart;
 
 			if (key && !out.has(key)) {
-				const lineRange: [number, number] = [lineNumber, lineNumber];
-				out.set(key, { lineRange, snippet: linesSnippet(lines, lineRange) });
+				out.set(key, statementRange);
 			}
 		}
 
 		if (opensBlock) {
 			const segment = lastBlockKey ? lastBlockKey.slice(scope.length > 0 ? scope.join('.').length + 1 : 0) : '';
 			scope.push(segment);
-			openBlocks.push({ key: lastBlockKey, startLine: lineNumber });
+			openBlocks.push({ key: lastBlockKey, startLine: lineNumber, startOffset: lastBlockStartOffset });
 		}
 	}
 
@@ -420,6 +456,7 @@ export const d2Adapter: DiagramAdapter = {
 					id: matched.id,
 					label,
 					lineRange: range.lineRange,
+					...(range.charRange ? { charRange: range.charRange } : {}),
 					snippet: range.snippet,
 				} satisfies SelectionContext;
 			}

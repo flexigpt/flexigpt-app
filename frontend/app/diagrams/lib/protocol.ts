@@ -7,13 +7,11 @@ import drawioSkill from '@/diagrams/skills/drawio.md?raw';
 import excalidrawSkill from '@/diagrams/skills/excalidraw.md?raw';
 import graphvizSkill from '@/diagrams/skills/graphviz.md?raw';
 import mermaidSkill from '@/diagrams/skills/mermaid.md?raw';
-import plantumlSkill from '@/diagrams/skills/plantuml.md?raw';
 import { isDiagramFormat, sameDiagram } from '@/diagrams/spec';
 
 const FORMAT_SKILLS: Record<DiagramFormat, string> = {
 	mermaid: mermaidSkill,
 	d2: d2Skill,
-	plantuml: plantumlSkill,
 	graphviz: graphvizSkill,
 	excalidraw: excalidrawSkill,
 	drawio: drawioSkill,
@@ -23,8 +21,6 @@ const FORMAT_ALIASES: Readonly<Record<string, DiagramFormat>> = {
 	mermaid: 'mermaid',
 	mmd: 'mermaid',
 	d2: 'd2',
-	plantuml: 'plantuml',
-	puml: 'plantuml',
 	graphviz: 'graphviz',
 	dot: 'graphviz',
 	excalidraw: 'excalidraw',

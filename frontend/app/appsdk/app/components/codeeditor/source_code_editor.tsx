@@ -21,6 +21,8 @@ interface SourceHighlight {
 	from: number;
 	to: number;
 	error: boolean;
+	charFrom?: number;
+	charTo?: number;
 }
 
 const setSourceHighlight = StateEffect.define<SourceHighlight | null>();
@@ -45,17 +47,35 @@ const sourceHighlightField = StateField.define<DecorationSet>({
 			const first = Math.max(1, Math.min(document.lines, effect.value.from));
 			const last = Math.max(first, Math.min(document.lines, effect.value.to));
 
-			const decoration = Decoration.line({
-				class: effect.value.error ? 'cm-source-error' : 'cm-source-highlight',
+			const charFrom =
+				effect.value.charFrom === undefined ? undefined : Math.max(0, Math.min(document.length, effect.value.charFrom));
+			const charTo =
+				effect.value.charTo === undefined ? undefined : Math.max(0, Math.min(document.length, effect.value.charTo));
+			const hasTokenSpan = charFrom !== undefined && charTo !== undefined && charTo > charFrom;
+
+			const lineDecoration = Decoration.line({
+				class: effect.value.error
+					? 'cm-source-error'
+					: hasTokenSpan
+						? 'cm-source-highlight-bar'
+						: 'cm-source-highlight',
 			});
 
 			const ranges = [];
 
 			for (let line = first; line <= last; line += 1) {
-				ranges.push(decoration.range(document.line(line).from));
+				ranges.push(lineDecoration.range(document.line(line).from));
 			}
 
-			next = Decoration.set(ranges);
+			if (hasTokenSpan) {
+				const mark = Decoration.mark({
+					class: effect.value.error ? 'cm-source-token-error' : 'cm-source-token-highlight',
+				});
+
+				ranges.push(mark.range(charFrom, charTo));
+			}
+
+			next = Decoration.set(ranges, true);
 		}
 
 		return next;
@@ -67,7 +87,13 @@ const sourceHighlightField = StateField.define<DecorationSet>({
 export interface SourceCodeEditorHandle {
 	focus(): void;
 
-	revealLines(from: number, to?: number, options?: { focus?: boolean; error?: boolean }): void;
+	revealLines(
+		from: number,
+		to?: number,
+		options?: { focus?: boolean; error?: boolean; charRange?: [number, number] }
+	): void;
+
+	revealRange(from: number, to: number, options?: { focus?: boolean; error?: boolean }): void;
 
 	clearHighlight(): void;
 
@@ -210,11 +236,74 @@ export const SourceCodeEditor = forwardRef<SourceCodeEditorHandle, SourceCodeEdi
 				viewRef.current?.focus();
 			},
 
+			revealRange(from, to, options = {}) {
+				const view = viewRef.current;
+
+				if (!view || !Number.isFinite(from) || !Number.isFinite(to)) {
+					return;
+				}
+
+				const document = view.state.doc;
+				const charFrom = Math.max(0, Math.min(document.length, Math.trunc(from)));
+				const charTo = Math.max(charFrom, Math.min(document.length, Math.trunc(to)));
+				const first = document.lineAt(charFrom).number;
+				const last = document.lineAt(Math.max(charFrom, charTo - 1)).number;
+
+				view.dispatch({
+					...(options.focus ? { selection: { anchor: charFrom } } : {}),
+					effects: [
+						setSourceHighlight.of({
+							from: first,
+							to: last,
+							error: options.error === true,
+							...(charTo > charFrom ? { charFrom, charTo } : {}),
+						}),
+						EditorView.scrollIntoView(charFrom, { x: 'center', y: 'center' }),
+					],
+				});
+
+				if (options.focus) {
+					view.focus();
+				}
+			},
+
 			revealLines(from, to = from, options = {}) {
 				const view = viewRef.current;
 
 				if (!view || !Number.isFinite(from)) {
 					return;
+				}
+
+				if (options.charRange) {
+					const [charFrom, charTo] = options.charRange;
+
+					if (Number.isFinite(charFrom) && Number.isFinite(charTo) && charTo > charFrom) {
+						const document = view.state.doc;
+						const clampedFrom = Math.max(0, Math.min(document.length, Math.trunc(charFrom)));
+						const clampedTo = Math.max(clampedFrom, Math.min(document.length, Math.trunc(charTo)));
+						const first = document.lineAt(clampedFrom).number;
+						const last = document.lineAt(Math.max(clampedFrom, clampedTo - 1)).number;
+
+						view.dispatch({
+							...(options.focus ? { selection: { anchor: clampedFrom } } : {}),
+							effects: [
+								setSourceHighlight.of({
+									from: first,
+									to: last,
+									error: options.error === true,
+									charFrom: clampedFrom,
+									charTo: clampedTo,
+								}),
+								EditorView.scrollIntoView(clampedFrom, { x: 'center', y: 'center' }),
+							],
+						});
+
+						if (options.focus) {
+							view.focus();
+						}
+
+						return;
+					}
 				}
 
 				const document = view.state.doc;
