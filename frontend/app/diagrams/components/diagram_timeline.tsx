@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LuCheck, LuHistory, LuRotateCcw, LuTriangleAlert } from 'react-icons/lu';
+import { LuHistory, LuRotateCcw, LuTriangleAlert } from 'react-icons/lu';
 
 import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
 import { EmptyState } from '@/appsdk/app/components/patterns/empty_state';
@@ -68,31 +68,24 @@ export function DiagramTimeline({ document, state, onSelected }: DiagramTimeline
 
 				{versions.map((version, index) => {
 					const selected = state.historicalID === version.id;
-					const latest = index === versions.length - 1;
 
 					return (
 						<article key={version.id} className={timelineCardClassName(selected)}>
-							<button
-								type="button"
-								className="flex w-full items-center gap-2 text-left text-xs"
-								aria-pressed={selected}
-								onClick={() => {
-									select(version.id);
-								}}
-							>
-								<span
-									aria-hidden="true"
-									className={`size-2 shrink-0 rounded-full ${
-										selected || (latest && !state.historicalID) ? 'bg-primary' : 'bg-base-content/25'
-									}`}
+							<label className="flex w-full cursor-pointer items-center gap-2 text-left text-xs">
+								<input
+									type="checkbox"
+									className="checkbox checkbox-primary checkbox-sm border-base-content/40 bg-base-100 shrink-0"
+									checked={selected}
+									aria-label={`Show version ${index + 1}`}
+									onChange={event => {
+										select(event.currentTarget.checked ? version.id : undefined);
+									}}
 								/>
 
 								<span className="font-medium">v{index + 1}</span>
 
 								<StatusBadge>{FORMAT_DEFINITIONS[version.format].label}</StatusBadge>
-
-								{selected ? <LuCheck size={14} className="ml-auto" /> : null}
-							</button>
+							</label>
 
 							<time dateTime={version.createdAt} className="text-base-content/50 mt-1 block pl-4 text-[11px]">
 								{new Date(version.createdAt).toLocaleString()}

@@ -50,7 +50,7 @@ import { DiagramCodeActions, DiagramCodePanel } from '@/diagrams/components/diag
 import { diagramErrorSurfaceClassName, diagramSurfaceClassName } from '@/diagrams/components/diagram_surface_styles';
 import { DiagramTimeline } from '@/diagrams/components/diagram_timeline';
 import { DiagramComposer } from '@/diagrams/composer/diagram_composer';
-import { diagramSourceDirty } from '@/diagrams/session/diagram_session';
+import { diagramSourceDirty, displayedDiagram } from '@/diagrams/session/diagram_session';
 import { DIAGRAM_SESSION_OWNER } from '@/diagrams/spec';
 
 export interface DiagramWorkspaceHandle {
@@ -102,9 +102,13 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	const modelReasoningLabel = selectedModelReasoningLabel(preferences.selectedModel);
 
 	const narrow = useMediaQuery('(max-width: 1050px)');
+	const displayed = displayedDiagram(state);
+	const hasCode = Boolean(displayed.source.trim());
+	const hasVersions = state.history.versions.length > 0;
+	const latestVersionID = state.history.versions.at(-1)?.id;
 
-	const [leftOpen, setLeftOpen] = useState(!narrow);
-	const [rightOpen, setRightOpen] = useState(!narrow);
+	const [leftOpen, setLeftOpen] = useState(() => !narrow && hasCode);
+	const [rightOpen, setRightOpen] = useState(() => !narrow && hasVersions);
 	const [composerOverride, setComposerOverride] = useState<boolean>();
 
 	const [attachmentDraft, setAttachmentDraft] = useState(false);
@@ -117,6 +121,12 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	const composerPanelRef = useRef<HTMLDivElement | null>(null);
 
 	const activeRef = useRef(active);
+
+	const panelAvailability = useRef({
+		code: hasCode,
+		versions: hasVersions,
+		latestVersionID,
+	});
 
 	// Collapse docked side sleeves before a narrow overlay layout paints.
 	// This preserves the existing behavior without scheduling state changes
@@ -131,6 +141,42 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 		setRightOpen(false);
 	}, [narrow]);
 
+	// Close empty sleeves. On wide workspaces, reveal source and history when
+	// they first become available. A newly validated version reveals both.
+	useLayoutEffect(() => {
+		const previous = panelAvailability.current;
+		const latestVersionChanged = latestVersionID !== undefined && latestVersionID !== previous.latestVersionID;
+
+		panelAvailability.current = {
+			code: hasCode,
+			versions: hasVersions,
+			latestVersionID,
+		};
+
+		if (!hasCode) {
+			// oxlint-disable-next-line react/set-state-in-effect
+			setLeftOpen(false);
+		}
+
+		if (!hasVersions) {
+			setRightOpen(false);
+		}
+
+		// The two side sleeves are opposing overlays on narrow workspaces.
+		// Do not auto-open both and make one inaccessible behind the other.
+		if (narrow) {
+			return;
+		}
+
+		if (hasCode && (!previous.code || latestVersionChanged)) {
+			setLeftOpen(true);
+		}
+
+		if (hasVersions && (!previous.versions || latestVersionChanged)) {
+			setRightOpen(true);
+		}
+	}, [hasCode, hasVersions, latestVersionID, narrow]);
+
 	const empty = !state.working.source.trim() && state.history.versions.length === 0 && !state.history.invalid;
 
 	const composerOpen = composerOverride ?? Boolean(empty || state.prompt.trim());
@@ -138,7 +184,7 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	const composerOverlaySheetTail = useBottomEdgePanelOverlayTail(composerPanelRef, `${active}:${composerOpen}`);
 
 	const response = selectedRuntimeResponse(runtime);
-	const sidePanelWidth = narrow ? 'min(20rem, 83vw)' : 'clamp(20rem, 24vw, 28rem)';
+	const sidePanelWidth = narrow ? 'min(18rem, 80vw)' : 'clamp(18rem, 22vw, 25rem)';
 
 	const executionID = foregroundOwner(runtime);
 

@@ -1477,33 +1477,46 @@ export const ConversationArea = memo(
 							<div ref={scroll.setScrollFooterRef} className="h-px" aria-hidden="true" />
 						</div>
 					</div>
-					<div className="bg-base-200 z-30 col-start-1 row-start-1 mt-3 mr-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 self-start justify-self-end overflow-y-auto rounded-2xl p-1">
-						<fieldset className="flex flex-col gap-1" aria-label="Conversation actions">
-							<ConversationDetailsMenu
-								executions={[...view.executions]}
-								onInspectExecution={id => {
-									if (store) {
-										setDetails({ store, id });
-									}
-								}}
-							/>
-							<HoverTip content="Export conversation" placement="left">
-								<DownloadButton
-									language="json"
-									size={20}
-									valueFetcher={getConversationForExport}
-									fileprefix="conversation"
-									className={conversationUtilityActionButtonClasses}
-									disabled={!tab?.sessionID || !view.hydrated}
-									aria-label="Export conversation"
+					<div
+						data-conversation-chrome="utility"
+						className="bg-base-200 z-30 col-start-1 row-start-1 mt-3 mr-3 flex max-h-[calc(100%-1rem)] w-9 flex-col items-center gap-0 self-start justify-self-end overflow-y-auto rounded-xl p-0"
+					>
+						<fieldset
+							className="flex w-full flex-col items-center gap-1 border-0 p-0"
+							aria-label="Conversation actions"
+						>
+							<div className="flex size-9 shrink-0 items-center justify-center">
+								<ConversationDetailsMenu
+									executions={[...view.executions]}
+									onInspectExecution={id => {
+										if (store) {
+											setDetails({ store, id });
+										}
+									}}
 								/>
+							</div>
+							<HoverTip content="Export conversation" placement="left">
+								<span className="inline-flex size-9 shrink-0">
+									<DownloadButton
+										language="json"
+										size={20}
+										valueFetcher={getConversationForExport}
+										fileprefix="conversation"
+										className={conversationUtilityActionButtonClasses}
+										disabled={!tab?.sessionID || !view.hydrated}
+										aria-label="Export conversation"
+									/>
+								</span>
 							</HoverTip>
 						</fieldset>
 					</div>
-					<div className="bg-base-200 z-30 col-start-1 row-start-1 mr-3 mb-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 place-self-end overflow-y-auto rounded-2xl p-1">
-						<nav className="flex flex-col" aria-label={workflowSessionLabels.navigation}>
+					<div
+						data-conversation-chrome="navigation"
+						className="bg-base-200 z-30 col-start-1 row-start-1 mr-3 mb-3 flex max-h-[calc(100%-1rem)] w-9 flex-col items-center gap-0 place-self-end overflow-y-auto rounded-xl p-0"
+					>
+						<nav className="flex w-full flex-col items-center gap-1" aria-label={workflowSessionLabels.navigation}>
 							<HoverTip content="Scroll to top" placement="left">
-								<span className="inline-flex">
+								<span className="inline-flex size-9 shrink-0">
 									<ButtonScrollToTop
 										show
 										iconSize={20}
@@ -1514,7 +1527,7 @@ export const ConversationArea = memo(
 								</span>
 							</HoverTip>
 							<HoverTip content="Previous message" placement="left">
-								<span className="inline-flex">
+								<span className="inline-flex size-9 shrink-0">
 									<button
 										type="button"
 										className={conversationUtilityActionButtonClasses}
@@ -1527,7 +1540,7 @@ export const ConversationArea = memo(
 								</span>
 							</HoverTip>
 							<HoverTip content="Next message" placement="left">
-								<span className="inline-flex">
+								<span className="inline-flex size-9 shrink-0">
 									<button
 										type="button"
 										className={conversationUtilityActionButtonClasses}
@@ -1540,7 +1553,7 @@ export const ConversationArea = memo(
 								</span>
 							</HoverTip>
 							<HoverTip content="Scroll to bottom" placement="left">
-								<span className="inline-flex">
+								<span className="inline-flex size-9 shrink-0">
 									<ButtonScrollToBottom
 										show
 										iconSize={20}

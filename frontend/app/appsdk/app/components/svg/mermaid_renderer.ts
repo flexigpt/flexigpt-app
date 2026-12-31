@@ -1,30 +1,40 @@
-import type { MermaidConfig } from 'mermaid';
+import type { Mermaid, MermaidConfig, RenderOptions } from 'mermaid';
 
-let queue: Promise<void> = Promise.resolve();
-let initializedConfig: string | undefined;
+let mermaidPromise: Promise<Mermaid> | null = null;
+
+function loadMermaid(): Promise<Mermaid> {
+	if (!mermaidPromise) {
+		mermaidPromise = import('mermaid')
+			.then(({ default: mermaid }) => {
+				mermaid.initialize({
+					startOnLoad: false,
+					suppressErrorRendering: true,
+					// Static hex/RGB in exported SVGs; dataAst must be explicit because lean-parsed diagrams (e.g. flowchart) omit it by default in v13.
+					output: { cssVariables: false, dataAst: true },
+				});
+				return mermaid;
+			})
+			.catch((error: unknown) => {
+				mermaidPromise = null;
+				throw error;
+			});
+	}
+
+	return mermaidPromise;
+}
 
 /**
  * Mermaid is loaded when the first eligible preview is rendered.
  *
- * Initialization and rendering are serialized. A failed render does
- * not prevent subsequent diagrams from being rendered.
+ * Site-wide defaults are initialized once; per-diagram options are passed
+ * directly to mermaid.render() so concurrent renders do not clobber config.
  */
-export function renderMermaidQueued(id: string, code: string, config: MermaidConfig) {
-	const result = queue.then(async () => {
-		const { default: mermaid } = await import('mermaid');
+export async function renderMermaidQueued(id: string, code: string, config: MermaidConfig) {
+	const mermaid = await loadMermaid();
+	return mermaid.render(id, code, { config });
+}
 
-		const configKey = JSON.stringify(config);
-
-		if (configKey !== initializedConfig) {
-			mermaid.initialize(config);
-			initializedConfig = configKey;
-		}
-
-		return mermaid.render(id, code);
-	});
-
-	// Preserve rejection for the caller, but keep the queue usable.
-	queue = result.then(() => undefined).catch(() => undefined);
-
-	return result;
+export async function prepareMermaid(code: string, options?: RenderOptions) {
+	const mermaid = await loadMermaid();
+	return mermaid.prepare(code, options);
 }

@@ -42,6 +42,8 @@ export interface DiagramAdapter {
 	resolveClick(target: SVGElement, source: string): SelectionContext | null;
 
 	sanitizeForLlm(source: string): string;
+
+	resolveAnchor?(target: SVGElement, selection: SelectionContext): Element | null;
 }
 
 export interface DiagramPreview extends DiagramSource {

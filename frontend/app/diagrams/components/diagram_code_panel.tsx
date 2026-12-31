@@ -33,7 +33,7 @@ interface DiagramCodeActionsProps {
 	onImportingChange?: (importing: boolean) => void;
 }
 
-const CODE_ACTION_BUTTON_CLASSES = 'btn btn-ghost btn-xs btn-circle size-8 min-h-0 p-0';
+const CODE_ACTION_BUTTON_CLASSES = 'btn btn-ghost btn-sm btn-circle size-9 min-h-9 min-w-9 shrink-0 p-0';
 
 export function DiagramCodeActions({ document, state, onImportingChange }: DiagramCodeActionsProps) {
 	const fileInput = useRef<HTMLInputElement>(null);

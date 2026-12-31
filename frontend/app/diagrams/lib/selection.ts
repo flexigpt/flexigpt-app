@@ -4,6 +4,10 @@ function escapeRegExp(value: string): string {
 	return value.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function positiveInt(value: unknown): number | undefined {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+}
+
 export function selectionForSource(
 	source: string,
 	id: string,
@@ -84,14 +88,18 @@ export function diagramRenderFailure(cause: unknown): DiagramRenderFailure {
 				: cause && typeof cause === 'object' && 'message' in cause && typeof cause.message === 'string'
 					? cause.message
 					: 'The diagram could not be rendered.';
-
+	const structured = cause && typeof cause === 'object' ? (cause as Record<string, unknown>) : undefined;
+	const hashLoc =
+		structured && typeof structured.hash === 'object' && structured.hash && 'loc' in structured.hash
+			? (structured.hash as { loc?: Record<string, unknown> }).loc
+			: undefined;
 	const match =
 		/\bline\s*[:=]?\s*(\d+)(?:\s*[,;:]\s*(?:column\s*)?(\d+))?/i.exec(message) ??
 		/(?:^|\s|\S+\.d2:)(\d+):(\d+)(?::|\s)/m.exec(message);
 
-	const line = match ? Number(match[1]) : undefined;
-	const column = match?.[2] ? Number(match[2]) : undefined;
-
+	const line =
+		positiveInt(structured?.line) ?? positiveInt(hashLoc?.first_line) ?? (match ? Number(match[1]) : undefined);
+	const column = positiveInt(structured?.column) ?? (match?.[2] ? Number(match[2]) : undefined);
 	return {
 		message,
 		...(line && Number.isSafeInteger(line) ? { line } : {}),

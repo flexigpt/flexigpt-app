@@ -117,6 +117,14 @@ export function DiagramCanvas({ document, state, onAskAI, onEditCode, onRepair, 
 		return diagramAdapter(currentPreview.format).resolveClick(element, currentPreview.source);
 	};
 
+	const resolveAnchor = (element: SVGElement, selection: SelectionContext): Element | null => {
+		if (!currentPreview || rendering || historical || error) {
+			return null;
+		}
+
+		return diagramAdapter(currentPreview.format).resolveAnchor?.(element, selection) ?? null;
+	};
+
 	return (
 		<div className="relative size-full min-h-0 min-w-0 overflow-hidden rounded-2xl">
 			{currentPreview ? (
@@ -133,6 +141,7 @@ export function DiagramCanvas({ document, state, onAskAI, onEditCode, onRepair, 
 					disabled={locked || historical || rendering}
 					dimmed={Boolean(error)}
 					resolveSelection={resolveSelection}
+					resolveAnchor={resolveAnchor}
 					onSelectionChange={selection => {
 						document.selectTarget(selection);
 					}}

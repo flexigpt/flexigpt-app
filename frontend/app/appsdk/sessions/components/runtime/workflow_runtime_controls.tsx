@@ -13,9 +13,9 @@ import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/sp
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/appsdk/sessions/lib/runtime_presentation';
 
 const conversationActionButtonClasses =
-	'btn btn-sm btn-circle btn-neutral size-9 min-h-9 shrink-0 p-1 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
+	'btn btn-sm btn-circle btn-neutral size-9 min-h-9 min-w-9 shrink-0 p-0 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
 export const conversationUtilityActionButtonClasses =
-	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 shrink-0 p-1 shadow-none hover:bg-base-300 disabled:cursor-not-allowed';
+	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 min-w-9 shrink-0 p-0 shadow-none hover:bg-base-300 disabled:cursor-not-allowed';
 
 interface ConversationActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 	label: string;
@@ -30,7 +30,7 @@ export function ConversationActionButton({
 	...props
 }: ConversationActionButtonProps) {
 	return (
-		<HoverTip content={tooltip} placement="top" wrapperElement="div" wrapperClassName="inline-flex shrink-0">
+		<HoverTip content={tooltip} placement="top" wrapperElement="div" wrapperClassName="inline-flex size-9 shrink-0">
 			<button
 				{...props}
 				type="button"
@@ -132,7 +132,7 @@ export function WorkflowRuntimeControls({
 	}
 
 	return (
-		<div className="flex gap-2">
+		<div className="flex h-9 shrink-0 items-center gap-1">
 			{canStop ? (
 				<ConversationActionButton
 					label={executionActive ? 'Stop workflow execution' : 'Stop response'}

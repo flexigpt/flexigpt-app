@@ -88,12 +88,18 @@ function detectDiagramFormat(fileName: string, source: string): DiagramFormat {
 		return 'plantuml';
 	}
 
-	if (/^(?:strict\s+)?(?:di)?graph\b/i.test(text)) {
-		return 'graphviz';
+	const mermaidHead = text.replace(/^(?:%%[^\n]*\n|\s)+/, '');
+
+	if (
+		/^(?:flowchart(?:-(?:v2|elk))?|graph\s+(?:TB|TD|BT|RL|LR)|sequenceDiagram|classDiagram|erDiagram|stateDiagram(?:-v2)?|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4(?:Context|Container|Component|Dynamic|Deployment)|sankey(?:-beta)?|xychart(?:-beta)?|block(?:-beta)?|packet(?:-beta)?|kanban|architecture(?:-beta)?|radar(?:-beta)?|treemap(?:-beta)?|ishikawa|venn(?:-beta)?|swimlane(?:-beta)?|agentflow|eventmodeling|usecase|wardley-beta|cynefin|railroad|treeView)\b/i.test(
+			mermaidHead
+		)
+	) {
+		return 'mermaid';
 	}
 
-	if (/^(?:flowchart|sequenceDiagram|classDiagram|erDiagram|stateDiagram|journey|gantt|pie|mindmap)\b/i.test(text)) {
-		return 'mermaid';
+	if (/^(?:strict\s+)?(?:di)?graph\b/i.test(text)) {
+		return 'graphviz';
 	}
 
 	if (text.startsWith('{')) {
@@ -136,7 +142,7 @@ const DIAGRAM_TOKENS: readonly [RegExp, string][] = [
 	[/^"(?:\\.|[^"\\])*"/, 'string'],
 	[/^(?:@startuml|@enduml)\b/i, 'keyword'],
 	[
-		/^(?:graph|digraph|strict|subgraph|flowchart|sequenceDiagram|classDiagram|erDiagram|stateDiagram|participant|actor|class|node|edge|direction|style|end|loop|alt|else|opt|note|title|activate|deactivate)\b/i,
+		/^(?:graph|digraph|strict|subgraph|flowchart|sequenceDiagram|classDiagram|erDiagram|stateDiagram|pie|gantt|mindmap|timeline|gitGraph|kanban|section|commit|branch|merge|participant|actor|class|node|edge|direction|style|shape|classes|vars|layers|scenarios|steps|sql_table|near|label|end|loop|alt|else|opt|note|title|activate|deactivate)\b/i,
 		'keyword',
 	],
 	[/^(?:<-->|-->>|-->|->>|->|--|=>|<->|==>|:::)/, 'operator'],
@@ -146,10 +152,19 @@ const DIAGRAM_TOKENS: readonly [RegExp, string][] = [
 ];
 
 function syntaxForDiagram(format: DiagramFormat): Extension {
-	return StreamLanguage.define<null>({
-		startState: () => null,
+	return StreamLanguage.define<{ inBlockComment: boolean }>({
+		startState: () => ({ inBlockComment: false }),
 
-		token(stream) {
+		token(stream, state) {
+			if (state.inBlockComment) {
+				if (stream.skipTo('*/')) {
+					stream.match('*/');
+					state.inBlockComment = false;
+				} else {
+					stream.skipToEnd();
+				}
+				return 'comment';
+			}
 			if (stream.eatSpace()) {
 				return null;
 			}
@@ -163,7 +178,10 @@ function syntaxForDiagram(format: DiagramFormat): Extension {
 				stream.skipToEnd();
 				return 'comment';
 			}
-
+			if (format === 'graphviz' && stream.match('/*')) {
+				state.inBlockComment = true;
+				return 'comment';
+			}
 			for (const [pattern, token] of DIAGRAM_TOKENS) {
 				const match = stream.match(pattern);
 

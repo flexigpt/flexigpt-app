@@ -44,6 +44,7 @@ export interface InteractiveSvgViewportProps<T = never> {
 
 	selection?: T | null;
 	resolveSelection?: (target: SVGElement) => T | null;
+	resolveAnchor?: (target: SVGElement, selection: T) => Element | null;
 	onSelectionChange?: (selection: T | null) => void;
 
 	renderSelection?: (selection: T, options: { closeExpanded: () => void }) => ReactNode;
@@ -99,6 +100,7 @@ function ViewportSurface<T>({
 	onThemeChange,
 	selection,
 	resolveSelection,
+	resolveAnchor,
 	onSelectionChange,
 	renderSelection,
 	filePrefix = 'diagram',
@@ -281,7 +283,10 @@ function ViewportSurface<T>({
 			return;
 		}
 
-		const selectedElement = target.closest('[data-cell-id], [data-id], g.node, g.edge, g.cluster, g.entity') ?? target;
+		const selectedElement =
+			resolveAnchor?.(target as SVGElement, resolved) ??
+			target.closest('[data-cell-id], [data-id], g.node, g.edge, g.cluster, g.entity') ??
+			target;
 
 		const bounds = selectedElement.getBoundingClientRect();
 

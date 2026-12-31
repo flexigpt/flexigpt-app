@@ -1,7 +1,7 @@
 import { Inflate } from 'fflate';
 
-import type { DiagramAdapter } from '@/diagrams/spec';
-import { selectionForXMLID } from '@/diagrams/lib/selection';
+import type { DiagramAdapter, SelectionContext } from '@/diagrams/spec';
+import { elementLabel, selectionForXMLID } from '@/diagrams/lib/selection';
 import { MAX_DIAGRAM_SOURCE_BYTES } from '@/diagrams/spec';
 
 interface Point {
@@ -11,11 +11,13 @@ interface Point {
 
 interface Shape {
 	id: string;
+	parentID: string;
 	label: string;
 	x: number;
 	y: number;
 	width: number;
 	height: number;
+	depth: number;
 	style: Map<string, string>;
 }
 
@@ -194,6 +196,113 @@ function boundary(shape: Shape, toward: Point): Point {
 	};
 }
 
+function cellWrapper(cell: Element): Element | null {
+	const parent = cell.parentElement;
+	if (!parent) {
+		return null;
+	}
+
+	const name = parent.localName;
+	return name === 'UserObject' || name === 'object' ? parent : null;
+}
+
+function cellIdentity(cell: Element): string | null {
+	return cell.getAttribute('id') ?? cellWrapper(cell)?.getAttribute('id') ?? null;
+}
+
+function cellRawValue(cell: Element): string {
+	const wrapper = cellWrapper(cell);
+	return wrapper?.getAttribute('label') ?? cell.getAttribute('value') ?? '';
+}
+
+function findXmlCellRange(source: string, id: string): { lineRange: [number, number]; snippet: string } | null {
+	const escaped = id.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const openPattern = new RegExp(`<(mxCell|UserObject|object)\\b[^>]*\\bid\\s*=\\s*["']${escaped}["'][^>]*>`, 'g');
+	const matches = [...source.matchAll(openPattern)];
+
+	if (matches.length !== 1) {
+		return null;
+	}
+
+	const match = matches[0];
+	const startIndex = match.index;
+	const tagName = match[1];
+	const openTag = match[0];
+	let endIndex = startIndex + openTag.length;
+
+	if (!openTag.endsWith('/>')) {
+		const closeTag = `</${tagName}>`;
+		const closeIndex = source.indexOf(closeTag, endIndex);
+		if (closeIndex >= 0) {
+			endIndex = closeIndex + closeTag.length;
+		}
+	}
+
+	const lineAt = (offset: number): number => {
+		let line = 1;
+		for (let i = 0; i < offset; i += 1) {
+			if (source.charCodeAt(i) === 10) {
+				line += 1;
+			}
+		}
+		return line;
+	};
+
+	const startLine = lineAt(startIndex);
+	const endLine = lineAt(Math.max(startIndex, endIndex - 1));
+
+	return {
+		lineRange: [startLine, Math.max(startLine, endLine)],
+		snippet: source.slice(startIndex, endIndex).trim().slice(0, 2000),
+	};
+}
+
+function serializedCellSnippet(source: string, id: string): string | undefined {
+	try {
+		const model = readModel(source);
+		for (const cell of model.querySelectorAll('mxCell')) {
+			if (cellIdentity(cell) === id) {
+				const node = cellWrapper(cell) ?? cell;
+				return new XMLSerializer().serializeToString(node).slice(0, 2000);
+			}
+		}
+	} catch {
+		// Best-effort fallback for compressed mxfile sources.
+	}
+
+	return undefined;
+}
+
+function resolveAbsolutePositions(shapes: Map<string, Shape>): void {
+	const resolved = new Set<string>();
+
+	const resolve = (shape: Shape, visiting: Set<string>): { dx: number; dy: number; depth: number } => {
+		if (resolved.has(shape.id)) {
+			return { dx: shape.x, dy: shape.y, depth: shape.depth };
+		}
+
+		if (visiting.has(shape.id)) {
+			return { dx: shape.x, dy: shape.y, depth: 0 };
+		}
+
+		const parent = shapes.get(shape.parentID);
+		if (parent) {
+			visiting.add(shape.id);
+			const parentPos = resolve(parent, visiting);
+			shape.x += parentPos.dx;
+			shape.y += parentPos.dy;
+			shape.depth = parentPos.depth + 1;
+		}
+
+		resolved.add(shape.id);
+		return { dx: shape.x, dy: shape.y, depth: shape.depth };
+	};
+
+	for (const shape of shapes.values()) {
+		resolve(shape, new Set());
+	}
+}
+
 function renderModel(model: Element, dark: boolean): string {
 	const cells = [...model.querySelectorAll('mxCell')];
 
@@ -205,7 +314,7 @@ function renderModel(model: Element, dark: boolean): string {
 	const edges: Element[] = [];
 
 	for (const cell of cells) {
-		const id = cell.getAttribute('id');
+		const id = cellIdentity(cell);
 
 		if (!id) {
 			throw new Error('Every Draw.io cell requires an ID.');
@@ -219,7 +328,10 @@ function renderModel(model: Element, dark: boolean): string {
 		if (cell.getAttribute('vertex') !== '1') {
 			continue;
 		}
-
+		// Skip edge-attached label cells (connectable="0") so they don't throw on relative geometry.
+		if (cell.getAttribute('connectable') === '0') {
+			continue;
+		}
 		const geometry = cell.querySelector('mxGeometry');
 
 		if (!geometry) {
@@ -241,11 +353,13 @@ function renderModel(model: Element, dark: boolean): string {
 
 		shapes.set(id, {
 			id,
-			label: plainLabel(cell.getAttribute('value') ?? ''),
+			parentID: cell.getAttribute('parent') ?? '',
+			label: plainLabel(cellRawValue(cell)),
 			x: numericAttribute(geometry, 'x'),
 			y: numericAttribute(geometry, 'y'),
 			width,
 			height,
+			depth: 0,
 			style,
 		});
 	}
@@ -254,7 +368,9 @@ function renderModel(model: Element, dark: boolean): string {
 		throw new Error('The Draw.io document has no supported vertices.');
 	}
 
-	const elements = [...shapes.values()];
+	resolveAbsolutePositions(shapes);
+
+	const elements = [...shapes.values()].toSorted((left, right) => left.depth - right.depth);
 
 	const minX = Math.min(...elements.map(item => item.x)) - 32;
 	const minY = Math.min(...elements.map(item => item.y)) - 32;
@@ -319,17 +435,22 @@ function renderModel(model: Element, dark: boolean): string {
 			throw new Error('Draw.io edges must reference supported source and target vertices.');
 		}
 
-		const start = boundary(from, center(to));
-		const end = boundary(to, center(from));
+		const waypoints = [...edge.querySelectorAll('mxGeometry > Array[as="points"] > mxPoint')].map(point => ({
+			x: numericAttribute(point, 'x'),
+			y: numericAttribute(point, 'y'),
+		}));
 
+		const start = boundary(from, waypoints[0] ?? center(to));
+		const end = boundary(to, waypoints.at(-1) ?? center(from));
+		const points = [start, ...waypoints, end];
 		const group = document.createElementNS(SVG_NAMESPACE, 'g');
 		const path = document.createElementNS(SVG_NAMESPACE, 'path');
 
-		group.dataset.cellId = edge.getAttribute('id') ?? '';
+		group.dataset.cellId = cellIdentity(edge) ?? '';
 
 		const style = cellStyle(edge.getAttribute('style') ?? '');
 
-		path.setAttribute('d', `M ${start.x} ${start.y} L ${end.x} ${end.y}`);
+		path.setAttribute('d', points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' '));
 		path.setAttribute('stroke', color(style.get('strokeColor'), foreground));
 		path.setAttribute('stroke-width', '1.5');
 		path.setAttribute('fill', 'none');
@@ -344,7 +465,11 @@ function renderModel(model: Element, dark: boolean): string {
 
 		group.append(path);
 
-		addLabel(group, plainLabel(edge.getAttribute('value') ?? ''), (start.x + end.x) / 2, (start.y + end.y) / 2 - 10);
+		const midIndex = Math.floor(points.length / 2);
+		const labelX = (points[midIndex - 1].x + points[midIndex].x) / 2;
+		const labelY = (points[midIndex - 1].y + points[midIndex].y) / 2 - 10;
+
+		addLabel(group, plainLabel(cellRawValue(edge)), labelX, labelY);
 
 		svg.append(group);
 	}
@@ -417,6 +542,10 @@ export const drawioAdapter: DiagramAdapter = {
 		return renderModel(readModel(source), theme === 'dark');
 	},
 
+	resolveAnchor(target) {
+		return target.closest('[data-cell-id]');
+	},
+
 	resolveClick(target, source) {
 		const element = target.closest<SVGElement>('[data-cell-id]');
 		const id = element?.dataset.cellId;
@@ -425,9 +554,22 @@ export const drawioAdapter: DiagramAdapter = {
 			return null;
 		}
 
-		const label = element.querySelector('text')?.textContent?.trim() || id;
+		const label = elementLabel(element) || id;
+		const xmlMatch = findXmlCellRange(source, id);
 
-		return selectionForXMLID(source, id, label);
+		if (xmlMatch) {
+			return {
+				id,
+				label,
+				lineRange: xmlMatch.lineRange,
+				snippet: xmlMatch.snippet,
+			} satisfies SelectionContext;
+		}
+		const fallback = selectionForXMLID(source, id, label);
+		return {
+			...fallback,
+			snippet: fallback.lineRange ? fallback.snippet : (serializedCellSnippet(source, id) ?? fallback.snippet),
+		};
 	},
 
 	sanitizeForLlm(source) {
