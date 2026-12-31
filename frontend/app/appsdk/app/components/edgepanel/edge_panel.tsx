@@ -12,6 +12,9 @@ export type EdgePanelEdge = 'bottom' | 'left' | 'right';
 export type EdgePanelMode = 'overlay' | 'docked';
 
 /** @public */
+export type EdgePanelChromeMode = EdgePanelMode | 'overlay-desktop';
+
+/** @public */
 export type EdgePanelActionOrientation = 'horizontal' | 'vertical';
 
 export interface EdgePanelProps {
@@ -22,6 +25,16 @@ export interface EdgePanelProps {
 	 * Docked panels participate in their parent's normal layout.
 	 */
 	mode?: EdgePanelMode;
+
+	/**
+	 * Controls whether the status, puller, and action tabs consume layout
+	 * space independently from the expandable sleeve body.
+	 *
+	 * Overlay sleeves always overlay their chrome. `overlay-desktop` applies
+	 * overlay chrome from 1024px upward and keeps normal docked chrome below
+	 * that breakpoint.
+	 */
+	chromeMode?: EdgePanelChromeMode;
 
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -140,7 +153,7 @@ function EdgePanelActionMarker({ position, orientation, label, children }: EdgeP
 			className={[
 				'sdk-edge-panel__marker',
 				`sdk-edge-panel__marker--${position}`,
-				'app-scrollbar-thin bg-base-200 border-base-content/15',
+				'app-scrollbar-thin bg-base-200 border-base-300',
 			].join(' ')}
 		>
 			{children}
@@ -195,6 +208,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 	{
 		edge,
 		mode = 'overlay',
+		chromeMode: requestedChromeMode = 'docked',
 		open,
 		onOpenChange,
 		label,
@@ -232,6 +246,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 	const bodyRef = useRef<HTMLDivElement>(null);
 
 	const bottom = edge === 'bottom';
+	const chromeMode = mode === 'overlay' ? 'overlay' : requestedChromeMode;
 
 	const defaultOrientation: EdgePanelActionOrientation = bottom ? 'horizontal' : 'vertical';
 
@@ -290,8 +305,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 			aria-expanded={open}
 			className={[
 				'sdk-edge-panel__toggle-button',
-				'text-base-content/75 outline-none',
-				'focus-visible:outline-base-content/30 focus-visible:outline focus-visible:-outline-offset-2',
+				'text-base-content/75 hover:text-base-content outline-none focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none',
 				toggleClassName,
 			].join(' ')}
 			onClick={() => {
@@ -313,8 +327,8 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 		<div
 			className={[
 				'sdk-edge-panel__marker sdk-edge-panel__marker--toggle',
-				'bg-base-200 border-base-content/15 transition-colors motion-reduce:transition-none',
-				toggleDisabled ? '' : 'hover:bg-base-300/80',
+				'bg-base-200 border-base-300 shadow-xs transition-colors motion-reduce:transition-none',
+				toggleDisabled ? '' : 'hover:bg-base-300',
 			].join(' ')}
 		>
 			{renderTipOnRail ? (
@@ -356,6 +370,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 			style={frameStyle}
 			data-edge-panel={edge}
 			data-edge-panel-mode={mode}
+			data-edge-panel-chrome-mode={chromeMode}
 			data-state={open ? 'open' : 'closed'}
 			className={[
 				'sdk-edge-panel app-no-drag z-20 shrink-0',
@@ -363,15 +378,17 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 				className,
 			].join(' ')}
 		>
-			{renderTipOnRail && showToggleTip && (
-				<div data-edge-panel-status className="sdk-edge-panel__status">
-					<div className={toggleTipClassName}>{toggleTip}</div>
+			<div data-edge-panel-chrome className="sdk-edge-panel__chrome">
+				{renderTipOnRail && showToggleTip && (
+					<div data-edge-panel-status className="sdk-edge-panel__status">
+						<div className={toggleTipClassName}>{toggleTip}</div>
+					</div>
+				)}
+				<div data-edge-panel-rail className={['sdk-edge-panel__markers', railClassName].join(' ')}>
+					{bottom ? start : toggle}
+					{bottom ? toggle : start}
+					{end}
 				</div>
-			)}
-			<div data-edge-panel-rail className={['sdk-edge-panel__markers', railClassName].join(' ')}>
-				{bottom ? start : toggle}
-				{bottom ? toggle : start}
-				{end}
 			</div>
 
 			<div data-edge-panel-reveal className="sdk-edge-panel__reveal" style={revealStyle}>
@@ -389,7 +406,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 					<div
 						className={[
 							'sdk-edge-panel__surface',
-							'app-scrollbar-thin bg-base-200 border-base-content/15',
+							'app-scrollbar-thin bg-base-200 border-base-300',
 							bodyClassName,
 						].join(' ')}
 					>

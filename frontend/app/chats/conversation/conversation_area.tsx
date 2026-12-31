@@ -64,6 +64,7 @@ import { useSessionRuntimeSnapshot } from '@/appsdk/sessions/lib/session_runtime
 import { workflowAttachmentHandleKey } from '@/appsdk/sessions/lib/workflow_attachment_routing';
 import { SessionActionChanged } from '@/appsdk/sessions/lib/workflow_session_commands';
 import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/hooks/use_response_stream_snapshot';
+import type { ComposerModelStatusPresentation } from '@/appsdk/sessions/components/modelcomposer/model_status_presentation';
 import {
 	ConversationActionButton,
 	conversationUtilityActionButtonClasses,
@@ -423,6 +424,11 @@ export const ConversationArea = memo(
 		const view = useSessionRuntimeSnapshot(store);
 		const selected = useRef(selectedTabId);
 		const [visibility, setVisibility] = useState<Record<string, boolean>>({});
+		const composerPanelRef = useRef<HTMLDivElement | null>(null);
+		const [composerOverlaySheetTail, setComposerOverlaySheetTail] = useState(0);
+		const [composerModelStatusByTab, setComposerModelStatusByTab] = useState<
+			Partial<Record<string, ComposerModelStatusPresentation>>
+		>({});
 		const [pins, setPins] = useState<Record<string, ComposerScopeTarget | undefined>>({});
 		const requestedPin = pins[selectedTabId];
 		const pin =
@@ -442,6 +448,17 @@ export const ConversationArea = memo(
 			},
 			[setVisibility]
 		);
+		const setComposerModelStatus = useCallback((id: string, status: ComposerModelStatusPresentation) => {
+			setComposerModelStatusByTab(previous => {
+				const current = previous[id];
+
+				if (current?.modelName === status.modelName && current?.reasoningLabel === status.reasoningLabel) {
+					return previous;
+				}
+
+				return { ...previous, [id]: status };
+			});
+		}, []);
 
 		const tabExists = useCallback((id: string) => tabsRef.current.some(t => t.tabId === id), [tabsRef]);
 		const inputs = useInputRegistry({ tabExists });
@@ -622,6 +639,54 @@ export const ConversationArea = memo(
 		const visible =
 			forceVisible || Boolean(tab && (visibility[selectedTabId] ?? (!tab.sessionID && messages.length === 0)));
 
+		/*
+		 * In desktop overlay-chrome mode, the sleeve rail overlaps the
+		 * conversation sheet. Give that sheet a real trailing padding area
+		 * equal to the visible sleeve body, so a message behind an opaque
+		 * puller can be scrolled fully above it.
+		 *
+		 * The chrome height is the lower bound while the sleeve is closed.
+		 * When the sleeve is open, the body surface normally supplies the
+		 * larger paper-like trailing area.
+		 */
+		useLayoutEffect(() => {
+			const panel = composerPanelRef.current;
+			const chrome = panel?.querySelector<HTMLElement>('[data-edge-panel-chrome]');
+			const surface = panel?.querySelector<HTMLElement>('[data-edge-panel-body]');
+
+			if (typeof window === 'undefined' || !chrome || !surface) {
+				setComposerOverlaySheetTail(cur => (cur === 0 ? cur : 0));
+				return;
+			}
+
+			let active = true;
+			const update = () => {
+				if (!active) {
+					return;
+				}
+
+				const chromeIsOverlay = window.getComputedStyle(chrome).position === 'absolute';
+				const chromeHeight = Math.ceil(chrome.getBoundingClientRect().height);
+				const surfaceHeight = Math.ceil(surface.getBoundingClientRect().height);
+				const next = chromeIsOverlay ? Math.max(surfaceHeight, chromeHeight) : 0;
+
+				setComposerOverlaySheetTail(cur => (cur === next ? cur : next));
+			};
+
+			const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
+
+			observer?.observe(chrome);
+			observer?.observe(surface);
+			window.addEventListener('resize', update);
+			update();
+
+			return () => {
+				active = false;
+				observer?.disconnect();
+				window.removeEventListener('resize', update);
+			};
+		}, [selectedTabId, visible]);
+
 		const pendingInitialResponse = tab?.pendingInitialResponse;
 		const initialResponseID = pendingInitialResponse?.localMessageID ?? pendingInitialResponse?.expectedExecutionID;
 		const [startedInitialResponseID, setStartedInitialResponseID] = useState<string>();
@@ -694,6 +759,7 @@ export const ConversationArea = memo(
 		}
 
 		const tipStatus = tipActivity();
+
 		const savedModel = submission.submittedModels[selectedTabId];
 		const submittedModel =
 			savedModel &&
@@ -702,7 +768,9 @@ export const ConversationArea = memo(
 				? savedModel
 				: undefined;
 		const tipSelection = pendingInitialResponse ?? submittedModel;
+		const composerModelStatus = composerModelStatusByTab[selectedTabId];
 		const tipModelName =
+			composerModelStatus?.modelName ||
 			tipSelection?.modelName?.trim() ||
 			recordedTipModel(streamMessage) ||
 			recordedTipModel(
@@ -712,10 +780,10 @@ export const ConversationArea = memo(
 						Boolean(recordedTipModel(message))
 				)
 			) ||
-			tipExecution?.invocation?.configuration.model?.artifactID ||
-			view.composerConfiguration.model?.artifactID ||
-			(view.hydrated ? 'Model unavailable' : 'Loading model…');
-		const tipReasoningLabel = tipSelection?.reasoningLabel?.trim() || undefined;
+			'Loading models…';
+		const tipReasoningLabel = composerModelStatus
+			? composerModelStatus.reasoningLabel
+			: tipSelection?.reasoningLabel?.trim() || undefined;
 		const streamSource = streamMessage ? store?.getStreamSourceForMessage(streamMessage.id) : undefined;
 
 		const { loadExternalMessageForTab } = inputs;
@@ -829,6 +897,13 @@ export const ConversationArea = memo(
 					let next = { ...old };
 					next = omitManyKeys(next, [id]);
 					return next;
+				});
+				setComposerModelStatusByTab(previous => {
+					if (previous[id] === undefined) {
+						return previous;
+					}
+
+					return omitManyKeys(previous, [id]);
 				});
 			},
 			resetComposerForNewConversation: inputs.resetComposerForNewConversation,
@@ -1434,7 +1509,10 @@ export const ConversationArea = memo(
 						style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none' }}
 					>
 						<div className="mx-auto w-19/20 pb-4">
-							<div ref={scroll.setScrollContentRef}>
+							<div
+								ref={scroll.setScrollContentRef}
+								style={composerOverlaySheetTail > 0 ? { paddingBottom: composerOverlaySheetTail } : undefined}
+							>
 								{tab?.isHydrating && timeline.length === 0 ? (
 									<div className="flex min-h-128 items-center justify-center">
 										<span className="loading loading-dots" aria-label="Loading conversation" />
@@ -1453,7 +1531,7 @@ export const ConversationArea = memo(
 							<div ref={scroll.setScrollFooterRef} className="h-px" aria-hidden="true" />
 						</div>
 					</div>
-					<div className="bg-base-200/95 z-30 col-start-1 row-start-1 mt-3 mr-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 self-start justify-self-end overflow-y-auto rounded-2xl p-1">
+					<div className="bg-base-200 z-30 col-start-1 row-start-1 mt-3 mr-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 self-start justify-self-end overflow-y-auto rounded-2xl p-1">
 						<fieldset className="flex flex-col gap-1" aria-label="Conversation actions">
 							<ConversationDetailsMenu
 								executions={[...view.executions]}
@@ -1476,7 +1554,7 @@ export const ConversationArea = memo(
 							</HoverTip>
 						</fieldset>
 					</div>
-					<div className="bg-base-200/95 z-30 col-start-1 row-start-1 mr-3 mb-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 place-self-end overflow-y-auto rounded-2xl p-1">
+					<div className="bg-base-200 z-30 col-start-1 row-start-1 mr-3 mb-3 flex max-h-[calc(100%-1rem)] flex-col items-center gap-1 place-self-end overflow-y-auto rounded-2xl p-1">
 						<nav className="flex flex-col" aria-label={workflowSessionLabels.navigation}>
 							<ButtonScrollToTop
 								show
@@ -1513,8 +1591,10 @@ export const ConversationArea = memo(
 						</nav>
 					</div>
 					<EdgePanel
+						ref={composerPanelRef}
 						edge="bottom"
 						mode="docked"
+						chromeMode="overlay"
 						maxExtent="100%"
 						className="col-start-1 row-start-2"
 						bodyClassName="pt-1"
@@ -1539,7 +1619,7 @@ export const ConversationArea = memo(
 							) : undefined
 						}
 						toggleTipOpen={!visible || tipStatus !== undefined}
-						toggleTipClassName="bg-base-200 border-base-content/15 pointer-events-none select-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-none"
+						toggleTipClassName="bg-base-200 border-base-300 pointer-events-none select-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-xs"
 						onOpenChange={next => {
 							if (next) {
 								focus(selectedTabId);
@@ -1576,6 +1656,7 @@ export const ConversationArea = memo(
 									return (
 										<TabInputPane
 											key={t.tabId}
+											onModelStatusChange={setComposerModelStatus}
 											tabId={t.tabId}
 											tabID={t.tabId}
 											sessionID={t.isPersisted ? t.sessionID : undefined}

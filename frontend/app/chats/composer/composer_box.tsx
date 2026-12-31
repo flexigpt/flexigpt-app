@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { areComparableValuesEqual } from '@/appsdk/app/lib/compare_utils';
 
@@ -35,7 +35,9 @@ import {
 } from '@/appsdk/sessions/lib/session_configuration';
 import type { SessionModelPreferencesSnapshot } from '@/appsdk/sessions/hooks/use_session_model_preferences';
 import { useSessionModelPreferencesState } from '@/appsdk/sessions/hooks/use_session_model_preferences';
+import type { ComposerModelStatusPresentation } from '@/appsdk/sessions/components/modelcomposer/model_status_presentation';
 import type { WorkflowSessionDraftSnapshot } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
+import { getComposerModelStatusPresentation } from '@/appsdk/sessions/components/modelcomposer/model_status_presentation';
 import { useAgentSkillContext } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_agent_skill_context';
 import { useWorkflowSessionDraft } from '@/appsdk/sessions/components/workflowcomposer/hooks/use_workflow_draft';
 import { WorkflowAdditionalInputModal } from '@/appsdk/sessions/components/workflowcomposer/workflow_additional_input_modal';
@@ -114,6 +116,7 @@ interface ComposerBoxProps {
 	onSend: (message: EditorSubmitPayload, options: UIModelOption) => Promise<SessionConfiguration | undefined>;
 	isActive: boolean;
 	tabID: string;
+	onModelStatusChange?: (tabID: string, status: ComposerModelStatusPresentation) => void;
 	isVisible: boolean;
 	isGenerating: boolean;
 	inputMode?: 'message' | 'continuation';
@@ -149,6 +152,7 @@ export const ComposerBox = memo(
 		{
 			onSend,
 			tabID,
+			onModelStatusChange,
 			isActive,
 			isVisible,
 			isGenerating,
@@ -193,6 +197,36 @@ export const ComposerBox = memo(
 			| undefined
 		>(undefined);
 		const modelPreferences = useSessionModelPreferencesState();
+		const {
+			allOptions,
+			isHybridReasoningEnabled,
+			modelCatalogError,
+			modelCatalogUnavailableReason,
+			modelOptionsLoaded,
+			selectedModel,
+		} = modelPreferences;
+		const modelStatusPresentation = useMemo(
+			() =>
+				getComposerModelStatusPresentation({
+					allOptions,
+					isHybridReasoningEnabled,
+					modelCatalogError,
+					modelCatalogUnavailableReason,
+					modelOptionsLoaded,
+					selectedModel,
+				}),
+			[
+				allOptions,
+				isHybridReasoningEnabled,
+				modelCatalogError,
+				modelCatalogUnavailableReason,
+				modelOptionsLoaded,
+				selectedModel,
+			]
+		);
+		useLayoutEffect(() => {
+			onModelStatusChange?.(tabID, modelStatusPresentation);
+		}, [modelStatusPresentation, onModelStatusChange, tabID]);
 		const [preferenceScopeOverride, setPreferenceScopeOverride] = useState<UIWorkflowSessionPreferenceScope>();
 		const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
 		const [modelSettingsOpen, setModelSettingsOpen] = useState(false);

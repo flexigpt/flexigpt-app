@@ -17,6 +17,7 @@ import { SingleReasoningDropdown } from '@/appsdk/models/components/modelcompose
 import { TemperatureDropdown } from '@/appsdk/models/components/modelcomposer/temperature_dropdown';
 
 import type { SessionModelPreferencesController } from '@/appsdk/sessions/hooks/use_session_model_preferences';
+import { getModelSetupPresentation } from '@/appsdk/sessions/components/modelcomposer/model_status_presentation';
 
 interface SessionModelControlsProps {
 	context: SessionModelPreferencesController;
@@ -28,23 +29,7 @@ interface SessionModelControlsProps {
 }
 
 function ModelSetupAction({ context, href }: { context: SessionModelPreferencesController; href: string }) {
-	const reason = context.modelCatalogUnavailableReason;
-
-	const label =
-		reason === 'no-runnable-provider'
-			? 'No providers configured'
-			: reason === 'no-runnable-model'
-				? 'No enabled model configured'
-				: 'Models unavailable';
-
-	const description =
-		reason === 'no-runnable-provider'
-			? 'Configure an enabled provider API key in Models before sending a request.'
-			: reason === 'no-runnable-model'
-				? 'Enable or add a model in Models before sending a request.'
-				: context.modelCatalogError
-					? 'Open Models to review provider and model configuration.'
-					: 'Configure a provider and model before sending a request.';
+	const { label, description } = getModelSetupPresentation(context);
 
 	return (
 		<HoverTip content={description} placement="top" wrapperElement="div">

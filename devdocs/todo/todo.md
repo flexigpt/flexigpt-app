@@ -13,20 +13,22 @@
 - [x] project source id and health and adapt to artifacts.
 - [x] the tool tip is there for a while and then goes away near sleeve. also lots of status seem not to be projected properly liek waiting etc based on events. it seems to be based on messages ratehr than
 - [x] there is a buffer full " operation="runtime event subscriber" message="runtime event subscriber buffer is full; subscriber was disconnected" " thing that comes in backend as of now. see how and why.
-- [ ] there is a delte provider add provider that keeps happening again and again, see why.
+
+- [ ] there is a delete provider add provider that keeps happening again and again, see why.
   - [ ] time=2026-12-31T08:51:37.527+05:30 level=INFO msg="openai responses api LLM: provider de initialized" name=runtime-1d38d443c46a18e36eea525d
         time=2026-12-31T08:51:37.527+05:30 level=INFO msg=deleteProvider name=runtime-1d38d443c46a18e36eea525d
         time=2026-12-31T08:52:33.178+05:30 level=INFO msg="add provider" name=runtime-8e66d7693d970fe82c3a6fec
         time=2026-12-31T08:52:33.178+05:30 level=INFO msg="openai responses api LLM provider initialized" name=runtime-8e66d7693d970fe82c3a6fec
 
+- [x] the sleeve tabs pullers of all panels should overlap with content of other things (optionally as per user req) same with side actions.
+
 - [ ] diagrammer added some deps and additional katex mostly. see vite build optimizations etc.
   - [ ] look at backend integration, default workflow selection etc.
 
 - [ ] digrammer ui
-  - [ ] the actions should be below that sleeve tab
+  - [ ] the actions should be below that sleeve tab and not in panel
   - [ ] the code mermaid bage etc as header is not good. it cna be some small neutral/faint thing insdie the editor as a in editor header of sort, or not be there at all
   - [ ] both panels should be same size.
-  - [ ] the sleeve tabs pullers of all panels should overlap with content of other things (optionally as per user req) same with side actions.
   - [ ] send full is somehow inside editor. it should be inside the history option or in that line.
 
 ## M-n

@@ -1,10 +1,11 @@
 /*
  * A workspace sleeve consists of two independent surfaces:
  *
- * 1. Transparent positioning space containing individual projecting tabs.
+ * 1. A transparent positioning layer containing opaque status, puller, and action tabs.
  * 2. The expandable body attached to the application edge.
  *
- * There is deliberately no continuous toolbar background.
+ * Chrome can either consume layout space or overlap adjacent content.
+ * Empty chrome areas show the content below them.
  */
 @layer components {
 	.sdk-edge-panel {
@@ -80,11 +81,90 @@
 	/*
  * Docked placement.
  *
- * The application layout allocates space for the complete sleeve.
+ * The application layout allocates space for the expandable body and,
+ * when selected, docked chrome.
  */
 
 	.sdk-edge-panel[data-edge-panel-mode='docked'] {
 		position: relative;
+	}
+
+	/*
+	 * Chrome contains the status, puller, and action markers. It normally
+	 * participates in sleeve layout, but can move outside that layout without
+	 * changing the body's docking mode.
+	 */
+
+	.sdk-edge-panel__chrome {
+		position: relative;
+		z-index: 2;
+
+		display: flex;
+		flex: none;
+
+		min-width: 0;
+		min-height: 0;
+
+		background: transparent;
+
+		pointer-events: none;
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] > .sdk-edge-panel__chrome {
+		flex-direction: column;
+		max-width: 100%;
+	}
+
+	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) > .sdk-edge-panel__chrome {
+		height: 100%;
+	}
+
+	.sdk-edge-panel[data-edge-panel-chrome-mode='overlay'] > .sdk-edge-panel__chrome {
+		position: absolute;
+		z-index: 3;
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'][data-edge-panel-chrome-mode='overlay'] > .sdk-edge-panel__chrome {
+		right: 0;
+		bottom: 100%;
+		left: 0;
+	}
+
+	.sdk-edge-panel[data-edge-panel='left'][data-edge-panel-chrome-mode='overlay'] > .sdk-edge-panel__chrome {
+		top: 0;
+		bottom: 0;
+		left: 100%;
+	}
+
+	.sdk-edge-panel[data-edge-panel='right'][data-edge-panel-chrome-mode='overlay'] > .sdk-edge-panel__chrome {
+		top: 0;
+		right: 100%;
+		bottom: 0;
+	}
+
+	@media (min-width: 1024px) {
+		.sdk-edge-panel[data-edge-panel-chrome-mode='overlay-desktop'] > .sdk-edge-panel__chrome {
+			position: absolute;
+			z-index: 3;
+		}
+
+		.sdk-edge-panel[data-edge-panel='bottom'][data-edge-panel-chrome-mode='overlay-desktop'] > .sdk-edge-panel__chrome {
+			right: 0;
+			bottom: 100%;
+			left: 0;
+		}
+
+		.sdk-edge-panel[data-edge-panel='left'][data-edge-panel-chrome-mode='overlay-desktop'] > .sdk-edge-panel__chrome {
+			top: 0;
+			bottom: 0;
+			left: 100%;
+		}
+
+		.sdk-edge-panel[data-edge-panel='right'][data-edge-panel-chrome-mode='overlay-desktop'] > .sdk-edge-panel__chrome {
+			top: 0;
+			right: 100%;
+			bottom: 0;
+		}
 	}
 
 	/*
@@ -94,7 +174,7 @@
 	 * Its height is independent of the composer's expanded state.
 	 */
 
-	.sdk-edge-panel[data-edge-panel='bottom'] > .sdk-edge-panel__status {
+	.sdk-edge-panel[data-edge-panel='bottom'] > .sdk-edge-panel__chrome > .sdk-edge-panel__status {
 		display: flex;
 		flex: none;
 		align-items: center;
@@ -115,10 +195,9 @@
 	}
 
 	/*
- * This is a positioning layer, not a visual rail.
+ * This positions individually opaque controls in a transparent overlap layer.
  *
- * Empty portions have no background, no border, no shadow, and do not
- * intercept pointer events.
+ * Empty portions expose the content below and do not intercept pointer events.
  */
 
 	.sdk-edge-panel__markers {

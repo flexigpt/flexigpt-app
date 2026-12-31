@@ -15,7 +15,7 @@ import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/appsdk/sess
 const conversationActionButtonClasses =
 	'btn btn-sm btn-circle btn-neutral size-9 min-h-9 shrink-0 p-1 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
 export const conversationUtilityActionButtonClasses =
-	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 shrink-0 p-1 shadow-none hover:bg-base-300/80 disabled:cursor-not-allowed';
+	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 shrink-0 p-1 shadow-none hover:bg-base-300 disabled:cursor-not-allowed';
 
 interface ConversationActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 	label: string;
