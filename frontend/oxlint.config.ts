@@ -133,6 +133,34 @@ const chatsImportPattern = {
 	message: 'Files under @/chats can only import a restricted set of imports.',
 };
 
+const diagramsConsumersImportPattern = {
+	group: ['@/diagrams/**'],
+	message: 'Only files under @/diagrams can import its modules. Explicit consumer overrides define permitted modules.',
+};
+
+const diagramsImportPattern = {
+	group: [
+		'*',
+		'!react',
+		'!react/**',
+		'!vitest',
+		'!react-router',
+		'!react-icons/lu',
+		'!@ariakit/**',
+
+		'!@codemirror',
+		'!@codemirror/**',
+		'!@d2lang/d2',
+		'!@excalidraw/excalidraw',
+		'!@viz-js/viz',
+		'!fflate',
+
+		'!@/diagrams/**',
+		'!@/appsdk/**',
+	],
+	message: 'Files under @/diagrams can only import a restricted set of imports.',
+};
+
 const createNoRestrictedImportsRules = (patterns: object[]): DummyRuleMap => ({
 	'no-restricted-imports': [
 		'error',
@@ -653,14 +681,23 @@ export default defineConfig({
 		...reactHooksRules,
 		...reactYouMightNotNeedAnEffectRules,
 		...betterTailwindCSSRules,
-		...createNoRestrictedImportsRules([relativeImportPattern, apiConsumersImportPattern, chatsConsumersImportPattern]),
+		...createNoRestrictedImportsRules([
+			relativeImportPattern,
+			apiConsumersImportPattern,
+			chatsConsumersImportPattern,
+			diagramsConsumersImportPattern,
+		]),
 	},
 
 	overrides: [
 		{
 			files: ['app/apis/**/*'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern, chatsConsumersImportPattern]),
+				...createNoRestrictedImportsRules([
+					relativeImportPattern,
+					chatsConsumersImportPattern,
+					diagramsConsumersImportPattern,
+				]),
 				'import/no-namespace': 'off',
 			},
 		},
@@ -671,13 +708,19 @@ export default defineConfig({
 					relativeImportPattern,
 					bootstrapApiImportPattern,
 					chatsConsumersImportPattern,
+					diagramsConsumersImportPattern,
 				]),
 			},
 		},
 		{
 			files: ['app/root.tsx'],
 			rules: {
-				...createNoRestrictedImportsRules([relativeImportPattern, rootApiImportPattern, chatsConsumersImportPattern]),
+				...createNoRestrictedImportsRules([
+					relativeImportPattern,
+					rootApiImportPattern,
+					chatsConsumersImportPattern,
+					diagramsConsumersImportPattern,
+				]),
 			},
 		},
 		{
@@ -687,6 +730,7 @@ export default defineConfig({
 					relativeImportPattern,
 					settingsApiImportPattern,
 					chatsConsumersImportPattern,
+					diagramsConsumersImportPattern,
 				]),
 			},
 		},
@@ -697,6 +741,7 @@ export default defineConfig({
 					relativeImportPattern,
 					titleBarApiImportPattern,
 					chatsConsumersImportPattern,
+					diagramsConsumersImportPattern,
 				]),
 			},
 		},
@@ -716,6 +761,12 @@ export default defineConfig({
 			files: ['app/chats/**/*'],
 			rules: {
 				...createNoRestrictedImportsRules([relativeImportPattern, apiConsumersImportPattern, chatsImportPattern]),
+			},
+		},
+		{
+			files: ['app/diagrams/**/*'],
+			rules: {
+				...createNoRestrictedImportsRules([relativeImportPattern, apiConsumersImportPattern, diagramsImportPattern]),
 			},
 		},
 	],

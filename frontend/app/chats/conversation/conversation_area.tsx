@@ -1555,7 +1555,7 @@ export const ConversationArea = memo(
 					<EdgePanel
 						ref={composerPanelRef}
 						edge="bottom"
-						mode="docked"
+						mode="overlay"
 						chromeMode="overlay"
 						maxExtent="100%"
 						className="col-start-1 row-start-2"

@@ -25,11 +25,11 @@
 - [ ] diagrammer added some deps and additional katex mostly. see vite build optimizations etc.
   - [ ] look at backend integration, default workflow selection etc.
 
-- [ ] digrammer ui
-  - [ ] the actions should be below that sleeve tab and not in panel
-  - [ ] the code mermaid bage etc as header is not good. it cna be some small neutral/faint thing insdie the editor as a in editor header of sort, or not be there at all
-  - [ ] both panels should be same size.
-  - [ ] send full is somehow inside editor. it should be inside the history option or in that line.
+- [x] digrammer ui
+  - [x] the actions should be below that sleeve tab and not in panel
+  - [x] the code mermaid bage etc as header is not good. it cna be some small neutral/faint thing insdie the editor as a in editor header of sort, or not be there at all
+  - [x] both panels should be same size.
+  - [x] send full is somehow inside editor. it should be inside the history option or in that line.
 
 ## M-n
 

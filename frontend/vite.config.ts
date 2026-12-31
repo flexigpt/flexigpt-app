@@ -12,6 +12,10 @@ import pkg from './package.json' with { type: 'json' };
 
 const baseDeps = Object.keys(pkg.dependencies ?? {});
 
+/*
+ * `baseDeps` already includes every direct CodeMirror and diagram dependency.
+ * Add only public deep imports that need forced dependency prebundling to this list.
+ */
 const extraDepsToOptimize = [
 	'react-icons/lu',
 	'platejs/react',
@@ -94,6 +98,23 @@ export default defineConfig(({ mode }) => {
 									{
 										name: 'libmermaid',
 										test: (id: string) => normalize(id).includes('/node_modules/mermaid/'),
+									},
+									// Keep the optional editor and diagram renderers independently cacheable.
+									{
+										name: 'libcodemirror',
+										test: (id: string) => /\/node_modules\/(?:@codemirror|@lezer)\//.test(normalize(id)),
+									},
+									{
+										name: 'libd2',
+										test: (id: string) => normalize(id).includes('/node_modules/@d2lang/'),
+									},
+									{
+										name: 'libexcalidraw',
+										test: (id: string) => normalize(id).includes('/node_modules/@excalidraw/'),
+									},
+									{
+										name: 'libviz',
+										test: (id: string) => normalize(id).includes('/node_modules/@viz-js/'),
 									},
 									{
 										name: 'libunified',

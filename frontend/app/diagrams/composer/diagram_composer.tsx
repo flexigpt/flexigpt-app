@@ -409,7 +409,7 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 						</div>
 					) : null}
 
-					<div className="border-base-content/10 flex min-w-0 items-center gap-1 border-t p-1 text-xs">
+					<div className="border-base-content/10 flex min-w-0 items-center gap-2 border-t p-1 text-xs">
 						<div className="app-scrollbar-thin flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
 							<ComposerAttachmentControls
 								draft={attachments}
@@ -439,7 +439,7 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 									: 'Include the full source in this request.'
 							}
 						>
-							<label className="flex shrink-0 items-center gap-1.5 p-1 whitespace-nowrap">
+							<div className="app-text-neutral bg-base-200/70 hover:bg-base-300/80 flex h-7 min-h-0 min-w-0 shrink-0 items-center gap-1.5 overflow-hidden rounded-full border border-transparent p-1 text-left whitespace-nowrap normal-case shadow-none transition-colors">
 								<input
 									type="checkbox"
 									className="toggle toggle-xs"
@@ -451,7 +451,7 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 									}}
 								/>
 								<span>Send full</span>
-							</label>
+							</div>
 						</HoverTip>
 
 						<HoverTip content={converting ? 'Convert diagram' : 'Send request'} placement="left">

@@ -586,7 +586,7 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 				<EdgePanel
 					ref={composerPanelRef}
 					edge="bottom"
-					mode={narrow ? 'overlay' : 'docked'}
+					mode="overlay"
 					chromeMode="overlay"
 					maxExtent={narrow ? '75%' : '100%'}
 					className="col-start-1 row-start-2"

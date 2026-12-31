@@ -39,7 +39,7 @@ export function useBottomEdgePanelOverlayTail<T extends HTMLElement>(
 
 			const chromeOverlapsSheet = window.getComputedStyle(chrome).position === 'absolute';
 			const bodyHeight = Math.max(elementHeight(reveal), elementHeight(surface));
-			const next = chromeOverlapsSheet ? Math.max(elementHeight(chrome), bodyHeight) : 0;
+			const next = chromeOverlapsSheet ? Math.max(elementHeight(chrome), bodyHeight) + 8 : 0;
 
 			setTail(current => (current === next ? current : next));
 		};
