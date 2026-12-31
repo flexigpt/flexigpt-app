@@ -13,7 +13,7 @@ import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/sp
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/appsdk/sessions/lib/runtime_presentation';
 
 const conversationActionButtonClasses =
-	'btn btn-sm btn-circle btn-neutral size-9 min-h-9 min-w-9 shrink-0 p-0 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
+	'inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40';
 export const conversationUtilityActionButtonClasses =
 	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 min-w-9 shrink-0 p-0 shadow-none hover:bg-base-300 disabled:cursor-not-allowed';
 
@@ -30,14 +30,8 @@ export function ConversationActionButton({
 	...props
 }: ConversationActionButtonProps) {
 	return (
-		<HoverTip content={tooltip} placement="top" wrapperElement="div" wrapperClassName="inline-flex size-9 shrink-0">
-			<button
-				{...props}
-				type="button"
-				className={`${conversationActionButtonClasses} ${className}`}
-				aria-label={label}
-				title={tooltip}
-			>
+		<HoverTip content={tooltip} placement="top" wrapperElement="div" wrapperClassName="inline-flex shrink-0">
+			<button {...props} type="button" className={`${conversationActionButtonClasses} ${className}`} aria-label={label}>
 				{children}
 			</button>
 		</HoverTip>
@@ -132,7 +126,7 @@ export function WorkflowRuntimeControls({
 	}
 
 	return (
-		<div className="flex h-9 shrink-0 items-center gap-1">
+		<>
 			{canStop ? (
 				<ConversationActionButton
 					label={executionActive ? 'Stop workflow execution' : 'Stop response'}
@@ -160,6 +154,6 @@ export function WorkflowRuntimeControls({
 					<LuZap size={20} />
 				</ConversationActionButton>
 			) : null}
-		</div>
+		</>
 	);
 }

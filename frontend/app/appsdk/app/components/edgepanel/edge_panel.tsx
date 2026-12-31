@@ -151,13 +151,9 @@ function EdgePanelActionMarker({ position, orientation, label, children }: EdgeP
 			aria-label={label}
 			data-edge-panel-actions={position}
 			data-orientation={orientation}
-			className={[
-				'sdk-edge-panel__marker',
-				`sdk-edge-panel__marker--${position}`,
-				'app-scrollbar-thin bg-base-200 border-base-300',
-			].join(' ')}
+			className={`sdk-edge-panel__marker sdk-edge-panel__marker--${position}`}
 		>
-			{children}
+			<div className="sdk-edge-panel__actions app-scrollbar-thin">{children}</div>
 		</div>
 	);
 }
@@ -313,7 +309,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 			aria-expanded={open}
 			className={[
 				'sdk-edge-panel__toggle-button',
-				'text-base-content/75 hover:text-base-content outline-none focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none',
+				'transition-colors motion-reduce:transition-none',
 				toggleClassName,
 			].join(' ')}
 			onClick={() => {
@@ -332,13 +328,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 	);
 
 	const toggle = (
-		<div
-			className={[
-				'sdk-edge-panel__marker sdk-edge-panel__marker--toggle',
-				'bg-base-200 border-base-300 shadow-xs transition-colors motion-reduce:transition-none',
-				toggleDisabled ? '' : 'hover:bg-base-300',
-			].join(' ')}
-		>
+		<div className="sdk-edge-panel__marker sdk-edge-panel__marker--toggle">
 			{renderTipOnRail ? (
 				toggleButton
 			) : (
@@ -412,15 +402,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 					data-edge-panel-surface
 					className="sdk-edge-panel__viewport"
 				>
-					<div
-						className={[
-							'sdk-edge-panel__surface',
-							'app-scrollbar-thin bg-base-200 border-base-300',
-							bodyClassName,
-						].join(' ')}
-					>
-						{children}
-					</div>
+					<div className={`sdk-edge-panel__surface app-scrollbar-thin ${bodyClassName}`}>{children}</div>
 				</div>
 			</div>
 		</div>

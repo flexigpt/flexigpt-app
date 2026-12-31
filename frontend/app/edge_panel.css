@@ -1,12 +1,4 @@
-/*
- * A workspace sleeve consists of two independent surfaces:
- *
- * 1. A transparent positioning layer containing opaque status, puller, and action tabs.
- * 2. The expandable body attached to the application edge.
- *
- * Chrome can either consume layout space or overlap adjacent content.
- * Empty chrome areas show the content below them.
- */
+/* A sleeve has one continuous surface and one exposed outer contour. */
 @layer components {
 	.sdk-edge-panel {
 		--edge-panel-duration: 180ms;
@@ -14,9 +6,12 @@
 		--edge-panel-radius: 1rem;
 		--edge-panel-marker-radius: 0.75rem;
 		--edge-panel-marker-gap: 0.5rem;
-		--edge-panel-marker-inset: 1rem;
+		--edge-panel-turn: min(4px, calc(var(--edge-panel-marker-gap) / 2));
+		--edge-panel-marker-inset: calc(var(--edge-panel-radius) + var(--edge-panel-turn));
 		--edge-panel-status-gap: 0.5rem;
-		--edge-panel-marker-depth: 2.25rem;
+		--edge-panel-marker-depth: 42px;
+		--edge-panel-fill: var(--color-base-200);
+		--edge-panel-line: var(--color-base-300);
 
 		box-sizing: border-box;
 		display: flex;
@@ -250,31 +245,36 @@
 	.sdk-edge-panel__marker {
 		position: relative;
 		box-sizing: border-box;
+		isolation: isolate;
 
 		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		justify-content: flex-start;
 
+		min-width: 0;
+		min-height: 0;
+		background: var(--edge-panel-fill);
+		pointer-events: auto;
+	}
+
+	.sdk-edge-panel__actions {
+		display: flex;
+		flex-direction: inherit;
+		align-items: center;
 		min-width: 0;
 		min-height: 0;
 
 		gap: 0.25rem;
-		padding: 0;
 
 		overflow: auto;
 		overscroll-behavior: contain;
 
-		pointer-events: auto;
-
 		scrollbar-width: thin;
 	}
 
-	.sdk-edge-panel__marker:empty {
+	.sdk-edge-panel__marker:has(> .sdk-edge-panel__actions:empty) {
 		display: none;
 	}
 
-	.sdk-edge-panel__marker > * {
+	.sdk-edge-panel__actions > * {
 		flex-shrink: 0;
 	}
 
@@ -286,10 +286,33 @@
 		flex-direction: column;
 	}
 
-	/*
- * Bottom markers join the sleeve through borderless touching edges.
- * No positional overlap is needed, so no seam appears between tabs.
- */
+	/* The marker contour is independent of its interactive contents. */
+	.sdk-edge-panel__marker::before,
+	.sdk-edge-panel__marker::after {
+		content: '';
+		position: absolute;
+		z-index: 1;
+		pointer-events: none;
+	}
+
+	.sdk-edge-panel__marker::before {
+		inset: 0;
+		border: 1px solid var(--edge-panel-line);
+		border-radius: inherit;
+	}
+
+	/* Two reverse curves connect each projecting tab to the body. */
+	.sdk-edge-panel__marker::after {
+		--r: var(--edge-panel-turn);
+		--d: calc(var(--r) + 1px);
+		--arc: transparent var(--r), var(--edge-panel-line) var(--r) var(--d), var(--edge-panel-fill) var(--d);
+
+		background:
+			radial-gradient(circle at var(--from), var(--arc)) top left,
+			radial-gradient(circle at var(--to), var(--arc)) bottom right;
+		background-repeat: no-repeat;
+		background-size: var(--d) var(--d);
+	}
 
 	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker {
 		height: var(--edge-panel-marker-depth);
@@ -297,15 +320,19 @@
 		max-width: 100%;
 		max-height: var(--edge-panel-marker-depth);
 
-		border: 0;
-
 		border-radius: var(--edge-panel-marker-radius) var(--edge-panel-marker-radius) 0 0;
+	}
 
-		box-shadow:
-			inset 0 1px 0 var(--color-base-300),
-			inset 1px 0 0 var(--color-base-300),
-			inset -1px 0 0 var(--color-base-300),
-			0 -3px 8px -5px rgb(0 0 0 / 28%);
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker::before {
+		bottom: -1px;
+		border-bottom-color: var(--edge-panel-fill);
+	}
+
+	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker::after {
+		--from: left top;
+		--to: right top;
+		inset: auto calc(-1 * var(--r)) -1px;
+		height: var(--d);
 	}
 
 	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker--start {
@@ -370,22 +397,34 @@
 
 	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__marker {
 		border-radius: 0 var(--edge-panel-marker-radius) var(--edge-panel-marker-radius) 0;
+	}
 
-		box-shadow:
-			inset 0 1px 0 var(--color-base-300),
-			inset -1px 0 0 var(--color-base-300),
-			inset 0 -1px 0 var(--color-base-300),
-			3px 0 8px -5px rgb(0 0 0 / 28%);
+	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__marker::before {
+		left: -1px;
+		border-left-color: var(--edge-panel-fill);
+	}
+
+	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__marker::after {
+		--from: left top;
+		--to: left bottom;
+		inset: calc(-1 * var(--r)) auto calc(-1 * var(--r)) -1px;
+		width: var(--d);
 	}
 
 	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__marker {
 		border-radius: var(--edge-panel-marker-radius) 0 0 var(--edge-panel-marker-radius);
+	}
 
-		box-shadow:
-			inset 0 1px 0 var(--color-base-300),
-			inset 1px 0 0 var(--color-base-300),
-			inset 0 -1px 0 var(--color-base-300),
-			-3px 0 8px -5px rgb(0 0 0 / 28%);
+	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__marker::before {
+		right: -1px;
+		border-right-color: var(--edge-panel-fill);
+	}
+
+	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__marker::after {
+		--from: right top;
+		--to: right bottom;
+		inset: calc(-1 * var(--r)) -1px calc(-1 * var(--r)) auto;
+		width: var(--d);
 	}
 
 	/*
@@ -395,7 +434,6 @@
 
 	.sdk-edge-panel__marker--toggle {
 		justify-content: center;
-		overflow: hidden;
 		padding: 0;
 	}
 
@@ -488,25 +526,27 @@
 		overflow: auto;
 		overscroll-behavior: contain;
 
+		background: var(--edge-panel-fill);
 		border-style: solid;
+		border-color: var(--edge-panel-line);
 
 		pointer-events: auto;
 	}
 
 	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__surface {
-		border-width: 0 1px 0;
+		border-width: 1px 1px 0;
 
 		border-radius: var(--edge-panel-radius) var(--edge-panel-radius) 0 0;
 	}
 
 	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__surface {
-		border-width: 1px 0;
+		border-width: 1px 1px 1px 0;
 
 		border-radius: 0 var(--edge-panel-radius) var(--edge-panel-radius) 0;
 	}
 
 	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__surface {
-		border-width: 1px 0;
+		border-width: 1px 0 1px 1px;
 
 		border-radius: var(--edge-panel-radius) 0 0 var(--edge-panel-radius);
 	}
@@ -521,7 +561,7 @@
 
 	@media (max-width: 640px) {
 		.sdk-edge-panel {
-			--edge-panel-marker-inset: 0.75rem;
+			--edge-panel-radius: 0.75rem;
 			--edge-panel-marker-gap: 0.25rem;
 		}
 	}
@@ -530,5 +570,38 @@
 		.sdk-edge-panel .sdk-edge-panel__reveal {
 			transition: none;
 		}
+	}
+}
+
+/* Sleeve controls have one size and one interaction treatment. */
+@layer utilities {
+	.sdk-edge-panel__marker button,
+	.sdk-edge-panel__actions :is(div, span):has(> button:only-child) {
+		box-sizing: border-box;
+		flex: none;
+		width: var(--edge-panel-marker-depth);
+		height: var(--edge-panel-marker-depth);
+		min-width: 0;
+		min-height: 0;
+	}
+
+	.sdk-edge-panel__marker button {
+		padding: 5px;
+		border: 0;
+		border-radius: var(--edge-panel-marker-radius);
+		background: transparent;
+		background-clip: content-box;
+		color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+		box-shadow: none;
+	}
+
+	.sdk-edge-panel__marker button:enabled:hover {
+		background-color: var(--color-base-300);
+		color: var(--color-base-content);
+	}
+
+	.sdk-edge-panel__marker button:focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: -4px;
 	}
 }
