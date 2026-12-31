@@ -1572,12 +1572,11 @@ export const ConversationArea = memo(
 						chromeMode="overlay"
 						maxExtent="100%"
 						className="col-start-1 row-start-2"
-						bodyClassName="pt-1"
 						label="Message composer"
 						open={visible}
 						openLabel="Open composer"
 						closeLabel="Hide composer"
-						openIcon={<LuSquarePen size={22} />}
+						openIcon={<LuSquarePen />}
 						toggleDisabled={!tab || forceVisible}
 						toggleTipOnRail
 						toggleTip={
@@ -1612,7 +1611,7 @@ export const ConversationArea = memo(
 											setTriggerSession(tab.sessionID);
 										}}
 									>
-										<LuClock size={20} />
+										<LuClock />
 									</ConversationActionButton>
 								)}
 								{triggers && <WorkflowRuntimeControls {...controls} group="workflow" disabled={locked} />}

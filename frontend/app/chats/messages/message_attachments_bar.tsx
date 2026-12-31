@@ -223,11 +223,11 @@ function MessageAttachmentHandleChip({ attachmentHandle, fullWidth = false }: Me
 	const label = attachmentHandle.label?.trim() || 'Captured attachment';
 	const icon =
 		attachmentHandle.kind === AttachmentKind.image ? (
-			<LuImage size={14} />
+			<LuImage size={12} />
 		) : attachmentHandle.kind === AttachmentKind.url ? (
-			<LuLink size={14} />
+			<LuLink size={12} />
 		) : (
-			<LuFileText size={14} />
+			<LuFileText size={12} />
 		);
 
 	const isLabelTruncated = label.length > 40;

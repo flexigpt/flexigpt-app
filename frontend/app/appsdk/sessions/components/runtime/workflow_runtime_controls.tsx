@@ -13,7 +13,7 @@ import { WorkflowActionKind, WorkflowExecutionState } from '@/appsdk/sessions/sp
 import { runtimeExecutionIsActive, runtimeResponseIsActive } from '@/appsdk/sessions/lib/runtime_presentation';
 
 const conversationActionButtonClasses =
-	'inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40';
+	'group/workflow-action inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40';
 export const conversationUtilityActionButtonClasses =
 	'btn btn-sm btn-circle btn-ghost size-9 min-h-9 min-w-9 shrink-0 p-0 shadow-none hover:bg-base-300 disabled:cursor-not-allowed';
 
@@ -32,7 +32,12 @@ export function ConversationActionButton({
 	return (
 		<HoverTip content={tooltip} placement="top" wrapperElement="div" wrapperClassName="inline-flex shrink-0">
 			<button {...props} type="button" className={`${conversationActionButtonClasses} ${className}`} aria-label={label}>
-				{children}
+				<span
+					aria-hidden="true"
+					className="bg-neutral text-neutral-content group-enabled/workflow-action:group-hover/workflow-action:bg-neutral/85 inline-flex size-[36px] shrink-0 items-center justify-center rounded-full transition-colors motion-reduce:transition-none"
+				>
+					{children}
+				</span>
 			</button>
 		</HoverTip>
 	);
@@ -116,7 +121,7 @@ export function WorkflowRuntimeControls({
 				onClick={onToggleWorkflowPause}
 				aria-pressed={executionPaused}
 			>
-				{executionPaused ? <LuPlay size={20} /> : <LuGitBranch size={20} />}
+				{executionPaused ? <LuPlay /> : <LuGitBranch />}
 			</ConversationActionButton>
 		);
 	}
@@ -132,7 +137,7 @@ export function WorkflowRuntimeControls({
 					label={executionActive ? 'Stop workflow execution' : 'Stop response'}
 					onClick={executionActive ? onCancelExecution : onStopResponse}
 				>
-					<LuSquare size={20} />
+					<LuSquare />
 				</ConversationActionButton>
 			) : null}
 			{canToggleResponsePause ? (
@@ -141,17 +146,17 @@ export function WorkflowRuntimeControls({
 					onClick={onToggleResponsePause}
 					aria-pressed={responsePaused}
 				>
-					{responsePaused ? <LuPlay size={20} /> : <LuPause size={20} />}
+					{responsePaused ? <LuPlay /> : <LuPause />}
 				</ConversationActionButton>
 			) : null}
 			{canHoldAutomaticFollowUp ? (
 				<ConversationActionButton label="Hold automatic follow-up for one batch" onClick={onHoldAutomation}>
-					<LuZapOff size={20} />
+					<LuZapOff />
 				</ConversationActionButton>
 			) : null}
 			{canResumeAutomaticFollowUp ? (
 				<ConversationActionButton label="Resume automatic follow-up" onClick={onResumeAutomation}>
-					<LuZap size={20} />
+					<LuZap />
 				</ConversationActionButton>
 			) : null}
 		</>

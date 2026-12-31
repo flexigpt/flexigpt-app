@@ -537,7 +537,6 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 				open={leftOpen}
 				sideWidth={sidePanelWidth}
 				sideHeight="calc(100% - 1rem)"
-				bodyClassName="p-1"
 				startActions={<DiagramCodeActions document={document} state={state} onImportingChange={setCodeImporting} />}
 				startActionsLabel="Diagram source actions"
 				startOrientation="vertical"
@@ -641,9 +640,8 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 					chromeMode="overlay"
 					maxExtent={narrow ? '75%' : '100%'}
 					className="col-start-1 row-start-2"
-					bodyClassName="pt-1"
 					label="Diagram composer"
-					openIcon={<LuSquarePen size={20} />}
+					openIcon={<LuSquarePen />}
 					openLabel="Open composer"
 					closeLabel="Hide composer"
 					open={composerOpen}
@@ -696,7 +694,6 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 				open={rightOpen}
 				sideWidth={sidePanelWidth}
 				sideHeight="calc(100% - 1rem)"
-				bodyClassName="p-1"
 				onOpenChange={next => {
 					setRightOpen(next);
 					if (next && narrow) {

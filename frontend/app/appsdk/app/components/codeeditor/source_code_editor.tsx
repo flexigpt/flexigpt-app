@@ -342,7 +342,5 @@ export const SourceCodeEditor = forwardRef<SourceCodeEditorHandle, SourceCodeEdi
 		[]
 	);
 
-	return (
-		<div ref={host} className={`size-full min-h-0 min-w-0 overflow-hidden rounded-xl bg-[#272822] ${className}`} />
-	);
+	return <div ref={host} className={`size-full min-h-0 min-w-0 overflow-hidden bg-[#272822] ${className}`} />;
 });

@@ -159,25 +159,15 @@ function EdgePanelActionMarker({ position, orientation, label, children }: EdgeP
 }
 
 function DefaultPanelIcon({ edge, open }: { edge: EdgePanelEdge; open: boolean }) {
-	const size = 20;
-
 	switch (edge) {
 		case 'bottom':
-			return open ? <LuChevronsDown size={size} aria-hidden="true" /> : <LuChevronsUp size={size} aria-hidden="true" />;
+			return open ? <LuChevronsDown aria-hidden="true" /> : <LuChevronsUp aria-hidden="true" />;
 
 		case 'left':
-			return open ? (
-				<LuChevronsLeft size={size} aria-hidden="true" />
-			) : (
-				<LuChevronsRight size={size} aria-hidden="true" />
-			);
+			return open ? <LuChevronsLeft aria-hidden="true" /> : <LuChevronsRight aria-hidden="true" />;
 
 		case 'right':
-			return open ? (
-				<LuChevronsRight size={size} aria-hidden="true" />
-			) : (
-				<LuChevronsLeft size={size} aria-hidden="true" />
-			);
+			return open ? <LuChevronsRight aria-hidden="true" /> : <LuChevronsLeft aria-hidden="true" />;
 	}
 }
 
@@ -232,7 +222,7 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 		children,
 		className = '',
 		railClassName = '',
-		bodyClassName = 'p-1',
+		bodyClassName = 'p-0',
 		toggleClassName = '',
 	},
 	ref

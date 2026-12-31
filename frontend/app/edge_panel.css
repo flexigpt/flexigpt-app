@@ -9,9 +9,11 @@
 		--edge-panel-turn: min(4px, calc(var(--edge-panel-marker-gap) / 2));
 		--edge-panel-marker-inset: calc(var(--edge-panel-radius) + var(--edge-panel-turn));
 		--edge-panel-status-gap: 0.5rem;
-		--edge-panel-marker-depth: 42px;
+		--edge-panel-marker-width: 42px;
+		--edge-panel-marker-height: 38px;
+		--edge-panel-icon-size: 20px;
 		--edge-panel-fill: var(--color-base-200);
-		--edge-panel-line: var(--color-base-300);
+		--edge-panel-line: color-mix(in oklab, var(--color-base-300) 96%, black);
 
 		box-sizing: border-box;
 		display: flex;
@@ -259,6 +261,7 @@
 		display: flex;
 		flex-direction: inherit;
 		align-items: center;
+		border-radius: inherit;
 		min-width: 0;
 		min-height: 0;
 
@@ -315,10 +318,10 @@
 	}
 
 	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker {
-		height: var(--edge-panel-marker-depth);
-		min-height: var(--edge-panel-marker-depth);
+		height: var(--edge-panel-marker-height);
+		min-height: var(--edge-panel-marker-height);
 		max-width: 100%;
-		max-height: var(--edge-panel-marker-depth);
+		max-height: var(--edge-panel-marker-height);
 
 		border-radius: var(--edge-panel-marker-radius) var(--edge-panel-marker-radius) 0 0;
 	}
@@ -346,7 +349,7 @@
 		grid-row: 1;
 		justify-self: center;
 
-		width: var(--edge-panel-marker-depth);
+		width: var(--edge-panel-marker-width);
 	}
 
 	.sdk-edge-panel[data-edge-panel='bottom'] .sdk-edge-panel__marker--end {
@@ -363,9 +366,9 @@
  */
 
 	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__marker {
-		width: var(--edge-panel-marker-depth);
-		min-width: var(--edge-panel-marker-depth);
-		max-width: var(--edge-panel-marker-depth);
+		width: var(--edge-panel-marker-width);
+		min-width: var(--edge-panel-marker-width);
+		max-width: var(--edge-panel-marker-width);
 		max-height: 100%;
 
 		padding: 0;
@@ -378,9 +381,9 @@
 		grid-row: 1;
 		align-self: start;
 
-		height: var(--edge-panel-marker-depth);
-		min-height: var(--edge-panel-marker-depth);
-		max-height: var(--edge-panel-marker-depth);
+		height: var(--edge-panel-marker-height);
+		min-height: var(--edge-panel-marker-height);
+		max-height: var(--edge-panel-marker-height);
 	}
 
 	.sdk-edge-panel:is([data-edge-panel='left'], [data-edge-panel='right']) .sdk-edge-panel__marker--start {
@@ -405,8 +408,8 @@
 	}
 
 	.sdk-edge-panel[data-edge-panel='left'] .sdk-edge-panel__marker::after {
-		--from: left top;
-		--to: left bottom;
+		--from: right top;
+		--to: right bottom;
 		inset: calc(-1 * var(--r)) auto calc(-1 * var(--r)) -1px;
 		width: var(--d);
 	}
@@ -421,8 +424,8 @@
 	}
 
 	.sdk-edge-panel[data-edge-panel='right'] .sdk-edge-panel__marker::after {
-		--from: right top;
-		--to: right bottom;
+		--from: left top;
+		--to: left bottom;
 		inset: calc(-1 * var(--r)) -1px calc(-1 * var(--r)) auto;
 		width: var(--d);
 	}
@@ -460,8 +463,10 @@
 		opacity: 0.4;
 	}
 
-	.sdk-edge-panel__toggle-button svg {
+	.sdk-edge-panel__marker button svg {
 		flex-shrink: 0;
+		width: var(--edge-panel-icon-size);
+		height: var(--edge-panel-icon-size);
 	}
 
 	/*
@@ -579,20 +584,24 @@
 	.sdk-edge-panel__actions :is(div, span):has(> button:only-child) {
 		box-sizing: border-box;
 		flex: none;
-		width: var(--edge-panel-marker-depth);
-		height: var(--edge-panel-marker-depth);
+		width: var(--edge-panel-marker-width);
+		height: var(--edge-panel-marker-height);
 		min-width: 0;
 		min-height: 0;
 	}
 
 	.sdk-edge-panel__marker button {
-		padding: 5px;
+		padding: 0;
 		border: 0;
-		border-radius: var(--edge-panel-marker-radius);
+		border-radius: 0;
 		background: transparent;
-		background-clip: content-box;
 		color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
 		box-shadow: none;
+	}
+
+	.sdk-edge-panel__marker--toggle > *,
+	.sdk-edge-panel__marker--toggle button {
+		border-radius: inherit;
 	}
 
 	.sdk-edge-panel__marker button:enabled:hover {
