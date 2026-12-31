@@ -13,6 +13,9 @@ finish-args:
   - --share=network
   - --filesystem=host
   - --env=GTK_CSD=1
+  # Disable WebKitGTK's internal bubblewrap (bwrap) sandbox.
+  # Flatpak already sandboxes the app, and nested bwrap user namespaces fail inside Flatpak.
+  - --env=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
   - --unset-env=LD_PRELOAD
   - --talk-name=org.freedesktop.secrets
   - --talk-name=org.a11y.Bus
