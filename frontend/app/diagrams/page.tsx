@@ -62,7 +62,8 @@ function RetainedWorkspace({ tab, active, register, update }: RetainedWorkspaceP
 	);
 }
 
-export function DiagramsPage() {
+// oxlint-disable-next-line no-restricted-exports
+export default function DiagramsPage() {
 	const search = useRef<SessionSearchHandle>(null);
 
 	const workspaces = useRef(new Map<string, DiagramWorkspaceHandle>());
