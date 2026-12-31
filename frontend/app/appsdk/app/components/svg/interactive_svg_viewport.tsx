@@ -361,7 +361,7 @@ function ViewportSurface<T>({
 
 			<div
 				data-svg-control
-				className="bg-base-200/95 border-base-content/10 absolute top-2 right-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-0.5 rounded-2xl border p-1 shadow-sm backdrop-blur-sm"
+				className="bg-base-200/95 border-base-content/10 absolute inset-x-0 top-2 z-10 mx-auto flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-0.5 rounded-full border p-1 shadow-sm backdrop-blur-sm"
 			>
 				{onThemeChange ? (
 					<ViewportButton

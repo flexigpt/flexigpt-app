@@ -138,7 +138,7 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	const composerOverlaySheetTail = useBottomEdgePanelOverlayTail(composerPanelRef, `${active}:${composerOpen}`);
 
 	const response = selectedRuntimeResponse(runtime);
-	const sidePanelWidth = narrow ? 'min(28rem, 83vw)' : 'clamp(19rem, 29vw, 34rem)';
+	const sidePanelWidth = narrow ? 'min(20rem, 83vw)' : 'clamp(20rem, 24vw, 28rem)';
 
 	const executionID = foregroundOwner(runtime);
 
@@ -482,7 +482,6 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 				label="Diagram code"
 				openLabel="Open code panel"
 				closeLabel="Collapse code panel"
-				openIcon={<LuSquarePen size={20} />}
 				open={leftOpen}
 				sideWidth={sidePanelWidth}
 				sideHeight="calc(100% - 1rem)"
@@ -592,6 +591,7 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 					className="col-start-1 row-start-2"
 					bodyClassName="pt-1"
 					label="Diagram composer"
+					openIcon={<LuSquarePen size={20} />}
 					openLabel="Open composer"
 					closeLabel="Hide composer"
 					open={composerOpen}
@@ -634,7 +634,6 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 					/>
 				</EdgePanel>
 			</div>
-
 			<EdgePanel
 				edge="right"
 				mode={narrow ? 'overlay' : 'docked'}

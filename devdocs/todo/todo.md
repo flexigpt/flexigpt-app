@@ -27,9 +27,14 @@
 
 - [x] digrammer ui
   - [x] the actions should be below that sleeve tab and not in panel
-  - [x] the code mermaid bage etc as header is not good. it cna be some small neutral/faint thing insdie the editor as a in editor header of sort, or not be there at all
+  - [x] the code mermaid badge etc as header is not good. it cna be some small neutral/faint thing inside the editor as a in editor header of sort, or not be there at all
   - [x] both panels should be same size.
   - [x] send full is somehow inside editor. it should be inside the history option or in that line.
+  - [ ] model and reasoning etc should be right most after mermaid.
+  - [ ] there is a slight line now between tab pullers etc and the sleeve.
+  - [ ] the pulers width/height needs to reduce a bit
+  - [ ] empty code mirror or versions should result in them being closed. a new entry should open version and code.
+  - [ ] the version selection in version copy should be a chckbox visible so user knows where to click. as of now itis the blue dot there but how to guess the click area is unkown.
 
 ## M-n
 

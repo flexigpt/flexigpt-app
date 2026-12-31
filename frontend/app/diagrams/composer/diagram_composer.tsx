@@ -1,25 +1,18 @@
 import type { SubmitEventHandler } from 'react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { LuCrosshair, LuHistory, LuSend, LuTriangleAlert, LuX } from 'react-icons/lu';
+import { LuCrosshair, LuSend, LuTriangleAlert, LuX } from 'react-icons/lu';
 
 import { useMenuStore } from '@ariakit/react';
 
 import { focusTextInputAtEnd } from '@/appsdk/app/lib/focus_input';
 import { useEnterSubmit } from '@/appsdk/app/hooks/use_enter_submit';
-import { ModalConfirmDialog } from '@/appsdk/app/components/modal/modal_confirm_dialog';
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-} from '@/appsdk/app/components/patterns/action_trigger_chip';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/spec/attachment';
 import { ComposerAttachmentControls } from '@/appsdk/contexts/components/attachmentcomposer/composer_attachment_controls';
 import { useComposerAttachments } from '@/appsdk/contexts/components/attachmentcomposer/hooks/use_attachment_draft';
 
-import type { IncludePreviousMessages } from '@/appsdk/models/spec/model';
 import { AdvancedParamsModal } from '@/appsdk/models/components/modelcomposer/advanced_params_modal';
-import { PreviousMessagesDropdown } from '@/appsdk/models/components/modelcomposer/history_scope_dropdown';
 
 import type { useSessionModelPreferencesState } from '@/appsdk/sessions/hooks/use_session_model_preferences';
 import { SessionModelControls } from '@/appsdk/sessions/components/modelcomposer/session_model_controls';
@@ -48,64 +41,6 @@ interface DiagramComposerProps {
 	onSubmissionFailed: () => void;
 	onDraftChange: (hasDraft: boolean) => void;
 	preferences: ReturnType<typeof useSessionModelPreferencesState>;
-}
-
-function historyLabel(value: IncludePreviousMessages): string {
-	return value === 'all' ? 'All' : value === 0 ? 'Current only' : `Last ${value}`;
-}
-
-function HistoryControl({
-	value,
-	onChange,
-	disabled,
-}: {
-	value: IncludePreviousMessages;
-	onChange: (value: IncludePreviousMessages) => void;
-	disabled: boolean;
-}) {
-	const [open, setOpen] = useState(false);
-	const [draft, setDraft] = useState(value);
-
-	return (
-		<>
-			<HoverTip content="Choose diagram request history">
-				<button
-					type="button"
-					className={actionTriggerChipButtonClasses}
-					disabled={disabled}
-					onClick={() => {
-						setDraft(value);
-						setOpen(true);
-					}}
-				>
-					<ActionTriggerChipContent
-						icon={<LuHistory size={14} />}
-						label={`History: ${historyLabel(value)}`}
-						open={open}
-					/>
-				</button>
-			</HoverTip>
-
-			<ModalConfirmDialog
-				isOpen={open}
-				onClose={() => {
-					setOpen(false);
-				}}
-				title="Diagram request history"
-				confirmLabel="Apply"
-				onConfirm={() => {
-					onChange(draft);
-				}}
-			>
-				<PreviousMessagesDropdown value={draft} setValue={setDraft} />
-
-				<p className="text-base-content/60 mt-3 text-xs">
-					Current only always sends the working source. Other scopes include the source automatically after manual
-					changes.
-				</p>
-			</ModalConfirmDialog>
-		</>
-	);
 }
 
 export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposerProps>(function DiagramComposer(
@@ -314,7 +249,7 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 		<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 			<fieldset
 				disabled={locked || !modelOptionsLoaded}
-				className="app-scrollbar-thin mx-1 flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-0 p-1 xl:mx-2"
+				className="app-scrollbar-thin mx-1 flex min-w-0 shrink-0 items-center justify-between gap-1 overflow-x-auto border-0 p-1 xl:mx-2"
 				aria-label="Diagram request settings"
 			>
 				<DiagramFormatPicker
@@ -335,12 +270,6 @@ export const DiagramComposer = forwardRef<DiagramComposerHandle, DiagramComposer
 					settingsDisabled={locked}
 					showTemperature={false}
 					className="shrink-0"
-				/>
-
-				<HistoryControl
-					value={preferences.includePreviousMessages}
-					onChange={preferences.setIncludePreviousMessages}
-					disabled={locked}
 				/>
 			</fieldset>
 
