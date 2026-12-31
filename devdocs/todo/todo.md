@@ -9,33 +9,11 @@
   - [ ] test workspace
   - [ ] test all management pages again properly
 
-- [x] when my workspace was unavailable due to fs full issue (and the repo moved elsewhere), a simple skills refresh and hydration errored saying fs was unavialble and then keep erroring. i had to manually create the said dir and then the refresh worked. and still the dir was popualted again. see how to make it more robust.
-- [x] project source id and health and adapt to artifacts.
-- [x] the tool tip is there for a while and then goes away near sleeve. also lots of status seem not to be projected properly liek waiting etc based on events. it seems to be based on messages ratehr than
-- [x] there is a buffer full " operation="runtime event subscriber" message="runtime event subscriber buffer is full; subscriber was disconnected" " thing that comes in backend as of now. see how and why.
-
 - [ ] there is a delete provider add provider that keeps happening again and again, see why.
   - [ ] time=2026-12-31T08:51:37.527+05:30 level=INFO msg="openai responses api LLM: provider de initialized" name=runtime-1d38d443c46a18e36eea525d
         time=2026-12-31T08:51:37.527+05:30 level=INFO msg=deleteProvider name=runtime-1d38d443c46a18e36eea525d
         time=2026-12-31T08:52:33.178+05:30 level=INFO msg="add provider" name=runtime-8e66d7693d970fe82c3a6fec
         time=2026-12-31T08:52:33.178+05:30 level=INFO msg="openai responses api LLM provider initialized" name=runtime-8e66d7693d970fe82c3a6fec
-
-- [x] the sleeve tabs pullers of all panels should overlap with content of other things (optionally as per user req) same with side actions.
-
-- [ ] diagrammer added some deps and additional katex mostly. see vite build optimizations etc.
-  - [ ] look at backend integration, default workflow selection etc.
-
-- [x] digrammer ui
-  - [x] the actions should be below that sleeve tab and not in panel
-  - [x] the code mermaid badge etc as header is not good. it cna be some small neutral/faint thing inside the editor as a in editor header of sort, or not be there at all
-  - [x] both panels should be same size.
-  - [x] send full is somehow inside editor. it should be inside the history option or in that line.
-  - [x] model and reasoning etc should be right most after mermaid.
-  - [ ] there is a slight line now between tab pullers etc and the sleeve.
-  - [ ] the pulers width/height needs to reduce a bit
-  - [ ] empty code mirror or versions should result in them being closed. a new entry should open version and code.
-  - [ ] the version selection in version copy should be a checkbox visible so user knows where to click. as of now it is the blue dot there but how to guess the click area is unknown.
-  - [ ] when i do mermaid diagrams i see hta some nodes are not clickable liek in pie chart i dont see anythng clickable. also seems like clicking ocne and then trying to click same thing again doesnt work out i.e it doesnt click. also when clicking a node it doesnt really jump on line
 
 ## M-n
 
