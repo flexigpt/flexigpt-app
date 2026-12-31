@@ -364,7 +364,6 @@ const MessageList = memo(function MessageList({
 					key={item.id}
 					data-chat-message-index={item.kind === 'message' ? index : undefined}
 					data-workflow-message-id={item.kind === 'message' ? item.message.id : undefined}
-					tabIndex={item.kind === 'message' ? -1 : undefined}
 					style={
 						item.kind === 'message' ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 12rem' } : undefined
 					}
@@ -713,7 +712,9 @@ export const ConversationArea = memo(
 						Boolean(recordedTipModel(message))
 				)
 			) ||
-			'Model unavailable';
+			tipExecution?.invocation?.configuration.model?.artifactID ||
+			view.composerConfiguration.model?.artifactID ||
+			(view.hydrated ? 'Model unavailable' : 'Loading model…');
 		const tipReasoningLabel = tipSelection?.reasoningLabel?.trim() || undefined;
 		const streamSource = streamMessage ? store?.getStreamSourceForMessage(streamMessage.id) : undefined;
 
@@ -1538,7 +1539,7 @@ export const ConversationArea = memo(
 							) : undefined
 						}
 						toggleTipOpen={!visible || tipStatus !== undefined}
-						toggleTipClassName="bg-base-100/95 border-base-300 pointer-events-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-lg backdrop-blur-sm"
+						toggleTipClassName="bg-base-200 border-base-content/15 pointer-events-none select-none max-w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-full border px-2 py-1 shadow-none"
 						onOpenChange={next => {
 							if (next) {
 								focus(selectedTabId);

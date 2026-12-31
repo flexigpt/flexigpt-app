@@ -290,9 +290,8 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 			aria-expanded={open}
 			className={[
 				'sdk-edge-panel__toggle-button',
-				'text-base-content/75 hover:text-base-content hover:bg-base-100/80',
-				'focus-visible:outline-primary focus-visible:outline focus-visible:-outline-offset-2',
-				'transition-colors motion-reduce:transition-none',
+				'text-base-content/75 outline-none',
+				'focus-visible:outline-base-content/30 focus-visible:outline focus-visible:-outline-offset-2',
 				toggleClassName,
 			].join(' ')}
 			onClick={() => {
@@ -312,9 +311,11 @@ export const EdgePanel = forwardRef<HTMLDivElement, EdgePanelProps>(function Edg
 
 	const toggle = (
 		<div
-			className={['sdk-edge-panel__marker sdk-edge-panel__marker--toggle', 'bg-base-200 border-base-content/15'].join(
-				' '
-			)}
+			className={[
+				'sdk-edge-panel__marker sdk-edge-panel__marker--toggle',
+				'bg-base-200 border-base-content/15 transition-colors motion-reduce:transition-none',
+				toggleDisabled ? '' : 'hover:bg-base-300/80',
+			].join(' ')}
 		>
 			{renderTipOnRail ? (
 				toggleButton
