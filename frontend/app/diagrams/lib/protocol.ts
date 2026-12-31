@@ -134,15 +134,16 @@ export function buildDiagramPrompt(options: DiagramPromptOptions): string {
 		repairing: options.parserError !== undefined,
 	});
 
+	const sanitizedSource = includeSource ? options.sanitizeSource(options.document.source) : undefined;
+	const offsetsMatchSnapshot = !includeSource || sanitizedSource === options.document.source;
+
 	const blocks: string[] = [];
 
-	if (includeSource) {
-		const source = options.sanitizeSource(options.document.source);
-
+	if (includeSource && sanitizedSource !== undefined) {
 		blocks.push(
 			frameDiagramSnapshot({
 				format: options.document.format,
-				source,
+				source: sanitizedSource,
 			})
 		);
 	}
@@ -151,12 +152,18 @@ export function buildDiagramPrompt(options: DiagramPromptOptions): string {
 
 	if (options.selection && !converting) {
 		const selection = options.selection;
-
-		const range = selection.lineRange ? ` line="${selection.lineRange[0]}" end_line="${selection.lineRange[1]}"` : '';
+		const lineRange =
+			offsetsMatchSnapshot && selection.lineRange
+				? ` line="${selection.lineRange[0]}" end_line="${selection.lineRange[1]}"`
+				: '';
+		const charRange =
+			offsetsMatchSnapshot && selection.charRange
+				? ` char_start="${selection.charRange[0]}" char_end="${selection.charRange[1]}"`
+				: '';
 
 		blocks.push(
 			[
-				`<target_selection id="${attribute(selection.id)}"${range}>`,
+				`<target_selection id="${attribute(selection.id)}"${lineRange}${charRange}>`,
 				cdata(selection.snippet),
 				'</target_selection>',
 			].join('\n')

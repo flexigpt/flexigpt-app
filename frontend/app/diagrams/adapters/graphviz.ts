@@ -10,6 +10,7 @@ interface DotRange {
 	lineRange: [number, number];
 	charRange: [number, number];
 	snippet: string;
+	implicit?: boolean;
 }
 
 interface DotIndex {
@@ -360,11 +361,12 @@ function indexDotSource(source: string): DotIndex {
 			const range = makeRange(startLine, endLine, startOffset, endOffset);
 			for (const edge of chain) {
 				pushRange(index.edges, `${edge.from}${edge.op}${edge.to}`, range);
+				const implicitRange: DotRange = { ...range, implicit: true };
 				if (!index.nodes.has(edge.from)) {
-					pushRange(index.nodes, edge.from, range);
+					pushRange(index.nodes, edge.from, implicitRange);
 				}
 				if (!index.nodes.has(edge.to)) {
-					pushRange(index.nodes, edge.to, range);
+					pushRange(index.nodes, edge.to, implicitRange);
 				}
 			}
 			i = cursor;
@@ -399,12 +401,15 @@ function pickDotRange(candidates: DotRange[] | undefined, label: string): DotRan
 		return undefined;
 	}
 
-	if (candidates.length === 1) {
-		return candidates[0];
+	const explicit = candidates.filter(entry => !entry.implicit);
+	const pool = explicit.length > 0 ? explicit : candidates;
+
+	if (pool.length === 1) {
+		return pool[0];
 	}
 
 	if (label) {
-		const narrowed = candidates.filter(entry => entry.snippet.includes(label));
+		const narrowed = pool.filter(entry => entry.snippet.includes(label));
 		if (narrowed.length === 1) {
 			return narrowed[0];
 		}
@@ -414,7 +419,11 @@ function pickDotRange(candidates: DotRange[] | undefined, label: string): DotRan
 }
 
 function detectDotEngine(source: string): string {
-	const match = /(?:^|[;\n{])\s*layout\s*=\s*"?([a-z]+)"?/i.exec(source);
+	const withoutComments = source
+		.replaceAll(/\/\*[\s\S]*?\*\//g, '')
+		.replaceAll(/\/\/[^\n]*/g, '')
+		.replaceAll(/^\s*#[^\n]*/gm, '');
+	const match = /(?:^|[;\n{])\s*layout\s*=\s*"?([a-z]+)"?/i.exec(withoutComments);
 	const candidate = match?.[1].toLowerCase();
 	return candidate && ALLOWED_ENGINES.has(candidate) ? candidate : 'dot';
 }
@@ -490,10 +499,17 @@ export const graphvizAdapter: DiagramAdapter = {
 		} else if (group.classList.contains('edge')) {
 			// Strip optional :port(:compass) from Graphviz edge titles like "a:p1->b:p2".
 			const edgeMatch = /^(.+?)(->|--)(.+)$/.exec(id);
-			const normalizedKey = edgeMatch
-				? `${edgeMatch[1].split(':')[0]}${edgeMatch[2]}${edgeMatch[3].split(':')[0]}`
-				: id;
-			const range = pickDotRange(dotIndex.edges.get(normalizedKey) ?? dotIndex.edges.get(id), label);
+			const from = edgeMatch?.[1].split(':')[0];
+			const op = edgeMatch?.[2];
+			const to = edgeMatch?.[3].split(':')[0];
+			const normalizedKey = edgeMatch ? `${from}${op}${to}` : id;
+			const reversedKey = op === '--' && from && to ? `${to}--${from}` : undefined;
+			const range = pickDotRange(
+				dotIndex.edges.get(normalizedKey) ??
+					(reversedKey ? dotIndex.edges.get(reversedKey) : undefined) ??
+					dotIndex.edges.get(id),
+				label
+			);
 			if (range) {
 				return {
 					id,

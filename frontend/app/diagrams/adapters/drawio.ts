@@ -105,6 +105,8 @@ interface MaxGraphModule {
 	StencilRegistry?: {
 		addStencil?: (name: string, stencil: unknown) => void;
 	};
+	registerAllCodecs?: () => void;
+	registerCoreCodecs?: () => void;
 }
 
 interface MaxGraphCandidate extends Partial<MaxGraphModule> {
@@ -138,6 +140,14 @@ async function loadMaxGraph(): Promise<MaxGraphModule> {
 		if (typeof graph !== 'function' || typeof codec !== 'function') {
 			throw new TypeError('The installed @maxgraph/core package does not expose Graph and Codec.');
 		}
+
+		const registerCodecs =
+			candidate.registerAllCodecs ??
+			candidate.registerCoreCodecs ??
+			candidate.default?.registerAllCodecs ??
+			candidate.default?.registerCoreCodecs;
+
+		registerCodecs?.();
 
 		return {
 			Graph: graph as MaxGraphModule['Graph'],
@@ -268,6 +278,23 @@ function plainLabel(value: string): string {
 		.slice(0, 2000);
 }
 
+function multilineLabel(value: string): string {
+	return value
+		.replaceAll(/<br\s*\/?>/gi, '\n')
+		.replaceAll(/<\/(?:div|p|li|tr)>/gi, '\n')
+		.replaceAll(/<[^>]*>/g, '')
+		.replaceAll('&nbsp;', ' ')
+		.replaceAll('&quot;', '"')
+		.replaceAll('&apos;', "'")
+		.replaceAll('&lt;', '<')
+		.replaceAll('&gt;', '>')
+		.replaceAll('&amp;', '&')
+		.replaceAll(/[ \t]+\n/g, '\n')
+		.replaceAll(/\n{3,}/g, '\n\n')
+		.trim()
+		.slice(0, 2000);
+}
+
 function indexCells(model: XMLDocument): Map<string, DrawioCellInfo> {
 	const cells = new Map<string, DrawioCellInfo>();
 
@@ -285,6 +312,18 @@ function indexCells(model: XMLDocument): Map<string, DrawioCellInfo> {
 				cells.set(id, { label, snippet });
 			}
 		}
+	}
+
+	for (const cell of model.querySelectorAll('mxCell')) {
+		const style = cell.getAttribute('style') ?? '';
+
+		if (/(?:^|;)\s*(?:image\s*=|shape\s*=\s*image(?:;|$))/i.test(style)) {
+			throw new Error('Draw.io image cells are not supported.');
+		}
+	}
+
+	if (model.querySelector('shapes image')) {
+		throw new Error('Draw.io embedded stencil images are not supported.');
 	}
 
 	return cells;
@@ -430,6 +469,15 @@ function readDrawioDocument(source: string): DrawioDocument {
 		};
 	} else {
 		throw new Error('Expected an mxGraphModel or mxfile Draw.io document.');
+	}
+
+	const contentCells = result.pages.reduce(
+		(count, page) => count + [...page.cells.keys()].filter(id => id !== '0' && id !== '1').length,
+		0
+	);
+
+	if (contentCells === 0) {
+		throw new Error('The Draw.io document has no supported cells.');
 	}
 
 	cacheDrawioDocument(source, result);
@@ -752,12 +800,10 @@ function graphModel(graph: MaxGraphGraph): MaxGraphModel {
 	return model;
 }
 
-function setMissingStyleValues(style: unknown, defaults: Record<string, string>): void {
+function applyDefaultStyleValues(style: unknown, defaults: Record<string, string>): void {
 	if (style instanceof Map) {
 		for (const [key, value] of Object.entries(defaults)) {
-			if (!style.has(key)) {
-				style.set(key, value);
-			}
+			style.set(key, value);
 		}
 
 		return;
@@ -770,9 +816,7 @@ function setMissingStyleValues(style: unknown, defaults: Record<string, string>)
 	const record = style as Record<string, unknown>;
 
 	for (const [key, value] of Object.entries(defaults)) {
-		if (record[key] === undefined) {
-			record[key] = value;
-		}
+		record[key] = value;
 	}
 }
 
@@ -792,17 +836,38 @@ function configureGraph(graph: MaxGraphGraph, dark: boolean): void {
 	mutable.gridEnabled = false;
 	mutable.background = 'none';
 	mutable.border = 0;
+	mutable.htmlLabels = false;
+	mutable.isHtmlLabel = () => false;
+	mutable.convertValueToString = (cell: unknown): string => {
+		if (!cell || typeof cell !== 'object') {
+			return '';
+		}
+
+		const value =
+			(cell as { getValue?: () => unknown; value?: unknown }).getValue?.() ?? (cell as { value?: unknown }).value;
+
+		if (typeof value === 'string') {
+			return multilineLabel(value);
+		}
+
+		const element = asElement(value);
+		if (element) {
+			return multilineLabel(element.getAttribute('label') ?? '');
+		}
+
+		return '';
+	};
 
 	const stylesheet = graph.getStylesheet?.();
 	const foreground = dark ? '#e5e7eb' : '#252a34';
 	const fill = dark ? '#343943' : '#ffffff';
 
-	setMissingStyleValues(stylesheet?.getDefaultVertexStyle?.(), {
+	applyDefaultStyleValues(stylesheet?.getDefaultVertexStyle?.(), {
 		fontColor: foreground,
 		strokeColor: foreground,
 		fillColor: fill,
 	});
-	setMissingStyleValues(stylesheet?.getDefaultEdgeStyle?.(), {
+	applyDefaultStyleValues(stylesheet?.getDefaultEdgeStyle?.(), {
 		fontColor: foreground,
 		strokeColor: foreground,
 	});
@@ -1003,7 +1068,7 @@ function stampCellIDs(page: DrawioPage, graph: MaxGraphGraph): void {
 }
 
 function sanitizeRenderedSvg(svg: SVGSVGElement): void {
-	for (const node of svg.querySelectorAll('script, iframe, object, embed')) {
+	for (const node of svg.querySelectorAll('script, iframe, object, embed, foreignObject, image')) {
 		node.remove();
 	}
 

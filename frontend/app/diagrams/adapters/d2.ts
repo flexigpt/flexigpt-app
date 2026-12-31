@@ -186,6 +186,7 @@ function normalizePath(path: string, scope: readonly string[]): string {
 function indexGraphAstReferences(
 	compiled: D2Compiled,
 	lines: readonly string[],
+	lineStarts: readonly number[],
 	out: Map<string, D2SourceRange>
 ): void {
 	const graph = (compiled as unknown as Record<string, unknown>).graph;
@@ -209,16 +210,48 @@ function indexGraphAstReferences(
 				range && isRecord(range.start) && typeof range.start.line === 'number' ? range.start.line + 1 : undefined;
 			const endLine =
 				range && isRecord(range.end) && typeof range.end.line === 'number' ? range.end.line + 1 : startLine;
+			const startCol =
+				range && isRecord(range.start) && typeof range.start.column === 'number' ? range.start.column : undefined;
+			const endCol =
+				range && isRecord(range.end) && typeof range.end.column === 'number' ? range.end.column : undefined;
 
 			if (startLine && endLine && !out.has(item.id)) {
 				const lineRange: [number, number] = [startLine, Math.max(startLine, endLine)];
-				out.set(item.id, { lineRange, snippet: linesSnippet(lines, lineRange) });
+				let charRange: [number, number] | undefined;
+
+				if (
+					startCol !== undefined &&
+					endCol !== undefined &&
+					lineStarts[startLine - 1] !== undefined &&
+					lineStarts[endLine - 1] !== undefined
+				) {
+					const startOffset = lineStarts[startLine - 1] + startCol;
+					const endOffset = lineStarts[endLine - 1] + endCol;
+
+					if (endOffset > startOffset) {
+						charRange = [startOffset, endOffset];
+					}
+				}
+
+				out.set(item.id, {
+					lineRange,
+					...(charRange ? { charRange } : {}),
+					snippet: linesSnippet(lines, lineRange),
+				});
 			}
 		}
 	};
 
 	registerItems(graph.objects);
 	registerItems(graph.edges);
+}
+
+function storeFallbackRange(out: Map<string, D2SourceRange>, key: string, range: D2SourceRange): void {
+	const existing = out.get(key);
+
+	if (!existing || (!existing.charRange && existing.lineRange[0] === range.lineRange[0])) {
+		out.set(key, range);
+	}
 }
 
 function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2SourceRange> {
@@ -232,7 +265,7 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 	const out = new Map<string, D2SourceRange>();
 
 	if (compiled) {
-		indexGraphAstReferences(compiled, lines, out);
+		indexGraphAstReferences(compiled, lines, lineStarts, out);
 	}
 
 	const scope: string[] = [];
@@ -245,15 +278,17 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 		const rawLine = lines[i];
 
 		if (blockStringFence) {
-			if (rawLine.includes(blockStringFence)) {
+			const trimmedLine = rawLine.trim();
+
+			if (trimmedLine === blockStringFence || (blockStringFence.length > 1 && trimmedLine.endsWith(blockStringFence))) {
 				blockStringFence = null;
 			}
 			continue;
 		}
 
-		const fenceOpen = /\|([a-zA-Z0-9_-]*)\s*$/.exec(rawLine);
-		if (fenceOpen && !rawLine.trim().startsWith('#')) {
-			blockStringFence = '|';
+		const fenceOpen = /:\s*(\|{1,})[a-zA-Z0-9_-]*\s*$/.exec(stripD2Comment(rawLine));
+		if (fenceOpen) {
+			blockStringFence = fenceOpen[1];
 		}
 
 		const cleaned = stripD2Comment(rawLine).trim();
@@ -296,7 +331,9 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 				snippet: statement.slice(0, 2000),
 			};
 			const colonIdx = splitOutsideQuotes(statement, ':')[0].length;
-			const lhs = (colonIdx < statement.length ? statement.slice(0, colonIdx) : statement).trim();
+			const braceIdx = splitOutsideQuotes(statement, '{')[0].length;
+			const splitIdx = Math.min(colonIdx, braceIdx);
+			const lhs = (splitIdx < statement.length ? statement.slice(0, splitIdx) : statement).trim();
 
 			if (CONNECTION_OPERATOR_PATTERN.test(lhs)) {
 				const tokens = lhs.split(/(\s*(?:<->|<--|-->|<-|->|--)\s*)/);
@@ -318,16 +355,12 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 					lastBlockKey = edgeKey;
 					lastBlockStartOffset = statementStart;
 
-					if (!out.has(edgeKey)) {
-						out.set(edgeKey, statementRange);
-					}
+					storeFallbackRange(out, edgeKey, statementRange);
 
 					for (const endpoint of [left, right]) {
 						const fullEndpoint = `${prefix}${endpoint}`;
 
-						if (!out.has(fullEndpoint)) {
-							out.set(fullEndpoint, statementRange);
-						}
+						storeFallbackRange(out, fullEndpoint, statementRange);
 					}
 				}
 				continue;
@@ -337,8 +370,8 @@ function indexD2Source(source: string, compiled?: D2Compiled): Map<string, D2Sou
 			lastBlockKey = key;
 			lastBlockStartOffset = statementStart;
 
-			if (key && !out.has(key)) {
-				out.set(key, statementRange);
+			if (key) {
+				storeFallbackRange(out, key, statementRange);
 			}
 		}
 
