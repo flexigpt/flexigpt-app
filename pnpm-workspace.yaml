@@ -14,10 +14,9 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - "@wailsio/runtime"
+  - "@fontsource-variable/inter@6.0.3"
+  - katex@0.19.8
 
 permissions:
   compromise:
     skills: false
-
-overrides:
-  katex: "0.19.1"
