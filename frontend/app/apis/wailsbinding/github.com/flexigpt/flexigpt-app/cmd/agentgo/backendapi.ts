@@ -7,6 +7,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as exectool$0 from "../../../llmtools-go/exectool/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as texttool$0 from "../../../llmtools-go/texttool/models.js";
 
 export function ApplyUnifiedDiff(req: texttool$0.ApplyUnifiedDiffArgs | null): $CancellablePromise<texttool$0.ApplyUnifiedDiffOut | null> {
@@ -35,4 +38,8 @@ export function PickFiles(allowMultiple: boolean): $CancellablePromise<string[] 
 
 export function Ping(): $CancellablePromise<string> {
     return $Call.ByName("main.BackendAPI.Ping");
+}
+
+export function ShellCommand(req: exectool$0.ShellCommandArgs | null): $CancellablePromise<exectool$0.ShellCommandOut | null> {
+    return $Call.ByName("main.BackendAPI.ShellCommand", req);
 }

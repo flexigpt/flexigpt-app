@@ -40,6 +40,7 @@ import {
 import { useSessionRuntimeSnapshot } from '@/appsdk/sessions/lib/session_runtime_store';
 import { useSessionResponseStreamSnapshot } from '@/appsdk/sessions/hooks/use_response_stream_snapshot';
 import { useSessionModelPreferencesState } from '@/appsdk/sessions/hooks/use_session_model_preferences';
+import { getComposerModelStatusPresentation } from '@/appsdk/sessions/components/modelcomposer/model_status_presentation';
 import { WorkflowRuntimeControls } from '@/appsdk/sessions/components/runtime/workflow_runtime_controls';
 
 import type { DiagramComposerHandle } from '@/diagrams/composer/diagram_composer';
@@ -72,20 +73,6 @@ interface InvalidEdit {
 	error: DiagramRenderFailure;
 }
 
-function selectedModelReasoningLabel(model: unknown): string | undefined {
-	if (!model || typeof model !== 'object') {
-		return undefined;
-	}
-
-	const value = (model as { reasoningLabel?: unknown }).reasoningLabel;
-
-	if (typeof value !== 'string') {
-		return undefined;
-	}
-
-	return value.trim() || undefined;
-}
-
 export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorkspaceProps>(function DiagramWorkspace(
 	{ document, active, onStateChange },
 	ref
@@ -95,11 +82,9 @@ export const DiagramWorkspace = forwardRef<DiagramWorkspaceHandle, DiagramWorksp
 	const runtime = useSessionRuntimeSnapshot(state.store);
 	const preferences = useSessionModelPreferencesState();
 
-	const modelName =
-		preferences.selectedModel.modelDisplayName?.trim() ||
-		preferences.selectedModel.logicalName?.trim() ||
-		'Loading models…';
-	const modelReasoningLabel = selectedModelReasoningLabel(preferences.selectedModel);
+	const modelStatus = getComposerModelStatusPresentation(preferences);
+	const modelName = modelStatus.modelName;
+	const modelReasoningLabel = modelStatus.reasoningLabel;
 
 	const narrow = useMediaQuery('(max-width: 1050px)');
 	const displayed = displayedDiagram(state);

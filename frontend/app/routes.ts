@@ -13,4 +13,5 @@ export default [
 	route('models', './models/page.tsx'),
 	route('docs', './docs/page.tsx'),
 	route('diagrams', './diagrams/page.tsx'),
+	route('codereviews', './codereviews/page.tsx'),
 ] satisfies RouteConfig;

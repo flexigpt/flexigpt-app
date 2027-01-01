@@ -1,8 +1,10 @@
 import { Browser } from '@wailsio/runtime';
 
 import type { IHostAppAPI } from '@/appsdk/host/spec/host_app_interface';
+import type { ShellCommandArgs, ShellCommandOut } from '@/appsdk/host/spec/shell_command';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import type { AppOpenURLResult } from '@/appsdk/host/spec/url';
+import { ShellName } from '@/appsdk/host/spec/shell_command';
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
 import { AppOpenURLState } from '@/appsdk/host/spec/url';
 
@@ -11,6 +13,7 @@ import {
 	ApplyUnifiedDiff,
 	PickDirectory,
 	PickFiles,
+	ShellCommand,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/backendapi';
 
 function errorMessage(error: unknown): string {
@@ -48,6 +51,23 @@ function applyUnifiedDiffFromWails(value: unknown, operation: string): ApplyUnif
 	}
 
 	return value as ApplyUnifiedDiffOut;
+}
+
+function shellCommandExecResultFromWails(value: unknown, operation: string): void {
+	const res = value as Record<string, unknown>;
+	res.shell = enumFromWails(res.shell, ShellName, `${operation}.shell`);
+}
+
+function shellCommandFromWails(value: unknown, operation: string): ShellCommandOut {
+	const output = value as Record<string, unknown>;
+
+	if (Array.isArray(output.results)) {
+		output.results.forEach((res, index) => {
+			shellCommandExecResultFromWails(res, `${operation}.results[${index}]`);
+		});
+	}
+
+	return value as ShellCommandOut;
 }
 
 export class HostAppAPI implements IHostAppAPI {
@@ -91,5 +111,10 @@ export class HostAppAPI implements IHostAppAPI {
 	async applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut> {
 		const resp = await ApplyUnifiedDiff(args as Parameters<typeof ApplyUnifiedDiff>[0]);
 		return applyUnifiedDiffFromWails(resp, 'ApplyUnifiedDiff');
+	}
+
+	async shellCommand(args: ShellCommandArgs): Promise<ShellCommandOut> {
+		const resp = await ShellCommand(args as Parameters<typeof ShellCommand>[0]);
+		return shellCommandFromWails(resp, 'ShellCommand');
 	}
 }

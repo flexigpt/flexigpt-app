@@ -46,7 +46,7 @@ function durableCandidates(store: SessionRuntimeStore): VersionCandidate[] {
 	const candidates: VersionCandidate[] = [];
 
 	for (const message of view.conversation.messages) {
-		const raw = store.getRawConversationMessage(message.id);
+		const raw = store.getDurableMessageText(message.id);
 
 		if (!raw) {
 			continue;

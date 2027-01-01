@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
+	"github.com/flexigpt/llmtools-go/exectool"
 	"github.com/flexigpt/llmtools-go/texttool"
 )
 
@@ -37,6 +38,17 @@ func (a *BackendAPI) ApplyUnifiedDiff(
 			return nil, errors.New("invalid arguments: nil request received")
 		}
 		return llmtoolsutil.ApplyUnifiedDiff(context.Background(), *req)
+	})
+}
+
+func (a *BackendAPI) ShellCommand(
+	req *exectool.ShellCommandArgs,
+) (*exectool.ShellCommandOut, error) {
+	return withRecoveryResp(func() (*exectool.ShellCommandOut, error) {
+		if req == nil {
+			return nil, errors.New("invalid arguments: nil request received")
+		}
+		return llmtoolsutil.ShellCommand(context.Background(), *req)
 	})
 }
 

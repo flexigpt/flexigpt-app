@@ -13,6 +13,7 @@ import type {
 	DiffPathCacheSnapshot,
 	InteractiveDiffTargetSuggestion,
 } from '@/appsdk/app/components/markdown/features/diff/diff_path_cache';
+import { withDiffWriteSlot } from '@/appsdk/app/components/diff/diff_write_queue';
 import {
 	buildInteractiveDiffRequest,
 	createDiffApplyOutcome,
@@ -33,7 +34,6 @@ import { markdownDiffDiagnostics } from '@/appsdk/app/components/markdown/featur
 import type { ApplyUnifiedDiffDiagnostic } from '@/appsdk/host/spec/unified_diff';
 
 const REVIEW_CONCURRENCY = 3;
-const WRITE_CONCURRENCY = 3;
 const CACHE_MAX_ENTRIES = 64;
 const CACHE_MAX_SOURCE_BYTES = 16 * 1024 * 1024;
 
@@ -182,65 +182,11 @@ async function concurrent<T>(
 	);
 }
 
-const pathWriteTails = new Map<string, Promise<void>>();
-let writeBarrier: Promise<void> = Promise.resolve();
-let activeWrites = 0;
-const writeWaiters: Array<() => void> = [];
-
-async function acquireWriteCapacity(): Promise<() => void> {
-	if (activeWrites >= WRITE_CONCURRENCY) {
-		await new Promise<void>(resolve => {
-			writeWaiters.push(resolve);
-		});
-	} else {
-		activeWrites += 1;
-	}
-
-	return () => {
-		const next = writeWaiters.shift();
-		if (next) {
-			next();
-		} else {
-			activeWrites -= 1;
-		}
-	};
-}
-
-/**
- * Calls enter this queue in source order. Unknown targets and operations
- * that can affect more than one path form a barrier across all path queues.
- */
-async function withWriteSlot<T>(view: DiffApplyFileView, work: () => Promise<T>): Promise<T> {
+function withWriteSlot<T>(view: DiffApplyFileView, work: () => Promise<T>): Promise<T> {
 	const key = pathIdentity(view.effectiveTargetPath);
 	const global = !key || view.file.kind === 'rename' || view.file.id === 'unsplit-section';
 
-	const previous = global
-		? Promise.all([writeBarrier, ...pathWriteTails.values()]).then(() => undefined)
-		: Promise.all([writeBarrier, pathWriteTails.get(key)]).then(() => undefined);
-
-	let releaseQueue!: () => void;
-	const tail = new Promise<void>(resolve => {
-		releaseQueue = resolve;
-	});
-
-	if (global) {
-		writeBarrier = tail;
-	} else {
-		pathWriteTails.set(key, tail);
-	}
-
-	await previous;
-	const releaseCapacity = await acquireWriteCapacity();
-
-	try {
-		return await work();
-	} finally {
-		releaseCapacity();
-		releaseQueue();
-		if (!global && pathWriteTails.get(key) === tail) {
-			pathWriteTails.delete(key);
-		}
-	}
+	return withDiffWriteSlot(global ? undefined : key, work);
 }
 
 class DiffApplyRuntime {

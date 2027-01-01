@@ -7,6 +7,8 @@ import type {
 
 const HIGHLIGHT_CACHE_MAX_ENTRIES = 128;
 const HIGHLIGHT_CACHE_MAX_CHARS = 8 * 1024 * 1024;
+const MAX_HIGHLIGHT_SOURCE_CHARACTERS = 256 * 1024;
+const MAX_HIGHLIGHT_LINE_CHARACTERS = 32 * 1024;
 
 interface PendingHighlight {
 	resolve: (html: string) => void;
@@ -30,6 +32,27 @@ const pending = new Map<number, PendingHighlight>();
 
 function normalizeLanguage(language: string): string {
 	return language.trim().toLowerCase() || 'text';
+}
+
+function withinHighlightBudget(value: string): boolean {
+	if (value.length > MAX_HIGHLIGHT_SOURCE_CHARACTERS) {
+		return false;
+	}
+
+	let previous = -1;
+
+	for (let index = 0; index < value.length; index += 1) {
+		if (value.charCodeAt(index) === 10) {
+			previous = index;
+			continue;
+		}
+
+		if (index - previous > MAX_HIGHLIGHT_LINE_CHARACTERS) {
+			return false;
+		}
+	}
+
+	return true;
 }
 
 function getKey(code: string, language: string): string {
@@ -191,6 +214,8 @@ function highlightCode(code: string, language: string): Promise<string> {
 	const cached = cache.get(key);
 
 	if (cached !== undefined) {
+		cache.delete(key);
+		cache.set(key, cached);
 		return Promise.resolve(cached);
 	}
 
@@ -254,14 +279,15 @@ export function disposeHighlightWorker(): void {
 export function useHighlight(code: string, language: string, enabled = true): string | null {
 	const normalizedLanguage = normalizeLanguage(language);
 
-	const key = enabled ? getKey(code, normalizedLanguage) : '';
+	const eligible = enabled && withinHighlightBudget(code);
+	const key = eligible ? getKey(code, normalizedLanguage) : '';
 
 	const [result, setResult] = useState<HighlightResult | null>(null);
-	const cached = enabled ? cache.get(key) : undefined;
+	const cached = eligible ? cache.get(key) : undefined;
 	const current = result?.key === key ? result.html : undefined;
 
 	useEffect(() => {
-		if (!enabled || !code.trim()) {
+		if (!eligible || !code.trim()) {
 			return;
 		}
 
@@ -296,13 +322,13 @@ export function useHighlight(code: string, language: string, enabled = true): st
 		return () => {
 			active = false;
 		};
-	}, [cached, code, current, enabled, key, normalizedLanguage]);
+	}, [cached, code, current, eligible, key, normalizedLanguage]);
 
 	if (!code.trim()) {
 		return '';
 	}
 
-	if (!enabled) {
+	if (!eligible) {
 		return null;
 	}
 

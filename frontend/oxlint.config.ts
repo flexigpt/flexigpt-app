@@ -83,6 +83,9 @@ const appsdkImportPattern = {
 		'!dompurify',
 		'!@lezer/highlight',
 
+		'!@pierre/**',
+		'!diff',
+
 		'!@/appsdk/**',
 	],
 	message: 'Files under @/appsdk can only import a restricted set of imports.',
@@ -159,6 +162,36 @@ const diagramsImportPattern = {
 		'!@/appsdk/**',
 	],
 	message: 'Files under @/diagrams can only import a restricted set of imports.',
+};
+
+const codereviewsConsumersImportPattern = {
+	group: ['@/codereviews/**'],
+	message:
+		'Only files under @/codereviews can import its modules. Explicit consumer overrides define permitted modules.',
+};
+
+const codereviewsImportPattern = {
+	group: [
+		'*',
+		'!react',
+		'!react/**',
+		'!vitest',
+		'!react-router',
+		'!react-icons/lu',
+		'!@ariakit/**',
+
+		'!@codemirror',
+		'!@codemirror/**',
+		'!@d2lang/d2',
+		'!@excalidraw/excalidraw',
+		'!@viz-js/viz',
+		'!fflate',
+		'!diff',
+
+		'!@/codereviews/**',
+		'!@/appsdk/**',
+	],
+	message: 'Files under @/codereviews can only import a restricted set of imports.',
 };
 
 const createNoRestrictedImportsRules = (patterns: object[]): DummyRuleMap => ({
@@ -686,6 +719,7 @@ export default defineConfig({
 			apiConsumersImportPattern,
 			chatsConsumersImportPattern,
 			diagramsConsumersImportPattern,
+			codereviewsConsumersImportPattern,
 		]),
 	},
 
@@ -697,6 +731,7 @@ export default defineConfig({
 					relativeImportPattern,
 					chatsConsumersImportPattern,
 					diagramsConsumersImportPattern,
+					codereviewsConsumersImportPattern,
 				]),
 				'import/no-namespace': 'off',
 			},
@@ -709,6 +744,7 @@ export default defineConfig({
 					bootstrapApiImportPattern,
 					chatsConsumersImportPattern,
 					diagramsConsumersImportPattern,
+					codereviewsConsumersImportPattern,
 				]),
 			},
 		},
@@ -720,6 +756,7 @@ export default defineConfig({
 					rootApiImportPattern,
 					chatsConsumersImportPattern,
 					diagramsConsumersImportPattern,
+					codereviewsConsumersImportPattern,
 				]),
 			},
 		},
@@ -731,6 +768,7 @@ export default defineConfig({
 					settingsApiImportPattern,
 					chatsConsumersImportPattern,
 					diagramsConsumersImportPattern,
+					codereviewsConsumersImportPattern,
 				]),
 			},
 		},
@@ -742,6 +780,7 @@ export default defineConfig({
 					titleBarApiImportPattern,
 					chatsConsumersImportPattern,
 					diagramsConsumersImportPattern,
+					codereviewsConsumersImportPattern,
 				]),
 			},
 		},
@@ -767,6 +806,12 @@ export default defineConfig({
 			files: ['app/diagrams/**/*'],
 			rules: {
 				...createNoRestrictedImportsRules([relativeImportPattern, apiConsumersImportPattern, diagramsImportPattern]),
+			},
+		},
+		{
+			files: ['app/codereviews/**/*'],
+			rules: {
+				...createNoRestrictedImportsRules([relativeImportPattern, apiConsumersImportPattern, codereviewsImportPattern]),
 			},
 		},
 	],

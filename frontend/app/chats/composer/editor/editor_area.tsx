@@ -14,6 +14,7 @@ import { LuCheck, LuGitBranch, LuPencil, LuSend, LuSlidersHorizontal, LuTriangle
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
+import { useEnterSubmit } from '@/appsdk/app/hooks/use_enter_submit';
 import { HoverTip } from '@/appsdk/app/components/patterns/hover_tip';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/spec/artifact';
@@ -94,7 +95,6 @@ import {
 	hydrateSessionMCPOverrides,
 	hydrateSessionToolOverrides,
 } from '@/chats/composer/editor/restore_session_context';
-import { useEnterSubmit } from '@/chats/composer/editor/use_enter_submit';
 import { chatDiagnostics } from '@/chats/lib/chat_diagnostics';
 import { INSPECT_TOOL_ACTIONS } from '@/chats/workflowsession/tool_action_inspection';
 import { isChatActionTransition, reportChatFailure } from '@/chats/workflowsession/workflow_commands';

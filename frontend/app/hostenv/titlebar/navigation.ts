@@ -5,6 +5,7 @@ import {
 	LuFolderPlus,
 	LuLayers,
 	LuMessageSquare,
+	LuMessageSquareDiff,
 	LuNetwork,
 	LuServer,
 	LuSlidersHorizontal,
@@ -34,6 +35,12 @@ const diagramsNavigationItem: NavigationItem = {
 	icon: LuNetwork,
 };
 
+const codereviewsNavigationItem: NavigationItem = {
+	to: '/codereviews/',
+	label: 'Code Reviews',
+	icon: LuMessageSquareDiff,
+};
+
 const secondaryNavigationItems: readonly NavigationItem[] = [
 	{ to: '/agents/', label: 'Agents', icon: LuLayers },
 	{ to: '/workspaces/', label: 'Workspaces', icon: LuFolderPlus },
@@ -52,7 +59,7 @@ const documentationNavigationItem: NavigationItem = {
 export const navigationGroups: readonly NavigationGroup[] = [
 	{
 		id: 'chats',
-		items: [chatsNavigationItem, diagramsNavigationItem],
+		items: [chatsNavigationItem, diagramsNavigationItem, codereviewsNavigationItem],
 	},
 	{
 		id: 'other',
@@ -63,6 +70,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
 const titleBarPages: readonly NavigationItem[] = [
 	chatsNavigationItem,
 	diagramsNavigationItem,
+	codereviewsNavigationItem,
 	...secondaryNavigationItems,
 	documentationNavigationItem,
 ];

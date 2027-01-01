@@ -1,8 +1,8 @@
 import { memo, useCallback, useId, useMemo, useState } from 'react';
 import { LuChevronDown, LuChevronUp, LuTriangleAlert } from 'react-icons/lu';
 
+import { useNearViewport } from '@/appsdk/app/hooks/use_near_viewport';
 import type { CodeProps, MarkdownPreviewStatus } from '@/appsdk/app/components/markdown/core/contracts';
-import { useNearViewport } from '@/appsdk/app/components/markdown/code/use_near_viewport';
 import { useRendererConfig } from '@/appsdk/app/components/markdown/core/context';
 import { CopyButton } from '@/appsdk/app/components/patterns/copy_button';
 import { DownloadButton } from '@/appsdk/app/components/patterns/download_button';

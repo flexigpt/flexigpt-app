@@ -407,6 +407,27 @@ export class SessionRuntimeStore {
 		return message ? structuredClone(message) : undefined;
 	}
 
+	/**
+	 * Read durable message text without cloning provider protocol arrays,
+	 * tool results, attachment handles or runtime metadata.
+	 */
+	public getDurableMessageText(
+		messageID: string
+	): Pick<ConversationMessage, 'id' | 'role' | 'status' | 'text' | 'createdAt' | 'error'> | undefined {
+		const message = this.rawMessages.get(messageID);
+
+		return message
+			? {
+					id: message.id,
+					role: message.role,
+					status: message.status,
+					text: message.text,
+					createdAt: message.createdAt,
+					error: message.error ? { ...message.error } : undefined,
+				}
+			: undefined;
+	}
+
 	public getExecution(executionID: string): WorkflowExecutionPresentation | undefined {
 		return this.executions.get(executionID);
 	}

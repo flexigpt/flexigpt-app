@@ -1,5 +1,101 @@
 # Proposal: Standalone Code Reviewer App
 
+## Implementation record
+
+The frontend entry point is `frontend/app/codereviews/page.tsx`.
+
+The following decisions supersede the original proposal where they differ:
+
+- Code Reviewer is an independent App SDK consumer.
+- The explicit Session owner is `reviewer`.
+- Tabs are independent and have no automatic eviction policy.
+- Browser storage contains allowlisted tab and command identities only.
+- The backend has no Reviewer-specific document storage or application API.
+- The current review document is stored through `saveNextTurnInput`.
+- Review document writes use the authoritative Session revision.
+- The pending input command identity prevents accidental cross-window overwrites.
+- The saved input is never implicitly submitted to a model.
+- Every AI execution explicitly supplies `usePendingInput: false`.
+- The saved document contains the canonical diff, not duplicate parsed file trees.
+- Larger saved documents use gzip-compressed UTF-8 JSON and Base64 framing.
+- Saved documents are decoded conservatively. Unsupported documents are preserved.
+- AI runs use the ordinary message workflow.
+- Review instructions must come from actual Skills tagged `codereviewer`.
+- Both instruction Skills and earlier user-message templates can supply criteria.
+- Selected criteria are rendered by the existing verified Skill APIs.
+- Rendered criteria are included as inline instructions, not Session Skills.
+- Prepared instruction text is retained with the review until removed or replaced.
+- Skill resources are not automatically attached.
+- History appears only inside advanced model parameters.
+- AI findings are derived from completed durable assistant messages.
+- Large review passes use bounded sequential ordinary-message executions.
+- Every review part retains its original snapshot and line coordinates.
+- Supporting attachments are captured once and reused by immutable handle.
+- AI findings require explicit staging before export or publication.
+- Review exports do not mark comments as sent.
+- Sent records are preserved when creating a new staged revision.
+- Direct Git and provider access does not use MCP.
+- Git, GitHub CLI and GitLab CLI commands use the host automatic shell.
+- The Reviewer has one closed command catalog and no arbitrary command UI.
+- Provider bodies travel separately from shell source.
+- Application-controlled external operations require a saved intent before dispatch.
+- GitLab discussions record confirmed progress individually.
+- Ambiguous external outcomes require user verification. They are never replayed automatically.
+- GitHub pending reviews are distinct from published reviews.
+- Local application uses explicit native file selection and strict backend patch review.
+- Markdown code previews in Reviewer use a read-only renderer preset.
+
+### Source delivery status
+
+- [x] Frontend review workspace and annotation source authored.
+- [x] Source adapter, AI protocol and export source authored.
+- [x] Initial Reviewer application and desktop integration applied by the application owner.
+- [x] Session-only review checkpoint implementation authored.
+- [x] Compressed checkpoint framing and bounded decoding authored.
+- [x] Pending-input ownership checks and explicit conflict recovery authored.
+- [x] Automatic shell command catalog and CLI readiness UI authored.
+- [x] Authenticated GitHub and GitLab source adapters authored.
+- [x] GitLab nested-project and self-hosted provider selection authored.
+- [x] Existing remote discussion loading authored.
+- [x] Review instructions picker and render-only Skill preparation authored.
+- [x] Multi-part AI review planning and sequential execution authored.
+- [x] Shared Markdown, viewport and diff write-queue improvements authored.
+- [x] GitHub review and GitLab discussion publication wiring authored.
+- [x] Strict local application and partial-outcome handling authored.
+- [x] Manual uncertain-operation reconciliation authored.
+- [ ] Second implementation increment applied and compiled.
+- [ ] Wails shell result behavior and native CLI compatibility verified.
+- [ ] Maximum supported saved next-turn input size verified against Session admission.
+- [ ] Native bounded text materialization connected where attachment data is unavailable.
+- [ ] Provider-specific publication, multiline discussion and approval behavior verified.
+- [ ] Large-review memory usage and desktop responsiveness verified.
+
+### Additional host capabilities
+
+The following capabilities are generic and optional. They must not introduce
+Reviewer-specific backend storage, Session types, or provider APIs.
+
+- `readTextFile`: bounded UTF-8 reading of a host-approved local file.
+- `readPublicText`: bounded unauthenticated public HTTPS text retrieval,
+  including native redirect and resolved-network-address validation.
+
+The ordinary attachment flow remains the mechanism for sending supporting
+files and URLs to a model.
+
+### Future improvements
+
+- A generic standard-input field on the host shell endpoint for larger JSON requests.
+- Explicit native process output and timeout limits per host invocation.
+- Native file snapshot identity checks at strict patch commit.
+- Provider capability discovery for GitLab request-changes support.
+- Incremental diff indexing and non-sticky viewport virtualization.
+- A file-level review action for rename-only and binary changes.
+- A persistent review pass plan with explicit resume of unfinished AI parts.
+- Optional AI synthesis of partial summaries.
+- More precise model-specific token estimation.
+- Review document conflict comparison and merge.
+- An optional portable review checkpoint import/export workflow.
+
 ## Goal and Design Principles
 
 Build a standalone Code Reviewer inside the Wails desktop platform for reviewing GitHub pull requests, GitLab merge requests, local Git diffs, and raw diff files or URLs, pairing distraction-free manual reading with on-demand, skill-driven AI assistance.
@@ -45,14 +141,23 @@ Existing PR or MR comments fetched from GitHub or GitLab display in a lightweigh
 
 ### Review Skills and Internal Protocol
 
-- User-owned skills: Any skill tagged codereview in the platform's Skills library is selectable in the Reviewer. Selected skills are pre-activated and injected directly at the start of AI requests, avoiding two-step tool-call loading cycles.
+- Review instructions: The Reviewer lists verified Skills tagged `codereviewer`.
+- Instruction Skills use the instruction preview API. User-message templates use the template preparation API.
+- Both representations supply rendered instruction text only.
+- A selected review instruction never enters the enabled or active Session Skill lifecycle.
 - App-owned review protocol: The Reviewer app internally owns the structured review protocol for anchoring findings to files and lines, deduplicating against existing comments, and separating structured findings from Q&A. Skill authors only write review criteria.
 
 ### Outputs
 
 All output actions default strictly to currently Staged items, excluding unstaged AI findings and previously Sent items:
 
-- Publish to GitHub or GitLab (PR/MR with gh or glab): Submit staged inline comments with native code suggestion blocks, plus an optional summary and verdict (Comment, Approve, Request Changes, or GitHub Pending Draft). Successfully posted items transition in-place from Staged to Sent (Published).
+- GitHub: Submit a batch review with inline comments and native suggestion blocks.
+  Supported verdicts are Comment, Approve, Request Changes, and Pending Draft.
+- GitLab: Submit native merge request discussions, an optional summary,
+  and an optional approval. Unsupported verdicts are not approximated.
+- A confirmed GitHub pending review is marked Pending on GitHub.
+- Confirmed provider comments are marked Published.
+- An uncertain provider response is not automatically retried.
 - Apply Suggestions Locally (Local Git or two-file compare): Apply selected staged code suggestions directly to local files, refresh the diff to verify, and transition applied items to Sent (Applied).
 - Universal Exports (every source, anytime):
   - Copy or Export Markdown: File-grouped review notes with line ranges, code snippets, and suggestion blocks.
@@ -182,8 +287,8 @@ The workspace reuses Diagrammer's four-surface EdgePanel shell with one clear re
 │ AI: Checked attached middleware.go (L18). /webhook skips middleware, so   │
 │ verify() is directly reachable. Keep this finding.   [+ Stage as Comment] │
 ├───────────────────────────────────────────────────────────────────────────┤
-│ [🎯 auth/token.go:L42 ×]  [📎 api/middleware.go ×]  [🔗 RFC-12 ×]         │
-│ [Model ▾] [Reasoning ▾] [History ▾] [+ Attach File/Dir/URL]               │
+│ [Target: auth/token.go:L42]   [api/middleware.go]   [RFC-12]              │
+│ [Model] [Reasoning] [Advanced parameters] [Templates] [Attachments]       │
 │ ┌──────────────────────────────────────────────────────────────┬────────┐ │
 │ │ Ask about this diff, verify a finding, or request a fix…     │  Send  │ │
 │ └──────────────────────────────────────────────────────────────┴────────┘ │

@@ -5,6 +5,16 @@
 The Diagrammer application is a separate consumer of the App SDK.
 Its frontend entry point is `frontend/app/diagrams/page.tsx`.
 
+The current implementation supports Mermaid, D2, Graphviz, Excalidraw
+and Draw.io. PlantUML has been removed from the active scope.
+History is managed through advanced model parameters only.
+The shared document workspace page, isolated text request configuration,
+and ordinary-message workflow resolution are App SDK responsibilities.
+The model status rail uses the common Session model status projection.
+Durable version reconstruction reads the narrow message text projection.
+Diagrammer does not depend on Code Reviewer or its provider integration.
+The desktop route and navigation integration are complete.
+
 The following design decisions apply to the frontend implementation:
 
 - The explicit Session owner is `diagrammer`.
@@ -30,15 +40,14 @@ The following design decisions apply to the frontend implementation:
 - [x] Session submission and version projection source authored.
 - [x] Local Mermaid and Graphviz renderer integration authored.
 - [x] D2 and Excalidraw integration source authored.
-- [x] Restricted local PlantUML sequence rendering authored.
 - [x] Basic local Draw.io geometry rendering authored.
 - [x] Deterministic protocol and tab tests authored.
-- [ ] Repository patches applied.
-- [ ] Desktop route and navigation registration integrated.
+- [x] Initial repository patches applied by the application owner.
+- [x] Desktop route and navigation registration integrated.
+- [x] Shared model status and durable message-text refinements authored.
 - [ ] Session owner and pending-input behavior verified against the backend.
 - [ ] D2 worker and WebAssembly distribution verified.
 - [ ] Excalidraw offline font and shape identity behavior verified.
-- [ ] Complete PlantUML engine integrated.
 - [ ] Full Draw.io stencil and routing compatibility integrated.
 - [ ] Exact source mapping for all diagram families verified.
 - [ ] Production Wails offline rendering verified.

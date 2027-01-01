@@ -11,8 +11,7 @@ import type {
 	WorkflowSubmissionCommand,
 } from '@/appsdk/sessions/spec/workflow';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/spec/base';
-import { WorkflowEntryPresentationMode, WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
-import { WorkflowOptionAvailability } from '@/appsdk/sessions/spec/workflow_base';
+import { WorkflowExecutionOutcomeKind } from '@/appsdk/sessions/spec/workflow';
 import type { RetainedSessionCommand, SessionCommandIdentity } from '@/appsdk/sessions/lib/confirmed_session_command';
 import type { SessionRuntimeStore } from '@/appsdk/sessions/lib/session_runtime_store';
 import { withComposerCommand } from '@/appsdk/sessions/lib/composer_command_lock';
@@ -22,6 +21,7 @@ import {
 	isDefinitiveCommandRejection,
 	retainSessionCommand,
 } from '@/appsdk/sessions/lib/confirmed_session_command';
+import { resolveOrdinaryMessageEntry } from '@/appsdk/sessions/lib/ordinary_message';
 import { waitForRuntimeValue } from '@/appsdk/sessions/lib/runtime_commands';
 import { foregroundOwnsInput } from '@/appsdk/sessions/lib/runtime_presentation';
 import { SessionRuntimeConnection } from '@/appsdk/sessions/lib/session_runtime_connection';
@@ -29,7 +29,6 @@ import {
 	SessionDeliveryUnconfirmed,
 	workflowSessionCommandMeta,
 } from '@/appsdk/sessions/lib/workflow_session_commands';
-import { workflowDataForSubmission } from '@/appsdk/sessions/components/workflowcomposer/workflow_input';
 
 import type { VersionValidationCache } from '@/diagrams/lib/version_projection';
 import type { DiagramSubmission } from '@/diagrams/session/submission';
@@ -1029,38 +1028,9 @@ export class DiagramSession {
 					throw new Error('Finish the current response first.');
 				}
 
-				const description = await api.getWorkflowEntryDescription({
-					sessionID: store.sessionID,
-				});
+				const { selection, dataForText } = await resolveOrdinaryMessageEntry(store.sessionID);
 
 				this.requireStore();
-
-				const ordinary = description.presentation.messageWorkflow;
-
-				if (ordinary.availability !== WorkflowOptionAvailability.Available) {
-					throw new Error('The ordinary message workflow is unavailable.');
-				}
-
-				const selection = {
-					workflow: structuredClone(ordinary.workflow),
-				};
-
-				const entry =
-					description.presentation.mode ===
-						WorkflowEntryPresentationMode.WorkflowEntryPresentationModeOrdinaryMessage &&
-					description.workflow.workflow.rootID === ordinary.workflow.rootID &&
-					description.workflow.workflow.artifactID === ordinary.workflow.artifactID
-						? description
-						: await api.getWorkflowEntryDescription({
-								sessionID: store.sessionID,
-								selection,
-							});
-
-				this.requireStore();
-
-				if (entry.presentation.mode !== WorkflowEntryPresentationMode.WorkflowEntryPresentationModeOrdinaryMessage) {
-					throw new Error('Diagrammer requires an ordinary message workflow.');
-				}
 
 				if (foregroundOwnsInput(store.getSnapshot())) {
 					throw new Error('A response started before this request was submitted.');
@@ -1081,7 +1051,7 @@ export class DiagramSession {
 					throw new Error('The pending diagram request changed.');
 				}
 
-				const data = workflowDataForSubmission(entry.input, entry.input?.defaultValue, submission.message.text);
+				const data = dataForText(submission.message.text);
 
 				const executionID = getUUIDv7();
 
