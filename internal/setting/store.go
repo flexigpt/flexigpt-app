@@ -22,6 +22,7 @@ const (
 	settingKeyDebug         = "debug"
 	settingKeySchemaVersion = "schemaVersion"
 	settingKeyAppTheme      = "appTheme"
+	settingKeyApps          = "apps"
 )
 
 func NewSettingStore(
@@ -103,7 +104,8 @@ func (s *SettingStore) ApplyCurrentDebugSettings(
 	return s.applyDebugSettings(ctx, response.Body.Debug)
 }
 
-// Migrate now normalizes only the non-secret Settings document.
+// Migrate normalizes the non-secret Settings document and ensures its
+// built-in application registrations.
 //
 // Auth-key migration is intentionally absent. Artifact Store owns Model and
 // MCP overlays, secret refs, SHA metadata, and encrypted secret values.
@@ -118,6 +120,12 @@ func (s *SettingStore) Migrate(
 	var schema SettingsSchema
 	if err := jsonencdec.MapToStructWithJSONTags(raw, &schema); err != nil {
 		return fmt.Errorf("decode settings: %w", err)
+	}
+
+	if schema.Apps == nil {
+		if err := s.store.SetKey([]string{settingKeyApps}, map[string]any{}); err != nil {
+			return fmt.Errorf("initialize application registry: %w", err)
+		}
 	}
 
 	normalizedDebug, debugChanged := normalizeDebugSettings(schema.Debug)
@@ -150,6 +158,13 @@ func (s *SettingStore) Migrate(
 				err,
 			)
 		}
+	}
+
+	if err := s.EnsureBuiltinApps(ctx); err != nil {
+		return fmt.Errorf(
+			"ensure built-in applications: %w",
+			err,
+		)
 	}
 
 	return nil
@@ -252,11 +267,15 @@ func (s *SettingStore) GetSettings(
 		return nil, err
 	}
 	schema.Debug, _ = normalizeDebugSettings(schema.Debug)
+	if schema.Apps == nil {
+		schema.Apps = map[string]string{}
+	}
 
 	return &GetSettingsResponse{
 		Body: &GetSettingsResponseBody{
 			AppTheme: schema.AppTheme,
 			Debug:    schema.Debug,
+			Apps:     schema.Apps,
 		},
 	}, nil
 }

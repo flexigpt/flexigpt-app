@@ -28,10 +28,28 @@ type GetSettingsRequest struct {
 }
 
 type GetSettingsResponseBody struct {
-	AppTheme AppTheme      `json:"appTheme"`
-	Debug    DebugSettings `json:"debug"`
+	AppTheme AppTheme          `json:"appTheme"`
+	Debug    DebugSettings     `json:"debug"`
+	Apps     map[string]string `json:"apps"`
 }
 
 type GetSettingsResponse struct {
 	Body *GetSettingsResponseBody
 }
+
+type RegisterAppRequestBody struct {
+	AppID string `json:"appId" required:"true"`
+	Name  string `json:"name"  required:"true"`
+}
+
+type RegisterAppRequest struct {
+	Body *RegisterAppRequestBody
+}
+
+type RegisterAppResponse struct{}
+
+type UnregisterAppRequest struct {
+	AppID string `json:"appId" required:"true"`
+}
+
+type UnregisterAppResponse struct{}

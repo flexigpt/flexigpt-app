@@ -50,6 +50,22 @@ func (w *SettingStoreWrapper) GetSettings(
 	})
 }
 
+func (w *SettingStoreWrapper) RegisterApp(
+	request *setting.RegisterAppRequest,
+) (*setting.RegisterAppResponse, error) {
+	return withRecoveryResp(func() (*setting.RegisterAppResponse, error) {
+		return w.store.RegisterApp(context.Background(), request)
+	})
+}
+
+func (w *SettingStoreWrapper) UnregisterApp(
+	request *setting.UnregisterAppRequest,
+) (*setting.UnregisterAppResponse, error) {
+	return withRecoveryResp(func() (*setting.UnregisterAppResponse, error) {
+		return w.store.UnregisterApp(context.Background(), request)
+	})
+}
+
 func (w *SettingStoreWrapper) close() {
 	if w == nil || w.store == nil {
 		return

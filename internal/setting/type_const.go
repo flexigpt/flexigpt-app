@@ -3,7 +3,7 @@ package setting
 import "errors"
 
 const (
-	SchemaVersion = "2026-03-28"
+	SchemaVersion = "2026-03-30"
 	SettingsFile  = "settings.json"
 )
 
@@ -49,9 +49,10 @@ type DebugSettings struct {
 }
 
 type SettingsSchema struct {
-	SchemaVersion string        `json:"schemaVersion"`
-	AppTheme      AppTheme      `json:"appTheme"`
-	Debug         DebugSettings `json:"debug"`
+	SchemaVersion string            `json:"schemaVersion"`
+	AppTheme      AppTheme          `json:"appTheme"`
+	Debug         DebugSettings     `json:"debug"`
+	Apps          map[string]string `json:"apps"`
 }
 
 // DefaultDebugSettingsData is written to disk on first start.
@@ -69,4 +70,10 @@ var DefaultSettingsData = SettingsSchema{
 		Name: ThemeNameSystem,
 	},
 	Debug: DefaultDebugSettingsData,
+	Apps: map[string]string{
+		BuiltinAppIDGenericSession:  BuiltinAppNameGenericSession,
+		BuiltinAppIDReviewer:        BuiltinAppNameReviewer,
+		BuiltinAppIDDiagrammer:      BuiltinAppNameDiagrammer,
+		BuiltinAppIDAdaptiveLearner: BuiltinAppNameAdaptiveLearner,
+	},
 }

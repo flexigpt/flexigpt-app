@@ -77,6 +77,7 @@ func main() {
 			application.NewService(app.attachmentAPI),
 			application.NewService(app.logAPI),
 			application.NewService(app.settingStoreAPI),
+			application.NewService(app.userDataAPI),
 			application.NewService(app.sessionStoreAPI),
 			application.NewService(app.modelStoreAPI),
 			application.NewService(app.modelAggregateAPI),

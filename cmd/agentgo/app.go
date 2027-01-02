@@ -20,6 +20,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspace"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspacepreferences"
 	"github.com/flexigpt/flexigpt-app/internal/sessionstore"
+	"github.com/flexigpt/flexigpt-app/internal/userdata"
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/adrg/xdg"
@@ -41,6 +42,7 @@ type App struct {
 	attachmentAPI            *AttachmentAPI
 	logAPI                   *LogAPI
 	settingStoreAPI          *SettingStoreWrapper
+	userDataAPI              *UserDataWrapper
 	sessionStoreAPI          *SessionStoreWrapper
 	modelStoreAPI            *ModelStoreWrapper
 	modelAggregateAPI        *ModelAggregateWrapper
@@ -70,6 +72,7 @@ type App struct {
 	dataBasePath string
 
 	settingsDirPath string
+	userDataDirPath string
 	sessionsDirPath string
 
 	artifactStoreDirPath string
@@ -125,6 +128,10 @@ func newApp() *App {
 		app.dataBasePath,
 		storageName(topology.ApplicationStorageSettingsDirectory),
 	)
+	app.userDataDirPath = filepath.Join(
+		app.dataBasePath,
+		userdata.DirectoryName,
+	)
 	app.sessionsDirPath = filepath.Join(app.dataBasePath, "workflowsessions_v1")
 	app.artifactStoreDirPath = filepath.Join(
 		app.dataBasePath,
@@ -134,12 +141,14 @@ func newApp() *App {
 	)
 
 	if app.settingsDirPath == "" ||
+		app.userDataDirPath == "" ||
 		app.sessionsDirPath == "" ||
 		app.artifactStoreDirPath == "" {
 		slog.Error(
 			"invalid app path configuration",
 			"artifactStoreDirPath", app.artifactStoreDirPath,
 			"settingsDirPath", app.settingsDirPath,
+			"userDataDirPath", app.userDataDirPath,
 			"sessionsDirPath", app.sessionsDirPath,
 		)
 		panic("failed to initialize app: invalid path configuration")
@@ -159,6 +168,7 @@ func newApp() *App {
 	app.backendAPI = NewBackendAPI(app.attachmentAPI)
 	app.logAPI = NewLogAPI(nil)
 	app.settingStoreAPI = &SettingStoreWrapper{}
+	app.userDataAPI = &UserDataWrapper{}
 	app.sessionStoreAPI = &SessionStoreWrapper{}
 	app.modelStoreAPI = &ModelStoreWrapper{}
 	app.modelAggregateAPI = &ModelAggregateWrapper{}
@@ -185,6 +195,14 @@ func newApp() *App {
 		)
 		panic("failed to initialize app: could not create settings directory")
 	}
+	if err := ensureAppPrivateDirectory(app.userDataDirPath); err != nil {
+		slog.Error(
+			"failed to create userdata directory",
+			"directory", app.userDataDirPath,
+			"error", err,
+		)
+		panic("failed to initialize app: could not create userdata directory")
+	}
 	if err := ensureAppPrivateDirectory(app.sessionsDirPath); err != nil {
 		slog.Error(
 			"failed to create WorkflowSession directory",
@@ -210,6 +228,7 @@ func newApp() *App {
 		"flexiGPT paths initialized",
 		"app data", app.dataBasePath,
 		"settingsDirPath", app.settingsDirPath,
+		"userDataDirPath", app.userDataDirPath,
 		"sessionsDirPath", app.sessionsDirPath,
 		"artifactStoreDirPath", app.artifactStoreDirPath,
 	)
@@ -334,6 +353,22 @@ func (a *App) initManagers() {
 		panic("failed to initialize managers: settings store initialization failed\n" + err.Error())
 	}
 	slog.Info("settings store initialized", "directory", a.settingsDirPath)
+
+	err = InitUserDataWrapper(
+		a.userDataAPI,
+		a.userDataDirPath,
+		a.settingStoreAPI.store,
+	)
+	if err != nil {
+		slog.Error(
+			"couldn't initialize userdata store",
+			"directory", a.userDataDirPath,
+			"error", err,
+		)
+		panic("failed to initialize managers: userdata store initialization failed\n" +
+			err.Error())
+	}
+	slog.Info("userdata store initialized", "directory", a.userDataDirPath)
 
 	err = InitCompletionWrapper(
 		a.completionAPI,
@@ -897,6 +932,9 @@ func (a *App) closeManagers() {
 	}
 	if a.mcpStoreAPI != nil {
 		a.mcpStoreAPI.close()
+	}
+	if a.userDataAPI != nil {
+		a.userDataAPI.close()
 	}
 	if a.settingStoreAPI != nil {
 		a.settingStoreAPI.close()
