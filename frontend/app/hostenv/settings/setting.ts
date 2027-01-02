@@ -73,6 +73,17 @@ export interface DebugSettings {
 	logLevel: DebugLogLevel;
 }
 
+/**
+ * One application registration persisted in Settings.
+ *
+ * appID is a backend-validated storage identifier. The display name is shown
+ * to frontend consumers and may be changed by a later registration.
+ */
+export interface AppRegistration {
+	appID: string;
+	name: string;
+}
+
 export const DEFAULT_DEBUG_SETTINGS: DebugSettings = {
 	logLLMReqResp: false,
 	disableContentStripping: false,
@@ -82,4 +93,8 @@ export const DEFAULT_DEBUG_SETTINGS: DebugSettings = {
 export interface SettingsSchema {
 	appTheme: AppTheme;
 	debug: DebugSettings;
+	/**
+	 * Registered application display names keyed by application ID.
+	 */
+	apps: Record<string, string>;
 }

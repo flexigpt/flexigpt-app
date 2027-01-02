@@ -7,6 +7,7 @@ import * as executil$0 from "../internal/executil/models.js";
 
 export interface ShellCommandArgs {
     "commands"?: string[] | null;
+    "commandsWithStdin"?: ShellCommandWithStdin[] | null;
     "workDir"?: string;
     "env"?: { [_ in string]?: string } | null;
     "shell"?: ShellName;
@@ -20,6 +21,14 @@ export interface ShellCommandOut {
     "sessionID"?: string;
     "workDir"?: string;
     "results"?: ShellCommandExecResult[] | null;
+}
+
+/**
+ * ShellCommandWithStdin pairs one command with a JSON object sent to standard input.
+ */
+export interface ShellCommandWithStdin {
+    "command": string;
+    "stdin": string;
 }
 
 export type ShellName = executil$0.ShellName;

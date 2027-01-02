@@ -12,7 +12,7 @@ import { ShellName } from '@/appsdk/host/spec/shell_command';
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsdk/host/spec/unified_diff';
 import { AppOpenURLState } from '@/appsdk/host/spec/url';
 
-import { enumFromWails } from '@/apis/apiutils/transport';
+import { enumFromWails, enumToWails, toWails } from '@/apis/apiutils/transport';
 import { fetchURL as fetchURLFromBackend, readFile as readFileFromBackend } from '@/apis/backend/backend';
 import {
 	ApplyUnifiedDiff,
@@ -75,6 +75,18 @@ function shellCommandFromWails(value: unknown, operation: string): ShellCommandO
 	return value as ShellCommandOut;
 }
 
+function shellCommandToWails(args: ShellCommandArgs): Parameters<typeof ShellCommand>[0] {
+	const request = {
+		...args,
+	};
+
+	if (request.shell !== undefined) {
+		request.shell = enumToWails(request.shell, ShellName, 'ShellCommand.shell');
+	}
+
+	return toWails<Parameters<typeof ShellCommand>[0]>(request);
+}
+
 export class HostAppAPI implements IHostAppAPI {
 	async openExternalURL(url: string): Promise<AppOpenURLResult> {
 		let parsed: URL;
@@ -127,7 +139,7 @@ export class HostAppAPI implements IHostAppAPI {
 	}
 
 	async shellCommand(args: ShellCommandArgs): Promise<ShellCommandOut> {
-		const resp = await ShellCommand(args as Parameters<typeof ShellCommand>[0]);
+		const resp = await ShellCommand(shellCommandToWails(args));
 		return shellCommandFromWails(resp, 'ShellCommand');
 	}
 }

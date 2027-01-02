@@ -22,6 +22,7 @@ import { ModelManagementAPI } from '@/apis/models/model_management';
 import { WorkflowSessionManagementAPI } from '@/apis/sessions/workflowsession_management';
 import { SkillManagementAPI } from '@/apis/skills/skill_management';
 import { ToolManagementAPI } from '@/apis/tools/tool_management';
+import { UserDataAppAPI } from '@/apis/users/user_data_bridge';
 import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
 
 import { setFrontendErrorLogger } from '@/hostenv/apperror/frontend_error_reporter';
@@ -59,6 +60,7 @@ const textStoreAPI: ITextAppAPI = {
 };
 
 const hostAPI = new HostAppAPI();
+const userDataAPI = new UserDataAppAPI();
 
 const modelManagementAPI = new ModelManagementAPI();
 const toolManagementAPI = new ToolManagementAPI();
@@ -88,6 +90,7 @@ const appAPI = new AppAPI({
 	attachmentDrops: attachmentsDropAPI,
 	host: hostAPI,
 	hostEnvironment: Object.freeze({ isDark: hostDarkModeSource }),
+	users: userDataAPI,
 	sessions: workflowSessionManagementAPI,
 });
 setAppAPI(appAPI);

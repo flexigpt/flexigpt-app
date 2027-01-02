@@ -19,6 +19,12 @@ export interface IHostAppAPI {
 
 	applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut>;
 
+	/**
+	 * Executes host shell commands.
+	 *
+	 * ShellCommandArgs.commandsWithStdin forwards each stdin string unchanged.
+	 * The frontend does not parse or serialize command standard input.
+	 */
 	shellCommand(req: ShellCommandArgs): Promise<ShellCommandOut>;
 
 	/**

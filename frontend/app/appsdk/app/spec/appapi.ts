@@ -28,6 +28,8 @@ import type { IHostAppAPI } from '@/appsdk/host/spec/host_app_interface';
 import type { IHostEnvironmentAppAPI } from '@/appsdk/host/spec/host_environment';
 import { EMPTY_HOST_ENVIRONMENT } from '@/appsdk/host/spec/host_environment';
 
+import type { IUserDataAppAPI } from '@/appsdk/users/spec/user_app_interface';
+
 export interface AppAPIDependencies {
 	logger: ILogger;
 
@@ -43,6 +45,7 @@ export interface AppAPIDependencies {
 	attachmentDrops: IAttachmentsDropAppAPI;
 	host: IHostAppAPI;
 	hostEnvironment?: IHostEnvironmentAppAPI;
+	users: IUserDataAppAPI;
 
 	sessions: IWorkflowSessionAppAPI;
 }
@@ -68,6 +71,7 @@ export class AppAPI {
 	readonly attachmentDrops: IAttachmentsDropAppAPI;
 	readonly host: IHostAppAPI;
 	readonly hostEnvironment: IHostEnvironmentAppAPI;
+	readonly users: IUserDataAppAPI;
 
 	readonly sessions: IWorkflowSessionAppAPI;
 	readonly workflows: IWorkflowAppAPI;
@@ -89,6 +93,7 @@ export class AppAPI {
 		this.attachmentDrops = dependencies.attachmentDrops;
 		this.host = dependencies.host;
 		this.hostEnvironment = dependencies.hostEnvironment ?? EMPTY_HOST_ENVIRONMENT;
+		this.users = dependencies.users;
 
 		this.sessions = dependencies.sessions;
 		this.workflows = dependencies.sessions;
@@ -128,6 +133,8 @@ export let attachmentsDropAppAPI = uninitializedAPI<IAttachmentsDropAppAPI>('att
 
 export let hostAppAPI = uninitializedAPI<IHostAppAPI>('hostAppAPI');
 export let hostEnvironmentAppAPI: IHostEnvironmentAppAPI = EMPTY_HOST_ENVIRONMENT;
+/** @public */
+export let userDataAppAPI = uninitializedAPI<IUserDataAppAPI>('userDataAppAPI');
 export let workflowSessionAppAPI = uninitializedAPI<IWorkflowSessionAppAPI>('workflowSessionAppAPI');
 export let workflowAppAPI = uninitializedAPI<IWorkflowAppAPI>('workflowAppAPI');
 /** @public */
@@ -156,6 +163,7 @@ export function setAppAPI(api: AppAPI): void {
 	attachmentsDropAppAPI = api.attachmentDrops;
 	hostAppAPI = api.host;
 	hostEnvironmentAppAPI = api.hostEnvironment;
+	userDataAppAPI = api.users;
 
 	workflowSessionAppAPI = api.sessions;
 	workflowAppAPI = api.workflows;

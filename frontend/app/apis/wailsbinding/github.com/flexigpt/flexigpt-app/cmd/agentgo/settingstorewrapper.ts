@@ -13,10 +13,18 @@ export function GetSettings(request: setting$0.GetSettingsRequest | null): $Canc
     return $Call.ByName("main.SettingStoreWrapper.GetSettings", request);
 }
 
+export function RegisterApp(request: setting$0.RegisterAppRequest | null): $CancellablePromise<setting$0.RegisterAppResponse | null> {
+    return $Call.ByName("main.SettingStoreWrapper.RegisterApp", request);
+}
+
 export function SetAppTheme(request: setting$0.SetAppThemeRequest | null): $CancellablePromise<setting$0.SetAppThemeResponse | null> {
     return $Call.ByName("main.SettingStoreWrapper.SetAppTheme", request);
 }
 
 export function SetDebugSettings(request: setting$0.SetDebugSettingsRequest | null): $CancellablePromise<setting$0.SetDebugSettingsResponse | null> {
     return $Call.ByName("main.SettingStoreWrapper.SetDebugSettings", request);
+}
+
+export function UnregisterApp(request: setting$0.UnregisterAppRequest | null): $CancellablePromise<setting$0.UnregisterAppResponse | null> {
+    return $Call.ByName("main.SettingStoreWrapper.UnregisterApp", request);
 }

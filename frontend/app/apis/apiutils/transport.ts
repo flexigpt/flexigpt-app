@@ -123,6 +123,23 @@ export function jsonFromWails(value: unknown, field: string): unknown {
 	return value;
 }
 
+/**
+ * Reads raw backend JSON whose root value must be an object.
+ *
+ * Wails normally supplies this as a plain object. JSON text and Go []byte
+ * fallback representations are decoded through jsonFromWails. Nested values
+ * remain raw JSON values, so timestamp values remain strings.
+ */
+export function jsonObjectFromWails(value: unknown, field: string): JSONObject {
+	const parsed = jsonFromWails(value, field);
+
+	if (parsed === null || Array.isArray(parsed) || typeof parsed !== 'object') {
+		throw new TypeError(`${field} must be a JSON object.`);
+	}
+
+	return parsed as JSONObject;
+}
+
 export function jsonSchemaFromWails(value: unknown, field: string): JSONObject | boolean {
 	const parsed = jsonFromWails(value, field);
 

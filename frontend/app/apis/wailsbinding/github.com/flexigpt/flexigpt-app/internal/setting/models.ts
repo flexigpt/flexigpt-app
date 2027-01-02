@@ -35,6 +35,19 @@ export interface GetSettingsResponse {
 export interface GetSettingsResponseBody {
     "appTheme": AppTheme;
     "debug": DebugSettings;
+    "apps": { [_ in string]?: string } | null;
+}
+
+export interface RegisterAppRequest {
+    "Body": RegisterAppRequestBody | null;
+}
+
+export interface RegisterAppRequestBody {
+    "appId": string;
+    "name": string;
+}
+
+export interface RegisterAppResponse {
 }
 
 export interface SetAppThemeRequest {
@@ -73,3 +86,10 @@ export enum ThemeType {
     ThemeDark = "dark",
     ThemeOther = "other",
 };
+
+export interface UnregisterAppRequest {
+    "appId": string;
+}
+
+export interface UnregisterAppResponse {
+}
