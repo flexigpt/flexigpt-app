@@ -15,6 +15,8 @@ import type { SessionToolCallSource, SessionToolCallState } from '@/appsdk/sessi
 import type { WorkflowResponseTarget } from '@/appsdk/sessions/spec/workflow';
 
 import type { ToolImplType, ToolStoreChoiceType, ToolView } from '@/appsdk/tools/spec/tool';
+import type { ToolOutputFile, ToolOutputImage, ToolOutputText } from '@/appsdk/tools/spec/tool_output';
+import { ToolOutputKind } from '@/appsdk/tools/spec/tool_output';
 
 export enum UIToolCallStatus {
 	Pending = 'pending',
@@ -81,38 +83,34 @@ export interface UIToolCatalogEntry {
 }
 
 /**
- * Frontend rendering payload.
+ * UI output kinds use the exact backend-neutral tool output kind values.
  *
- * This deliberately differs from backend `inference.ToolOutputItemUnion`.
+ * Existing imports retain enum-style value access and the same string values.
  */
-export enum UIToolOutputKind {
-	None = 'none',
-	Text = 'text',
-	Image = 'image',
-	File = 'file',
-}
+export { ToolOutputKind as UIToolOutputKind };
 
-interface UIToolOutputFile {
-	fileName: string;
-	fileMIME: string;
+type UIToolOutputText = ToolOutputText;
+
+type UIToolOutputFile = Omit<ToolOutputFile, 'fileData'> & {
 	fileData?: string;
 	fileURL?: string;
-}
+};
 
-interface UIToolOutputImage {
+type UIToolOutputImage = Omit<ToolOutputImage, 'detail' | 'imageData'> & {
 	detail: string;
-	imageName: string;
-	imageMIME: string;
 	imageData?: string;
 	imageURL?: string;
-}
+};
 
-interface UIToolOutputText {
-	text: string;
-}
-
+/**
+ * Frontend rendering payload.
+ *
+ * Backend output is assignable to this type. This remains a separate UI
+ * contract because UI-created outputs can use imageURL or fileURL instead of
+ * carrying base64 data.
+ */
 export interface UIToolOutputUnion {
-	kind: UIToolOutputKind;
+	kind: ToolOutputKind;
 	textItem?: UIToolOutputText;
 	imageItem?: UIToolOutputImage;
 	fileItem?: UIToolOutputFile;

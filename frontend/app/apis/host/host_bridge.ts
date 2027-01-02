@@ -1,6 +1,10 @@
 import { Browser } from '@wailsio/runtime';
 
+import type { ToolOutputUnion } from '@/appsdk/tools/spec/tool_output';
+
+import type { FetchURLArgs } from '@/appsdk/host/spec/fetch_url';
 import type { IHostAppAPI } from '@/appsdk/host/spec/host_app_interface';
+import type { ReadFileArgs } from '@/appsdk/host/spec/read_file';
 import type { ShellCommandArgs, ShellCommandOut } from '@/appsdk/host/spec/shell_command';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import type { AppOpenURLResult } from '@/appsdk/host/spec/url';
@@ -9,6 +13,7 @@ import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/appsd
 import { AppOpenURLState } from '@/appsdk/host/spec/url';
 
 import { enumFromWails } from '@/apis/apiutils/transport';
+import { fetchURL as fetchURLFromBackend, readFile as readFileFromBackend } from '@/apis/backend/backend';
 import {
 	ApplyUnifiedDiff,
 	PickDirectory,
@@ -106,6 +111,14 @@ export class HostAppAPI implements IHostAppAPI {
 
 	async pickFilePaths(allowMultiple: boolean): Promise<string[]> {
 		return (await PickFiles(allowMultiple)) ?? [];
+	}
+
+	async readFile(args: ReadFileArgs): Promise<ToolOutputUnion[]> {
+		return await readFileFromBackend(args);
+	}
+
+	async fetchURL(args: FetchURLArgs): Promise<ToolOutputUnion[]> {
+		return await fetchURLFromBackend(args);
 	}
 
 	async applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut> {

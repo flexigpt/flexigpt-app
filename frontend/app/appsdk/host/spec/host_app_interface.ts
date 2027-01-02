@@ -1,25 +1,10 @@
+import type { ToolOutputUnion } from '@/appsdk/tools/spec/tool_output';
+
+import type { FetchURLArgs } from '@/appsdk/host/spec/fetch_url';
+import type { ReadFileArgs } from '@/appsdk/host/spec/read_file';
 import type { ShellCommandArgs, ShellCommandOut } from '@/appsdk/host/spec/shell_command';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/appsdk/host/spec/unified_diff';
 import type { AppOpenURLResult } from '@/appsdk/host/spec/url';
-
-interface HostTextReadRequest {
-	path: string;
-	maxBytes: number;
-}
-
-interface HostPublicTextReadRequest {
-	url: string;
-	maxBytes: number;
-}
-
-interface HostTextReadResult {
-	text: string;
-	truncated: boolean;
-	/**
-	 * Optional host-observed content identity.
-	 */
-	digest?: string;
-}
 
 /**
  * Minimal host boundary needed by the current consumer paths.
@@ -37,13 +22,18 @@ export interface IHostAppAPI {
 	shellCommand(req: ShellCommandArgs): Promise<ShellCommandOut>;
 
 	/**
-	 * Optional bounded UTF-8 read of a host-approved local file.
+	 * Reads a local file through the backend tool.
+	 *
+	 * Text mode returns text output. Binary mode returns image or file output
+	 * with base64 data.
 	 */
-	readTextFile?(request: HostTextReadRequest): Promise<HostTextReadResult>;
+	readFile(args: ReadFileArgs): Promise<ToolOutputUnion[]>;
 
 	/**
-	 * Optional unauthenticated public HTTPS materialization.
-	 * The implementation owns redirect and network destination policy.
+	 * Fetches an HTTP or HTTPS URL through the backend tool.
+	 *
+	 * The backend owns request policy, redirects, output limits, and output
+	 * conversion.
 	 */
-	readPublicText?(request: HostPublicTextReadRequest): Promise<HostTextReadResult>;
+	fetchURL(args: FetchURLArgs): Promise<ToolOutputUnion[]>;
 }

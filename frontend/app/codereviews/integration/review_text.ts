@@ -1,8 +1,9 @@
-import { attachmentAppAPI, hostAppAPI } from '@/appsdk/app/spec/appapi';
+import { hostAppAPI } from '@/appsdk/app/spec/appapi';
 import { MAX_DIFF_BYTES } from '@/appsdk/app/components/diff/unified_diff';
 import { normalizeDiffAbsolutePath } from '@/appsdk/app/components/markdown/features/diff/diff_path_cache';
 
-import { AttachmentContentBlockKind } from '@/appsdk/contexts/spec/attachment';
+import type { ToolOutputUnion } from '@/appsdk/tools/spec/tool_output';
+import { ToolOutputKind } from '@/appsdk/tools/spec/tool_output';
 
 const approvedFiles = new Set<string>();
 
@@ -16,16 +17,26 @@ export function approveReviewFile(path: string): void {
 	approvedFiles.add(normalized);
 }
 
-function checkedText(text: string, maximum: number): string {
+function checkedText(text: string): string {
 	if (text.includes('\0')) {
 		throw new Error('Binary sources are not supported as text input.');
 	}
 
-	if (new TextEncoder().encode(text).byteLength > maximum) {
-		throw new Error('The selected source exceeds the local review limit.');
+	return text;
+}
+
+function textFromToolOutputs(outputs: readonly ToolOutputUnion[], operation: string): string {
+	if (outputs.length !== 1) {
+		throw new Error(`${operation} returned ${outputs.length} outputs; expected one text output.`);
 	}
 
-	return text;
+	const output = outputs[0];
+
+	if (!output || output.kind !== ToolOutputKind.Text) {
+		throw new Error(`${operation} did not return a text output.`);
+	}
+
+	return output.textItem.text;
 }
 
 export async function readReviewFile(path: string, signal?: AbortSignal): Promise<string> {
@@ -37,39 +48,14 @@ export async function readReviewFile(path: string, signal?: AbortSignal): Promis
 
 	signal?.throwIfAborted();
 
-	if (hostAppAPI.readTextFile) {
-		const result = await hostAppAPI.readTextFile({
-			path,
-			maxBytes: MAX_DIFF_BYTES,
-		});
-
-		signal?.throwIfAborted();
-
-		if (result.truncated) {
-			throw new Error('The selected file was truncated.');
-		}
-
-		return checkedText(result.text, MAX_DIFF_BYTES);
-	}
-
-	const attachments = await attachmentAppAPI.getPathsAsAttachments([path], 1);
+	const outputs = await hostAppAPI.readFile({
+		path,
+		encoding: 'text',
+	});
 
 	signal?.throwIfAborted();
 
-	const selected = attachments.fileAttachments.find(
-		item => normalizeDiffAbsolutePath(item.fileRef?.origPath || item.fileRef?.path) === normalized
-	);
-
-	if (
-		selected?.contentBlock?.kind === AttachmentContentBlockKind.text &&
-		typeof selected.contentBlock.text === 'string'
-	) {
-		return checkedText(selected.contentBlock.text, MAX_DIFF_BYTES);
-	}
-
-	throw new Error(
-		'This host returns attachment references without source text. Bounded local text reading is required for this operation.'
-	);
+	return checkedText(textFromToolOutputs(outputs, 'ReadFile'));
 }
 
 function publicURL(raw: string): URL {
@@ -93,28 +79,9 @@ function publicURL(raw: string): URL {
 	return url;
 }
 
-export async function readPublicReviewDiff(raw: string, signal?: AbortSignal): Promise<string> {
-	const url = publicURL(raw);
-
-	signal?.throwIfAborted();
-
-	if (hostAppAPI.readPublicText) {
-		const result = await hostAppAPI.readPublicText({
-			url: url.href,
-			maxBytes: MAX_DIFF_BYTES,
-		});
-
-		signal?.throwIfAborted();
-
-		if (result.truncated) {
-			throw new Error('The public diff response was truncated.');
-		}
-
-		return checkedText(result.text, MAX_DIFF_BYTES);
-	}
-
-	// A browser fallback is useful for public sources with CORS support.
-	// It must not forward application authentication or follow redirects.
+async function readPublicReviewDiffInBrowser(url: URL, signal?: AbortSignal): Promise<string> {
+	// This path does not pass through FetchURL. Keep its local size bound so a
+	// failed backend request cannot cause unbounded renderer memory use.
 	const response = await fetch(url.href, {
 		method: 'GET',
 		credentials: 'omit',
@@ -163,5 +130,28 @@ export async function readPublicReviewDiff(raw: string, signal?: AbortSignal): P
 		reader.releaseLock();
 	}
 
-	return checkedText(parts.join(''), MAX_DIFF_BYTES);
+	return checkedText(parts.join(''));
+}
+
+export async function readPublicReviewDiff(raw: string, signal?: AbortSignal): Promise<string> {
+	const url = publicURL(raw);
+
+	signal?.throwIfAborted();
+
+	try {
+		const outputs = await hostAppAPI.fetchURL({
+			url: url.href,
+			encoding: 'text',
+			// A review diff must remain source text. Do not apply readable
+			// Markdown extraction before parsing the unified diff.
+			raw: true,
+		});
+
+		signal?.throwIfAborted();
+
+		return checkedText(textFromToolOutputs(outputs, 'FetchURL'));
+	} catch {
+		signal?.throwIfAborted();
+		return readPublicReviewDiffInBrowser(url, signal);
+	}
 }

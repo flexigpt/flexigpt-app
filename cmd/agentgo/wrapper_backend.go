@@ -6,8 +6,12 @@ import (
 	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
+
 	"github.com/flexigpt/llmtools-go/exectool"
+	"github.com/flexigpt/llmtools-go/fstool"
+	llmtoolsSpec "github.com/flexigpt/llmtools-go/spec"
 	"github.com/flexigpt/llmtools-go/texttool"
+	"github.com/flexigpt/llmtools-go/webtool"
 )
 
 type BackendAPI struct {
@@ -49,6 +53,31 @@ func (a *BackendAPI) ShellCommand(
 			return nil, errors.New("invalid arguments: nil request received")
 		}
 		return llmtoolsutil.ShellCommand(context.Background(), *req)
+	})
+}
+
+func (a *BackendAPI) ReadFile(
+	req *fstool.ReadFileArgs,
+) ([]llmtoolsSpec.ToolOutputUnion, error) {
+	return withRecoveryResp(func() ([]llmtoolsSpec.ToolOutputUnion, error) {
+		if req == nil {
+			return nil, errors.New("invalid arguments: nil request received")
+		}
+		return llmtoolsutil.ReadFile(context.Background(), *req)
+	})
+}
+
+// FetchURL fetches an HTTP/HTTPS URL.
+// Default auto mode returns compact text for HTML/text/PDF and image/file outputs for binary URLs.
+// Use startIndex to continue truncated text.
+func (a *BackendAPI) FetchURL(
+	req *webtool.FetchURLArgs,
+) ([]llmtoolsSpec.ToolOutputUnion, error) {
+	return withRecoveryResp(func() ([]llmtoolsSpec.ToolOutputUnion, error) {
+		if req == nil {
+			return nil, errors.New("invalid arguments: nil request received")
+		}
+		return llmtoolsutil.FetchURL(context.Background(), *req)
 	})
 }
 
